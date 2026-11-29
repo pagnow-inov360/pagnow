@@ -2,7 +2,7 @@
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
 import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=4';
-import { montarDiario, metas, vigilancia, plano, responder, diaDe, AREAS, SUGESTOES } from './inteligencia-comando.js?v=3';
+import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES } from './inteligencia-comando.js?v=4';
 
 const ABAS = [['abs', 'Abastecimento'], ['meta', 'Metas do dia'], ['loja', 'Lojas'], ['seg', 'Caixas e segurança'], ['compra', 'Compras do CD'], ['minmax', 'Mín. e máx.'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['margem', 'Margem']];
 const G = { area: '', resp: null, aba: 'loja', loja: '', filtro: 'atencao', q: '', A: null, base: null, cfg: null, timer: null, feedI: 0 };
@@ -187,6 +187,13 @@ html[data-tema=claro] .ig-halo,html[data-tema=claro] .ig-ring,html[data-tema=cla
 .ig-eu{justify-self:end;max-width:80%;display:flex;gap:10px;align-items:baseline;background:var(--p3);border-radius:14px 14px 4px 14px;padding:9px 14px;font-size:14px}
 .ig-eu small{color:var(--mu2);font-size:11px;flex:none}
 .ig-par .ig-resp{margin:0}
+.ig-resp ul.ig-an{list-style:none;margin:2px 0 10px;padding:0;display:grid;gap:6px}
+.ig-resp ul.ig-an li{position:relative;padding-left:16px;font-size:13.5px;line-height:1.45}
+.ig-resp ul.ig-an li::before{content:'';position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--y)}
+.ig-resp .ig-ctx{font-size:11px;font-weight:600;color:var(--mu2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.ig-seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ig-seg button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:5px 12px;font:500 12.5px Inter,sans-serif;cursor:pointer}
+.ig-seg button:hover{border-color:var(--y);color:var(--yt)}
 .ig-conv-f{display:flex;justify-content:flex-end}
 .ig-fctl{display:flex;gap:2px;margin-left:6px}
 .ig-feed.pausado .ig-live{color:var(--mu)}.ig-feed.pausado .ig-live i{background:var(--mu3);animation:none}
@@ -466,9 +473,10 @@ function perguntar(C, texto, porVoz) {
   const q = String(texto || '').trim();
   if (!q) { C.$('#igQ')?.focus(); return null; }
   let r;
-  try { r = responder(q, G.A, G.X, G.M, G.V, C.brl, C.bonito); }
+  try { r = conversar(q, G.ctx, G.A, G.X, G.M, G.V, C.brl, C.bonito); }
   catch (e) { r = { titulo: 'Não consegui responder', linhas: [], nota: 'Erro ao montar a resposta: ' + e.message }; }
   if (!r) return null;
+  G.ctx = r.ctx || null;
   G.chat = [{ ...r, q, em: new Date() }, ...(G.chat || [])].slice(0, 8);
   const i = C.$('#igQ'); if (i) i.value = '';
   pintarResp(C, true);
@@ -482,11 +490,13 @@ function pintarResp(C, nova) {
   const hora = d => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   el.innerHTML = `<div class="ig-conv">${L.map((r, k) => `<div class="ig-par${k ? ' velho' : ''}"><div class="ig-eu"><span>${esc(r.q)}</span><small>${hora(r.em)}</small></div>
     <div class="ig-resp" ${k ? '' : 'role="status" aria-live="polite"'}><header><b>${esc(r.titulo)}</b><span class="sp"></span>${r.ir ? `<button class="btn sm" data-rir="${k}">Abrir${svg('seta', 14)}</button>` : ''}<button class="ig-ib sm" data-rfa="${k}" title="Ouvir a resposta">${svg('som', 16)}</button></header>
-    ${r.linhas.length ? `<dl>${r.linhas.map(([a, b, c]) => `<dt class="${c === 'tot' ? 'tot' : ''}">${esc(a)}</dt><dd class="${c || ''}">${esc(b)}</dd>`).join('')}</dl>` : ''}${r.nota ? `<p>${esc(r.nota)}</p>` : ''}</div></div>`).join('')}
+    ${r.contexto ? `<div class="ig-ctx">Seguindo a conversa</div>` : ''}${r.analise?.length ? `<ul class="ig-an">${r.analise.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    ${r.linhas.length ? `<dl>${r.linhas.map(([a, b, c]) => `<dt class="${c === 'tot' ? 'tot' : ''}">${esc(a)}</dt><dd class="${c || ''}">${esc(b)}</dd>`).join('')}</dl>` : ''}${r.nota ? `<p>${esc(r.nota)}</p>` : ''}${!k && r.seguir?.length ? `<div class="ig-seg">${r.seguir.map(t => `<button type="button" data-seg="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</div></div>`).join('')}
     <div class="ig-conv-f"><button class="lnk" id="igLimpa">Limpar conversa</button></div></div>`;
   el.querySelectorAll('[data-rir]').forEach(b => b.onclick = () => irOrdem(C, L[+b.dataset.rir].ir));
   el.querySelectorAll('[data-rfa]').forEach(b => b.onclick = () => falar(textoFalado(L[+b.dataset.rfa])));
-  $('#igLimpa').onclick = () => { G.chat = []; speechSynthesis?.cancel?.(); pintarResp(C); };
+  el.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => perguntar(C, b.dataset.seg));
+  $('#igLimpa').onclick = () => { G.chat = []; G.ctx = null; speechSynthesis?.cancel?.(); pintarResp(C); };
   if (nova) { const p = el.querySelector('.ig-par'); const t = p.getBoundingClientRect(); if (t.top < 0 || t.top > innerHeight - 160) p.scrollIntoView({ behavior: 'smooth', block: 'center' }); p.classList.add('nova'); }
 }
 
@@ -494,9 +504,10 @@ function pintarResp(C, nova) {
 const RecVoz = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 try { G.falar = localStorage.getItem('igFalar') === '1'; } catch (e) { G.falar = false; }
 function textoFalado(r) {
-  const lim = r.linhas.filter(l => l[0] !== '—').slice(0, 6).map(([a, b]) => `${a}: ${b}`).join('. ');
-  const resto = r.linhas.length > 6 ? ` E mais ${r.linhas.length - 6}.` : '';
-  return `${r.titulo}. ${lim}${lim ? '.' : ''}${resto} ${r.nota || ''}`.replace(/·/g, ',').replace(/\s+/g, ' ');
+  const an = (r.analise || []).join(' ');
+  const nL = an ? 3 : 6, lim = r.linhas.filter(l => l[1] !== '—').slice(0, nL).map(([a, b]) => `${a}: ${b}`).join('. ');
+  const resto = r.linhas.length > nL ? ` E mais ${r.linhas.length - nL} na tela.` : '';
+  return `${r.titulo}. ${an} ${lim}${lim ? '.' : ''}${resto} ${an ? '' : r.nota || ''}`.replace(/·/g, ',').replace(/\s+/g, ' ');
 }
 function falar(t, fim) {
   const sy = window.speechSynthesis; if (!sy) { fim?.(); return; }
@@ -512,7 +523,7 @@ function estadoMic(C, st) {
   const b = C.$('#igMic'), i = C.$('#igQ'); if (!b) return;
   b.classList.toggle('on', st === 'ouvindo'); b.classList.toggle('vivo', !!G.voz);
   b.title = G.voz ? 'Parar a conversa por voz' : 'Conversar por voz';
-  if (i) i.placeholder = st === 'ouvindo' ? 'Ouvindo… pode falar' : st === 'falando' ? 'Respondendo…' : 'Pergunte sobre vendas, faltas, metas, margem…';
+  if (i) i.placeholder = st === 'ouvindo' ? 'Ouvindo… fale à vontade, eu espero você terminar' : st === 'falando' ? 'Respondendo…' : 'Pergunte sobre vendas, faltas, metas, margem…';
 }
 function iniciarVoz(C) {
   if (!RecVoz) { C.toast('Este navegador não ouve voz. Use o Chrome ou o Edge.'); return; }
@@ -522,22 +533,35 @@ function pararVoz(C) {
   G.voz = false; try { G.rec?.abort(); } catch (e) { /* já parado */ }
   window.speechSynthesis?.cancel(); estadoMic(C, '');
 }
+// ouve em modo contínuo e só responde depois de ~2 s de silêncio: pausas curtas no meio da frase não cortam a pergunta
+const SILENCIO = 2200;
 function ouvir(C) {
   if (!G.voz || !document.getElementById('igMic')) { G.voz = false; return; }
   const rec = new RecVoz(); G.rec = rec;
-  rec.lang = 'pt-BR'; rec.interimResults = true; rec.maxAlternatives = 1;
-  let final = '';
-  rec.onresult = e => { let t = ''; for (const r of e.results) { t += r[0].transcript; if (r.isFinal) final = t; } const i = C.$('#igQ'); if (i) i.value = t; };
+  rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+  let texto = '', timer = null, falou = false;
+  const i = () => C.$('#igQ');
+  rec.onresult = e => {
+    let fin = '', tmp = '';
+    for (const r of e.results) (r.isFinal ? (fin += r[0].transcript + ' ') : (tmp += r[0].transcript));
+    texto = (fin + tmp).replace(/\s+/g, ' ').trim();
+    if (texto) falou = true;
+    const el = i(); if (el) el.value = texto;
+    clearTimeout(timer);
+    timer = setTimeout(() => { try { rec.stop(); } catch (x) { /* já parou */ } }, SILENCIO);
+  };
   rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { C.toast('Libere o microfone para o Painel no navegador (ícone do cadeado ao lado do endereço).'); pararVoz(C); } };
   rec.onend = () => {
+    clearTimeout(timer);
+    if (G.rec !== rec) return;
     if (!G.voz) { estadoMic(C, ''); return; }
-    const t = final.trim();
-    if (!t) { if (++G.vozVazio >= 2) { pararVoz(C); C.toast('Conversa por voz encerrada'); } else ouvir(C); return; }
+    const t = texto.trim();
+    if (!t) { if (falou || ++G.vozVazio < 3) ouvir(C); else { pararVoz(C); C.toast('Conversa por voz encerrada'); } return; }
     G.vozVazio = 0;
     if (/^(parar|pare|chega|tchau|obrigad[oa]|encerrar|sair)\b/i.test(t)) { pararVoz(C); falar('Até mais.'); return; }
     const r = perguntar(C, t, false);
     estadoMic(C, 'falando');
-    falar(r ? textoFalado(r) : 'Não entendi.', () => { if (G.voz) setTimeout(() => ouvir(C), 250); else estadoMic(C, ''); });
+    falar(r ? textoFalado(r) : 'Não entendi.', () => { if (G.voz) setTimeout(() => ouvir(C), 300); else estadoMic(C, ''); });
   };
   try { rec.start(); estadoMic(C, 'ouvindo'); } catch (e) { pararVoz(C); }
 }
