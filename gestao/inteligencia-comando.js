@@ -204,8 +204,9 @@ export function responder(pergunta, A, X, M, V, brl, bonito) {
   const ritmo = r => (r >= 1 ? nf(r, 1) + '/dia' : r > 0 ? nf(r * 7, 1) + '/semana' : 'sem venda');
   const quando = d => (d == null ? '—' : d === 0 ? 'hoje' : d === 1 ? 'amanhã' : d > 120 ? '+4 meses' : `em ${d} dias`);
 
+  const pedeCusto = /abaixo d[aoe] (preco de )?(custo|compra)|prejuizo|(menor|abaixo|inferior|mais barat\w*) (do )?(que |a )?(o )?(preco |valor )?(de )?(custo|compra|comprado|pago|nota)|(custo|compra|preco de compra|valor de compra|custo de compra) (maior|acima|superior|mais car\w*) (do )?(que )?(o )?(preco|venda|valor)|compr\w* mais caro|vend\w* (por )?menos do que (compr|cust|pag)|vend\w* mais barato/.test(q);
   // ranking de lojas
-  if (/(qual|que) loja|ranking|melhor loja|pior loja|lojas (que )?mais|vende mais/.test(q) && !acharProduto(qp, A)) {
+  if (/(qual|que) loja|ranking|melhor loja|pior loja|lojas (que )?mais|vende mais/.test(q) && !acharProduto(qp, A) && !pedeCusto) {
     const p = per || { de: somaDia(X.hoje, -29), ate: X.hoje, nome: 'nos últimos 30 dias' };
     const r = A.lojas.map(l => ({ l, ...somaPer(X, l.id, p) })).sort((a, b) => b.v - a.v);
     const tot = r.reduce((s, x) => s + x.v, 0), pa = perAnt(p), an = [];
@@ -218,7 +219,7 @@ export function responder(pergunta, A, X, M, V, brl, bonito) {
     return { tipo: 'ranking', titulo: `Vendas por loja ${p.nome}`, analise: an, linhas: r.map((x, i) => [`${i + 1}. ${x.l.nome}${fonte(x.l)}`, brl(x.v)]), nota: 'Soma das vendas do PagNow com o histórico importado.', ir: { tela: 'fin' } };
   }
   // vendas / faturamento
-  if (/vend(eu|eram|emos|a\b|as\b)|fatur|quanto (ja )?entrou|movimento/.test(q) && !/mais vend|acaba|margem/.test(q)) {
+  if (/vend(eu|eram|emos|a\b|as\b)|fatur|quanto (ja )?entrou|movimento/.test(q) && !/mais vend|acaba|margem/.test(q) && !pedeCusto) {
     const p = per || { de: X.hoje, ate: X.hoje, nome: 'hoje' };
     const r = L.map(l => ({ l, ...somaPer(X, l.id, p) })).filter(x => x.v || loja).sort((a, b) => b.v - a.v);
     const tot = r.reduce((s, x) => s + x.v, 0);
@@ -288,7 +289,6 @@ export function responder(pergunta, A, X, M, V, brl, bonito) {
   }
   // abaixo do custo e margem menor que X (aceita 0,65 ou 65%)
   const lim = q.match(/margem[^0-9]{0,40}?(menor|abaixo|inferior|menos)[^0-9]{0,12}([0-9]+(?:[.,][0-9]+)?)\s*(%|por ?cento)?/);
-  const pedeCusto = /abaixo do (preco de )?custo|menor que o custo|prejuizo|abaixo de custo/.test(q);
   if (lim || pedeCusto) {
     let t = lim ? +lim[2].replace(',', '.') : null;
     if (t != null && t <= 1) t *= 100;
