@@ -2,7 +2,7 @@
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
 import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=4';
-import { montarDiario, metas, vigilancia, plano, responder, diaDe, AREAS, SUGESTOES } from './inteligencia-comando.js?v=1';
+import { montarDiario, metas, vigilancia, plano, responder, diaDe, AREAS, SUGESTOES } from './inteligencia-comando.js?v=2';
 
 const ABAS = [['abs', 'Abastecimento'], ['meta', 'Metas do dia'], ['loja', 'Lojas'], ['seg', 'Caixas e segurança'], ['compra', 'Compras do CD'], ['minmax', 'Mín. e máx.'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['margem', 'Margem']];
 const G = { area: '', resp: null, aba: 'loja', loja: '', filtro: 'atencao', q: '', A: null, base: null, cfg: null, timer: null, feedI: 0 };
