@@ -151,44 +151,43 @@ async function obterDetector() {
 }
 const ehCupom = v => /\|/.test(v) || /sefaz|nfce|fazenda/i.test(v);
 
-// lê o QR de uma foto (arquivo de imagem)
+const cam = () => import('../cliente/camera.js?v=1');
+
+// lê o QR de uma foto (tirada na hora ou escolhida da galeria)
 export async function lerQrFoto(file) {
-  const det = await obterDetector();
-  const img = await createImageBitmap(file);
-  // fotos grandes: tenta inteira e reduzida (o leitor acha melhor em tamanhos médios)
-  for (const lado of [0, 1600, 1000]) {
-    let fonte = img;
-    if (lado && Math.max(img.width, img.height) > lado) {
-      const k = lado / Math.max(img.width, img.height), cv = document.createElement('canvas');
-      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); fonte = cv;
-    } else if (lado) continue;
-    const r = await det.detect(fonte).catch(() => []);
-    const v = r.map(x => x.rawValue).find(ehCupom);
-    if (v) return v;
-  }
-  throw new Error('Não achei o QR code do cupom na foto. Tire outra, mais perto e com o QR inteiro.');
+  const [det, C] = await Promise.all([obterDetector(), cam()]);
+  const v = await C.lerFoto(file, det, x => ehCupom(x) ? x : null);
+  if (v) return v;
+  throw new Error('Não achei o QR code do cupom na foto. Tire outra com o QR inteiro, nítido e sem reflexo.');
 }
 
 // câmera ao vivo dentro do modal do painel; chama aoLer(texto) uma vez
 export async function lerQrCamera(caixa, aoLer, aoErro) {
   const vid = caixa.querySelector('video'), msg = caixa.querySelector('[data-msg]');
-  let det;
-  try { det = await obterDetector() } catch (e) { aoErro(e.message); return () => { } }
-  let st;
-  try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } }) }
-  catch (e) { aoErro('Não consegui abrir a câmera. Libere a câmera para este site ou use "Foto do cupom".'); return () => { } }
-  let vivo = true; const parar = () => { vivo = false; st.getTracks().forEach(t => t.stop()) };
-  vid.srcObject = st; try { await vid.play() } catch (e) { }
-  const tr = st.getVideoTracks()[0], cap = tr.getCapabilities?.() || {};
-  try { if (cap.focusMode?.includes('continuous')) await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }) } catch (e) { }
-  if (msg) msg.textContent = 'Aproxime o QR code do cupom';
+  const zb = caixa.querySelector('[data-zoom]'), lb = caixa.querySelector('[data-luz]');
+  let det, C, ctl;
+  try { [det, C] = await Promise.all([obterDetector(), cam()]) } catch (e) { aoErro(e.message || 'Não consegui carregar o leitor de QR code'); return () => { } }
+  try { ctl = await C.ligarCamera(vid, { zoom: 2 }) }
+  catch (e) { aoErro('Não consegui abrir a câmera. Libere a câmera para este site ou use "Ler por foto".'); return () => { } }
+  let vivo = true; const parar = () => { vivo = false; ctl.parar() };
+  const dica = 'Aproxime até o QR ficar nítido dentro do quadro';
+  if (msg) msg.textContent = dica;
+  if (zb) { zb.hidden = false; zb.textContent = ctl.zoom + 'x'; zb.onclick = async () => { zb.textContent = (await ctl.proximoZoom()) + 'x' } }
+  if (lb && ctl.temLuz) { lb.hidden = false; let on = false; lb.onclick = async () => { on = !on; if (await ctl.setLuz(on)) lb.classList.toggle('on', on) } }
+  vid.onclick = () => { ctl.focar(); if (msg) msg.textContent = 'Focando…'; setTimeout(() => { if (vivo && msg) msg.textContent = dica }, 1200) };
+  const cv = document.createElement('canvas'), t0 = Date.now();
+  let n = 0, avisou = false;
   const loop = async () => {
     if (!vivo) return;
-    if (!document.body.contains(vid)) { parar(); return }
+    // modal fechado (Cancelar, fora ou foto): desliga a câmera
+    if (!document.body.contains(vid) || !vid.offsetParent) { parar(); return }
     if (vid.videoWidth) {
-      try { const r = await det.detect(vid); const v = r.map(x => x.rawValue).find(ehCupom); if (v) { parar(); aoLer(v); return } } catch (e) { }
+      // alterna: o centro (onde fica a mira) ampliado e a imagem visível inteira
+      const fonte = n++ % 2 ? C.recortar(vid, ctl, cv, { maxLado: 1600 }) : C.recortar(vid, ctl, cv, { x: .15, y: .1, w: .7, h: .8, maxLado: 1200 });
+      try { const r = await det.detect(fonte); const v = r.map(x => x.rawValue).find(ehCupom); if (v) { parar(); aoLer(v); return } } catch (e) { }
+      if (!avisou && Date.now() - t0 > 8000 && msg) { avisou = true; msg.textContent = 'Difícil de ler? Afaste um pouco, toque na imagem para focar ou use "Ler por foto".' }
     }
-    setTimeout(loop, 150);
+    setTimeout(loop, 90);
   };
   loop();
   return parar;
