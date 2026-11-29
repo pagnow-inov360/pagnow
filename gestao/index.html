@@ -231,7 +231,9 @@ input[type=file]{font-size:13px;color:var(--mu)}input[type=file]::file-selector-
 .camqr video{width:100%;height:100%;object-fit:cover;display:block}
 .camqr .mira{position:absolute;inset:50% auto auto 50%;width:min(56%,260px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);outline:2px solid var(--y);outline-offset:-2px}
 .camqr p{position:absolute;left:0;right:0;bottom:0;margin:0;padding:12px 16px;text-align:center;font-size:14px;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff}
-.camqr.erro .mira{display:none}.camqr.erro p{top:0;display:grid;place-items:center;background:var(--p2);color:var(--mu)}
+@media (max-width:600px){.camqr{aspect-ratio:3/4}}
+.camqr-bt{position:absolute;top:10px;right:10px;display:flex;gap:8px}.camqr-bt button{height:36px;min-width:44px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.55);color:#fff;font-family:inherit;font-size:13px;font-weight:700;line-height:1;cursor:pointer;font-variant-numeric:tabular-nums}.camqr-bt button.on{background:var(--y);color:#111;border-color:transparent}
+.camqr.erro .camqr-bt{display:none}.camqr.erro .mira{display:none}.camqr.erro p{top:0;display:grid;place-items:center;background:var(--p2);color:var(--mu)}
 .sug .pill{justify-self:start}
 @media(max-width:900px){.cupom-ac{grid-template-columns:1fr 1fr;flex-basis:100%}}
 
@@ -471,7 +473,7 @@ function conferir(n){const porEan=new Map();S.produtos.forEach(p=>{if(p.ean)porE
 // ---------- tela: entrada de NF-e ----------
 function telaNF(){const M=$('#main');
  if(!S.nota){const celular=innerWidth<=700,cupomCard=`  <div class="card cupom" style="margin-top:${celular?0:16}px;margin-bottom:${celular?16:0}px"><div class="cupom-tx"><span class="ic">${ICON.qr}</span><div><b style="font-size:16px">Compra com cupom fiscal</b><p class="mu sm" style="margin-top:4px">Atacarejo e supermercado que só dão cupom (NFC-e). Leia o QR code do cupom: os itens vêm da SEFAZ e entram na mesma conferência da nota.</p></div></div>
-   <div class="cupom-ac"><button class="btn pri" id="cupomCam">${ICON.qr}Ler QR code</button><label class="btn" for="cupomFoto">Foto do cupom<input type="file" accept="image/*" capture="environment" id="cupomFoto" hidden></label>
+   <div class="cupom-ac"><button class="btn pri" id="cupomCam">${ICON.qr}Ler QR code</button><label class="btn" for="cupomFoto">Ler por foto<input type="file" accept="image/*" id="cupomFoto" hidden></label>
    <div class="row cupom-in"><input id="cupomTx" placeholder="Chave do cupom ou link do QR" autocomplete="off" spellcheck="false"><button class="btn" id="cupomIr">Buscar</button></div></div></div>`;
   M.innerHTML=`<div class="head"><div><h1>Entrada de NF-e e cupom</h1><p>Notas emitidas para o CNPJ da empresa vêm pelo "Atualizar notas". Compra com cupom fiscal entra pelo QR code.</p></div><button class="btn pri" id="sincr">Atualizar notas</button></div>
   ${celular?cupomCard:''}<div class="card" style="padding:0;overflow:hidden"><div class="row" style="padding:16px 18px;border-bottom:1px solid var(--line)"><b style="font-size:16px">Notas emitidas para a empresa</b><span class="sp"></span><span class="mu sm" id="sincInfo"></span></div><div id="recebidas" class="tblwrap" style="border:0;border-radius:0"><p class="vazio">Carregando…</p></div></div>
@@ -635,15 +637,16 @@ async function abrirNota(n){try{
   const cd=S.locais.find(l=>l.tipo==='cd'&&l.ativo),antes=ult?.[0]?.local_destino_id&&S.locais.find(l=>l.id===ult[0].local_destino_id&&l.ativo);
   S.destino=antes?.id||cd?.id||null;n.destinoLembrado=antes&&antes.tipo!=='cd'?antes.nome:null;render();scrollTo(0,0)}catch(e){toast(e.message)}}
 // ---------- cupom fiscal (NFC-e) de compra ----------
-let CUPOM=null;const modCupom=async()=>CUPOM||(CUPOM=await import('./cupom.js?v=1'));
+let CUPOM=null;const modCupom=async()=>CUPOM||(CUPOM=await import('./cupom.js?v=2'));
 async function buscarCupom(txt,b){txt=String(txt||'').trim();if(!txt){toast('Leia o QR code do cupom ou digite a chave');return}
  const rot=b?.textContent;if(b){b.disabled=true;b.textContent='Buscando na SEFAZ…'}
  try{const m=await modCupom(),r=await apiEnt('cupom',{qr:txt});await abrirNota(m.lerDanfe(r.html,r.chave))}catch(e){toast(e.message)}
  if(b&&document.body.contains(b)){b.disabled=false;b.textContent=rot==='Buscando na SEFAZ…'||rot==='Lendo a foto…'?'Buscar':rot}}
 async function lerCupomCamera(){const m=await modCupom().catch(e=>{toast(e.message);return null});if(!m)return;
  modal(`<h2>Ler QR code do cupom</h2><p class="mu sm">O QR code fica no fim do cupom, perto do total. Segure o cupom esticado, com boa luz.</p>
-  <div class="camqr"><video playsinline muted></video><span class="mira"></span><p data-msg>Abrindo a câmera…</p></div>
-  <div class="row"><span class="sp"></span><button class="btn" data-close>Cancelar</button></div>`);
+  <div class="camqr"><video playsinline muted></video><span class="mira"></span><div class="camqr-bt"><button type="button" data-luz hidden aria-label="Lanterna">Lanterna</button><button type="button" data-zoom hidden aria-label="Zoom">2x</button></div><p data-msg>Abrindo a câmera…</p></div>
+  <div class="row"><label class="btn" for="cupomFotoM">Ler por foto<input type="file" accept="image/*" id="cupomFotoM" hidden></label><span class="sp"></span><button class="btn" data-close>Cancelar</button></div>`);
+ $('#cupomFotoM').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;fechar();const b=$('#cupomIr');if(b){b.disabled=true;b.textContent='Lendo a foto…'}m.lerQrFoto(f).then(v=>buscarCupom(v,b)).catch(err=>{toast(err.message);if(b){b.disabled=false;b.textContent='Buscar'}})};
  const cx=$('#mbox .camqr');await m.lerQrCamera(cx,async v=>{fechar();toast('QR lido. Buscando na SEFAZ…');await buscarCupom(v,$('#cupomIr'))},t=>{const p=cx.querySelector('[data-msg]');if(p)p.textContent=t;cx.classList.add('erro')})}
 function vincular(k){const l=S.linhas[k];let q='';$('#modal').classList.add('wide');
  const desenha=()=>{const t=q.trim().toLowerCase(),sg=!t&&l.sug?.length?l.sug.map(x=>x.p):[],lista=[...sg,...S.produtos.filter(p=>p.ativo&&!sg.includes(p)&&(!t||p.nome.toLowerCase().includes(t)||(p.ean||'').includes(t)))].slice(0,40);

@@ -63,7 +63,9 @@ h1,h2,h3{font-family:Manrope,Inter,sans-serif;letter-spacing:-.015em}
 .cam .laser{position:absolute;left:6%;right:6%;top:50%;height:2px;background:rgba(var(--yr),.85);box-shadow:0 0 10px rgba(var(--yr),.9);animation:laser 1.6s ease-in-out infinite alternate}
 @keyframes laser{from{transform:translateY(-26px)}to{transform:translateY(26px)}}@media (prefers-reduced-motion:reduce){.cam .laser{animation:none}}
 .cam-msg{position:absolute;left:0;right:0;bottom:14px;text-align:center;color:#fff;font-size:14px;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.8);margin:0}
-.luz{position:absolute;top:12px;right:12px;height:36px;padding:0 14px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;font-weight:700;border:1px solid rgba(255,255,255,.25)}.luz.on{background:var(--y);color:var(--yt)}
+.cam-bt{position:absolute;top:12px;right:12px;display:flex;gap:8px}.cam video{transition:transform .2s ease}
+.foto-bt{margin:12px auto 0;width:100%;max-width:none;cursor:pointer}.foto-bt svg{width:20px;height:20px}
+.luz{height:36px;padding:0 14px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;font-weight:700;border:1px solid rgba(255,255,255,.25)}.luz.on{background:var(--y);color:var(--yt)}.luz.zoom{min-width:48px;font-variant-numeric:tabular-nums}
 .item.lido{flex-wrap:wrap;border-color:rgba(34,197,94,.45)}.ok-sm{display:block;color:var(--ok);font-size:13px;font-weight:700;margin-top:2px}
 .ver-car{width:100%;height:44px;border-radius:12px;background:var(--y);color:var(--yt);font-weight:800;font-size:15px}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px);background:var(--ink);color:#111;padding:12px 18px;border-radius:14px;font-weight:600;opacity:0;transition:.2s;z-index:40;pointer-events:none;max-width:90vw;text-align:center}.toast.on{opacity:1;transform:translateX(-50%)}
@@ -260,8 +262,9 @@ async function adicionar(id){const p=cat.find(x=>x.id===id);if(!p)return;if(p.ma
 // Leitor pela câmera: usa o leitor do próprio celular (Android) e, onde não existe (iPhone), um leitor embutido.
 // Só aceita código com dígito verificador certo e lido 2 vezes seguidas: acaba com leitura errada
 // ("não está à venda") de código lido pela metade. Lê só a faixa da mira, em alta resolução.
-let camStream=null,camLoop=null,camGen=0,detector=null,lerOcupado=false,ult='',falta=0,ultRes=null;
-function pararCam(){camGen++;if(camLoop)clearTimeout(camLoop);camLoop=null;camStream?.getTracks().forEach(t=>t.stop());camStream=null}
+let camStream=null,camCtl=null,camLoop=null,camGen=0,detector=null,lerOcupado=false,ult='',falta=0,ultRes=null;
+function pararCam(){camGen++;if(camLoop)clearTimeout(camLoop);camLoop=null;if(camCtl)camCtl.parar();else camStream?.getTracks().forEach(t=>t.stop());camStream=null;camCtl=null}
+const modCam=()=>import('./camera.js?v=1');
 const soNum=x=>String(x).replace(/\D/g,'');
 const nzCod=x=>soNum(x).replace(/^0+/,'');
 function gtinOk(c){if(!/^(\d{8}|\d{12,14})$/.test(c))return false;const d=c.split('').reverse().map(Number);let s=0;for(let i=1;i<d.length;i++)s+=d[i]*(i%2?3:1);return (10-s%10)%10===d[0]}
@@ -270,33 +273,37 @@ async function obterDetector(){if(detector)return detector;const F=['ean_13','ea
  if(!window.BarcodeDetectionAPI)await new Promise((ok,er)=>{const sc=document.createElement('script');sc.src='vendor/barcode-detector.js';sc.onload=ok;sc.onerror=er;document.head.appendChild(sc)});
  const A=window.BarcodeDetectionAPI;A.prepareZXingModule({overrides:{locateFile:(f,pre)=>f.endsWith('.wasm')?new URL('vendor/zxing_reader.wasm',location.href).href:pre+f},fireImmediately:true});
  return detector=new A.BarcodeDetector({formats:F})}
-async function telaLer(){pararCam();const gen=camGen;$('#app').innerHTML=cabeca('Ler código','Aponte a câmera para o código de barras, dentro da faixa amarela')+faixaCont()+`<div class="cam"><video id="vid" playsinline muted></video><div class="mira"><span class="laser"></span></div><button class="luz" id="luz" hidden aria-label="Lanterna">Lanterna</button><p class="cam-msg" id="camMsg">Abrindo a câmera…</p></div>
+async function telaLer(){pararCam();const gen=camGen;$('#app').innerHTML=cabeca('Ler código','Aponte a câmera para o código de barras, dentro da faixa amarela')+faixaCont()+`<div class="cam"><video id="vid" playsinline muted></video><div class="mira"><span class="laser"></span></div><div class="cam-bt"><button class="luz" id="luz" hidden aria-label="Lanterna">Lanterna</button><button class="luz zoom" id="zoomBt" hidden aria-label="Zoom">2x</button></div><p class="cam-msg" id="camMsg">Abrindo a câmera…</p></div>
+  <label class="btn sm foto-bt" for="fotoCod"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Ler por foto<input type="file" accept="image/*" id="fotoCod" hidden></label>
   <div id="res" style="margin-top:12px"></div><div class="busca" style="margin-top:12px">${ICON.lupa}<input id="codMan" inputmode="numeric" enterkeyhint="search" placeholder="Ou digite o código de barras"></div>`;
  if(ultRes&&Date.now()-ultRes.t<20000){$('#res').innerHTML=ultRes.h;$('#verCar')&&($('#verCar').onclick=verCarrinho)}
  $('#codMan').onchange=e=>{const c=soNum(e.target.value);if(c){aceitarCod(c,true);e.target.value=''}};
+ $('#fotoCod').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=$('#res');r.innerHTML='<p class="mu sm">Lendo a foto…</p>';
+  try{const [d,C]=await Promise.all([obterDetector(),modCam()]);const c=await C.lerFoto(f,d,x=>{const n=soNum(x);return gtinOk(n)?n:null});
+   if(c){ult='';await aceitarCod(c,false)}else{navigator.vibrate?.([80,60,80]);r.innerHTML='<div class="aviso">Não achei o código de barras na foto. Tire outra com o código inteiro, reto e nítido, ou digite o número.</div>'}}
+  catch(err){r.innerHTML='<div class="aviso">Não consegui ler a foto. Digite o número que fica embaixo das barras.</div>'}};
  let det;try{det=await obterDetector()}catch(e){if(gen===camGen)semCamera('Este celular não lê código pela câmera. Digite o número que fica embaixo das barras.');return}
- let st;try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}})}
- catch(e){if(gen===camGen)semCamera('Não consegui abrir a câmera. Libere a câmera para este site nas configurações do navegador ou digite o código.');return}
- if(aba!=='ler'||gen!==camGen){st.getTracks().forEach(t=>t.stop());return}
- camStream=st;
- const v=$('#vid');v.srcObject=camStream;try{await v.play()}catch(e){}
- const tr=camStream.getVideoTracks()[0],cap=tr.getCapabilities?.()||{};
- try{if(cap.focusMode?.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
- if(cap.torch){const b=$('#luz');b.hidden=false;let on=false;b.onclick=async()=>{on=!on;try{await tr.applyConstraints({advanced:[{torch:on}]});b.classList.toggle('on',on)}catch(e){}}}
+ let C,ctl;const v=$('#vid');try{C=await modCam();ctl=await C.ligarCamera(v,{zoom:2})}
+ catch(e){if(gen===camGen)semCamera('Não consegui abrir a câmera. Libere a câmera para este site nas configurações do navegador, use "Ler por foto" ou digite o código.');return}
+ if(aba!=='ler'||gen!==camGen){ctl.parar();return}
+ camCtl=ctl;camStream=ctl.stream;
+ const zb=$('#zoomBt');zb.hidden=false;zb.textContent=ctl.zoom+'x';zb.onclick=async()=>{zb.textContent=(await ctl.proximoZoom())+'x'};
+ if(ctl.temLuz){const b=$('#luz');b.hidden=false;let on=false;b.onclick=async()=>{on=!on;if(await ctl.setLuz(on))b.classList.toggle('on',on)}}
+ v.onclick=()=>ctl.focar();
  $('#camMsg').textContent='Aproxime o código da faixa amarela';
- const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});let cand='',vezes=0;
+ const cv=document.createElement('canvas'),t0=Date.now();let cand='',vezes=0,avisou=false;
  const loop=async()=>{if(gen!==camGen||!camStream||aba!=='ler')return;
   if(!lerOcupado&&v.videoWidth){try{
    // recorta só a faixa da mira (o vídeo aparece cortado na tela: object-fit cover)
-   const box=v.getBoundingClientRect(),vw=v.videoWidth,vh=v.videoHeight,esc_=Math.max(box.width/vw,box.height/vh),sw=box.width/esc_,sh=box.height/esc_,sx=(vw-sw)/2,sy=(vh-sh)/2;
-   const x=sx+sw*.04,y=sy+sh*.3,w=sw*.92,h=sh*.4;cv.width=Math.min(1280,Math.round(w));cv.height=Math.round(h*cv.width/w);cx.drawImage(v,x,y,w,h,0,0,cv.width,cv.height);
+   C.recortar(v,ctl,cv,{x:.04,y:.3,w:.92,h:.4,maxLado:1280});
    const r=await det.detect(cv);const c=r.map(b=>soNum(b.rawValue)).find(gtinOk);
    // o mesmo produto só entra de novo depois de sair da frente da câmera (evita somar sem querer)
    if(c!==ult){if(++falta>=4)ult=''}else falta=0;
    if(c&&c!==ult){if(c===cand)vezes++;else{cand=c;vezes=1}
     if(vezes>=2){ult=c;falta=0;vezes=0;cand='';await aceitarCod(c,false)}}
-  }catch(e){}}
-  if(gen===camGen)camLoop=setTimeout(loop,120)};loop()}
+  }catch(e){}
+   if(!avisou&&!ult&&Date.now()-t0>9000){avisou=true;const m=$('#camMsg');if(m)m.textContent='Difícil? Afaste um pouco e toque na imagem para focar'}}
+  if(gen===camGen)camLoop=setTimeout(loop,90)};loop()}
 function semCamera(t){pararCam();const c=$('.cam');if(c)c.style.display='none';$('#res').innerHTML=`<p class="mu sm">${t}</p>`;$('#codMan')?.focus()}
 async function aceitarCod(c,manual){const p=(cat||[]).find(x=>x.codigos.some(k=>nzCod(k)===nzCod(c)));
  if(!p){navigator.vibrate?.([80,60,80]);$('#res').innerHTML=`<div class="aviso">O código ${esc(c)} não foi encontrado nesta loja.${manual?' Confira o número.':' Tente de novo ou digite o número.'}</div>`;return}
