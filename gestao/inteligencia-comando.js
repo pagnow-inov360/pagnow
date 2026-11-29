@@ -51,7 +51,7 @@ export function metas(A, X) {
   for (const l of A.lojas) {
     const m = X.diario.get(l.id) || new Map();
     const mesmos = [1, 2, 3, 4].map(k => m.get(somaDia(hoje, -7 * k))?.v || 0).filter(v => v > 0);
-    const ult7 = [1, 2, 3, 4, 5, 6, 7].map(k => m.get(somaDia(hoje, -k))?.v || 0);
+    const ult7 = [0, 1, 2, 3, 4, 5, 6].map(k => m.get(somaDia(hoje, -k))?.v || 0);
     const meta = mesmos.length ? Math.round(mesmos.reduce((a, b) => a + b, 0) / mesmos.length) : 0;
     const hj = m.get(hoje)?.v || 0, ontem = m.get(somaDia(hoje, -1))?.v || 0;
     const metaOntem = (() => { const a = [1, 2, 3, 4].map(k => m.get(somaDia(hoje, -1 - 7 * k))?.v || 0).filter(v => v > 0); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0; })();
@@ -62,7 +62,7 @@ export function metas(A, X) {
     let st = 'sem';
     if (aoVivo && meta) st = frac < 0.12 ? 'cedo' : hj >= esperado * 0.9 ? 'ok' : hj >= esperado * 0.6 ? 'abaixo' : 'muito';
     else if (aoVivo) st = 'novo';
-    const sem7 = ult7.reduce((a, b) => a + b, 0), semAnt = [8, 9, 10, 11, 12, 13, 14].reduce((s, k) => s + (m.get(somaDia(hoje, -k))?.v || 0), 0);
+    const sem7 = ult7.reduce((a, b) => a + b, 0), semAnt = [7, 8, 9, 10, 11, 12, 13].reduce((s, k) => s + (m.get(somaDia(hoje, -k))?.v || 0), 0);
     out.push({ loja: l, meta, hoje: hj, esperado, proj, frac, st, aoVivo, ontem, metaOntem, sem7, semAnt, base: mesmos.length, ultimo: [...m.keys()].sort().pop() || null });
   }
   return { lojas: out, frac, hora: h, curvaReal: curva !== CURVA, dia: SEM[dow(hoje)] };
@@ -135,7 +135,7 @@ export function plano(A, X, M, V, brl, bonito) {
   // metas: loja ao vivo muito abaixo do esperado
   for (const m of M.lojas.filter(m => m.st === 'muito')) add({ id: 'meta:' + m.loja.id, area: 'loja', nivel: 'warn', quem: 'Dono', titulo: `${m.loja.nome} vendendo bem abaixo do normal para ${M.dia}`, texto: `${brl(m.hoje)} até agora; o normal a esta hora é ${brl(m.esperado)}. Veja se o caixa está funcionando e se falta produto de giro.`, ir: { aba: 'meta' } });
   // preço e cadastro
-  if (A.abaixoCusto.length) add({ id: 'abaixo', area: 'cad', nivel: 'bad', quem: 'Dono', titulo: `Corrigir preço ou custo de ${new Set(A.abaixoCusto.map(x => x.p.id)).size} ${new Set(A.abaixoCusto.map(x => x.p.id)).size === 1 ? 'produto vendido' : 'produtos vendidos'} abaixo do custo`, texto: [...new Map(A.abaixoCusto.map(x => [x.p.id, x.p])).values()].slice(0, 3).map(p => bonito(p.nome)).join(', ') + (new Set(A.abaixoCusto.map(x => x.p.id)).size > 3 ? '…' : '') + '. Às vezes o custo cadastrado é do fardo e não da unidade.', ir: { aba: 'margem' } });
+  if (A.abaixoCusto.length) add({ id: 'abaixo', area: 'cad', nivel: 'bad', quem: 'Dono', titulo: `Corrigir preço ou custo de ${new Set(A.abaixoCusto.map(x => x.p.id)).size} ${new Set(A.abaixoCusto.map(x => x.p.id)).size === 1 ? 'produto vendido' : 'produtos vendidos'} abaixo do custo`, texto: [...new Map(A.abaixoCusto.map(x => [x.p.id, x.p])).values()].slice(0, 3).map(p => bonito(p.nome)).join(', ') + (new Set(A.abaixoCusto.map(x => x.p.id)).size > 3 ? '…' : '.') + ' Às vezes o custo cadastrado é do fardo e não da unidade.', ir: { aba: 'margem' } });
   if (A.custoSubiu.length) add({ id: 'custo', area: 'cad', nivel: 'warn', quem: 'Dono', titulo: `Rever preço de ${A.custoSubiu.length} ${A.custoSubiu.length === 1 ? 'produto que ficou' : 'produtos que ficaram'} mais caro na nota`, texto: A.custoSubiu.slice(0, 2).map(x => `${bonito(x.p.nome)} +${nf(x.alta * 100)}%`).join(', ') + '. O preço pode ter sido feito com o custo antigo.', ir: { aba: 'margem' } });
   const sub = A.ajustes.filter(x => x.ajuste.tipo === 'subir' || x.ajuste.tipo === 'definir');
   if (sub.length >= 3) add({ id: 'minmax', area: 'cad', nivel: 'info', quem: 'Dono', titulo: `Aplicar ${sub.length} ajustes de mínimo e máximo`, texto: 'Produtos que faltam antes do próximo abastecimento ou vendem sem padrão definido.', ir: { aba: 'minmax' } });
@@ -290,7 +290,7 @@ export function responder(pergunta, A, X, M, V, brl, bonito) {
   if (loja) {
     const m = M.lojas.find(x => x.loja.id === loja.id), f = [...A.falta, ...A.sumiram].filter(x => x.loja.id === loja.id).length;
     const mg = A.margemLoja.find(x => x.loja.id === loja.id), s = V.porLoja.find(x => x.loja.id === loja.id);
-    return { titulo: loja.nome, linhas: [['Hoje', m?.aoVivo ? `${brl(m.hoje)} (meta ${brl(m.meta)})` : 'sem venda no PagNow hoje'], ['Últimos 7 dias', brl(m?.sem7 || 0) + (m?.semAnt ? ` (${m.sem7 >= m.semAnt ? '+' : ''}${nf((m.sem7 / m.semAnt - 1) * 100)}% vs semana anterior)` : '')], ['Em falta', String(f), f ? 'bad' : ''], ['Margem 90 dias', mg?.margem != null ? nf(mg.margem * 100, 1) + '%' : '—'], ['Ocorrências 7 dias', String(s?.tot7 || 0)]], nota: fonte(loja) ? 'Esta loja ainda vende pelo sistema antigo' + fonte(loja) + '.' : '', ir: { aba: 'loja', loja: loja.id } };
+    return { titulo: loja.nome, linhas: [['Hoje', m?.aoVivo ? `${brl(m.hoje)} (meta ${brl(m.meta)})` : 'sem venda no PagNow hoje'], ['Últimos 7 dias', brl(m?.sem7 || 0) + (m?.aoVivo && m?.semAnt ? ` (${m.sem7 >= m.semAnt ? '+' : ''}${nf((m.sem7 / m.semAnt - 1) * 100)}% vs semana anterior)` : '')], ['Em falta', String(f), f ? 'bad' : ''], ['Margem 90 dias', mg?.margem != null ? nf(mg.margem * 100, 1) + '%' : '—'], ['Ocorrências 7 dias', String(s?.tot7 || 0)]], nota: fonte(loja) ? 'Esta loja ainda vende pelo sistema antigo' + fonte(loja) + '.' : '', ir: { aba: 'loja', loja: loja.id } };
   }
   return { titulo: 'Não entendi a pergunta', linhas: [], nota: 'Pergunte sobre vendas, metas, faltas, quando um produto acaba, o que levar ou comprar, margem, parados, caixas, ocorrências ou contas. Pode citar a loja e o período (hoje, ontem, semana, mês).', sugestoes: true };
 }
