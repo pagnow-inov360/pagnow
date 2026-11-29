@@ -135,7 +135,8 @@ export function plano(A, X, M, V, brl, bonito) {
   // metas: loja ao vivo muito abaixo do esperado
   for (const m of M.lojas.filter(m => m.st === 'muito')) add({ id: 'meta:' + m.loja.id, area: 'loja', nivel: 'warn', quem: 'Dono', titulo: `${m.loja.nome} vendendo bem abaixo do normal para ${M.dia}`, texto: `${brl(m.hoje)} até agora; o normal a esta hora é ${brl(m.esperado)}. Veja se o caixa está funcionando e se falta produto de giro.`, ir: { aba: 'meta' } });
   // preço e cadastro
-  if (A.abaixoCusto.length) add({ id: 'abaixo', area: 'cad', nivel: 'bad', quem: 'Dono', titulo: `Corrigir preço ou custo de ${new Set(A.abaixoCusto.map(x => x.p.id)).size} ${new Set(A.abaixoCusto.map(x => x.p.id)).size === 1 ? 'produto vendido' : 'produtos vendidos'} abaixo do custo`, texto: [...new Map(A.abaixoCusto.map(x => [x.p.id, x.p])).values()].slice(0, 3).map(p => bonito(p.nome)).join(', ') + (new Set(A.abaixoCusto.map(x => x.p.id)).size > 3 ? '…' : '.') + ' Às vezes o custo cadastrado é do fardo e não da unidade.', ir: { aba: 'margem' } });
+  if (A.abaixoProd?.length) { const P = A.abaixoProd, fardo = P.filter(x => x.diag.tipo === 'fardo').length, perda = P.reduce((s, x) => s + x.perdaMes, 0);
+    add({ id: 'abaixo', area: 'cad', nivel: 'bad', quem: 'Dono', titulo: `Corrigir ${P.length} ${P.length === 1 ? 'produto vendido' : 'produtos vendidos'} abaixo do preço de compra`, texto: `${perda > 0 ? `Tiram cerca de ${brl(Math.round(perda))} por mês. ` : ''}${fardo ? `${fardo === P.length ? (P.length === 1 ? 'É' : 'Todos são') : fardo + ' são'} custo de fardo cadastrado como unidade: ajuste o fator de embalagem. ` : ''}${P.slice(0, 3).map(x => bonito(x.p.nome) + (x.diag.k ? ` (fardo de ${x.diag.k}?)` : x.diag.sugerido ? ` (preço sugerido ${brl(x.diag.sugerido)})` : '')).join(', ')}${P.length > 3 ? ' e outros.' : '.'}`, ir: { aba: 'margem' } }); }
   if (A.custoSubiu.length) add({ id: 'custo', area: 'cad', nivel: 'warn', quem: 'Dono', titulo: `Rever preço de ${A.custoSubiu.length} ${A.custoSubiu.length === 1 ? 'produto que ficou' : 'produtos que ficaram'} mais caro na nota`, texto: A.custoSubiu.slice(0, 2).map(x => `${bonito(x.p.nome)} +${nf(x.alta * 100)}%`).join(', ') + '. O preço pode ter sido feito com o custo antigo.', ir: { aba: 'margem' } });
   const sub = A.ajustes.filter(x => x.ajuste.tipo === 'subir' || x.ajuste.tipo === 'definir');
   if (sub.length >= 3) add({ id: 'minmax', area: 'cad', nivel: 'info', quem: 'Dono', titulo: `Aplicar ${sub.length} ajustes de mínimo e máximo`, texto: 'Produtos que faltam antes do próximo abastecimento ou vendem sem padrão definido.', ir: { aba: 'minmax' } });
@@ -307,9 +308,11 @@ export function responder(pergunta, A, X, M, V, brl, bonito) {
     const an = [], alvo = A.cfg.margem_alvo || 30;
     const perda = L.filter(x => x.min < 0).reduce((s, x) => s + (x.custo - x.preco) * x.r * 30, 0);
     if (neg) an.push(`${neg} ${neg === 1 ? 'produto vende' : 'produtos vendem'} abaixo do custo e ${neg === 1 ? 'tira' : 'tiram'} cerca de ${brl(Math.round(perda))} por mês do lucro, no ritmo atual.`);
-    const fardo = L.filter(x => x.custo >= x.preco * 3);
-    if (fardo.length) an.push(`${fardo.length === 1 ? bonito(fardo[0].p.nome) + ' tem' : fardo.length + ' deles têm'} custo 3 vezes maior que o preço: quase sempre é o custo do fardo ou da caixa cadastrado como unidade. Corrija o fator de embalagem antes de mexer no preço.`);
-    const x0 = L.find(x => x.min >= 0 && x.custo < x.preco * 3) || L.find(x => x.custo < x.preco * 3);
+    const fardo = L.filter(x => x.custo >= x.preco * 2);
+    if (fardo.length) an.push(`${fardo.length === 1 ? bonito(fardo[0].p.nome) + ' tem' : fardo.length + ' deles têm'} custo 2 vezes ou mais acima do preço: quase sempre é o custo do fardo ou da caixa cadastrado como unidade. Corrija o fator de embalagem antes de mexer no preço.`);
+    const dg = new Map((A.abaixoProd || []).map(x => [x.p.id, x.diag]));
+    for (const x of L.filter(x => x.min < 0).slice(0, 3)) { const d = dg.get(x.p.id); if (d) an.push(`${bonito(x.p.nome)}: ${d.texto} ${d.correcao}`); }
+    const x0 = L.find(x => x.min >= 0 && x.custo < x.preco * 2);
     const mira = t != null ? Math.max(t, alvo) : alvo;
     if (x0 && mira < 100) an.push(`Para ${bonito(x0.p.nome)} chegar a ${nf(mira, 1)}% de margem, o preço precisa ser ${brl(x0.custo / (1 - mira / 100))}.`);
     return { tipo: 'margemx', titulo: tit, analise: an, linhas: L.length ? L.slice(0, 20).map(x => [bonito(x.p.nome) + (loja ? '' : ` · ${x.lojas} ${x.lojas === 1 ? 'loja' : 'lojas'}`), `${nf(x.min, 1)}% · preço ${brl(x.preco)} · custo ${brl(x.custo)}`, x.min < 0 ? 'bad' : 'warn']) : [['Nenhum produto', '—']],
