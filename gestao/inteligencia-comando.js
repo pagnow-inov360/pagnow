@@ -147,7 +147,7 @@ export function plano(A, X, M, V, brl, bonito) {
 
 // ---------------- perguntas em texto livre ----------------
 const sa = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const PARADAS = new Set(['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'na', 'no', 'nas', 'nos', 'em', 'e', 'que', 'qual', 'quais', 'quanto', 'quantos', 'quantas', 'como', 'esta', 'tem', 'para', 'pra', 'loja', 'lojas', 'um', 'uma', 'me', 'mostra', 'mostre', 'diz', 'ver', 'hoje', 'ontem', 'semana', 'mes', 'vendeu', 'vende', 'vendas', 'venda', 'acaba', 'quando', 'falta', 'faltando', 'margem', 'lucro', 'preco', 'custo', 'comprar', 'compra', 'levar', 'repor', 'produto', 'produtos', 'beep', 'rede', 'mais', 'menos', 'melhor', 'pior', 'esse', 'essa', 'tudo', 'todos', 'ta', 'estao', 'sao', 'foi', 'vai', 'dura', 'estoque', 'cd', 'parado', 'parados', 'meta', 'metas', 'caixa', 'caixas']);
+const PARADAS = new Set(['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'na', 'no', 'nas', 'nos', 'em', 'e', 'que', 'qual', 'quais', 'quanto', 'quantos', 'quantas', 'como', 'esta', 'tem', 'para', 'pra', 'loja', 'lojas', 'um', 'uma', 'me', 'mostra', 'mostre', 'diz', 'ver', 'hoje', 'ontem', 'semana', 'mes', 'vendeu', 'vende', 'vendas', 'venda', 'acaba', 'quando', 'falta', 'faltando', 'margem', 'lucro', 'preco', 'custo', 'comprar', 'compra', 'levar', 'repor', 'produto', 'produtos', 'beep', 'rede', 'mais', 'menos', 'melhor', 'pior', 'esse', 'essa', 'tudo', 'todos', 'ta', 'estao', 'sao', 'foi', 'vai', 'dura', 'estoque', 'cd', 'parado', 'parados', 'meta', 'metas', 'caixa', 'caixas', 'com', 'sem', 'ou', 'por', 'pelo', 'pela', 'algum', 'alguma', 'alguns', 'algumas', 'abaixo', 'acima', 'menor', 'maior', 'vendendo', 'vendido', 'vendidos', 'existe', 'existem', 'ainda', 'agora', 'outro', 'outros', 'quero', 'saber', 'voce', 'favor', 'sobre', 'isso', 'isto', 'aqui', 'onde', 'qualquer', 'cada', 'muito', 'pouco', 'valor', 'total', 'dia', 'dias', 'item', 'itens', 'unidade', 'unidades', 'quantidade', 'nosso', 'nossa', 'minha', 'meu', 'tambem', 'ate', 'entre', 'depois', 'antes', 'tiver', 'teve', 'tenho', 'temos', 'estoque', 'acabar', 'acabando', 'prejuizo', 'barato', 'caro', 'subiu']);
 export const SUGESTOES = ['Quanto vendeu ontem?', 'O que falta na loja?', 'Quando acaba a coca?', 'O que comprar?', 'Qual loja vende mais?', 'Margem por loja', 'Cancelamentos da semana', 'Produtos parados'];
 
 function acharLoja(q, lojas) {
@@ -237,6 +237,27 @@ export function responder(pergunta, A, X, M, V, brl, bonito) {
   if (/conta|pagar|boleto|venc/.test(q)) {
     const c = X.contas;
     return { titulo: 'Contas a pagar', linhas: c ? [['Vencidas', c.vencidas ? `${c.vencidas} · ${brl(c.vencidasValor)}` : 'nenhuma', c.vencidas ? 'bad' : ''], ['Vencem hoje', String(c.hoje || 0), c.hoje ? 'warn' : ''], ['Até 3 dias', c.proximas ? `${c.proximas} · ${brl(c.proximasValor)}` : 'nenhuma']] : [['Sem acesso às contas', '—']], ir: { tela: 'cp' } };
+  }
+  // abaixo do custo e margem menor que X (aceita 0,65 ou 65%)
+  const lim = q.match(/margem[^0-9]{0,40}?(menor|abaixo|inferior|menos)[^0-9]{0,12}([0-9]+(?:[.,][0-9]+)?)\s*(%|por ?cento)?/);
+  const pedeCusto = /abaixo do (preco de )?custo|menor que o custo|prejuizo|abaixo de custo/.test(q);
+  if (lim || pedeCusto) {
+    let t = lim ? +lim[2].replace(',', '.') : null;
+    if (t != null && t <= 1) t *= 100;
+    const porProd = new Map();
+    for (const x of A.itensLoja) {
+      if (loja && x.loja.id !== loja.id) continue;
+      if (!(x.preco > 0 && x.custo > 0)) continue;
+      const m = (x.preco - x.custo) / x.preco * 100;
+      if (!(x.preco < x.custo || (t != null && m < t))) continue;
+      const a = porProd.get(x.p.id) ?? porProd.set(x.p.id, { p: x.p, min: m, lojas: 0, r: 0, preco: x.preco, custo: x.custo }).get(x.p.id);
+      a.lojas++; a.r += x.r; if (m < a.min) { a.min = m; a.preco = x.preco; a.custo = x.custo; }
+    }
+    const L = [...porProd.values()].sort((a, b) => (a.min < 0 ? 0 : 1) - (b.min < 0 ? 0 : 1) || b.r - a.r);
+    const neg = L.filter(x => x.min < 0).length, nTot = new Set(A.itensLoja.filter(x => x.preco > 0 && x.custo > 0).map(x => x.p.id)).size;
+    const tit = t != null ? `Margem menor que ${nf(t, 1)}% ${onde}` + (pedeCusto ? ' (e abaixo do custo)' : '') : `Vendendo abaixo do custo ${onde}`;
+    return { titulo: tit, linhas: L.length ? L.slice(0, 20).map(x => [bonito(x.p.nome) + (loja ? '' : ` · ${x.lojas} ${x.lojas === 1 ? 'loja' : 'lojas'}`), `${nf(x.min, 1)}% · preço ${brl(x.preco)} · custo ${brl(x.custo)}`, x.min < 0 ? 'bad' : 'warn']) : [['Nenhum produto', '—']],
+      nota: `${L.length} de ${nTot} produtos com preço e custo${neg ? `, ${neg} abaixo do custo` : ''}${L.length > 20 ? '. Mostrando os 20 que mais vendem' : ''}. Margem = (preço − custo) ÷ preço. Custo da última nota ou do cadastro.`, ir: { aba: 'margem' } };
   }
   const prod = acharProduto(qp, A);
   // quando acaba / quanto tem de um produto
