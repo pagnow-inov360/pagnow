@@ -31,6 +31,15 @@ export function analisar(base, cad, cfgIn = {}) {
     const dias = Math.max(1, Math.round((hoje - dt(l.primeira)) / DIA) + 1);
     infoLoja.set(l.local_id, { dias: Math.min(dias, 90), primeira: l.primeira, tickets: n(l.tickets90) });
   }
+  // até que dia cada loja tem dados: loja que vendia por outro sistema (histórico importado uma vez) fica "parada no tempo".
+  // Nesse caso o ritmo é medido até o último dia com dados, e não até hoje, para não parecer que tudo parou de vender.
+  const ultLoja = new Map();
+  for (const v of base.produtos || []) if (v.ultima && (!ultLoja.get(v.local_id) || v.ultima > ultLoja.get(v.local_id))) ultLoja.set(v.local_id, v.ultima);
+  for (const [id, i] of infoLoja) {
+    const u = ultLoja.get(id);
+    i.ultima = u || null;
+    i.lag = u ? Math.max(0, Math.round((hoje - dt(u)) / DIA)) : 0;
+  }
   for (const [id, i] of infoLoja) {
     const sem = (base.semana || []).filter(s => s.local_id === id);
     const porDia = Array(7).fill(null);
@@ -67,9 +76,12 @@ export function analisar(base, cad, cfgIn = {}) {
   const ritmo = (l, p) => {
     const v = vendas.get(l + '|' + p), i = infoLoja.get(l);
     if (!v || !i) return 0;
-    const d = i.dias, r7 = n(v.q7) / Math.min(7, d), r28 = n(v.q28) / Math.min(28, d), r90 = n(v.q90) / Math.min(90, d);
-    if (d < 7) return r90;
-    if (d < 28) return 0.6 * r7 + 0.4 * r90;
+    // dias com dados dentro de cada janela (7, 28 e 90 dias), descontando os dias depois da última venda registrada
+    const efe = w => Math.max(0, Math.min(w, i.dias) - i.lag), e7 = efe(7), e28 = efe(28), e90 = Math.max(1, efe(90));
+    const r7 = e7 >= 3 ? n(v.q7) / e7 : null, r28 = e28 >= 7 ? n(v.q28) / e28 : null, r90 = n(v.q90) / e90;
+    const d = i.dias - i.lag;
+    if (d < 7 || r7 == null) return r28 != null ? 0.6 * r28 + 0.4 * r90 : r90;
+    if (d < 28 || r28 == null) return 0.6 * r7 + 0.4 * r90;
     return 0.5 * r7 + 0.3 * r28 + 0.2 * r90;
   };
   // em quantos dias acaba, andando dia a dia com o peso do dia da semana
@@ -135,7 +147,7 @@ export function analisar(base, cad, cfgIn = {}) {
       // parou de vender: vendia bem antes e zerou na última semana = provável falta na prateleira
       const dPrev = i ? Math.min(90, i.dias) - 7 : 0;
       const rPrev = v && dPrev >= 14 ? (n(v.q90) - n(v.q7)) / dPrev : 0;
-      const sumiu = !!v && n(v.q7) === 0 && rPrev * 7 >= 3 && (s.q == null || s.q <= 0);
+      const sumiu = !!v && !!i && i.lag <= 1 && n(v.q7) === 0 && rPrev * 7 >= 3 && (s.q == null || s.q <= 0);
       let status = 'ok';
       if (sumiu) status = 'sumiu';
       else if (s.q == null) status = 'sem_saldo';
@@ -216,6 +228,39 @@ export function analisar(base, cad, cfgIn = {}) {
     if (m * 100 < cfg.margem_alvo) margemBaixa.push({ p: prod.get(id), margem: m, preco: pm, custo: c, bruto: a.bruto });
   }
   margemBaixa.sort((a, b) => b.bruto - a.bruto);
+  // preço que bate a meta de margem: custo / (1 − meta)
+  const alvoM = Math.min(0.9, Math.max(0, cfg.margem_alvo / 100));
+  for (const x of margemBaixa) x.sugerido = Math.ceil(x.custo / (1 - alvoM) / 10) * 10;
+
+  // ---- etapa 2: margem real por loja (90 dias), já descontando a taxa média de cartão e Pix
+  const taxaPct = n(cfg.taxa_media);
+  const margemLoja = [];
+  for (const l of lojas) {
+    const m = { loja: l, bruto: 0, cmv: 0, semCusto: 0, taxas: 0 };
+    for (const v of (base.produtos || []).filter(v => v.local_id === l.id)) {
+      const b = n(v.bruto90), c = n(v.cmv90) > 0 ? n(v.cmv90) : n(v.q90) * custo(v.produto_id);
+      m.bruto += b;
+      if (c > 0) m.cmv += c; else m.semCusto += b;
+    }
+    if (!m.bruto) continue;
+    m.taxas = Math.round(m.bruto * taxaPct / 100);
+    const comCusto = m.bruto - m.semCusto;
+    m.lucro = comCusto - m.cmv - Math.round(comCusto * taxaPct / 100);
+    m.margem = comCusto ? m.lucro / comCusto : null;
+    m.cobertura = m.bruto ? comCusto / m.bruto : 0;
+    margemLoja.push(m);
+  }
+  margemLoja.sort((a, b) => b.bruto - a.bruto);
+  // vendendo abaixo do custo numa loja (prejuízo a cada venda)
+  const abaixoCusto = itensLoja.filter(x => x.preco > 0 && x.custo > 0 && x.preco < x.custo).sort((a, b) => (b.r * (b.custo - b.preco)) - (a.r * (a.custo - a.preco)));
+  // custo da última nota acima do custo do cadastro: o preço pode ter sido feito com o custo velho
+  const custoSubiu = [];
+  for (const [id, c] of custoNF) {
+    const p = prod.get(id), novo = n(c.custo), velho = n(p?.custo);
+    if (!p || !novo || !velho || novo <= velho * 1.05) continue;
+    custoSubiu.push({ p, novo, velho, alta: novo / velho - 1, fornecedor: c.fornecedor || null, dia: c.dia || null });
+  }
+  custoSubiu.sort((a, b) => b.alta - a.alta);
 
   // ---- resumo
   const falta = itensLoja.filter(x => x.status === 'falta');
@@ -239,9 +284,11 @@ export function analisar(base, cad, cfgIn = {}) {
     semSaldo: lojas.filter(l => !locComMov.has(l.id) && !locSac.has(l.id)).map(l => l.nome),
     incerto: cad.locais.filter(l => confianca.get(l.id)?.ok === false).map(l => ({ nome: l.nome, ...confianca.get(l.id) })),
     fonteSac: sac?.data || null,
+    desatualizadas: lojas.filter(l => (infoLoja.get(l.id)?.lag || 0) >= 2).map(l => ({ nome: l.nome, ate: infoLoja.get(l.id).ultima })),
+    abaixoCusto: abaixoCusto.length,
   };
 
-  return { saldoDe, cfg, hoje, lojas, cd, itensLoja, compra, parados, semVendaRede, margemBaixa, essencial, abc, resumo, infoLoja, ajustes, falta, acaba, sumiram, confianca };
+  return { margemLoja, abaixoCusto, custoSubiu, saldoDe, cfg, hoje, lojas, cd, itensLoja, compra, parados, semVendaRede, margemBaixa, essencial, abc, resumo, infoLoja, ajustes, falta, acaba, sumiram, confianca };
 }
 
 // ---- frases do "O que fazer hoje" e do cérebro (ordem = urgência)
@@ -277,6 +324,7 @@ export function insights(A, brl, bonito) {
   if (sub.length) { const x = sub[0]; out.push({ nivel: 'info', tipo: 'minmax', titulo: `Máximo de ${nome(x.p)} está baixo na ${x.loja.nome}`, texto: `Vende ${ritmoTxt(x.r)}: com máximo ${nf(x.ajuste.de, 0)} falta antes do próximo abastecimento. Sugestão: ${nf(x.ajuste.para, 0)}.${sub.length > 1 ? ` Há mais ${sub.length - 1} assim.` : ''}`, ir: 'minmax' }); }
   if (A.resumo.parado > 0) out.push({ nivel: 'info', tipo: 'parado', titulo: `${brl(Math.round(A.resumo.parado))} parados em produtos que não vendem`, texto: `${A.resumo.paradoItens} itens nas prateleiras sem venda há ${A.cfg.parado_dias} dias ou mais. Vale promoção ou trocar de loja.`, ir: 'parado' });
   if (A.semVendaRede.length) out.push({ nivel: 'info', tipo: 'portfolio', titulo: `${A.semVendaRede.length} produtos não venderam em nenhuma loja`, texto: `Nos últimos ${Math.min(90, A.resumo.diasRede)} dias. São candidatos a sair do portfólio.`, ir: 'parado' });
+  if (A.abaixoCusto.length) { const x = A.abaixoCusto[0]; out.push({ nivel: 'bad', tipo: 'margem', titulo: `${nome(x.p)} está vendendo abaixo do custo na ${x.loja.nome}`, texto: `Preço ${brl(x.preco)} e custo ${brl(x.custo)}: cada venda dá prejuízo.${A.abaixoCusto.length > 1 ? ` Há mais ${A.abaixoCusto.length - 1} assim.` : ''} Confira o preço ou o custo do cadastro (às vezes o custo é do fardo).`, ir: 'margem' }); }
   for (const x of A.margemBaixa.slice(0, 2)) out.push({ nivel: 'info', tipo: 'margem', titulo: `${nome(x.p)}: margem de ${nf(x.margem * 100, 0)}%`, texto: `Está entre os que mais vendem, mas abaixo da sua meta de ${A.cfg.margem_alvo}%. Custo ${brl(x.custo)}, preço médio ${brl(Math.round(x.preco))}.`, ir: 'margem' });
   return out;
 }

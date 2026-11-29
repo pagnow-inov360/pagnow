@@ -1,10 +1,11 @@
 // Tela "Inteligência" do Painel: o cérebro do negócio.
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
-import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=3';
+import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=4';
+import { montarDiario, metas, vigilancia, plano, responder, diaDe, AREAS, SUGESTOES } from './inteligencia-comando.js?v=1';
 
-const ABAS = [['abs', 'Abastecimento'], ['loja', 'Lojas'], ['compra', 'Compras do CD'], ['minmax', 'Mín. e máx.'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['margem', 'Margem']];
-const G = { aba: 'loja', loja: '', filtro: 'atencao', q: '', A: null, base: null, cfg: null, timer: null, feedI: 0 };
+const ABAS = [['abs', 'Abastecimento'], ['meta', 'Metas do dia'], ['loja', 'Lojas'], ['seg', 'Caixas e segurança'], ['compra', 'Compras do CD'], ['minmax', 'Mín. e máx.'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['margem', 'Margem']];
+const G = { area: '', resp: null, aba: 'loja', loja: '', filtro: 'atencao', q: '', A: null, base: null, cfg: null, timer: null, feedI: 0 };
 const nf = (v, c = 0) => (+v || 0).toLocaleString('pt-BR', { maximumFractionDigits: c, minimumFractionDigits: 0 });
 const mil = c => { const r = c / 100; return r >= 1e6 ? nf(r / 1e6, 1) + ' mi' : r >= 1e4 ? nf(r / 1e3, 0) + ' mil' : nf(r, 0); };
 
@@ -19,6 +20,9 @@ const IC = {
   bad: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
   warn: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   info: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+  ok: '<path d="M20 6L9 17l-5-5"/>',
+  ask: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  seta: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
 };
 const svg = (k, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
@@ -109,6 +113,56 @@ html[data-tema=claro] .ig-halo,html[data-tema=claro] .ig-ring,html[data-tema=cla
 .ig-aviso svg{color:var(--warnt);flex:none;margin-top:1px}
 .ig-cfg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .ig-tot td{font-weight:700;background:var(--p2)}
+.ig-ask{display:flex;gap:10px;align-items:center;padding:10px 10px 10px 16px;border:1px solid var(--line);border-radius:14px;background:var(--p1);margin-bottom:10px;transition:border-color .15s}
+.ig-ask:focus-within{border-color:var(--y)}
+.ig-ask svg{color:var(--yt);flex:none}
+.ig-ask input{flex:1;min-width:0;border:0!important;background:transparent!important;font-size:15px;padding:8px 0!important;box-shadow:none!important;outline:0}
+.ig-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.ig-chips button{font-size:12.5px;padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--p2);color:var(--mu)}
+.ig-chips button:hover{color:var(--ink);border-color:var(--hl)}
+.ig-resp{border:1px solid var(--line);border-left:3px solid var(--y);border-radius:14px;background:var(--p1);padding:14px 18px;margin:-6px 0 18px}
+.ig-resp header{display:flex;gap:10px;align-items:center;margin-bottom:6px}.ig-resp header b{font:700 16px Manrope,Inter,sans-serif}.ig-resp header .sp{flex:1}
+.ig-resp dl{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:0}
+.ig-resp dt,.ig-resp dd{padding:7px 0;border-top:1px solid var(--line);font-size:13.5px;margin:0}
+.ig-resp dt:first-of-type,.ig-resp dt:first-of-type+dd{border-top:0}
+.ig-resp dd{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;padding-left:16px}
+.ig-resp dd.bad{color:var(--badt)}.ig-resp dd.warn{color:var(--warnt)}.ig-resp dt.tot,.ig-resp dd.tot{font-weight:800}
+.ig-resp p{color:var(--mu);font-size:12.5px;margin-top:8px}
+.ig-cmd-h{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ig-cmd-h h2{font-size:17px}
+.ig-prog{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mu);font-weight:600}
+.ig-prog i{display:block;width:120px;height:6px;border-radius:99px;background:var(--p3);overflow:hidden}.ig-prog i b{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .3s}
+.ig-areas{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 4px}
+.ig-areas button{font-size:12.5px;padding:5px 10px;border-radius:8px;border:1px solid var(--line);color:var(--mu)}
+.ig-areas button.on{background:var(--p3);color:var(--ink);border-color:var(--hl)}
+.ig-areas button span{margin-left:5px;opacity:.7}
+.ig-t{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:start;padding:13px 0;border-top:1px solid var(--line)}
+.ig-t:first-child{border-top:0}
+.ig-ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:transparent;margin-top:1px;transition:all .15s}
+.ig-ck:hover{border-color:var(--ok)}
+.ig-t.bad .ig-ck{border-color:rgba(239,68,68,.55)}.ig-t.warn .ig-ck{border-color:rgba(245,158,11,.55)}
+.ig-t.feito .ig-ck{background:var(--ok);border-color:var(--ok);color:#06200f}
+.ig-t.feito .ig-tt b{text-decoration:line-through;color:var(--mu)}.ig-t.feito .ig-tt p{opacity:.6}
+.ig-tt b{display:block;font-weight:600;font-size:14.5px}
+.ig-tt p{color:var(--mu);font-size:13px;margin-top:2px}
+.ig-tt .ig-meta{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:11.5px;color:var(--mu2);flex-wrap:wrap}
+.ig-tt .ig-meta em{font-style:normal;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:var(--p2);color:var(--mu)}
+.ig-t.bad .ig-meta em.n{background:rgba(239,68,68,.13);color:var(--badt)}.ig-t.warn .ig-meta em.n{background:rgba(245,158,11,.13);color:var(--warnt)}.ig-t.info .ig-meta em.n{background:rgba(56,189,248,.12);color:var(--newt)}
+.ig-feitos{margin-top:4px;border-top:1px dashed var(--line);padding-top:6px}
+.ig-feitos summary{cursor:pointer;font-size:12.5px;color:var(--mu);padding:8px 0;list-style:none}.ig-feitos summary::-webkit-details-marker{display:none}
+.ig-meta-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.ig-mc{border:1px solid var(--line);border-radius:14px;background:var(--p1);padding:14px 16px}
+.ig-mc header{display:flex;align-items:center;gap:8px}.ig-mc header b{font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ig-mc .v{font:800 24px Manrope,Inter,sans-serif;margin-top:8px;font-variant-numeric:tabular-nums}
+.ig-mc .v small{display:block;font:600 12.5px Inter,sans-serif;color:var(--mu);margin-top:2px}
+.ig-bar{position:relative;height:8px;border-radius:99px;background:var(--p3);margin:10px 0 8px;overflow:visible}
+.ig-bar b{display:block;height:100%;border-radius:99px;background:var(--ok)}.ig-bar.warn b{background:var(--warn)}.ig-bar.bad b{background:var(--bad)}.ig-bar.sem b{background:var(--mu3)}
+.ig-bar i{position:absolute;top:-4px;width:2px;height:16px;background:var(--ink);border-radius:2px;opacity:.7}
+.ig-mc p{font-size:12.5px;color:var(--mu)}
+.ig-mc .lin{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mu);margin-top:4px}.ig-mc .lin b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.ig-cx{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}.ig-cx i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.ig-cx.oscila i,.ig-cx.velho i{background:var(--warn)}.ig-cx.off i{background:var(--bad)}
+@media(max-width:900px){.ig-cmd-h .sp{display:none}.ig-cmd-h .ig-prog{width:100%}.ig-t{grid-template-columns:28px minmax(0,1fr)}.ig-t>.btn{grid-column:2;justify-self:start}.ig-prog i{width:80px}}
 /* O topo animado é a identidade da tela: continua animado mesmo com "efeitos de animação" desligados no Windows. */
 @media(max-width:900px){.ig-feed{grid-template-columns:minmax(0,1fr)}.ig-feed>.ig-hist{margin-top:12px}}
 @media(max-width:900px){.ig-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.ig-cfg{grid-template-columns:1fr}.ig-hm{display:none}}
@@ -215,13 +269,17 @@ async function carregar(C) {
   const { sb, S } = C;
   const [b, e, p] = await Promise.all([
     sb.rpc('inteligencia_base', { p_empresa: S.emp.id, p_teste: false, p_tz: 'America/Fortaleza' }),
-    sb.from('empresas').select('inteligencia').eq('id', S.emp.id).maybeSingle(),
+    sb.from('empresas').select('inteligencia,financeiro').eq('id', S.emp.id).maybeSingle(),
     (async () => { const out = []; for (let de = 0; ; de += 1000) { const r = await sb.from('produtos').select('id,fator_embalagem').eq('empresa_id', S.emp.id).range(de, de + 999); if (r.error) return r; out.push(...r.data); if (r.data.length < 1000) return { data: out }; } })(),
   ]);
   if (b.error) throw b.error;
   const intel = e.data?.inteligencia || {};
   const fat = new Map((p.data || []).map(x => [x.id, x.fator_embalagem]));
-  G.base = b.data; G.intel = intel; G.cfg = { ...CFG_PADRAO, ...(intel.cfg || {}), essenciais: intel.essenciais || [] };
+  // taxa média de cartão e Pix: as do Financeiro (ou o padrão), pesadas por um mix típico (Pix 40%, débito 30%, crédito 30%)
+  const tx = { debito: 1.99, credito: 4.98, pix: 0.99, ...(e.data?.financeiro?.taxas || {}) };
+  const taxaMedia = 0.4 * +tx.pix + 0.3 * +tx.debito + 0.3 * +tx.credito;
+  G.taxasSalvas = !!e.data?.financeiro?.taxas;
+  G.base = b.data; G.intel = intel; G.cfg = { ...CFG_PADRAO, ...(intel.cfg || {}), essenciais: intel.essenciais || [], taxa_media: Math.round(taxaMedia * 100) / 100 };
   const cad = { locais: S.locais, produtos: S.produtos.map(x => ({ ...x, fator_embalagem: fat.get(x.id) })), precos: S.precos, sacEstoque: intel.sac_estoque || null };
   G.A = analisar(G.base, cad, G.cfg);
   // contadores reais das conexões (Financeiro, SEFAZ, Fornecedores)
@@ -230,7 +288,39 @@ async function carregar(C) {
     sb.from('contas_pagar').select('id', { count: 'exact', head: true }).eq('empresa_id', S.emp.id),
   ]).catch(() => [{}, {}]);
   G.cont = { notas: nf?.count ?? null, contas: cp?.count ?? null };
+  G.X = await carregarOperacao(C, G.base.hoje);
   G.carregadoEm = Date.now();
+}
+
+// vendas por dia, caixas, ocorrências, contas e notas: o que o comando do dia precisa (cada parte falha sozinha sem travar a tela)
+async function carregarOperacao(C, hoje) {
+  const { sb, S } = C, e = S.emp.id;
+  const desde = new Date(new Date(hoje + 'T12:00:00Z').getTime() - 41 * 864e5).toISOString().slice(0, 10);
+  const pag = async (q) => { const out = []; for (let de = 0; de < 30000; de += 1000) { const r = await q().range(de, de + 999); if (r.error) return out; out.push(...r.data); if (r.data.length < 1000) break; } return out; };
+  const seguro = p => Promise.resolve(p).catch(() => null);
+  const [hist, pdv, disp, ev, cont, contas, notas] = await Promise.all([
+    seguro(pag(() => sb.from('vendas_historico').select('local_id,dia,valor').eq('empresa_id', e).gte('dia', desde).order('dia').order('local_id').order('produto_id'))),
+    seguro(pag(() => sb.from('vendas').select('local_id,total,finalizada_em').eq('empresa_id', e).eq('status', 'paga').eq('teste', false).gte('finalizada_em', desde + 'T03:00:00Z').order('finalizada_em'))),
+    seguro(sb.from('dispositivos').select('id,nome,local_id,ultimo_sinal').eq('empresa_id', e).eq('ativo', true).then(r => r.data || [])),
+    seguro(pag(() => sb.from('eventos_seguranca').select('local_id,dispositivo_id,tipo,ocorrido_em').eq('empresa_id', e).gte('ocorrido_em', new Date(Date.now() - 31 * 864e5).toISOString()).order('ocorrido_em'))),
+    seguro(sb.from('contingencias').select('id,local_id,inicio,fim').eq('empresa_id', e).is('fim', null).then(r => r.data || [])),
+    seguro(import('./contas.js?v=1').then(m => m.avisosContas(C))),
+    seguro(sb.from('nfe_recebidas').select('id', { count: 'exact', head: true }).eq('empresa_id', e).eq('status', 'xml').then(r => r.count || 0)),
+  ]);
+  return { hoje, hist: hist || [], pdv: pdv || [], diario: montarDiario(hist, pdv), disp: disp || [], ev: ev || [], cont: cont || [], contas, notas: notas || 0, taxasSalvas: G.taxasSalvas, base: G.base };
+}
+
+// ordens já feitas hoje (ficam em empresas.inteligencia.feitos, só os últimos 14 dias)
+const feitosHoje = () => (G.intel?.feitos || {})[G.base?.hoje] || {};
+async function marcarFeito(C, id, feito) {
+  const dia = G.base.hoje, todos = { ...(G.intel.feitos || {}) }, h = { ...(todos[dia] || {}) };
+  const quem = C.S.user?.user_metadata?.nome || (C.S.user?.email || '').split('@')[0] || '';
+  if (feito) h[id] = { em: new Date().toISOString(), por: quem }; else delete h[id];
+  todos[dia] = h;
+  for (const d of Object.keys(todos)) if (d < diaDe(Date.now() - 14 * 864e5)) delete todos[d];
+  G.intel.feitos = todos; pintarPlano(C);
+  try { await salvarIntel(C, { feitos: todos }); }
+  catch (er) { C.toast('Não foi possível salvar: ' + er.message); }
 }
 
 // ---------------- tela ----------------
@@ -266,26 +356,32 @@ function desenhar(C) {
 
   const ins = insights(A, brl, bonito);
   G.ins = ins;
+  G.M = metas(A, G.X); G.V = vigilancia(A, G.X); G.T = plano(A, G.X, G.M, G.V, brl, bonito);
   feed(C);
 
   const aviso = [];
   if (!R.lojasComDados) aviso.push('Ainda não há vendas para aprender. Assim que as lojas venderem pelo PagNow (ou o histórico for importado), as previsões aparecem aqui.');
   if (R.incerto.length) aviso.push(`Estoque sem controle em ${R.incerto.map(x => x.nome).join(', ')}: menos da metade dos produtos que vendem ali tem saldo positivo${R.fonteSac ? ' (foto do SAC Varejo, que só baixava as vendas)' : ''}. Nesses locais a previsão usa o ritmo de venda e avisa quando um produto para de vender de repente. Fica exata quando a loja começar a conferir o estoque pelo PagNow.`);
   else if (R.fonteSac) aviso.push(`Parte do estoque vem da foto do SAC Varejo de ${R.fonteSac.split('-').reverse().join('/')}. Saldo negativo no SAC conta como zero.`);
+  if (R.desatualizadas.length) aviso.push(`Vendas de ${R.desatualizadas.map(x => `${x.nome} até ${x.ate.split('-').reverse().slice(0, 2).join('/')}`).join(', ')} (essas lojas ainda não vendem pelo PagNow). O ritmo é medido até o último dia com dados, para não parecer que tudo parou de vender.`);
   if (R.semSaldo.length) aviso.push(`Sem saldo de estoque para: ${R.semSaldo.join(', ')}. Para essas lojas a previsão mostra só o ritmo de venda.`);
 
-  $('#igCorpo').innerHTML = `${aviso.map(t => `<div class="ig-aviso">${svg('bad', 18)}<div>${esc(t)}</div></div>`).join('')}
+  $('#igCorpo').innerHTML = `<form class="ig-ask" id="igAsk" autocomplete="off">${svg('ask', 20)}<input id="igQ" placeholder="Pergunte sobre vendas, faltas, metas, margem…" aria-label="Pergunte à inteligência" enterkeyhint="search"><button class="btn sm pri">Perguntar</button></form>
+    <div class="ig-chips" id="igChips">${SUGESTOES.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div><div id="igResp"></div>
+    ${aviso.map(t => `<div class="ig-aviso">${svg('bad', 18)}<div>${esc(t)}</div></div>`).join('')}
     <div class="grid4 ig-kpi">
       <div class="kpi"><span>Em falta agora</span><b class="num" style="color:${R.falta ? 'var(--badt)' : 'inherit'}">${nf(R.falta)}</b><small>${R.falta ? `${R.sumiu ? `${nf(R.sumiu)} pararam de vender · ` : ''}~${brl(Math.round(R.perdaDia))} por dia` : 'nenhum produto que vende está zerado'}</small></div>
       <div class="kpi"><span>Acabam até o abastecimento</span><b class="num" style="color:${R.acaba ? 'var(--warnt)' : 'inherit'}">${nf(R.acaba)}</b><small>${R.acabaEssencial ? `${R.acabaEssencial} são "não pode faltar"` : `nos próximos ${A.cfg.ciclo_abastecimento} dias`}</small></div>
       <div class="kpi"><span>Pedido de compra sugerido</span><b class="num">${brl(Math.round(R.compraValor))}</b><small>${R.compraItens ? `${R.compraItens} produtos, ${R.compraUrgente} urgentes` : 'o CD está coberto'}</small></div>
       <div class="kpi"><span>Dinheiro parado</span><b class="num">${brl(Math.round(R.parado))}</b><small>${R.paradoItens ? `${R.paradoItens} itens sem venda há ${A.cfg.parado_dias}+ dias` : 'nenhum item parado'}</small></div>
     </div>
-    <section class="card"><div class="row"><h2 style="font-size:17px">O que fazer hoje</h2><span class="sp"></span><span class="mu sm">${ins.length ? `${ins.length} ${ins.length === 1 ? 'ponto' : 'pontos'}, do mais urgente ao menos` : ''}</span></div>
-      <div style="margin-top:6px">${ins.length ? ins.map((x, i) => `<div class="at ${x.nivel}"><span class="dot">${svg(x.nivel, 18)}</span><div class="tx"><b>${esc(x.titulo)}</b><p>${esc(x.texto)}</p></div><button class="btn sm${x.nivel === 'bad' ? ' pri' : ''}" data-ins="${i}">Ver</button></div>`).join('') : `<div class="tudo"><span class="dot">${svg('star', 18)}</span><div><b>Tudo em ordem</b><p class="mu sm">Nenhuma falta prevista, nada urgente para comprar.</p></div></div>`}</div></section>
+    <section class="card" id="igCmd"></section>
     <div class="ig-tab"><div class="fnseg" id="igAbas">${ABAS.map(([k, t]) => `<button data-a="${k}" class="${G.aba === k ? 'on' : ''}">${t}</button>`).join('')}</div><span class="sp"></span><div id="igCtl" class="row"></div></div>
     <div id="igAba"></div>`;
-  $('#igCorpo').querySelectorAll('[data-ins]').forEach(b => b.onclick = () => irPara(C, ins[+b.dataset.ins]));
+  $('#igAsk').onsubmit = ev => { ev.preventDefault(); perguntar(C, $('#igQ').value); };
+  $('#igChips').querySelectorAll('button').forEach(b => b.onclick = () => { $('#igQ').value = b.textContent; perguntar(C, b.textContent); });
+  if (G.resp) pintarResp(C);
+  pintarPlano(C);
   $('#igAbas').querySelectorAll('button').forEach(b => b.onclick = () => { G.aba = b.dataset.a; desenhar(C); });
   aba(C);
 }
@@ -298,6 +394,54 @@ function irPara(C, x) {
   if (x.ir === 'falta' || x.ir === 'loja') G.filtro = 'atencao';
   desenhar(C);
   C.$('#igAbas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ordem do plano: abre a tela ou a aba certa
+function irOrdem(C, ir) {
+  if (!ir) return;
+  if (ir.tela) { C.ir(ir.tela); return; }
+  G.aba = ir.aba || 'loja';
+  if (ir.loja) G.loja = ir.loja;
+  if (G.aba === 'loja') G.filtro = 'atencao';
+  desenhar(C);
+  C.$('#igAbas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ---------------- comando do dia ----------------
+function pintarPlano(C) {
+  const { $, esc } = C, el = $('#igCmd'); if (!el) return;
+  const T = G.T || [], F = feitosHoje();
+  const cont = new Map(); T.forEach(t => cont.set(t.area, (cont.get(t.area) || 0) + 1));
+  if (G.area && !cont.has(G.area)) G.area = '';
+  const vis = T.filter(t => !G.area || t.area === G.area), abertas = vis.filter(t => !F[t.id]), feitas = vis.filter(t => F[t.id]);
+  const nFeitas = T.filter(t => F[t.id]).length, pct = T.length ? Math.round(nFeitas / T.length * 100) : 100;
+  const hora = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const nivelTx = { bad: 'Urgente', warn: 'Hoje', info: 'Quando puder' };
+  const linha = t => { const f = F[t.id]; return `<div class="ig-t ${t.nivel}${f ? ' feito' : ''}"><button class="ig-ck" data-ck="${esc(t.id)}" aria-label="${f ? 'Desmarcar' : 'Marcar como feito'}" title="${f ? 'Desmarcar' : 'Marcar como feito'}">${svg('ok', 14)}</button>
+    <div class="ig-tt"><b>${esc(t.titulo)}</b><p>${esc(t.texto)}</p><div class="ig-meta"><em class="n">${nivelTx[t.nivel]}</em><em>${esc(AREAS[t.area])}</em><span>${esc(t.quem)}</span>${f ? `<span>· feito${f.por ? ' por ' + esc(f.por) : ''} às ${hora(f.em)}</span>` : ''}</div></div>
+    <button class="btn sm${t.nivel === 'bad' && !f ? ' pri' : ''}" data-go="${esc(t.id)}">Abrir</button></div>`; };
+  el.innerHTML = `<div class="ig-cmd-h"><h2>Comando do dia</h2><span class="mu sm">${T.length ? 'Ordens para cada área, da mais urgente para a menos.' : ''}</span><span class="sp" style="flex:1"></span>
+    ${T.length ? `<span class="ig-prog">${nFeitas} de ${T.length} feitas<i><b style="width:${pct}%"></b></i></span>` : ''}</div>
+    ${T.length > 3 ? `<div class="ig-areas" id="igAreas"><button data-ar="" class="${!G.area ? 'on' : ''}">Todas<span>${T.length}</span></button>${Object.keys(AREAS).filter(k => cont.has(k)).map(k => `<button data-ar="${k}" class="${G.area === k ? 'on' : ''}">${AREAS[k]}<span>${cont.get(k)}</span></button>`).join('')}</div>` : ''}
+    <div style="margin-top:6px">${T.length ? (abertas.map(linha).join('') || `<div class="tudo"><span class="dot">${svg('ok', 18)}</span><div><b>Tudo feito${G.area ? ' nesta área' : ''}</b><p class="mu sm">Bom trabalho. Novas ordens aparecem quando algo mudar.</p></div></div>`) : `<div class="tudo"><span class="dot">${svg('star', 18)}</span><div><b>Operação em ordem</b><p class="mu sm">Nenhuma falta, nada urgente para comprar, caixas no ar.</p></div></div>`}</div>
+    ${feitas.length ? `<details class="ig-feitos"${abertas.length ? '' : ' open'}><summary>${feitas.length} ${feitas.length === 1 ? 'feita' : 'feitas'} hoje</summary>${feitas.map(linha).join('')}</details>` : ''}`;
+  el.querySelectorAll('[data-ck]').forEach(b => b.onclick = () => marcarFeito(C, b.dataset.ck, !F[b.dataset.ck]));
+  el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => irOrdem(C, T.find(t => t.id === b.dataset.go)?.ir));
+  el.querySelectorAll('[data-ar]').forEach(b => b.onclick = () => { G.area = b.dataset.ar; pintarPlano(C); });
+}
+
+// ---------------- perguntas ----------------
+function perguntar(C, texto) {
+  const r = responder(texto, G.A, G.X, G.M, G.V, C.brl, C.bonito);
+  G.resp = r ? { ...r, q: texto } : null; pintarResp(C);
+}
+function pintarResp(C) {
+  const { $, esc } = C, el = $('#igResp'); if (!el) return;
+  const r = G.resp; if (!r) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="ig-resp" role="status"><header><b>${esc(r.titulo)}</b><span class="sp"></span>${r.ir ? `<button class="btn sm" id="igRespIr">Abrir${svg('seta', 14)}</button>` : ''}<button class="lnk" id="igRespX" aria-label="Fechar">Fechar</button></header>
+    ${r.linhas.length ? `<dl>${r.linhas.map(([a, b, c]) => `<dt class="${c === 'tot' ? 'tot' : ''}">${esc(a)}</dt><dd class="${c || ''}">${esc(b)}</dd>`).join('')}</dl>` : ''}${r.nota ? `<p>${esc(r.nota)}</p>` : ''}</div>`;
+  $('#igRespX').onclick = () => { G.resp = null; pintarResp(C); };
+  const ir = $('#igRespIr'); if (ir) ir.onclick = () => irOrdem(C, r.ir);
 }
 
 // ---------------- "Pensando agora": escreve um insight por vez ----------------
@@ -336,7 +480,7 @@ function feed(C) {
 
 // ---------------- abas ----------------
 function aba(C) {
-  const f = { abs: abaAbs, loja: abaLoja, compra: abaCompra, minmax: abaMinmax, essencial: abaEssencial, parado: abaParado, margem: abaMargem }[G.aba];
+  const f = { meta: abaMeta, seg: abaSeg, abs: abaAbs, loja: abaLoja, compra: abaCompra, minmax: abaMinmax, essencial: abaEssencial, parado: abaParado, margem: abaMargem }[G.aba];
   C.$('#igCtl').innerHTML = '';
   f(C);
 }
@@ -541,10 +685,78 @@ function abaParado(C) {
 }
 
 function abaMargem(C) {
-  const { $, brl } = C, A = G.A, L = A.margemBaixa;
-  $('#igAba').innerHTML = `<div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Custo</th><th class="n">Preço médio</th><th class="n">Margem</th><th class="n ig-hm">Vendeu (90 dias)</th></tr></thead><tbody>
-    ${L.map(x => `<tr><td>${nomeP(C, x.p, true)}</td><td class="n num">${brl(x.custo)}</td><td class="n num">${brl(Math.round(x.preco))}</td><td class="n num"><b class="mg ${x.margem < 0.2 ? 'baixa' : 'media'}">${nf(x.margem * 100, 1)}%</b></td><td class="n num ig-hm">${brl(x.bruto)}</td></tr>`).join('') || vazio(`Os produtos que mais vendem estão com margem acima de ${A.cfg.margem_alvo}%.`)}
-    </tbody></table></div><p class="mu sm" style="margin-top:10px">Mostra os produtos da curva A com margem abaixo da sua meta (${A.cfg.margem_alvo}%). Custo da última nota lançada no PagNow; sem nota, o custo do cadastro. A próxima etapa traz alta de custo sem reajuste, fornecedor mais barato e mix por loja.</p>`;
+  const { $, esc, brl } = C, A = G.A, L = A.margemBaixa, ML = A.margemLoja, meta = A.cfg.margem_alvo;
+  const tot = ML.reduce((s, x) => ({ bruto: s.bruto + x.bruto, cmv: s.cmv + x.cmv, sem: s.sem + x.semCusto, lucro: s.lucro + (x.lucro || 0) }), { bruto: 0, cmv: 0, sem: 0, lucro: 0 });
+  const mTot = tot.bruto - tot.sem ? tot.lucro / (tot.bruto - tot.sem) : null;
+  const cor = m => (m == null ? '' : m * 100 < meta * 0.6 ? 'baixa' : m * 100 < meta ? 'media' : 'boa');
+  $('#igAba').innerHTML = `<div class="grid4 ig-kpi">
+      <div class="kpi"><span>Margem da rede</span><b class="num"><span class="mg ${cor(mTot)}">${mTot == null ? '—' : nf(mTot * 100, 1) + '%'}</span></b><small>90 dias, após custo e taxas · meta ${meta}%</small></div>
+      <div class="kpi"><span>Lucro bruto (90 dias)</span><b class="num">${brl(Math.round(tot.lucro))}</b><small>sem aluguel, salários e perdas</small></div>
+      <div class="kpi"><span>Abaixo do custo</span><b class="num" style="color:${A.abaixoCusto.length ? 'var(--badt)' : 'inherit'}">${nf(A.abaixoCusto.length)}</b><small>${A.abaixoCusto.length ? 'cada venda dá prejuízo' : 'nenhum preço abaixo do custo'}</small></div>
+      <div class="kpi"><span>Custo subiu na nota</span><b class="num" style="color:${A.custoSubiu.length ? 'var(--warnt)' : 'inherit'}">${nf(A.custoSubiu.length)}</b><small>${A.custoSubiu.length ? 'preço pode estar com custo antigo' : 'nenhuma alta acima de 5%'}</small></div>
+    </div>
+    <section class="card" style="margin-bottom:16px"><h2 style="font-size:17px">Margem por loja</h2><p class="mu sm" style="margin:2px 0 8px">Últimos 90 dias. Desconta o custo das mercadorias e a taxa média de ${nf(A.cfg.taxa_media, 2)}% de cartão e Pix${G.taxasSalvas ? ' (taxas do Financeiro)' : ' (taxa padrão: ajuste em Financeiro › Taxas)'}.</p>
+    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Loja</th><th class="n">Vendeu</th><th class="n ig-hm">Custo</th><th class="n ig-hm">Taxas</th><th class="n">Lucro</th><th class="n">Margem</th><th class="n ig-hm">Com custo</th></tr></thead><tbody>
+    ${ML.map(x => `<tr><td><b>${esc(x.loja.nome)}</b></td><td class="n num">${brl(x.bruto)}</td><td class="n num ig-hm">${brl(Math.round(x.cmv))}</td><td class="n num ig-hm">${brl(x.taxas)}</td><td class="n num">${brl(Math.round(x.lucro))}</td><td class="n num"><b class="mg ${cor(x.margem)}">${x.margem == null ? '—' : nf(x.margem * 100, 1) + '%'}</b></td><td class="n num ig-hm ${x.cobertura < 0.9 ? 'mu' : ''}">${nf(x.cobertura * 100)}%</td></tr>`).join('') || vazio('Ainda não há vendas para calcular a margem.')}
+    </tbody></table></div><p class="mu sm" style="margin-top:8px">"Com custo" é quanto das vendas tem custo conhecido. A margem conta só essa parte.</p></section>
+    ${A.abaixoCusto.length ? `<section class="card" style="margin-bottom:16px"><h2 style="font-size:17px;margin-bottom:10px">Vendendo abaixo do custo</h2>
+    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th>Loja</th><th class="n">Custo</th><th class="n">Preço</th><th class="n ig-hm">Prejuízo por semana</th></tr></thead><tbody>
+    ${A.abaixoCusto.slice(0, 100).map(x => `<tr class="ig-x"><td>${nomeP(C, x.p, x.essencial)}</td><td>${esc(x.loja.nome)}</td><td class="n num">${brl(x.custo)}</td><td class="n num">${brl(x.preco)}</td><td class="n num ig-hm">${x.r ? brl(Math.round(x.r * 7 * (x.custo - x.preco))) : '<span class="mu">sem venda</span>'}</td></tr>`).join('')}
+    </tbody></table></div></section>` : ''}
+    ${A.custoSubiu.length ? `<section class="card" style="margin-bottom:16px"><h2 style="font-size:17px;margin-bottom:10px">Custo subiu na última nota</h2>
+    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Custo antes</th><th class="n">Na nota</th><th class="n">Alta</th><th class="ig-hm">Fornecedor</th></tr></thead><tbody>
+    ${A.custoSubiu.slice(0, 100).map(x => `<tr class="ig-w"><td>${nomeP(C, x.p)}</td><td class="n num">${brl(x.velho)}</td><td class="n num">${brl(x.novo)}</td><td class="n num"><b style="color:var(--warnt)">+${nf(x.alta * 100, 1)}%</b></td><td class="ig-hm ig-why">${esc(x.fornecedor || '')}</td></tr>`).join('')}
+    </tbody></table></div></section>` : ''}
+    <section class="card"><h2 style="font-size:17px">Mais vendidos com margem abaixo da meta</h2><p class="mu sm" style="margin:2px 0 8px">Produtos da curva A abaixo de ${meta}%, com o preço que bate a meta.</p>
+    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Custo</th><th class="n">Preço médio</th><th class="n">Margem</th><th class="n">Preço para ${meta}%</th><th class="n ig-hm">Vendeu (90 dias)</th></tr></thead><tbody>
+    ${L.map(x => `<tr><td>${nomeP(C, x.p, true)}</td><td class="n num">${brl(x.custo)}</td><td class="n num">${brl(Math.round(x.preco))}</td><td class="n num"><b class="mg ${x.margem < 0.2 ? 'baixa' : 'media'}">${nf(x.margem * 100, 1)}%</b></td><td class="n num"><b>${brl(x.sugerido)}</b></td><td class="n num ig-hm">${brl(x.bruto)}</td></tr>`).join('') || vazio(`Os produtos que mais vendem estão com margem acima de ${meta}%.`)}
+    </tbody></table></div><p class="mu sm" style="margin-top:10px">Custo da última nota lançada no PagNow; sem nota, o custo do cadastro. Preço sugerido arredondado para cima em 10 centavos.</p></section>`;
+}
+
+// ---------------- metas do dia ----------------
+function abaMeta(C) {
+  const { $, esc, brl } = C, M = G.M, L = M.lojas.slice().sort((a, b) => (b.aoVivo - a.aoVivo) || (b.meta - a.meta));
+  const vivo = L.filter(x => x.aoVivo), metaV = vivo.reduce((s, x) => s + x.meta, 0), hjV = vivo.reduce((s, x) => s + x.hoje, 0), espV = vivo.reduce((s, x) => s + x.esperado, 0);
+  const rot = { ok: ['No ritmo', 'ok'], abaixo: ['Um pouco abaixo', 'warn'], muito: ['Bem abaixo', 'bad'], cedo: ['Começando o dia', ''], novo: ['Sem histórico', ''], sem: ['Fora do PagNow', ''] };
+  const var7 = x => (x.semAnt ? `${x.sem7 >= x.semAnt ? '+' : ''}${nf((x.sem7 / x.semAnt - 1) * 100)}%` : '—');
+  $('#igAba').innerHTML = `<div class="grid4 ig-kpi">
+      <div class="kpi"><span>Vendido hoje</span><b class="num">${brl(hjV)}</b><small>${vivo.length} ${vivo.length === 1 ? 'loja' : 'lojas'} vendendo pelo PagNow</small></div>
+      <div class="kpi"><span>Meta de hoje</span><b class="num">${brl(metaV)}</b><small>média ${['domingo', 'sábado'].includes(M.dia) ? 'dos últimos 4' : 'das últimas 4'} ${M.dia}s</small></div>
+      <div class="kpi"><span>Normal até agora</span><b class="num">${brl(espV)}</b><small>${nf(M.frac * 100)}% do dia de venda já passou</small></div>
+      <div class="kpi"><span>Projeção do dia</span><b class="num">${M.frac > 0.15 ? brl(Math.round(hjV / M.frac)) : '—'}</b><small>${M.frac > 0.15 ? (metaV ? `${hjV / M.frac >= metaV ? 'bate' : 'fica abaixo d'}a meta` : 'pelo ritmo de hoje') : 'cedo para projetar'}</small></div>
+    </div>
+    <div class="ig-meta-g">${L.map(x => { const [t, c] = rot[x.st], alvo = x.aoVivo ? x.meta : 0, w = alvo ? Math.min(100, x.hoje / alvo * 100) : 0, mk = alvo ? Math.min(100, x.esperado / alvo * 100) : 0;
+      return `<div class="ig-mc"><header><b>${esc(x.loja.nome)}</b><span class="pill ${c}">${t}</span></header>
+        <div class="v">${x.aoVivo ? brl(x.hoje) : brl(x.meta)}<small>${x.aoVivo ? `de ${brl(x.meta)}` : 'meta de referência'}</small></div>
+        <div class="ig-bar ${x.aoVivo ? c : 'sem'}"><b style="width:${x.aoVivo ? w : 0}%"></b>${x.aoVivo && alvo ? `<i style="left:${mk}%" title="Normal até esta hora"></i>` : ''}</div>
+        ${x.aoVivo ? `<div class="lin"><span>Ontem</span><b>${brl(x.ontem)}${x.metaOntem ? ` <span class="mu">/ ${brl(Math.round(x.metaOntem))}</span>` : ''}</b></div>
+        <div class="lin"><span>7 dias vs anteriores</span><b>${brl(x.sem7)} · ${var7(x)}</b></div>` : ''}
+        ${!x.aoVivo ? `<p style="margin-top:8px">${x.ultimo ? `Último dia com venda registrada: ${x.ultimo.split('-').reverse().slice(0, 2).join('/')}.` : 'Sem vendas registradas.'} Acompanha ao vivo quando a loja vender pelo PagNow.</p>` : ''}</div>`; }).join('') || '<p class="vazio">Nenhuma loja ativa.</p>'}</div>
+    <p class="mu sm" style="margin-top:12px">A meta de cada loja é a média do mesmo dia da semana nas últimas 4 semanas. O traço na barra mostra o normal até esta hora, pela curva de horas ${M.curvaReal ? 'real das suas vendas' : 'típica de mercadinho de condomínio (troca pela sua quando houver 150 vendas no PagNow)'}.</p>`;
+}
+
+// ---------------- caixas e segurança ----------------
+function abaSeg(C) {
+  const { $, esc } = C, V = G.V;
+  const st = { on: ['Online', 'on'], oscila: ['Oscilando', 'oscila'], off: ['Sem sinal', 'off'], velho: ['Parado há +1 dia', 'velho'] };
+  const tempo = m => (m === Infinity ? 'nunca' : m < 1 ? 'agora' : m < 60 ? Math.round(m) + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' dias');
+  const on = V.caixas.filter(c => c.st === 'on').length;
+  $('#igCtl').innerHTML = `<button class="btn sm" id="igVid">Ver gravações</button>`;
+  $('#igVid').onclick = () => C.ir('vid');
+  $('#igAba').innerHTML = `<div class="grid4 ig-kpi">
+      <div class="kpi"><span>Caixas no ar</span><b class="num" style="color:${on < V.caixas.length ? 'var(--warnt)' : 'inherit'}">${on} de ${V.caixas.length}</b><small>sinal a cada 30 segundos</small></div>
+      <div class="kpi"><span>Contingência agora</span><b class="num" style="color:${V.abertas.length ? 'var(--warnt)' : 'inherit'}">${V.abertas.length}</b><small>${V.abertas.length ? 'vendendo pelo app do cliente' : 'nenhuma loja sem internet'}</small></div>
+      <div class="kpi"><span>Ocorrências hoje</span><b class="num">${nf(V.porLoja.reduce((s, x) => s + x.totHoje, 0))}</b><small>${V.porLoja.some(x => x.fora) ? `<span style="color:var(--badt);font-weight:700">fora do normal em ${V.porLoja.filter(x => x.fora).map(x => esc(x.loja.nome)).join(', ')}</span>` : 'dentro do normal'}</small></div>
+      <div class="kpi"><span>Ocorrências 7 dias</span><b class="num">${nf(V.porLoja.reduce((s, x) => s + x.tot7, 0))}</b><small>canceladas, itens tirados e recusados</small></div>
+    </div>
+    <section class="card" style="margin-bottom:16px"><h2 style="font-size:17px;margin-bottom:10px">Caixas</h2>
+    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Caixa</th><th>Loja</th><th>Situação</th><th class="n">Último sinal</th></tr></thead><tbody>
+    ${V.caixas.sort((a, b) => b.min - a.min).map(c => `<tr class="${c.st === 'off' ? 'ig-x' : c.st === 'oscila' ? 'ig-w' : ''}"><td><b>${esc(c.nome)}</b></td><td>${esc(c.loja)}</td><td><span class="ig-cx ${st[c.st][1]}"><i></i>${st[c.st][0]}</span></td><td class="n num">${tempo(c.min)}</td></tr>`).join('') || vazio('Nenhum caixa ativado nas lojas.')}
+    </tbody></table></div></section>
+    <section class="card"><h2 style="font-size:17px">Ocorrências por loja</h2><p class="mu sm" style="margin:2px 0 8px">Compra cancelada, item tirado do carrinho e pagamento recusado. "Fora do normal" = hoje mais que o dobro da média diária dos últimos 30 dias, com 3 ou mais.</p>
+    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Loja</th><th class="n">Hoje</th><th class="n">Canceladas (7d)</th><th class="n">Itens tirados (7d)</th><th class="n">Recusados (7d)</th><th class="n ig-hm">Cancelamento (30d)</th></tr></thead><tbody>
+    ${V.porLoja.map(x => `<tr class="${x.fora ? 'ig-x' : ''}"><td><b>${esc(x.loja.nome)}</b>${x.fora ? ' <span class="pill bad">fora do normal</span>' : ''}</td><td class="n num">${x.totHoje}</td><td class="n num">${x.s7.venda_cancelada}</td><td class="n num">${x.s7.item_removido}</td><td class="n num">${x.s7.pagamento_negado}</td><td class="n num ig-hm">${x.taxaCancel == null ? '—' : nf(x.taxaCancel * 100, 1) + '% das compras'}</td></tr>`).join('') || vazio('Nenhuma ocorrência nos últimos 30 dias.')}
+    </tbody></table></div></section>`;
 }
 
 // ---------------- ajustes ----------------

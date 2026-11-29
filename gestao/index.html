@@ -407,7 +407,7 @@ const ctxBeep=()=>({sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,prec
  abrirAssistente:async e=>{const m=await import('./assistente.js?v=4');m.abrirAssistente(ctxBeep(),e)},resumoAssistente:async()=>{const m=await import('./assistente.js?v=3');return m.resumoAssistente(ctxBeep())}});
 // conta nova (sem produtos): abre os primeiros passos sozinho
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
-async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=1');m.iniciarAvisos(ctxBeep())}catch(e){}}
+async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=2');m.iniciarAvisos(ctxBeep())}catch(e){}}
 async function talvezAssistente(){if(S.papel!=='dono'||S.produtos.length)return;try{const c=ctxBeep(),r=await c.resumoAssistente();if(!r.concluido)c.abrirAssistente()}catch(e){}}
 async function telaAg(){try{const m=await import('./agente.js?v=6');await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
@@ -1005,7 +1005,7 @@ async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();
 
 // ---------- tela: financeiro (arquivo próprio, carregado só quando abre a tela) ----------
 async function telaCp(){try{const m=await import('./contas.js?v=1');await m.telaContas(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
-async function telaInt(){try{const m=await import('./inteligencia.js?v=6');await m.telaInteligencia(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaInt(){try{const m=await import('./inteligencia.js?v=7');await m.telaInteligencia(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaFin(){try{const m=await import('./financeiro.js?v=3');await m.telaFinanceiro(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 
 // ---------- tela: estoque e reposição ----------
@@ -1393,7 +1393,7 @@ function telaCfg(){const M=$('#main'),g=S.emp.gravacao||'intercorrencias',d=S.em
   <div class="card" id="mpCard" style="max-width:760px;margin-top:16px;display:grid;gap:12px"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:18px">Maquininha de cartão · Mercado Pago</h2><p class="mu sm" style="margin-top:4px">Credencial da conta que recebe as vendas no cartão dos caixas. Fica guardada só no servidor, nunca no tablet.</p></div><span class="pill" id="mpEstado">Verificando…</span></div><div id="mpCorpo"></div></div>
   <div class="card" id="nfCard" style="max-width:760px;margin-top:16px;display:grid;gap:12px"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:18px">Nota fiscal do consumidor · NFC-e</h2><p class="mu sm" style="margin-top:4px">O servidor emite a nota de cada venda paga, com o certificado A1 da empresa, direto na SEFAZ.</p></div><span class="pill" id="nfEstado">Verificando…</span></div><div id="nfCorpo"></div></div>
   <div class="card" style="max-width:760px;margin-top:16px"><h2 style="font-size:18px">Regra de preço para produtos novos</h2><p class="mu sm" style="margin-top:4px">Custo ÷ ${String(regra().divisor).replace('.',',')}, arredondado para cima terminando em ,${String(regra().terminacaoCentavos).padStart(2,'0')}. Exemplo: custo ${brl(204)} → ${brl(precoSugerido(204))}.</p></div><div id="cfgAvisos"></div>`;
- import('./avisos.js?v=1').then(m=>{const el=$('#cfgAvisos');if(el)m.cfgAvisos(ctxBeep(),el)}).catch(()=>{});
+ import('./avisos.js?v=2').then(m=>{const el=$('#cfgAvisos');if(el)m.cfgAvisos(ctxBeep(),el)}).catch(()=>{});
  $('#cartazCam').onclick=async()=>{const dias=S.emp.dias_video||3,g=S.emp.gravacao||'intercorrencias';$('#modal').classList.add('wide');
   modal(`<div id="cartaz" style="display:grid;gap:16px;justify-items:center;text-align:center;padding:10px">${await logoCartaz(52)}<div style="width:110px;height:110px;border-radius:30px;background:var(--y);display:grid;place-items:center"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><rect x="2" y="7" width="14" height="10" rx="2"/><path d="M16 11l6-3v8l-6-3"/><circle cx="9" cy="12" r="2.2"/></svg></div>
    <h2 style="font-size:34px;line-height:1.1">Ambiente monitorado<br>por câmera</h2><p style="max-width:520px;font-size:18px" class="mu">O caixa de autoatendimento grava vídeo ${g==='tudo'?'durante as compras':'em ocorrências (compras canceladas, abandonadas ou recusadas)'} para a segurança de todos. As imagens ficam guardadas por até ${dias} ${dias===1?'dia':'dias'}, só a loja tem acesso, e depois são apagadas.</p>
