@@ -1,8 +1,9 @@
 // Tela "Inteligência" do Painel: o cérebro do negócio.
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
-import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=4';
-import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES } from './inteligencia-comando.js?v=4';
+import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=5';
+import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES } from './inteligencia-comando.js?v=5';
+import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=1';
 
 const ABAS = [['abs', 'Abastecimento'], ['meta', 'Metas do dia'], ['loja', 'Lojas'], ['seg', 'Caixas e segurança'], ['compra', 'Compras do CD'], ['minmax', 'Mín. e máx.'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['margem', 'Margem']];
 const G = { area: '', resp: null, aba: 'loja', loja: '', filtro: 'atencao', q: '', A: null, base: null, cfg: null, timer: null, feedI: 0 };
@@ -191,6 +192,16 @@ html[data-tema=claro] .ig-halo,html[data-tema=claro] .ig-ring,html[data-tema=cla
 .ig-resp ul.ig-an li{position:relative;padding-left:16px;font-size:13.5px;line-height:1.45}
 .ig-resp ul.ig-an li::before{content:'';position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--y)}
 .ig-resp .ig-ctx{font-size:11px;font-weight:600;color:var(--mu2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.ig-ia-b{height:36px;min-width:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mu);font:800 12px Manrope,Inter,sans-serif;letter-spacing:.06em;cursor:pointer}
+.ig-ia-b.on{border-color:var(--y);color:var(--yt);background:rgba(255,214,10,.08)}
+.ig-ia-r{margin:2px 0 10px;font-size:14px;line-height:1.55}.ig-ia-r p{color:var(--ink);font-size:14px;margin:0 0 6px}
+.ig-ia-r ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:5px}.ig-ia-r li{position:relative;padding-left:16px}
+.ig-ia-r li::before{content:'';position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--blue)}
+.ig-ia-pend{display:flex;gap:5px;align-items:center;color:var(--mu);font-size:13px;margin:4px 0 10px}.ig-ia-pend span{margin-left:6px}
+.ig-ia-pend i{width:6px;height:6px;border-radius:50%;background:var(--y);animation:igPont 1s ease-in-out infinite}.ig-ia-pend i:nth-child(2){animation-delay:.15s}.ig-ia-pend i:nth-child(3){animation-delay:.3s}
+@keyframes igPont{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+.ig-ia-err{color:var(--warnt)!important;font-size:12.5px!important;margin:0 0 8px!important}
+.ig-mot{margin-top:6px}.ig-mot summary{cursor:pointer;color:var(--mu);font-size:12.5px;font-weight:600;padding:4px 0}
 .ig-seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .ig-seg button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:5px 12px;font:500 12.5px Inter,sans-serif;cursor:pointer}
 .ig-seg button:hover{border-color:var(--y);color:var(--yt)}
@@ -400,7 +411,7 @@ function desenhar(C) {
   if (R.desatualizadas.length) aviso.push(`Vendas de ${R.desatualizadas.map(x => `${x.nome} até ${x.ate.split('-').reverse().slice(0, 2).join('/')}`).join(', ')} (essas lojas ainda não vendem pelo PagNow). O ritmo é medido até o último dia com dados, para não parecer que tudo parou de vender.`);
   if (R.semSaldo.length) aviso.push(`Sem saldo de estoque para: ${R.semSaldo.join(', ')}. Para essas lojas a previsão mostra só o ritmo de venda.`);
 
-  $('#igCorpo').innerHTML = `<form class="ig-ask" id="igAsk" autocomplete="off">${svg('ask', 20)}<input id="igQ" placeholder="Pergunte sobre vendas, faltas, metas, margem…" aria-label="Pergunte à inteligência" enterkeyhint="send"><button type="button" class="ig-ib" id="igFala" title="Responder falando" aria-pressed="${G.falar ? 'true' : 'false'}">${svg(G.falar ? 'som' : 'mudo', 18)}</button><button type="button" class="ig-ib" id="igMic" title="Conversar por voz">${svg('mic', 18)}</button><button class="btn sm pri" type="submit">Perguntar</button></form>
+  $('#igCorpo').innerHTML = `<form class="ig-ask" id="igAsk" autocomplete="off">${svg('ask', 20)}<input id="igQ" placeholder="Pergunte sobre vendas, faltas, metas, margem…" aria-label="Pergunte à inteligência" enterkeyhint="send"><button type="button" class="ig-ib" id="igFala" title="Responder falando" aria-pressed="${G.falar ? 'true' : 'false'}">${svg(G.falar ? 'som' : 'mudo', 18)}</button>${iaDisponivel(G.intel) ? `<button type="button" class="ig-ia-b${usarIA() ? ' on' : ''}" id="igIA" title="Responder com IA (cruza todos os dados)" aria-pressed="${usarIA()}">IA</button>` : ''}<button type="button" class="ig-ib" id="igMic" title="Conversar por voz">${svg('mic', 18)}</button><button class="btn sm pri" type="submit">Perguntar</button></form>
     <div class="ig-chips" id="igChips">${SUGESTOES.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div><div id="igResp"></div>
     ${aviso.map(t => `<div class="ig-aviso">${svg('bad', 18)}<div>${esc(t)}</div></div>`).join('')}
     <div class="grid4 ig-kpi">
@@ -413,6 +424,7 @@ function desenhar(C) {
     <div class="ig-tab"><div class="fnseg" id="igAbas">${ABAS.map(([k, t]) => `<button data-a="${k}" class="${G.aba === k ? 'on' : ''}">${t}</button>`).join('')}</div><span class="sp"></span><div id="igCtl" class="row"></div></div>
     <div id="igAba"></div>`;
   $('#igAsk').onsubmit = ev => { ev.preventDefault(); perguntar(C, $('#igQ').value); };
+  if ($('#igIA')) $('#igIA').onclick = () => { const v = !usarIA(); try { localStorage.setItem('igIA', v ? '1' : '0'); } catch (e) { /* sem storage */ } const b = $('#igIA'); b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); C.toast(v ? 'Respostas com IA: cruza todos os dados' : 'Respostas só pelo motor interno'); };
   $('#igMic').onclick = () => (G.voz ? pararVoz(C) : iniciarVoz(C));
   $('#igFala').onclick = () => { G.falar = !G.falar; try { localStorage.setItem('igFalar', G.falar ? '1' : '0'); } catch (e) { /* sem storage */ } if (!G.falar) speechSynthesis?.cancel?.(); const b = $('#igFala'); b.innerHTML = svg(G.falar ? 'som' : 'mudo', 18); b.setAttribute('aria-pressed', G.falar); C.toast(G.falar ? 'Vou responder falando' : 'Respostas só por escrito'); };
   if (!RecVoz) { $('#igMic').disabled = true; $('#igMic').title = 'Este navegador não ouve voz. Use o Chrome ou o Edge.'; }
@@ -477,11 +489,21 @@ function perguntar(C, texto, porVoz) {
   catch (e) { r = { titulo: 'Não consegui responder', linhas: [], nota: 'Erro ao montar a resposta: ' + e.message }; }
   if (!r) return null;
   G.ctx = r.ctx || null;
-  G.chat = [{ ...r, q, em: new Date() }, ...(G.chat || [])].slice(0, 8);
+  const ent = { ...r, q, em: new Date() };
+  if (iaDisponivel(G.intel) && usarIA()) {
+    // histórico: as trocas anteriores, da mais velha para a mais nova
+    const hist = (G.chat || []).slice(0, 4).reverse().map(x => ({ q: x.q, r: x.ia || textoFalado(x) }));
+    ent.iaPend = true;
+    ent.iaPromise = perguntarIA(C, G, q, hist)
+      .then(j => { ent.ia = j.texto; ent.iaModelo = j.modelo; })
+      .catch(e => { ent.iaErro = e.message; })
+      .finally(() => { ent.iaPend = false; if ((G.chat || []).includes(ent)) pintarResp(C); });
+  }
+  G.chat = [ent, ...(G.chat || [])].slice(0, 8);
   const i = C.$('#igQ'); if (i) i.value = '';
   pintarResp(C, true);
-  if (G.falar || porVoz) falar(textoFalado(r));
-  return r;
+  if (!porVoz && G.falar) (ent.iaPromise || Promise.resolve()).then(() => falar(textoFalado(ent)));
+  return ent;
 }
 function pintarResp(C, nova) {
   const { $, esc } = C, el = $('#igResp'); if (!el) return;
@@ -489,9 +511,10 @@ function pintarResp(C, nova) {
   if (!L.length) { el.innerHTML = ''; return; }
   const hora = d => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   el.innerHTML = `<div class="ig-conv">${L.map((r, k) => `<div class="ig-par${k ? ' velho' : ''}"><div class="ig-eu"><span>${esc(r.q)}</span><small>${hora(r.em)}</small></div>
-    <div class="ig-resp" ${k ? '' : 'role="status" aria-live="polite"'}><header><b>${esc(r.titulo)}</b><span class="sp"></span>${r.ir ? `<button class="btn sm" data-rir="${k}">Abrir${svg('seta', 14)}</button>` : ''}<button class="ig-ib sm" data-rfa="${k}" title="Ouvir a resposta">${svg('som', 16)}</button></header>
-    ${r.contexto ? `<div class="ig-ctx">Seguindo a conversa</div>` : ''}${r.analise?.length ? `<ul class="ig-an">${r.analise.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-    ${r.linhas.length ? `<dl>${r.linhas.map(([a, b, c]) => `<dt class="${c === 'tot' ? 'tot' : ''}">${esc(a)}</dt><dd class="${c || ''}">${esc(b)}</dd>`).join('')}</dl>` : ''}${r.nota ? `<p>${esc(r.nota)}</p>` : ''}${!k && r.seguir?.length ? `<div class="ig-seg">${r.seguir.map(t => `<button type="button" data-seg="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</div></div>`).join('')}
+    <div class="ig-resp" ${k ? '' : 'role="status" aria-live="polite"'}><header><b>${esc(r.tipo === 'nada' && (r.ia || r.iaPend) ? (r.ia ? 'Análise do cérebro' : 'Analisando…') : r.titulo)}</b><span class="sp"></span>${r.ir ? `<button class="btn sm" data-rir="${k}">Abrir${svg('seta', 14)}</button>` : ''}<button class="ig-ib sm" data-rfa="${k}" title="Ouvir a resposta">${svg('som', 16)}</button></header>
+    ${r.iaPend ? `<div class="ig-ia-pend"><i></i><i></i><i></i><span>Cruzando os dados com a IA…</span></div>` : ''}${r.ia ? `<div class="ig-ia-r"><div class="ig-ctx">Resposta com IA</div>${iaHtml(esc, r.ia)}</div>` : ''}${r.iaErro ? `<p class="ig-ia-err">IA indisponível: ${esc(r.iaErro)} Abaixo, a resposta do motor interno.</p>` : ''}
+    ${r.ia ? `<details class="ig-mot"${r.tipo === 'nada' ? ' hidden' : ''}><summary>Números do motor interno</summary>` : ''}${r.contexto ? `<div class="ig-ctx">Seguindo a conversa</div>` : ''}${r.analise?.length ? `<ul class="ig-an">${r.analise.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    ${r.linhas.length ? `<dl>${r.linhas.map(([a, b, c]) => `<dt class="${c === 'tot' ? 'tot' : ''}">${esc(a)}</dt><dd class="${c || ''}">${esc(b)}</dd>`).join('')}</dl>` : ''}${r.nota ? `<p>${esc(r.nota)}</p>` : ''}${r.ia ? '</details>' : ''}${!k && r.seguir?.length ? `<div class="ig-seg">${r.seguir.map(t => `<button type="button" data-seg="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</div></div>`).join('')}
     <div class="ig-conv-f"><button class="lnk" id="igLimpa">Limpar conversa</button></div></div>`;
   el.querySelectorAll('[data-rir]').forEach(b => b.onclick = () => irOrdem(C, L[+b.dataset.rir].ir));
   el.querySelectorAll('[data-rfa]').forEach(b => b.onclick = () => falar(textoFalado(L[+b.dataset.rfa])));
@@ -501,9 +524,19 @@ function pintarResp(C, nova) {
 }
 
 // ---------------- voz: ouvir (reconhecimento do navegador) e falar (síntese do navegador), sem serviço externo ----------------
+const usarIA = () => { try { return localStorage.getItem('igIA') !== '0'; } catch (e) { return true; } };
+// texto da IA: linhas com "- " viram tópicos, o resto vira parágrafo; negrito simples com **
+function iaHtml(esc, t) {
+  const neg = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  let h = '', lista = [];
+  const fecha = () => { if (lista.length) { h += `<ul>${lista.map(li => `<li>${neg(li)}</li>`).join('')}</ul>`; lista = []; } };
+  for (const l of String(t).split(/\n+/)) { const m = l.match(/^\s*[-•*]\s+(.*)/); if (m) lista.push(m[1]); else if (l.trim()) { fecha(); h += `<p>${neg(l.trim())}</p>`; } }
+  fecha(); return h;
+}
 const RecVoz = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 try { G.falar = localStorage.getItem('igFalar') === '1'; } catch (e) { G.falar = false; }
 function textoFalado(r) {
+  if (r.ia) return r.ia.replace(/^\s*[-•]\s*/gm, '').replace(/\*\*/g, '').replace(/\s+/g, ' ');
   const an = (r.analise || []).join(' ');
   const nL = an ? 3 : 6, lim = r.linhas.filter(l => l[1] !== '—').slice(0, nL).map(([a, b]) => `${a}: ${b}`).join('. ');
   const resto = r.linhas.length > nL ? ` E mais ${r.linhas.length - nL} na tela.` : '';
@@ -559,9 +592,9 @@ function ouvir(C) {
     if (!t) { if (falou || ++G.vozVazio < 3) ouvir(C); else { pararVoz(C); C.toast('Conversa por voz encerrada'); } return; }
     G.vozVazio = 0;
     if (/^(parar|pare|chega|tchau|obrigad[oa]|encerrar|sair)\b/i.test(t)) { pararVoz(C); falar('Até mais.'); return; }
-    const r = perguntar(C, t, false);
+    const r = perguntar(C, t, true);
     estadoMic(C, 'falando');
-    falar(r ? textoFalado(r) : 'Não entendi.', () => { if (G.voz) setTimeout(() => ouvir(C), 300); else estadoMic(C, ''); });
+    (r?.iaPromise || Promise.resolve()).then(() => falar(r ? textoFalado(r) : 'Não entendi.', () => { if (G.voz) setTimeout(() => ouvir(C), 300); else estadoMic(C, ''); }));
   };
   try { rec.start(); estadoMic(C, 'ouvindo'); } catch (e) { pararVoz(C); }
 }
@@ -831,8 +864,8 @@ function abaMargem(C) {
     ${ML.map(x => `<tr><td><b>${esc(x.loja.nome)}</b></td><td class="n num">${brl(x.bruto)}</td><td class="n num ig-hm">${brl(Math.round(x.cmv))}</td><td class="n num ig-hm">${brl(x.taxas)}</td><td class="n num">${brl(Math.round(x.lucro))}</td><td class="n num"><b class="mg ${cor(x.margem)}">${x.margem == null ? '—' : nf(x.margem * 100, 1) + '%'}</b></td><td class="n num ig-hm ${x.cobertura < 0.9 ? 'mu' : ''}">${nf(x.cobertura * 100)}%</td></tr>`).join('') || vazio('Ainda não há vendas para calcular a margem.')}
     </tbody></table></div><p class="mu sm" style="margin-top:8px">"Com custo" é quanto das vendas tem custo conhecido. A margem conta só essa parte.</p></section>
     ${A.abaixoCusto.length ? `<section class="card" style="margin-bottom:16px"><h2 style="font-size:17px;margin-bottom:10px">Vendendo abaixo do custo</h2>
-    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th>Loja</th><th class="n">Custo</th><th class="n">Preço</th><th class="n ig-hm">Prejuízo por semana</th></tr></thead><tbody>
-    ${A.abaixoCusto.slice(0, 100).map(x => `<tr class="ig-x"><td>${nomeP(C, x.p, x.essencial)}</td><td>${esc(x.loja.nome)}</td><td class="n num">${brl(x.custo)}</td><td class="n num">${brl(x.preco)}</td><td class="n num ig-hm">${x.r ? brl(Math.round(x.r * 7 * (x.custo - x.preco))) : '<span class="mu">sem venda</span>'}</td></tr>`).join('')}
+    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th>Loja</th><th class="n">Custo</th><th class="n">Preço</th><th class="n ig-hm">Prejuízo por semana</th><th>O que o cérebro viu</th></tr></thead><tbody>
+    ${A.abaixoCusto.slice(0, 100).map(x => `<tr class="ig-x"><td>${nomeP(C, x.p, x.essencial)}</td><td>${esc(x.loja.nome)}</td><td class="n num">${brl(x.custo)}</td><td class="n num">${brl(x.preco)}</td><td class="n num ig-hm">${x.r ? brl(Math.round(x.r * 7 * (x.custo - x.preco))) : '<span class="mu">sem venda</span>'}</td><td class="ig-why">${x.diag ? `${esc(x.diag.texto)} <b>${esc(x.diag.correcao)}</b>` : ''}</td></tr>`).join('')}
     </tbody></table></div></section>` : ''}
     ${A.custoSubiu.length ? `<section class="card" style="margin-bottom:16px"><h2 style="font-size:17px;margin-bottom:10px">Custo subiu na última nota</h2>
     <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Custo antes</th><th class="n">Na nota</th><th class="n">Alta</th><th class="ig-hm">Fornecedor</th></tr></thead><tbody>

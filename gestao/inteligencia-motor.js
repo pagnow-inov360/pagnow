@@ -262,6 +262,41 @@ export function analisar(base, cad, cfgIn = {}) {
   }
   custoSubiu.sort((a, b) => b.alta - a.alta);
 
+  // diagnóstico de quem vende abaixo do custo: custo de fardo cadastrado como unidade, custo que subiu na nota ou preço desatualizado
+  const sa_ = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const reais = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const PACOTES = [2, 3, 4, 5, 6, 8, 10, 12, 15, 16, 18, 20, 24, 30, 36, 40, 48, 50, 60];
+  const subiu = new Map(custoSubiu.map(x => [x.p.id, x]));
+  const diagnosticar = x => {
+    const fator = Math.max(1, n(x.p.fator_embalagem) || 1), razao = x.custo / x.preco, sb = subiu.get(x.p.id);
+    if (razao >= 2 && fator > 1 && x.custo / fator < x.preco) {
+      const un = x.custo / fator;
+      return { tipo: 'fardo', k: fator, custoUn: un, margemUn: 1 - un / x.preco, texto: `O custo cadastrado é do fardo de ${fator}. A unidade sai por ${reais(un)}.`, correcao: `Corrigir o custo para o da unidade (custo ÷ ${fator}).` };
+    }
+    const nPac = +(sa_(x.p.nome).match(/\b(\d{1,3})\s*(un|und|unid|unidades)\b|\b(?:c|cx|fd|pct|kit)\s*\/?\s*(\d{1,3})\b/) || []).slice(1).find(v => v) || 0;
+    if (nPac > 1 && x.custo / nPac < x.preco) {
+      const un = x.custo / nPac;
+      return { tipo: 'fardo', k: nPac, custoUn: un, margemUn: 1 - un / x.preco, texto: `O nome diz ${nPac} unidades e o custo cadastrado é do pacote. Se o preço é da unidade, ela sai a ${reais(un)} (margem de ${Math.round((1 - un / x.preco) * 100)}%).`, correcao: `Ajustar o fator de embalagem para ${nPac}, ou vender o pacote fechado.` };
+    }
+    const mTroca = 1 - x.preco / x.custo;
+    if (razao >= 1.4 && mTroca >= 0.2 && mTroca <= 0.65) return { tipo: 'trocado', texto: `Parece que preço e custo estão trocados: com ${reais(x.custo)} como preço de venda, a margem seria de ${Math.round(mTroca * 100)}%. Se não for isso, o custo pode ser de um pacote.`, correcao: 'Conferir na última nota o custo da unidade e corrigir o cadastro.' };
+    if (razao >= 2) {
+      // procura o tamanho de pacote que deixa a margem num valor normal de mercadinho (15% a 65%)
+      const op = PACOTES.map(k => ({ k, m: 1 - x.custo / k / x.preco })).filter(o => o.m >= 0.15 && o.m <= 0.65).sort((a, b) => Math.abs(a.m - alvoM) - Math.abs(b.m - alvoM))[0];
+      if (op) return { tipo: 'fardo', k: op.k, custoUn: x.custo / op.k, margemUn: op.m, texto: `Custo ${razao.toFixed(1).replace('.', ',')} vezes o preço: quase certo que é o custo do fardo ou da caixa. Se vier com ${op.k}, a unidade sai a ${reais(x.custo / op.k)} e a margem fica em ${Math.round(op.m * 100)}%.`, correcao: `Conferir na nota quantas unidades vêm e ajustar o fator de embalagem.` };
+    }
+    const sug = Math.ceil(x.custo / (1 - alvoM) / 10) * 10;
+    if (sb) return { tipo: 'subiu', sugerido: sug, texto: `O custo subiu ${Math.round(sb.alta * 100)}% na última nota${sb.fornecedor ? ' de ' + sb.fornecedor : ''} e o preço ficou para trás.`, correcao: `Subir o preço para ${reais(sug)} (margem de ${Math.round(alvoM * 100)}%).` };
+    return { tipo: 'preco', sugerido: sug, texto: razao >= 1.5 ? `O custo é ${razao.toFixed(1).replace('.', ',')} vezes o preço: confira se o custo não é de um pacote com 2 ou mais unidades.` : 'O preço ficou abaixo do custo da última compra.', correcao: `Subir o preço para ${reais(sug)} (margem de ${Math.round(alvoM * 100)}%) ou rever o custo.` };
+  };
+  for (const x of abaixoCusto) x.diag = diagnosticar(x);
+  // um por produto, com a perda do mês somada nas lojas
+  const abaixoProd = [...abaixoCusto.reduce((m, x) => {
+    const a = m.get(x.p.id) ?? m.set(x.p.id, { p: x.p, lojas: [], perdaMes: 0, preco: x.preco, custo: x.custo, diag: x.diag, essencial: x.essencial }).get(x.p.id);
+    a.lojas.push(x.loja); a.perdaMes += x.r * 30 * (x.custo - x.preco); if (x.preco < a.preco) { a.preco = x.preco; a.diag = x.diag; }
+    return m;
+  }, new Map()).values()].sort((a, b) => b.perdaMes - a.perdaMes);
+
   // ---- resumo
   const falta = itensLoja.filter(x => x.status === 'falta');
   const sumiram = itensLoja.filter(x => x.status === 'sumiu');
@@ -288,7 +323,7 @@ export function analisar(base, cad, cfgIn = {}) {
     abaixoCusto: abaixoCusto.length,
   };
 
-  return { margemLoja, abaixoCusto, custoSubiu, saldoDe, cfg, hoje, lojas, cd, itensLoja, compra, parados, semVendaRede, margemBaixa, essencial, abc, resumo, infoLoja, ajustes, falta, acaba, sumiram, confianca };
+  return { margemLoja, abaixoCusto, abaixoProd, custoSubiu, saldoDe, cfg, hoje, lojas, cd, itensLoja, compra, parados, semVendaRede, margemBaixa, essencial, abc, resumo, infoLoja, ajustes, falta, acaba, sumiram, confianca };
 }
 
 // ---- frases do "O que fazer hoje" e do cérebro (ordem = urgência)
@@ -324,7 +359,8 @@ export function insights(A, brl, bonito) {
   if (sub.length) { const x = sub[0]; out.push({ nivel: 'info', tipo: 'minmax', titulo: `Máximo de ${nome(x.p)} está baixo na ${x.loja.nome}`, texto: `Vende ${ritmoTxt(x.r)}: com máximo ${nf(x.ajuste.de, 0)} falta antes do próximo abastecimento. Sugestão: ${nf(x.ajuste.para, 0)}.${sub.length > 1 ? ` Há mais ${sub.length - 1} assim.` : ''}`, ir: 'minmax' }); }
   if (A.resumo.parado > 0) out.push({ nivel: 'info', tipo: 'parado', titulo: `${brl(Math.round(A.resumo.parado))} parados em produtos que não vendem`, texto: `${A.resumo.paradoItens} itens nas prateleiras sem venda há ${A.cfg.parado_dias} dias ou mais. Vale promoção ou trocar de loja.`, ir: 'parado' });
   if (A.semVendaRede.length) out.push({ nivel: 'info', tipo: 'portfolio', titulo: `${A.semVendaRede.length} produtos não venderam em nenhuma loja`, texto: `Nos últimos ${Math.min(90, A.resumo.diasRede)} dias. São candidatos a sair do portfólio.`, ir: 'parado' });
-  if (A.abaixoCusto.length) { const x = A.abaixoCusto[0]; out.push({ nivel: 'bad', tipo: 'margem', titulo: `${nome(x.p)} está vendendo abaixo do custo na ${x.loja.nome}`, texto: `Preço ${brl(x.preco)} e custo ${brl(x.custo)}: cada venda dá prejuízo.${A.abaixoCusto.length > 1 ? ` Há mais ${A.abaixoCusto.length - 1} assim.` : ''} Confira o preço ou o custo do cadastro (às vezes o custo é do fardo).`, ir: 'margem' }); }
+  for (const x of (A.abaixoProd || []).slice(0, 3)) out.push({ nivel: 'bad', tipo: 'margem', titulo: `${nome(x.p)} vende abaixo do preço de compra${x.lojas.length > 1 ? ` em ${x.lojas.length} lojas` : ` na ${x.lojas[0].nome}`}`, texto: `Preço ${brl(x.preco)}, custo ${brl(x.custo)}. ${x.diag.texto} ${x.diag.correcao}`, ir: 'margem' });
+  if ((A.abaixoProd || []).length > 3) out.push({ nivel: 'bad', tipo: 'margem', titulo: `Mais ${A.abaixoProd.length - 3} produtos abaixo do preço de compra`, texto: 'A lista com o diagnóstico de cada um está em Margem.', ir: 'margem' });
   for (const x of A.margemBaixa.slice(0, 2)) out.push({ nivel: 'info', tipo: 'margem', titulo: `${nome(x.p)}: margem de ${nf(x.margem * 100, 0)}%`, texto: `Está entre os que mais vendem, mas abaixo da sua meta de ${A.cfg.margem_alvo}%. Custo ${brl(x.custo)}, preço médio ${brl(Math.round(x.preco))}.`, ir: 'margem' });
   return out;
 }
