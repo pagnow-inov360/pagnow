@@ -2,7 +2,7 @@
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
 import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=4';
-import { montarDiario, metas, vigilancia, plano, responder, diaDe, AREAS, SUGESTOES } from './inteligencia-comando.js?v=2';
+import { montarDiario, metas, vigilancia, plano, responder, diaDe, AREAS, SUGESTOES } from './inteligencia-comando.js?v=3';
 
 const ABAS = [['abs', 'Abastecimento'], ['meta', 'Metas do dia'], ['loja', 'Lojas'], ['seg', 'Caixas e segurança'], ['compra', 'Compras do CD'], ['minmax', 'Mín. e máx.'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['margem', 'Margem']];
 const G = { area: '', resp: null, aba: 'loja', loja: '', filtro: 'atencao', q: '', A: null, base: null, cfg: null, timer: null, feedI: 0 };
@@ -21,6 +21,13 @@ const IC = {
   warn: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   info: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
   ok: '<path d="M20 6L9 17l-5-5"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/>',
+  som: '<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+  mudo: '<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>',
+  pausa: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
+  play: '<path d="M7 4l13 8-13 8z"/>',
+  ant: '<path d="M15 18l-6-6 6-6"/>',
+  prox: '<path d="M9 18l6-6-6-6"/>',
   ask: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
   seta: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
@@ -163,6 +170,26 @@ html[data-tema=claro] .ig-halo,html[data-tema=claro] .ig-ring,html[data-tema=cla
 .ig-cx{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}.ig-cx i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
 .ig-cx.oscila i,.ig-cx.velho i{background:var(--warn)}.ig-cx.off i{background:var(--bad)}
 @media(max-width:900px){.ig-cmd-h .sp{display:none}.ig-cmd-h .ig-prog{width:100%}.ig-t{grid-template-columns:28px minmax(0,1fr)}.ig-t>.btn{grid-column:2;justify-self:start}.ig-prog i{width:80px}}
+.ig-ib{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--mu);border:1px solid transparent}
+.ig-ib:hover{color:var(--ink);background:var(--p2);border-color:var(--line)}
+.ig-ib:disabled{opacity:.35;cursor:not-allowed}
+.ig-ib.sm{width:30px;height:30px;border-radius:8px}
+.ig-ask .ig-ib svg{color:inherit}
+.ig-ib[aria-pressed=true]{color:var(--yt)}
+#igMic.vivo{color:#111;background:var(--y);border-color:var(--y)}
+#igMic.on{animation:igMicP 1.2s ease-in-out infinite}
+@keyframes igMicP{0%,100%{box-shadow:0 0 0 0 rgba(255,214,10,.55)}50%{box-shadow:0 0 0 8px rgba(255,214,10,0)}}
+.ig-conv{display:grid;gap:14px;margin:-6px 0 18px}
+.ig-par{display:grid;gap:8px}
+.ig-par.velho{opacity:.72}.ig-par.velho:hover{opacity:1}
+.ig-par.nova .ig-resp{animation:igIn .3s ease-out}
+@keyframes igIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ig-eu{justify-self:end;max-width:80%;display:flex;gap:10px;align-items:baseline;background:var(--p3);border-radius:14px 14px 4px 14px;padding:9px 14px;font-size:14px}
+.ig-eu small{color:var(--mu2);font-size:11px;flex:none}
+.ig-par .ig-resp{margin:0}
+.ig-conv-f{display:flex;justify-content:flex-end}
+.ig-fctl{display:flex;gap:2px;margin-left:6px}
+.ig-feed.pausado .ig-live{color:var(--mu)}.ig-feed.pausado .ig-live i{background:var(--mu3);animation:none}
 /* O topo animado é a identidade da tela: continua animado mesmo com "efeitos de animação" desligados no Windows. */
 @media(max-width:900px){.ig-feed{grid-template-columns:minmax(0,1fr)}.ig-feed>.ig-hist{margin-top:12px}}
 @media(max-width:900px){.ig-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.ig-cfg{grid-template-columns:1fr}.ig-hm{display:none}}
@@ -366,7 +393,7 @@ function desenhar(C) {
   if (R.desatualizadas.length) aviso.push(`Vendas de ${R.desatualizadas.map(x => `${x.nome} até ${x.ate.split('-').reverse().slice(0, 2).join('/')}`).join(', ')} (essas lojas ainda não vendem pelo PagNow). O ritmo é medido até o último dia com dados, para não parecer que tudo parou de vender.`);
   if (R.semSaldo.length) aviso.push(`Sem saldo de estoque para: ${R.semSaldo.join(', ')}. Para essas lojas a previsão mostra só o ritmo de venda.`);
 
-  $('#igCorpo').innerHTML = `<form class="ig-ask" id="igAsk" autocomplete="off">${svg('ask', 20)}<input id="igQ" placeholder="Pergunte sobre vendas, faltas, metas, margem…" aria-label="Pergunte à inteligência" enterkeyhint="search"><button class="btn sm pri">Perguntar</button></form>
+  $('#igCorpo').innerHTML = `<form class="ig-ask" id="igAsk" autocomplete="off">${svg('ask', 20)}<input id="igQ" placeholder="Pergunte sobre vendas, faltas, metas, margem…" aria-label="Pergunte à inteligência" enterkeyhint="send"><button type="button" class="ig-ib" id="igFala" title="Responder falando" aria-pressed="${G.falar ? 'true' : 'false'}">${svg(G.falar ? 'som' : 'mudo', 18)}</button><button type="button" class="ig-ib" id="igMic" title="Conversar por voz">${svg('mic', 18)}</button><button class="btn sm pri" type="submit">Perguntar</button></form>
     <div class="ig-chips" id="igChips">${SUGESTOES.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div><div id="igResp"></div>
     ${aviso.map(t => `<div class="ig-aviso">${svg('bad', 18)}<div>${esc(t)}</div></div>`).join('')}
     <div class="grid4 ig-kpi">
@@ -379,8 +406,11 @@ function desenhar(C) {
     <div class="ig-tab"><div class="fnseg" id="igAbas">${ABAS.map(([k, t]) => `<button data-a="${k}" class="${G.aba === k ? 'on' : ''}">${t}</button>`).join('')}</div><span class="sp"></span><div id="igCtl" class="row"></div></div>
     <div id="igAba"></div>`;
   $('#igAsk').onsubmit = ev => { ev.preventDefault(); perguntar(C, $('#igQ').value); };
+  $('#igMic').onclick = () => (G.voz ? pararVoz(C) : iniciarVoz(C));
+  $('#igFala').onclick = () => { G.falar = !G.falar; try { localStorage.setItem('igFalar', G.falar ? '1' : '0'); } catch (e) { /* sem storage */ } if (!G.falar) speechSynthesis?.cancel?.(); const b = $('#igFala'); b.innerHTML = svg(G.falar ? 'som' : 'mudo', 18); b.setAttribute('aria-pressed', G.falar); C.toast(G.falar ? 'Vou responder falando' : 'Respostas só por escrito'); };
+  if (!RecVoz) { $('#igMic').disabled = true; $('#igMic').title = 'Este navegador não ouve voz. Use o Chrome ou o Edge.'; }
   $('#igChips').querySelectorAll('button').forEach(b => b.onclick = () => { $('#igQ').value = b.textContent; perguntar(C, b.textContent); });
-  if (G.resp) pintarResp(C);
+  if (G.chat?.length) pintarResp(C);
   pintarPlano(C);
   $('#igAbas').querySelectorAll('button').forEach(b => b.onclick = () => { G.aba = b.dataset.a; desenhar(C); });
   aba(C);
@@ -431,17 +461,85 @@ function pintarPlano(C) {
 }
 
 // ---------------- perguntas ----------------
-function perguntar(C, texto) {
-  const r = responder(texto, G.A, G.X, G.M, G.V, C.brl, C.bonito);
-  G.resp = r ? { ...r, q: texto } : null; pintarResp(C);
+// conversa: cada pergunta vira um par pergunta/resposta, a mais nova em cima
+function perguntar(C, texto, porVoz) {
+  const q = String(texto || '').trim();
+  if (!q) { C.$('#igQ')?.focus(); return null; }
+  let r;
+  try { r = responder(q, G.A, G.X, G.M, G.V, C.brl, C.bonito); }
+  catch (e) { r = { titulo: 'Não consegui responder', linhas: [], nota: 'Erro ao montar a resposta: ' + e.message }; }
+  if (!r) return null;
+  G.chat = [{ ...r, q, em: new Date() }, ...(G.chat || [])].slice(0, 8);
+  const i = C.$('#igQ'); if (i) i.value = '';
+  pintarResp(C, true);
+  if (G.falar || porVoz) falar(textoFalado(r));
+  return r;
 }
-function pintarResp(C) {
+function pintarResp(C, nova) {
   const { $, esc } = C, el = $('#igResp'); if (!el) return;
-  const r = G.resp; if (!r) { el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="ig-resp" role="status"><header><b>${esc(r.titulo)}</b><span class="sp"></span>${r.ir ? `<button class="btn sm" id="igRespIr">Abrir${svg('seta', 14)}</button>` : ''}<button class="lnk" id="igRespX" aria-label="Fechar">Fechar</button></header>
-    ${r.linhas.length ? `<dl>${r.linhas.map(([a, b, c]) => `<dt class="${c === 'tot' ? 'tot' : ''}">${esc(a)}</dt><dd class="${c || ''}">${esc(b)}</dd>`).join('')}</dl>` : ''}${r.nota ? `<p>${esc(r.nota)}</p>` : ''}</div>`;
-  $('#igRespX').onclick = () => { G.resp = null; pintarResp(C); };
-  const ir = $('#igRespIr'); if (ir) ir.onclick = () => irOrdem(C, r.ir);
+  const L = G.chat || [];
+  if (!L.length) { el.innerHTML = ''; return; }
+  const hora = d => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  el.innerHTML = `<div class="ig-conv">${L.map((r, k) => `<div class="ig-par${k ? ' velho' : ''}"><div class="ig-eu"><span>${esc(r.q)}</span><small>${hora(r.em)}</small></div>
+    <div class="ig-resp" ${k ? '' : 'role="status" aria-live="polite"'}><header><b>${esc(r.titulo)}</b><span class="sp"></span>${r.ir ? `<button class="btn sm" data-rir="${k}">Abrir${svg('seta', 14)}</button>` : ''}<button class="ig-ib sm" data-rfa="${k}" title="Ouvir a resposta">${svg('som', 16)}</button></header>
+    ${r.linhas.length ? `<dl>${r.linhas.map(([a, b, c]) => `<dt class="${c === 'tot' ? 'tot' : ''}">${esc(a)}</dt><dd class="${c || ''}">${esc(b)}</dd>`).join('')}</dl>` : ''}${r.nota ? `<p>${esc(r.nota)}</p>` : ''}</div></div>`).join('')}
+    <div class="ig-conv-f"><button class="lnk" id="igLimpa">Limpar conversa</button></div></div>`;
+  el.querySelectorAll('[data-rir]').forEach(b => b.onclick = () => irOrdem(C, L[+b.dataset.rir].ir));
+  el.querySelectorAll('[data-rfa]').forEach(b => b.onclick = () => falar(textoFalado(L[+b.dataset.rfa])));
+  $('#igLimpa').onclick = () => { G.chat = []; speechSynthesis?.cancel?.(); pintarResp(C); };
+  if (nova) { const p = el.querySelector('.ig-par'); const t = p.getBoundingClientRect(); if (t.top < 0 || t.top > innerHeight - 160) p.scrollIntoView({ behavior: 'smooth', block: 'center' }); p.classList.add('nova'); }
+}
+
+// ---------------- voz: ouvir (reconhecimento do navegador) e falar (síntese do navegador), sem serviço externo ----------------
+const RecVoz = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
+try { G.falar = localStorage.getItem('igFalar') === '1'; } catch (e) { G.falar = false; }
+function textoFalado(r) {
+  const lim = r.linhas.filter(l => l[0] !== '—').slice(0, 6).map(([a, b]) => `${a}: ${b}`).join('. ');
+  const resto = r.linhas.length > 6 ? ` E mais ${r.linhas.length - 6}.` : '';
+  return `${r.titulo}. ${lim}${lim ? '.' : ''}${resto} ${r.nota || ''}`.replace(/·/g, ',').replace(/\s+/g, ' ');
+}
+function falar(t, fim) {
+  const sy = window.speechSynthesis; if (!sy) { fim?.(); return; }
+  sy.cancel();
+  const u = new SpeechSynthesisUtterance(t);
+  u.lang = 'pt-BR'; u.rate = 1.05;
+  const v = sy.getVoices().find(x => /pt(-|_)BR/i.test(x.lang) && /google|natural|online/i.test(x.name)) || sy.getVoices().find(x => /pt(-|_)BR/i.test(x.lang));
+  if (v) u.voice = v;
+  u.onend = () => fim?.(); u.onerror = () => fim?.();
+  sy.speak(u);
+}
+function estadoMic(C, st) {
+  const b = C.$('#igMic'), i = C.$('#igQ'); if (!b) return;
+  b.classList.toggle('on', st === 'ouvindo'); b.classList.toggle('vivo', !!G.voz);
+  b.title = G.voz ? 'Parar a conversa por voz' : 'Conversar por voz';
+  if (i) i.placeholder = st === 'ouvindo' ? 'Ouvindo… pode falar' : st === 'falando' ? 'Respondendo…' : 'Pergunte sobre vendas, faltas, metas, margem…';
+}
+function iniciarVoz(C) {
+  if (!RecVoz) { C.toast('Este navegador não ouve voz. Use o Chrome ou o Edge.'); return; }
+  G.voz = true; G.vozVazio = 0; ouvir(C);
+}
+function pararVoz(C) {
+  G.voz = false; try { G.rec?.abort(); } catch (e) { /* já parado */ }
+  window.speechSynthesis?.cancel(); estadoMic(C, '');
+}
+function ouvir(C) {
+  if (!G.voz || !document.getElementById('igMic')) { G.voz = false; return; }
+  const rec = new RecVoz(); G.rec = rec;
+  rec.lang = 'pt-BR'; rec.interimResults = true; rec.maxAlternatives = 1;
+  let final = '';
+  rec.onresult = e => { let t = ''; for (const r of e.results) { t += r[0].transcript; if (r.isFinal) final = t; } const i = C.$('#igQ'); if (i) i.value = t; };
+  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { C.toast('Libere o microfone para o Painel no navegador (ícone do cadeado ao lado do endereço).'); pararVoz(C); } };
+  rec.onend = () => {
+    if (!G.voz) { estadoMic(C, ''); return; }
+    const t = final.trim();
+    if (!t) { if (++G.vozVazio >= 2) { pararVoz(C); C.toast('Conversa por voz encerrada'); } else ouvir(C); return; }
+    G.vozVazio = 0;
+    if (/^(parar|pare|chega|tchau|obrigad[oa]|encerrar|sair)\b/i.test(t)) { pararVoz(C); falar('Até mais.'); return; }
+    const r = perguntar(C, t, false);
+    estadoMic(C, 'falando');
+    falar(r ? textoFalado(r) : 'Não entendi.', () => { if (G.voz) setTimeout(() => ouvir(C), 250); else estadoMic(C, ''); });
+  };
+  try { rec.start(); estadoMic(C, 'ouvindo'); } catch (e) { pararVoz(C); }
 }
 
 // ---------------- "Pensando agora": escreve um insight por vez ----------------
@@ -456,7 +554,8 @@ function feed(C) {
     return;
   }
   const rot = { bad: 'Atenção', warn: 'Faça logo', info: 'Oportunidade' };
-  el.innerHTML = `<div class="ig-feed-h"><b>Pensando agora</b><span class="ig-live"><i></i>ao vivo</span><span class="sp"></span><span class="mu sm" id="igPos"></span></div>
+  el.innerHTML = `<div class="ig-feed-h"><b>Pensando agora</b><span class="ig-live"><i></i>ao vivo</span><span class="sp"></span><span class="mu sm" id="igPos"></span>
+    <div class="ig-fctl"><button class="ig-ib sm" id="igFAnt" title="Anterior" aria-label="Anterior">${svg('ant', 16)}</button><button class="ig-ib sm" id="igFPau" aria-label="Pausar">${svg(G.feedPausa ? 'play' : 'pausa', 16)}</button><button class="ig-ib sm" id="igFProx" title="Próximo" aria-label="Próximo">${svg('prox', 16)}</button></div></div>
     <div class="ig-now" id="igNow"></div><div class="ig-hist" id="igHist"></div><div class="ig-stat">${esc(stat)}</div>`;
   const now = $('#igNow'), hist = $('#igHist'), pos = $('#igPos');
   let i = G.feedI % ins.length, tTyping = null;
@@ -474,8 +573,16 @@ function feed(C) {
     hist.innerHTML = prox.map(y => `<button data-h="${ins.indexOf(y)}"><i class="ig-b ${y.nivel}"></i><span>${esc(y.titulo)}</span></button>`).join('');
     hist.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { i = +b.dataset.h; G.feedI = i; mostra(); reinicia(); });
   };
-  const reinicia = () => { clearInterval(G.timer); G.timer = setInterval(() => { if (!document.body.contains(now)) { clearInterval(G.timer); clearInterval(tTyping); return; } i = (i + 1) % ins.length; G.feedI = i; mostra(); }, 6500); };
-  mostra(); reinicia();
+  // passa sozinho a cada 9 s; para quando o mouse está em cima ou quando o dono pausa
+  let sobre = false;
+  const reinicia = () => { clearInterval(G.timer); G.timer = setInterval(() => { if (!document.body.contains(now)) { clearInterval(G.timer); clearInterval(tTyping); return; } if (G.feedPausa || sobre) return; i = (i + 1) % ins.length; G.feedI = i; mostra(); }, 9000); };
+  const vai = d => { i = (i + d + ins.length) % ins.length; G.feedI = i; mostra(); reinicia(); };
+  const pau = $('#igFPau');
+  const pintaPau = () => { pau.innerHTML = svg(G.feedPausa ? 'play' : 'pausa', 16); pau.title = G.feedPausa ? 'Continuar passando' : 'Pausar'; pau.setAttribute('aria-label', pau.title); el.classList.toggle('pausado', !!G.feedPausa); const lv = el.querySelector('.ig-live'); if (lv) lv.lastChild.textContent = G.feedPausa ? 'pausado' : 'ao vivo'; };
+  pau.onclick = () => { G.feedPausa = !G.feedPausa; pintaPau(); };
+  $('#igFAnt').onclick = () => vai(-1); $('#igFProx').onclick = () => vai(1);
+  el.onmouseenter = () => { sobre = true; }; el.onmouseleave = () => { sobre = false; };
+  pintaPau(); mostra(); reinicia();
 }
 
 // ---------------- abas ----------------
