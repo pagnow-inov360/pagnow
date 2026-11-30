@@ -1,9 +1,9 @@
 // Tela "Inteligência" do Painel: o cérebro do negócio.
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
-import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=9';
-import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=11';
-import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor, fatorDaNota } from './logistica-agenda.js?v=4';
+import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=10';
+import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=12';
+import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor, fatorDaNota, raizCnpj } from './logistica-agenda.js?v=5';
 import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=1';
 
 const ABAS = [['loja', 'Lojas'], ['meta', 'Metas do dia'], ['margem', 'Margem'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['seg', 'Caixas e segurança']];
@@ -1162,10 +1162,12 @@ async function baseFornecedores(C) {
   let xml = []; try { xml = await itensDasNotasXml(C); } catch (e) { /* segue só com as notas lançadas */ }
   // quem vendeu pelas notas mas ainda não está no cadastro de fornecedores entra como opção (marcado "das notas")
   const nomeNota = v => String(v || '').toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\b(Ltda|S\.?a\.?|Me|Epp|Eireli)\b\.?/gi, w => w.toUpperCase()).replace(/\b[^\s\daeiouáéíóúâêôãõ-]{2,5}\b/gi, w => w.toUpperCase()).trim();
-  for (const x of xml) { const c = x.notas_entrada.fornecedor_cnpj; if (c && !porCnpj.has(c)) { const f = { id: 'cnpj:' + c, nome: nomeNota(x.notas_entrada.nome) || 'Fornecedor ' + c, cnpj: c, tel: '', daNota: true }; forn.push(f); porCnpj.set(c, f.id); } }
+  for (const x of xml) { const c = x.notas_entrada.fornecedor_cnpj; if (c && !porCnpj.has(c) && !G.ag?.forn_inativo?.[raizCnpj(c)]) { const f = { id: 'cnpj:' + c, nome: nomeNota(x.notas_entrada.nome) || 'Fornecedor ' + c, cnpj: c, tel: '', daNota: true }; forn.push(f); porCnpj.set(c, f.id); } }
   const todos = [...(it.data || []), ...xml].sort((a, b) => String(b.notas_entrada?.lancada_em || b.notas_entrada?.emissao || '').localeCompare(String(a.notas_entrada?.lancada_em || a.notas_entrada?.emissao || '')));
   for (const x of todos) { const n = x.notas_entrada; const fid = n && porCnpj.get(String(n.fornecedor_cnpj || '').replace(/\D/g, '')); por2(x.produto_id, fid, x.custo_unit, String(n?.lancada_em || n?.emissao || '').slice(0, 10) || null, 'nota'); }
-  G.fb = { em: Date.now(), forn, por, emb: sugerirEmbalagens(todos, porCnpj), nXml: xml.length };
+  // fornecedor marcado "não compro mais" (Logística › Fornecedores) sai das opções; o histórico das notas continua guardado
+  const inat = G.ag?.forn_inativo || {}, ativos = forn.filter(f => !inat[raizCnpj(f.cnpj)]);
+  G.fb = { em: Date.now(), forn: ativos, por, emb: sugerirEmbalagens(todos, porCnpj), nXml: xml.length };
   return G.fb;
 }
 // fornecedores que já venderam o produto (notas, compras antigas, escolhas salvas), do menor último preço para o maior
@@ -1178,7 +1180,7 @@ function escolhaDe(x, fb) {
   if (k.length === 1) return k[0][0];
   if (k.length > 1) return '';
   const ag = x.agenda && G.ag?.fornecedores.find(f => f.id === x.agenda.id);
-  return ag?.fornecedor_id || '';
+  return ag?.fornecedor_id && fb.forn.some(f => f.id === ag.fornecedor_id) ? ag.fornecedor_id : '';
 }
 async function abaCompraForn(C) {
   const { $, esc, brl } = C, A = G.A, L = listaCompra();

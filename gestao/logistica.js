@@ -3,7 +3,7 @@
 // Mapa: OpenStreetMap (grátis). Ordem das paradas: tempos de rua do OSRM público; se ele não responder, distância em linha reta.
 // O trânsito do momento fica com o Google Maps ou o Waze no celular do motorista.
 
-import { lerAgenda, salvarLogistica, novoId, DIAS_SEM, janelaLoja, diaTxt, isoDe, dataDe, isoDow, proximo, chegada, conciliarPedidos, situacaoPedido, diasEntre, sugerirAgendaFornecedores, sugerirDiasLojas } from './logistica-agenda.js?v=4';
+import { lerAgenda, salvarLogistica, novoId, DIAS_SEM, raizCnpj, janelaLoja, diaTxt, isoDe, dataDe, isoDow, proximo, chegada, conciliarPedidos, situacaoPedido, diasEntre, sugerirAgendaFornecedores, sugerirDiasLojas } from './logistica-agenda.js?v=5';
 import { buscarCep, buscarCnpj, enderecoTexto, cnpjOk, fmtCnpj, fmtTel, cepOk } from './consulta-br.js?v=1';
 
 const L = { aba: 'agenda', ag: null, locais: [], forn: [], notas: [], dia: null, edit: null, mapa: null, rota: null };
@@ -72,6 +72,7 @@ const CSS = `
 .lg-iar{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--p2);cursor:pointer}
 .lg-iar input{margin-top:3px;width:18px;height:18px;accent-color:var(--y)}.lg-iar b{font-size:14px}.lg-iar p{font-size:12.5px;color:var(--mu);margin-top:2px}.lg-iar p em{font-style:normal;color:var(--ink);font-weight:600}
 .lg-iah{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mu);margin-top:8px}
+.lg-inat td{opacity:.62}.lg-inat td:last-child{opacity:1}
 .lg-fora{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:14px;padding:12px 14px;border:1px dashed var(--line);border-radius:12px}.lg-fora-i{display:inline-flex;gap:8px;align-items:center;font-weight:600}
 .lg-cep{display:grid;grid-template-columns:140px 100px max-content;gap:10px;align-items:end;margin-top:10px}.lg-cep .btn{height:40px}
 .lg-fo td{vertical-align:middle}.lg-fo small{display:block;color:var(--mu);font-size:12px}
@@ -461,7 +462,7 @@ const temDias = () => Object.keys(L.ag.lojas).length > 0;
 // quantos produtos levar para cada loja (mesma conta do Abastecimento)
 async function itensAbastecimento(C) {
   try {
-    const m = await import('./inteligencia.js?v=20'), { A } = await m.analiseParaAvisos(C), out = new Map();
+    const m = await import('./inteligencia.js?v=21'), { A } = await m.analiseParaAvisos(C), out = new Map();
     for (const x of A.itensLoja) if (x.levar > 0 && x.status !== 'parado') { const o = out.get(x.loja.id) || { n: 0 }; o.n++; out.set(x.loja.id, o); }
     return out;
   } catch (e) { return new Map(); }
@@ -572,16 +573,26 @@ function abaEnderecos(C) {
 // O endereço fica na agenda (forn_end), que a rota usa para quem retira.
 function abaFornecedores(C) {
   const { $, esc } = C, ag = L.ag;
-  const lista = [...L.forn].sort((a, b) => nomeForn(a).localeCompare(nomeForn(b)));
-  const semEnd = lista.filter(f => f.cnpj && !ag.forn_end[f.id]).length;
+  const inat = ag.forn_inativo || {}, inativo = f => !!inat[raizCnpj(f.cnpj)];
+  const lista = [...L.forn].sort((a, b) => (inativo(a) - inativo(b)) || nomeForn(a).localeCompare(nomeForn(b)));
+  const semEnd = lista.filter(f => f.cnpj && !inativo(f) && !ag.forn_end[f.id]).length;
+  // inativos que não estão no cadastro (vieram só das notas)
+  const soNotas = Object.entries(inat).filter(([k]) => !L.forn.some(f => raizCnpj(f.cnpj) === k));
   $('#lgCorpo').innerHTML = `<div class="lg-sec"><div><h2>Fornecedores</h2><p>Digite o CNPJ e o PagNow busca os dados públicos na Receita: razão social, nome fantasia, telefone e endereço. Confira e cadastre. Os fornecedores também entram sozinhos quando uma nota de compra é lançada.</p></div>
       ${semEnd ? `<button class="btn sm" id="lgFoTodos" title="Consulta o CNPJ de cada fornecedor sem endereço e completa o que faltar, sem trocar o que você já escreveu">${svg('ia', 16)}Completar ${semEnd} pelo CNPJ</button>` : ''}</div>
     <div class="lg-cnpj"><label class="f">CNPJ do fornecedor<input id="lgCnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00"></label><button class="btn pri" id="lgCnpjB">Buscar na Receita</button><span class="mu sm" id="lgCnpjM"></span></div>
     <div id="lgCnpjP"></div>
     <div class="tblwrap"><table class="tbl lg-fo"><thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Telefone</th><th>Endereço</th><th></th></tr></thead><tbody>
-      ${lista.map(f => `<tr><td><b>${esc(nomeForn(f))}</b>${f.nome_fantasia && f.razao_social && f.nome_fantasia !== f.razao_social ? `<small>${esc(f.razao_social)}</small>` : ''}</td><td class="num" style="white-space:nowrap">${esc(fmtCnpj(f.cnpj) || '—')}</td><td class="num" style="white-space:nowrap">${f.telefone ? esc(fmtTel(f.telefone)) : '<span class="mu">—</span>'}</td>
-        <td>${ag.forn_end[f.id] ? esc(ag.forn_end[f.id]) : '<span class="mu">sem endereço</span>'}</td><td class="n">${cnpjOk(f.cnpj) ? `<button class="btn sm" data-atu="${f.id}">Atualizar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="vazio">Nenhum fornecedor ainda.</td></tr>'}
+      ${lista.map(f => `<tr class="${inativo(f) ? 'lg-inat' : ''}"><td><b>${esc(nomeForn(f))}</b>${inativo(f) ? ' <span class="lg-pill w">não compro mais</span>' : ''}${f.nome_fantasia && f.razao_social && f.nome_fantasia !== f.razao_social ? `<small>${esc(f.razao_social)}</small>` : ''}</td><td class="num" style="white-space:nowrap">${esc(fmtCnpj(f.cnpj) || '—')}</td><td class="num" style="white-space:nowrap">${f.telefone ? esc(fmtTel(f.telefone)) : '<span class="mu">—</span>'}</td>
+        <td>${ag.forn_end[f.id] ? esc(ag.forn_end[f.id]) : '<span class="mu">sem endereço</span>'}</td><td class="n" style="white-space:nowrap">${f.cnpj ? (inativo(f) ? `<button class="btn sm" data-reat="${esc(raizCnpj(f.cnpj))}">Reativar</button>` : `${cnpjOk(f.cnpj) ? `<button class="btn sm" data-atu="${f.id}">Atualizar</button> ` : ''}<button class="btn sm" data-inat="${f.id}" title="Sai das opções e sugestões de compra; o histórico das notas fica guardado">Não compro mais</button>`) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="vazio">Nenhum fornecedor ainda.</td></tr>'}
+      ${soNotas.map(([k, v]) => `<tr class="lg-inat"><td><b>${esc(v.nome || 'Fornecedor')}</b> <span class="lg-pill w">não compro mais</span><small>Só nas notas, sem cadastro</small></td><td class="num">${esc(k)}…</td><td><span class="mu">—</span></td><td><span class="mu">—</span></td><td class="n"><button class="btn sm" data-reat="${esc(k)}">Reativar</button></td></tr>`).join('')}
     </tbody></table></div>`;
+  const marcaInat = async (k, v) => {
+    try { L.ag = await salvarLogistica(C, log => { const m = { ...(log.forn_inativo || {}) }; if (v) m[k] = v; else delete m[k]; log.forn_inativo = m; return log; }); C.toast(v ? `${v.nome} não aparece mais nas compras` : 'Fornecedor reativado'); abaFornecedores(C); }
+    catch (e) { C.toast('Não foi possível salvar: ' + e.message); }
+  };
+  document.querySelectorAll('[data-inat]').forEach(b => b.onclick = () => { const f = L.forn.find(z => z.id === b.dataset.inat); if (!f) return; b.disabled = true; marcaInat(raizCnpj(f.cnpj), { nome: nomeForn(f), desde: isoDe(new Date()) }); });
+  document.querySelectorAll('[data-reat]').forEach(b => b.onclick = () => { b.disabled = true; marcaInat(b.dataset.reat, null); });
   const ic = $('#lgCnpj');
   ic.oninput = () => { const d = ic.value.replace(/\D/g, '').slice(0, 14); ic.value = fmtCnpj(d) || d; };
   ic.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#lgCnpjB').click(); } };
