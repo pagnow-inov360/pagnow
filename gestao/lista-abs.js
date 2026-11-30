@@ -1,7 +1,7 @@
 // Lista do abastecedor: o que tirar do CD e levar a cada loja, na ordem da rota.
 // Usada pelo Painel (Abastecimento › Enviar para o abastecedor) e pelo app do abastecedor
 // ("Gerar minha lista", quando o dono libera). Os dois usam a mesma Inteligência (inteligencia-motor.js).
-import { analisar, CFG_PADRAO } from './inteligencia-motor.js?v=10';
+import { analisar, CFG_PADRAO } from './inteligencia-motor.js?v=11';
 import { lerAgenda, janelaLoja, dataDe } from './logistica-agenda.js?v=5';
 import { ordenarPeloCD } from './rota.js?v=1';
 

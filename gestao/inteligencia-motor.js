@@ -8,6 +8,7 @@ export const CFG_PADRAO = {
   ciclo_compra: 7,          // de quantos em quantos dias se faz compra
   seguranca: 2,             // dias de folga
   parado_dias: 30,          // sem venda há tantos dias = parado
+  compra_sem_venda_dias: 0, // fora da compra: sem venda na rede há mais de tantos dias (0 = desligado)
   margem_alvo: 35,          // % de margem que o dono considera saudável
 };
 
@@ -179,7 +180,11 @@ export function analisar(base, cad, cfgIn = {}) {
   }
 
   // ---- CD: consumo da rede, cobertura e compra sugerida
-  const compra = [];
+  const compra = [], compraSemVenda = [];
+  // última venda de cada produto na rede (PagNow ou histórico importado)
+  const ultRede = new Map();
+  for (const v of base.produtos || []) if (v.ultima && n(v.q90) > 0 && (!ultRede.get(v.produto_id) || v.ultima > ultRede.get(v.produto_id))) ultRede.set(v.produto_id, v.ultima);
+  const limSV = Math.max(0, Math.round(n(cfg.compra_sem_venda_dias)));
   if (cd) {
     const cam = aCaminho(ag, hoje), amanha = new Date(hoje.getTime() + DIA);
     const consumo = new Map(), saldoLojas = new Map();
@@ -191,6 +196,7 @@ export function analisar(base, cad, cfgIn = {}) {
       if (r <= 0) continue;
       if (ag && ag.fora_compra && ag.fora_compra[pid]) continue; // o dono tirou das listas de compra
       const p = prod.get(pid), s = saldoDe(cd.id, pid);
+      if (limSV) { const u = ultRede.get(pid), d = u ? Math.round((hoje - dt(u)) / DIA) : null; if (d == null || d > limSV) { compraSemVenda.push({ p, dias: d }); continue; } }
       if (s.fonte === 'incerto' || s.q == null) continue; // sem estoque confiável no CD não dá para sugerir compra
       const saldoCD = s.q;
       const cobre = diasAte(saldoCD, r, null);
@@ -338,7 +344,7 @@ export function analisar(base, cad, cfgIn = {}) {
     abaixoCusto: abaixoCusto.length,
   };
 
-  return { margemLoja, abaixoCusto, abaixoProd, custoSubiu, saldoDe, cfg, hoje, lojas, cd, itensLoja, compra, parados, semVendaRede, margemBaixa, essencial, abc, resumo, infoLoja, ajustes, falta, acaba, sumiram, confianca };
+  return { margemLoja, abaixoCusto, abaixoProd, custoSubiu, saldoDe, cfg, hoje, lojas, cd, itensLoja, compra, compraSemVenda, parados, semVendaRede, margemBaixa, essencial, abc, resumo, infoLoja, ajustes, falta, acaba, sumiram, confianca };
 }
 
 // ---- frases do "O que fazer hoje" e do cérebro (ordem = urgência)

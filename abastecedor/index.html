@@ -273,7 +273,7 @@ async function iniciar(){
  if(!session){telaLogin();return}
  D.user=session.user;
  let m=null;
- try{const r=await sb.from('membros').select('empresa_id,papel,gera_lista').eq('user_id',D.user.id).eq('ativo',true).in('papel',['dono','gerente','repositor']).limit(1);if(r.error)throw r.error;m=r.data?.[0];
+ try{const mq=sel=>sb.from('membros').select(sel).eq('user_id',D.user.id).eq('ativo',true).in('papel',['dono','gerente','repositor']).limit(1);let r=await mq('empresa_id,papel,gera_lista');if(r.error&&/gera_lista/.test(r.error.message||''))r=await mq('empresa_id,papel');if(r.error)throw r.error;m=r.data?.[0];
   if(m)ls(()=>localStorage.setItem('pn-abs-membro',JSON.stringify(m)))}
  catch(e){m=ls(()=>JSON.parse(localStorage.getItem('pn-abs-membro')||'null'))}
  if(!m){await sb.auth.signOut();telaLogin('entrar','Este login não tem acesso ao app do abastecedor. Peça um convite ao gerente.');return}
@@ -351,7 +351,7 @@ function telaLista(){
  ligarVoltar();
  if($('#lGerar'))$('#lGerar').onclick=gerarMinha;
  desenharListas();
- carregarListas().then(()=>{if(tela==='lista')desenharListas()}).catch(e=>{if(tela!=='lista')return;if(!listasHoje().length)$('#lCorpo').innerHTML=`<div class="vazio">${erroDeRede(e)?'Sem internet para buscar a lista. Quando a conexão voltar, abra de novo.':esc(e.message)}</div>`});
+ carregarListas().then(()=>{if(tela==='lista')desenharListas()}).catch(e=>{if(tela!=='lista')return;if(!listasHoje().length)$('#lCorpo').innerHTML=`<div class="vazio">${erroDeRede(e)?'Sem internet para buscar a lista. Quando a conexão voltar, abra de novo.':/listas_abastecimento|relation|schema cache/i.test(e.message||'')?'A lista do dia está sendo ligada no sistema. Volte em alguns minutos.':esc(e.message)}</div>`});
 }
 function desenharListas(){const el=$('#lCorpo');if(!el)return;const L=listasHoje();
  if(!L.length){el.innerHTML=`<div class="vazio" style="margin-top:10px">Nenhuma lista para hoje ainda.<br>${D.gera?'Toque em "Gerar minha lista" ou espere o gerente enviar pelo Painel.':'O gerente envia pelo Painel, em Abastecimento › Enviar para o abastecedor.'}</div>`;return}
@@ -393,7 +393,7 @@ async function enviarMarcas(){if(marcando||!navigator.onLine)return;const m=marc
  catch(e){}finally{marcando=false}}
 async function gerarMinha(){const b=$('#lGerar');if(!navigator.onLine){toast('Precisa de internet para gerar a lista');return}
  b.disabled=true;b.innerHTML='Calculando com a Inteligência…';
- try{const {gerarNoAparelho}=await import('../gestao/lista-abs.js?v=1');
+ try{const {gerarNoAparelho}=await import('../gestao/lista-abs.js?v=2');
   const g=await gerarNoAparelho(sb,D.emp.id);
   if(!g.lojas.length){toast('Nada para levar agora: as lojas estão abastecidas');b.disabled=false;b.innerHTML=I.lista.replace('<svg','<svg width="22" height="22"')+'Gerar minha lista';return}
   const r=await sb.from('listas_abastecimento').insert({empresa_id:D.emp.id,dia:g.dia,origem:'app',para_user:D.user.id,criado_por:D.user.id,criado_por_email:D.user.email||null,lojas:g.lojas}).select('id,dia,origem,para_user,criado_por,criado_por_email,lojas,feito,status,criado_em').single();
@@ -402,7 +402,7 @@ async function gerarMinha(){const b=$('#lGerar');if(!navigator.onLine){toast('Pr
   const n=g.lojas.reduce((s,l)=>s+l.itens.length,0);
   toast(`${g.todas&&!g.deHoje?'Hoje não é dia de nenhuma loja na agenda: lista com todas. ':''}${g.lojas.length} ${g.lojas.length===1?'loja':'lojas'}, ${n} ${n===1?'produto':'produtos'}`);
   telaLista()}
- catch(e){toast(e.message||'Não foi possível gerar a lista');b.disabled=false;b.innerHTML=I.lista.replace('<svg','<svg width="22" height="22"')+'Gerar minha lista'}}
+ catch(e){toast(/inteligencia_base_abastecedor|listas_abastecimento|schema cache|function/i.test(e.message||'')?'Esta opção está sendo ligada no sistema. Volte em alguns minutos.':e.message||'Não foi possível gerar a lista');b.disabled=false;b.innerHTML=I.lista.replace('<svg','<svg width="22" height="22"')+'Gerar minha lista'}}
 
 // ---------- card: movimentação de produto ----------
 function telaMov(){

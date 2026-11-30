@@ -1,11 +1,11 @@
 // Tela "Inteligência" do Painel: o cérebro do negócio.
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
-import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=10';
+import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=11';
 import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=12';
 import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor, fatorDaNota, raizCnpj } from './logistica-agenda.js?v=5';
 import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=1';
-import { montarLista, lojasDeHoje } from './lista-abs.js?v=1';
+import { montarLista, lojasDeHoje } from './lista-abs.js?v=2';
 
 const ABAS = [['loja', 'Lojas'], ['meta', 'Metas do dia'], ['margem', 'Margem'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['seg', 'Caixas e segurança']];
 // listas para executar moram em telas próprias do menu Mercadoria (abrem pela mesma análise)
@@ -127,7 +127,8 @@ html[data-tema=claro] .ig-halo,html[data-tema=claro] .ig-ring,html[data-tema=cla
 .ig-st{color:var(--yt);flex:none;display:inline-flex}
 .ig-st.off{color:var(--mu3)}
 .ig-st button{display:inline-flex;color:inherit}
-.ig-why{font-size:12px;color:var(--mu)}.ig-orc{color:var(--warnt);font-weight:600}
+.ig-why{font-size:12px;color:var(--mu)}
+.ig-sv{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--mu);white-space:nowrap}.ig-sv input{width:58px;text-align:right}.ig-orc{color:var(--warnt);font-weight:600}
 .ig-envl{display:grid;gap:6px;max-height:300px;overflow:auto}
 .ig-envi{display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
 .ig-envi.off{opacity:.5;cursor:default}.ig-envi small{color:var(--mu);font-size:12.5px;white-space:nowrap}.ig-envi input{margin:0}
@@ -648,6 +649,9 @@ function pintarPlano(C) {
 function perguntar(C, texto, porVoz) {
   const q = String(texto || '').trim();
   if (!q) { C.$('#igQ')?.focus(); return null; }
+  // pedido de inativar/reativar produto: abre a conferência (nada muda sem o dono confirmar)
+  const mi = q.match(/^(?:pode\s+)?(inativar?|desativar?|reativar?|ativar?)\b\s*(?:o\s+|a\s+|os\s+|as\s+)?(?:produtos?\s+)?(.*)$/i);
+  if (mi) { const i = C.$('#igQ'); if (i) i.value = ''; abrirInativar(C, mi[2].trim(), /^(reativ|ativ)/i.test(mi[1]) ? 'ativar' : 'inativar'); return null; }
   let r;
   try { r = conversar(q, G.ctx, G.A, G.X, G.M, G.V, C.brl, C.bonito); }
   catch (e) { r = { titulo: 'Não consegui responder', linhas: [], nota: 'Erro ao montar a resposta: ' + e.message }; }
@@ -911,7 +915,7 @@ async function enviarAbastecedor(C) {
     const lista = await montarLista(A, ag, lojas.filter(l => ids.includes(l.id)), qtd);
     const para = document.getElementById('igEnvPara').value || null;
     const r = await sb.from('listas_abastecimento').insert({ empresa_id: S.emp.id, dia: G.base.hoje, origem: 'painel', para_user: para, criado_por: S.user.id, criado_por_email: S.user.email || null, lojas: lista }).select('id').single();
-    if (r.error) { e.target.disabled = false; e.target.textContent = 'Enviar lista'; toast('Não foi possível enviar: ' + r.error.message); return; }
+    if (r.error) { e.target.disabled = false; e.target.textContent = 'Enviar lista'; toast(/listas_abastecimento|relation|schema cache/i.test(r.error.message) ? 'O envio de listas está sendo ligado no servidor. Tente de novo em alguns minutos.' : 'Não foi possível enviar: ' + r.error.message); return; }
     const n = lista.reduce((s, l) => s + l.itens.length, 0);
     fechar(); toast(`Lista enviada: ${lista.length} ${lista.length === 1 ? 'loja' : 'lojas'}, ${n} ${n === 1 ? 'produto' : 'produtos'}`);
   };
@@ -973,7 +977,17 @@ function abaLoja(C) {
 }
 
 function seletorModo(C) {
-  const { $ } = C, el = $('#igCtl'), nF = Object.keys(G.ag?.fora_compra || {}).length; if (!el || (!G.A.compra.length && !nF)) return;
+  const { $ } = C, el = $('#igCtl'), nF = Object.keys(G.ag?.fora_compra || {}).length; if (!el) return;
+  // fora da compra: produtos sem venda na rede há mais de X dias (vale para todas as listas de compra)
+  const lim = +(G.cfg?.compra_sem_venda_dias || 0), nSV = G.A.compraSemVenda?.length || 0;
+  el.insertAdjacentHTML('afterbegin', `<label class="ig-sv" title="Produto que não vende há mais tempo que isso fica fora da lista de compras. Deixe vazio para incluir todos.">Não comprar sem venda há mais de<input class="inp-s num" id="igSemV" inputmode="numeric" value="${lim || ''}" placeholder="—" aria-label="Dias sem venda">dias${lim && nSV ? `<span class="pill warn" title="${C.esc(G.A.compraSemVenda.slice(0, 12).map(x => C.bonito(x.p.nome)).join(', '))}">${nSV} fora</span>` : ''}</label>`);
+  $('#igSemV').onchange = async e => {
+    const v = Math.max(0, Math.min(365, Math.round(+String(e.target.value).replace(',', '.') || 0)));
+    e.target.disabled = true;
+    try { await salvarIntel(C, { cfg: { ...(G.intel?.cfg || {}), compra_sem_venda_dias: v } }); G.intel = { ...(G.intel || {}), cfg: { ...(G.intel?.cfg || {}), compra_sem_venda_dias: v } }; await carregarJa(C); redesenhar(C); C.toast(v ? `Fora da compra: sem venda há mais de ${v} dias` : 'Todos os produtos voltam para a compra'); }
+    catch (er) { e.target.disabled = false; C.toast('Não foi possível salvar: ' + er.message); }
+  };
+  if (!G.A.compra.length && !nF) return;
   el.insertAdjacentHTML('afterbegin', `<div class="fnseg fnseg-s" id="igModo">${[['agenda', 'Por agenda'], ['forn', 'Lista por fornecedor'], ...(nF ? [['fora', `Fora da lista (${nF})`]] : [])].map(([k, t]) => `<button data-m="${k}" class="${(G.compraModo || 'agenda') === k ? 'on' : ''}">${t}</button>`).join('')}</div>`);
   el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { G.compraModo = b.dataset.m; aba(C); });
 }
@@ -1321,7 +1335,7 @@ async function abaCompraForn(C) {
   };
   $('#igGerar').onclick = gerar;
   const cf = $('#igCadForn');
-  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=11'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
+  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=12'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
   // orçamento: produtos com mais de um fornecedor nas notas e sem escolha; uma cotação por fornecedor
   const orc = $('#igOrc');
   if (orc) orc.onclick = () => {
@@ -1397,15 +1411,80 @@ async function salvarEssenciais(C, lista) {
 
 function abaParado(C) {
   const { $, esc, brl } = C, A = G.A;
-  const L = A.parados.slice().sort((a, b) => b.preso - a.preso), S2 = A.semVendaRede;
-  $('#igAba').innerHTML = `<section class="card" style="margin-bottom:16px"><h2 style="font-size:17px">Candidatos a sair do portfólio</h2><p class="mu sm" style="margin:2px 0 8px">Não venderam em nenhuma loja nos últimos ${Math.min(90, A.resumo.diasRede)} dias.</p>
+  const L = A.parados.slice().sort((a, b) => b.preso - a.preso), S2 = A.semVendaRede, SI = sugerirInativar(C);
+  $('#igAba').innerHTML = `<section class="card" style="margin-bottom:16px"><div class="row" style="align-items:flex-start"><div><h2 style="font-size:17px">Sugestão: inativar</h2><p class="mu sm" style="margin:2px 0 8px">Sem venda em nenhuma loja há mais de ${SI.dias} dias e sem estoque em lugar nenhum. Inativo continua no cadastro, mas sai da venda, do abastecimento, das compras e das análises. Se aparecer numa nota de compra, a entrada avisa e ativa com um clique.</p></div><span class="sp"></span><button class="btn sm" id="igInaOutro">Inativar outro produto</button></div>
+    ${SI.L.length ? `<div class="row" style="margin:4px 0 10px"><label class="chk"><input type="checkbox" id="igInaTodos"> Marcar todos (${SI.L.length})</label><span class="sp"></span><button class="btn sm pri" id="igInaOk" disabled>Inativar marcados</button></div>
+    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th style="width:36px"></th><th>Produto</th><th class="n">Última venda</th><th class="n">Estoque</th></tr></thead><tbody>
+    ${SI.L.slice(0, 300).map(x => `<tr><td><input type="checkbox" data-ina="${x.p.id}" aria-label="Inativar ${esc(C.bonito(x.p.nome))}"></td><td>${nomeP(C, x.p)}</td><td class="n num">${x.ult ? new Date(x.ult + 'T12:00:00').toLocaleDateString('pt-BR') : '<span class="mu">nunca vendeu</span>'}</td><td class="n num">${nf(x.saldo)}</td></tr>`).join('')}
+    </tbody></table></div>` : `<p class="vazio">Nenhum produto ativo sem venda e sem estoque agora.</p>`}</section>
+    `;
+  $('#igAba').insertAdjacentHTML('beforeend', `<section class="card" style="margin-bottom:16px"><h2 style="font-size:17px">Candidatos a sair do portfólio</h2><p class="mu sm" style="margin:2px 0 8px">Não venderam em nenhuma loja nos últimos ${Math.min(90, A.resumo.diasRede)} dias.</p>
     <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">No mix de</th><th class="n">Estoque</th><th class="n">Dinheiro parado</th></tr></thead><tbody>
     ${S2.slice(0, 200).map(x => `<tr><td>${nomeP(C, x.p)}</td><td class="n num">${x.lojas} ${x.lojas === 1 ? 'loja' : 'lojas'}</td><td class="n num">${nf(x.saldo)}</td><td class="n num">${x.preso ? brl(Math.round(x.preso)) : '<span class="mu">—</span>'}</td></tr>`).join('') || vazio(A.resumo.diasRede < A.cfg.parado_dias ? `Precisa de ${A.cfg.parado_dias} dias de vendas para julgar.` : 'Todo produto do mix vendeu em alguma loja.')}
     </tbody></table></div></section>
     <section class="card"><h2 style="font-size:17px">Parados na prateleira</h2><p class="mu sm" style="margin:2px 0 8px">Têm estoque na loja e não vendem há ${A.cfg.parado_dias} dias ou mais. Se vendem bem em outra loja, vale transferir.</p>
     <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th>Loja</th><th class="n">Tem</th><th class="n">Parado</th><th class="ig-hm">Vende em</th></tr></thead><tbody>
     ${L.slice(0, 300).map(x => { const outras = A.itensLoja.filter(y => y.p.id === x.p.id && y.r > 0).map(y => y.loja.nome); return `<tr><td>${nomeP(C, x.p)}</td><td>${esc(x.loja.nome)}</td><td class="n num">${nf(x.saldo)}</td><td class="n num">${brl(Math.round(x.preso))}</td><td class="ig-hm ig-why">${outras.length ? esc(outras.slice(0, 3).join(', ')) + (outras.length > 3 ? '…' : '') : 'nenhuma loja'}</td></tr>`; }).join('') || vazio('Nenhum produto parado.')}
-    </tbody></table></div></section>`;
+    </tbody></table></div></section>`);
+  const marcados = () => [...document.querySelectorAll('[data-ina]:checked')].map(i => i.dataset.ina);
+  const atual = () => { const b = $('#igInaOk'); if (b) { const n = marcados().length; b.disabled = !n; b.textContent = n ? `Inativar ${n} ${n === 1 ? 'produto' : 'produtos'}` : 'Inativar marcados'; } };
+  document.querySelectorAll('[data-ina]').forEach(i => i.onchange = atual);
+  if ($('#igInaTodos')) $('#igInaTodos').onchange = e => { document.querySelectorAll('[data-ina]').forEach(i => { i.checked = e.target.checked; }); atual(); };
+  if ($('#igInaOk')) $('#igInaOk').onclick = () => confirmarAtivo(C, marcados(), false);
+  $('#igInaOutro').onclick = () => abrirInativar(C, '', 'inativar');
+}
+
+// ---------------- produto inativo ----------------
+// sugestão: ativo, sem venda na rede há mais de N dias (ou nunca vendeu) e sem estoque em nenhum local
+function sugerirInativar(C) {
+  const dias = Math.max(60, +(G.cfg?.parado_dias || 30)), hoje = hojeD(), ess = new Set(G.cfg?.essenciais || []);
+  const ult = new Map(), saldo = new Map();
+  for (const v of G.base?.produtos || []) if (v.ultima && (!ult.get(v.produto_id) || v.ultima > ult.get(v.produto_id))) ult.set(v.produto_id, v.ultima);
+  for (const x of G.base?.saldos || []) saldo.set(x.produto_id, (saldo.get(x.produto_id) || 0) + (+x.saldo || 0));
+  const L = (C.S.produtos || []).filter(p => p.ativo !== false && !ess.has(p.id)).map(p => ({ p, ult: ult.get(p.id) || null, saldo: saldo.get(p.id) || 0 }))
+    .filter(x => x.saldo <= 0 && (!x.ult || (hoje - new Date(x.ult + 'T12:00:00')) / 864e5 > dias))
+    .sort((a, b) => (a.ult || '').localeCompare(b.ult || '') || a.p.nome.localeCompare(b.p.nome));
+  return { dias, L };
+}
+// pedido feito à Inteligência ("inativar coca lata", "reativar bis") ou botão "Inativar outro produto"
+function abrirInativar(C, termo, modo) {
+  const { esc, modal, fechar } = C, ativar = modo === 'ativar';
+  if (!ativar && !termo) { G.aba = 'parado'; if (C.S.tela === 'int') aba(C); }
+  modal(`<h2>${ativar ? 'Reativar produto' : 'Inativar produto'}</h2><p class="mu">${ativar ? 'Volta para a venda, o abastecimento e as compras.' : 'Continua no cadastro, mas sai da venda, do abastecimento, das compras e das análises. Dá para reativar no cadastro ou na entrada de nota.'}</p>
+    <input type="search" id="igInaQ" placeholder="Nome ou código de barras" value="${esc(termo)}" style="margin-top:12px" autocomplete="off">
+    <div id="igInaR" class="ig-envl" style="margin-top:10px"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" id="igInaN">Cancelar</button><button class="btn ${ativar ? 'pri' : 'dang'}" id="igInaS" disabled>${ativar ? 'Reativar' : 'Inativar'}</button></div>`);
+  const sel = new Set(), q = document.getElementById('igInaQ'), r = document.getElementById('igInaR'), bt = document.getElementById('igInaS');
+  const semAc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const pinta = () => {
+    const ws = semAc(q.value).trim().split(/\s+/).filter(w => w.length > 1);
+    const L = ws.length ? (C.S.produtos || []).filter(p => (ativar ? p.ativo === false : p.ativo !== false) && ws.every(w => semAc(p.nome).includes(w) || (p.ean || '').includes(w))).slice(0, 40) : [];
+    r.innerHTML = L.map(p => `<label class="ig-envi"><input type="checkbox" value="${p.id}" ${sel.has(p.id) ? 'checked' : ''}><span>${esc(C.bonito(p.nome))}</span><small>${esc(p.ean || 'sem código')}</small></label>`).join('') || `<p class="mu sm">${ws.length ? `Nenhum produto ${ativar ? 'inativo' : 'ativo'} com esse nome.` : 'Digite parte do nome.'}</p>`;
+    r.querySelectorAll('input').forEach(i => i.onchange = () => { i.checked ? sel.add(i.value) : sel.delete(i.value); bt.disabled = !sel.size; bt.textContent = `${ativar ? 'Reativar' : 'Inativar'}${sel.size ? ' ' + sel.size : ''}`; });
+  };
+  q.oninput = pinta; pinta(); q.focus();
+  document.getElementById('igInaN').onclick = fechar;
+  bt.onclick = () => { const ids = [...sel]; fechar(); confirmarAtivo(C, ids, ativar, true); };
+}
+async function confirmarAtivo(C, ids, ativar, direto) {
+  const { esc, modal, fechar, toast, sb, S } = C;
+  if (!ids.length) return;
+  const nomes = ids.map(id => S.produtos.find(p => p.id === id)).filter(Boolean);
+  const exec = async () => {
+    let ok = 0;
+    for (let i = 0; i < ids.length; i += 200) {
+      const r = await sb.from('produtos').update({ ativo: ativar, atualizado_em: new Date().toISOString() }).in('id', ids.slice(i, i + 200)).eq('empresa_id', S.emp.id).select('id');
+      if (r.error) { toast('Não foi possível salvar: ' + r.error.message); break; }
+      for (const x of r.data) { const p = S.produtos.find(y => y.id === x.id); if (p) p.ativo = ativar; ok++; }
+    }
+    if (ok) { toast(`${ok} ${ok === 1 ? 'produto' : 'produtos'} ${ativar ? 'reativado' + (ok === 1 ? '' : 's') : 'inativado' + (ok === 1 ? '' : 's')}`); try { await carregarJa(C); redesenhar(C); } catch (e) { /* recarrega na próxima abertura */ } }
+  };
+  if (direto && ids.length <= 3) { await exec(); return; }
+  modal(`<h2>${ativar ? 'Reativar' : 'Inativar'} ${ids.length} ${ids.length === 1 ? 'produto' : 'produtos'}?</h2><p class="mu">${ativar ? 'Voltam para a venda, o abastecimento e as compras.' : 'Saem dos caixas em até 10 minutos, do abastecimento, das compras e das análises. O histórico fica guardado e dá para reativar quando quiser.'}</p>
+    <p class="sm" style="margin-top:10px">${nomes.slice(0, 12).map(p => esc(C.bonito(p.nome))).join(', ')}${nomes.length > 12 ? ` e mais ${nomes.length - 12}` : ''}</p>
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" id="igAtN">Cancelar</button><button class="btn ${ativar ? 'pri' : 'dang'}" id="igAtS">${ativar ? 'Reativar' : 'Inativar'}</button></div>`);
+  document.getElementById('igAtN').onclick = fechar;
+  document.getElementById('igAtS').onclick = async e => { e.target.disabled = true; fechar(); await exec(); };
 }
 
 function abaMargem(C) {

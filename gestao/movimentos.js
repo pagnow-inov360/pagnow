@@ -294,7 +294,7 @@ async function listaAbastecedores(C, pode) {
   const { $, esc, toast, sb } = C, el = $('#abLista'); if (!el) return;
   const r = await sb.rpc('listar_abastecedores');
   if (!$('#abLista')) return;
-  if (r.error) { el.innerHTML = `<p class="mu sm">Não foi possível carregar: ${esc(r.error.message)}</p>`; return; }
+  if (r.error) { el.innerHTML = `<p class="mu sm">${/listar_abastecedores|function/i.test(r.error.message) ? 'Esta opção está sendo ligada no servidor. Volte em alguns minutos.' : 'Não foi possível carregar: ' + esc(r.error.message)}</p>`; return; }
   const L = r.data || [];
   el.innerHTML = L.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Abastecedor</th><th>Situação</th><th>Desde</th><th class="n">Gera a lista no celular</th></tr></thead><tbody>
     ${L.map(a => `<tr><td><b>${esc(a.email.split('@')[0])}</b><div class="mu sm">${esc(a.email)}</div></td><td>${a.ativo ? '<span class="pill ok">Ativo</span>' : '<span class="pill">Inativo</span>'}</td><td class="num">${new Date(a.criado_em).toLocaleDateString('pt-BR')}</td>
