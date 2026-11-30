@@ -80,6 +80,7 @@ main{padding:28px 32px 80px;min-width:0}
 .tblwrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--p1)}
 .inp-s{min-height:34px!important;padding:0 8px!important;width:92px!important;text-align:right}
 .stack{display:grid;gap:4px}
+.fcbox{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;display:grid;gap:6px}.fcbox p{margin:0 0 4px}.fcl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:14px;color:var(--ink)}.fcl .mu{grid-column:2/-1}
 .aviso{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);color:var(--avisot);font-size:14px}
 .faixa{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-radius:14px;margin-bottom:16px;background:rgba(255,214,10,.06);border:1px solid rgba(255,214,10,.3)}.faixa b{display:block;font-size:14.5px}.faixa p{color:var(--mu);font-size:13px;margin-top:2px}
 html[data-tema=claro] .faixa{background:rgba(212,166,0,.07);border-color:rgba(184,134,0,.35)}
@@ -329,7 +330,12 @@ const ICON={qr:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
 
 // ---------- estado ----------
 const TELAS=['ini','ag','int','comp','nf','abs','est','mov','mm','log','vend','fin','cp','prod','pf','cx','app','ads','vid','cfg'];
-const INT_V='18'; // mesma versão em todos os import da inteligência (index e avisos), senão o estado se duplica
+const INT_V='19';
+// fator de compra pela unidade da nota (CX010, FD12…) e código de embalagem; carrega junto com o painel
+let LAG=null;import('./logistica-agenda.js?v=4').then(m=>LAG=m).catch(()=>{});
+const UN_LIKE=/^(U|UN|UND|UNID|UNIDADE|UNI|KG|KGS|G|GR|L|LT|ML|M|MT|M2|M3|PAR|PR)$/;
+const ehEmb=u=>{const l=String(u||'').toUpperCase().replace(/[^A-Z]/g,'');return !!l&&!UN_LIKE.test(l)};
+function codEmb(it,nome){const t=LAG?.embDoCodigo(String(it.uCom||'').toUpperCase().replace(/[^A-Z]/g,''));const tp=!t||t==='un'||t==='caixa'?(LAG?LAG.embPadrao(nome||it.desc):'caixa'):t;return LAG?LAG.EMB[tp][2]:'CX'} // mesma versão em todos os import da inteligência (index e avisos), senão o estado se duplica
 // troca de tela pelo menu ou pelos atalhos do Início; o endereço (#vend…) deixa o botão Voltar funcionar
 function ir(t){if(!TELAS.includes(t))t='ini';if(S.tela===t&&location.hash==='#'+t){render();return}S.tela=t;history.pushState(null,'','#'+t);render();window.scrollTo(0,0)}
 addEventListener('popstate',()=>{const t=location.hash.slice(1);S.tela=TELAS.includes(t)?t:'ini';if($('#main'))render()});
@@ -391,7 +397,7 @@ function telaNovaSenha(){
 async function carregar(){const e=S.emp.id;
  // o servidor devolve no máximo 1.000 linhas por consulta: busca em páginas até trazer tudo
  const q=async(t,sel='*',ord)=>{const out=[];for(let de=0;;de+=1000){let c=sb.from(t).select(sel).eq('empresa_id',e);c=ord?c.order(ord).order('id',{ascending:true}):c;const r=await c.range(de,de+999);if(r.error)return r;out.push(...r.data);if(r.data.length<1000)return {data:out,error:null}}};
- const [lc,pr,cd,cf,pc,pf,pi,gf]=await Promise.all([q('locais','id,nome,tipo,ativo,portfolio_id,app_consulta,app_compra,app_pendente,app_selecionados,contingencia_auto'),q('produtos','id,ean,nome,ncm,cest,unidade,custo,ativo,grupo_fiscal_id','nome'),q('produto_codigos','produto_id,ean'),q('produto_codigos_fornecedor','produto_id,fornecedor_cnpj,codigo,fator'),q('precos_local','produto_id,local_id,preco,ativo_no_mix,estoque_min,estoque_max,minmax_ajustado'),q('portfolios','id,nome,descricao,cor','criado_em'),q('portfolio_itens','portfolio_id,produto_id,estoque_min,estoque_max'),q('grupos_fiscais','id,nome,csosn,cfop_saida,cst_pis_cofins','nome')]);
+ const [lc,pr,cd,cf,pc,pf,pi,gf]=await Promise.all([q('locais','id,nome,tipo,ativo,portfolio_id,app_consulta,app_compra,app_pendente,app_selecionados,contingencia_auto'),q('produtos','id,ean,nome,ncm,cest,unidade,custo,ativo,grupo_fiscal_id,fator_embalagem,unidade_compra','nome'),q('produto_codigos','produto_id,ean'),q('produto_codigos_fornecedor','produto_id,fornecedor_cnpj,codigo,fator'),q('precos_local','produto_id,local_id,preco,ativo_no_mix,estoque_min,estoque_max,minmax_ajustado'),q('portfolios','id,nome,descricao,cor','criado_em'),q('portfolio_itens','portfolio_id,produto_id,estoque_min,estoque_max'),q('grupos_fiscais','id,nome,csosn,cfop_saida,cst_pis_cofins','nome')]);
  for(const r of [lc,pr,cd,cf,pc,pf,pi,gf])if(r.error)throw r.error;
  S.locais=lc.data;S.produtos=pr.data;S.codigos=cd.data;S.codForn=cf.data;S.precos=pc.data;S.portfolios=pf.data;S.pitens=pi.data;S.grupos=gf.data}
 async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)||[])[1];if(kit){try{const m=await import('./kit.js?v=4');return m.telaKit({sb,$,esc,bonito,SB_URL,iniciar},kit)}catch(e){}}
@@ -438,7 +444,7 @@ const ctxBeep=()=>({lista,sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoD
  abrirAssistente:async e=>{const m=await import('./assistente.js?v=4');m.abrirAssistente(ctxBeep(),e)},resumoAssistente:async()=>{const m=await import('./assistente.js?v=3');return m.resumoAssistente(ctxBeep())}});
 // conta nova (sem produtos): abre os primeiros passos sozinho
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
-async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=14');m.iniciarAvisos(ctxBeep())}catch(e){}}
+async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=15');m.iniciarAvisos(ctxBeep())}catch(e){}}
 async function talvezAssistente(){if(S.papel!=='dono'||S.produtos.length)return;try{const c=ctxBeep(),r=await c.resumoAssistente();if(!r.concluido)c.abrirAssistente()}catch(e){}}
 async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=6');if(S.tela!==t0)return;await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
@@ -464,6 +470,13 @@ function lerNFe(xml){if(xml.length>5e6)throw new Error('Arquivo grande demais');
   const fis=lerFiscalItem(imp);
   return {...fis,cfop:tx(p,'CFOP'),nItem:+det.getAttribute('nItem'),codigo:tx(p,'cProd'),ean:eanOk(tx(p,'cEAN')),eanUn:eanOk(tx(p,'cEANTrib')),desc:tx(p,'xProd'),ncm:tx(p,'NCM'),cest:tx(p,'CEST')||null,uCom:tx(p,'uCom'),qCom,fator,custoTotal:ct,custoUn:un>0?Math.round(ct/un):ct}});
  return {chave,numero:tx(ide,'nNF'),serie:tx(ide,'serie'),emissao:tx(ide,'dhEmi')||tx(ide,'dEmi'),fornCnpj:tx(emit,'CNPJ')||tx(emit,'CPF'),fornNome:tx(emit,'xNome'),destCnpj:tx(dest,'CNPJ'),total:centavos(nr(tx(inf.getElementsByTagName('ICMSTot')[0],'vNF'))),itens,xml,pag:lerPagNFe(inf)}}
+// grava o fator de compra conferido no lançamento (produto existente direto; produto novo pelo código do fornecedor)
+async function gravarFatorCompra(lista,n){if(!lista.length)return 0;const e=S.emp.id;let ok=0;const ids={};
+ try{const novos=lista.filter(o=>!o.l.prod).map(o=>o.l.it.codigo);if(novos.length){const {data}=await sb.from('produto_codigos_fornecedor').select('produto_id,codigo').eq('empresa_id',e).eq('fornecedor_cnpj',n.fornCnpj).in('codigo',novos);for(const c of data||[])ids[c.codigo]=c.produto_id}
+  const feitos=[];for(const o of lista){const pid=o.l.prod?.id||ids[o.l.it.codigo];if(!pid)continue;const r=await sb.from('produtos').update({fator_embalagem:o.f,unidade_compra:o.cod}).eq('id',pid).eq('empresa_id',e).select('id');if(!r.error&&r.data?.length){ok++;feitos.push({pid,cod:o.cod})}}
+  // a Inteligência passa a considerar a embalagem conferida
+  if(feitos.length&&LAG){const T={FD:'fardo',CX:'caixa',PCT:'pacote',SC:'saco',DP:'display',PL:'palete'};await LAG.salvarLogistica(ctxBeep(),log=>{log.emb={...(log.emb||{})};log.emb_ok={...(log.emb_ok||{})};for(const x of feitos){log.emb[x.pid]=T[x.cod]||'caixa';log.emb_ok[x.pid]=true}return log}).catch(()=>{})}
+ }catch(er){toast('Fator de compra: '+er.message)}return ok}
 // pagamento da nota: duplicatas (boletos com vencimento) e forma de pagamento
 function lerPagNFe(inf){const cobr=inf.getElementsByTagName('cobr')[0];
  const dups=cobr?[...cobr.getElementsByTagName('dup')].map(d=>({n:tx(d,'nDup'),venc:tx(d,'dVenc').slice(0,10),valor:centavos(nr(tx(d,'vDup')))})).filter(d=>d.valor>0):[];
@@ -498,6 +511,9 @@ function conferir(n){const porEan=new Map();S.produtos.forEach(p=>{if(p.ean)porE
  return n.itens.map(it=>{let p=null,por=null;const cf=S.codForn.find(c=>c.fornecedor_cnpj===n.fornCnpj&&c.codigo===it.codigo);
   if(cf){p=S.produtos.find(x=>x.id===cf.produto_id);por='codigo';if(cf.fator&&+cf.fator!==1&&it.fator===1){it.fator=+cf.fator;it.custoUn=Math.round(it.custoTotal/(it.qCom*it.fator))}}
   if(!p&&(it.eanUn||it.ean)){p=porEan.get(it.eanUn)||porEan.get(it.ean)||null;if(p)por='ean'}
+  // nota sem conversão (qTrib = qCom) mas a unidade é embalagem: usa o número do código (CX010) ou o fator do cadastro
+  if(it.fator===1&&!(cf&&+cf.fator>1)&&ehEmb(it.uCom)){const fz=LAG?LAG.fatorDaNota(it):{fator:1,de:''};const f=fz.de==='unidade'?fz.fator:(p&&+p.fator_embalagem>1?Math.round(+p.fator_embalagem):1);
+   if(f>1){it.fator=f;it.fatorDe=fz.de==='unidade'?'unidade':'cadastro';it.custoUn=Math.round(it.custoTotal/(it.qCom*f))}}
   const sug=!p&&n.tipo==='cupom'&&CUPOM?CUPOM.sugestoes(it.desc,S.produtos):null;
   return {it,prod:p,por,sug,nome:bonito(it.desc),preco:p?null:precoSugerido(it.custoUn),novoPreco:'',fis:sugerirFiscal(it,p,n)}})}
 
@@ -537,7 +553,7 @@ function telaNF(){const M=$('#main');
    sit+=celFiscal(l,k);
    return `<tr class="${l.prod?'':'semcad'}"><td class="mu num">${it.nItem}</td><td><div class="stack">${!l.prod?`<input type="text" data-k="${k}" data-f="nome" value="${esc(l.nome)}" aria-label="Nome do produto" style="min-height:36px">`:`<b>${esc(bonito(it.desc))}</b>`}<span class="mu sm">Cód. ${esc(it.codigo)}${it.eanUn||it.ean?(cup?' · é código de barras':' · EAN '+esc(it.eanUn||it.ean)):' · sem código de barras'}${cup?'':' · NCM '+esc(it.ncm||'—')}</span>
     <span class="row"><button class="btn sm" data-vinc="${k}">${l.prod?'Vincular a outro':'Vincular a um produto existente'}</button>${l.prod?`<button class="btn sm" data-novo="${k}">Cadastrar como novo</button>`:''}</span></div></td>
-    <td>${sit}</td><td class="n" data-l="Unidades"><div class="stack" style="justify-items:end"><b class="num">${un.toLocaleString('pt-BR')}</b><span class="mu sm">${it.qCom.toLocaleString('pt-BR')} ${esc(it.uCom)} × <input class="inp-s num" style="width:58px!important" data-k="${k}" data-f="fator" value="${it.fator}" aria-label="Unidades por embalagem"></span></div></td>
+    <td>${sit}</td><td class="n" data-l="Unidades"><div class="stack" style="justify-items:end"><b class="num">${un.toLocaleString('pt-BR')}</b><span class="mu sm">${it.qCom.toLocaleString('pt-BR')} ${esc(it.uCom)} × <input class="inp-s num" style="width:58px!important" data-k="${k}" data-f="fator" value="${it.fator}" aria-label="Unidades por embalagem">${it.fatorDe?`<br><span class="pill warn" title="${it.fatorDe==='unidade'?'A nota não traz a conversão; o número veio do código da unidade':'A nota não traz a conversão; usado o fator do cadastro do produto'}">confira as unidades</span>`:''}</span></div></td>
     <td class="n num" data-l="Custo antigo">${l.prod?brl(l.prod.custo):'<span class="mu">—</span>'}</td>
     <td class="n" data-l="Custo atual">${custoCel(l)}</td><td class="n" data-l="Preço de venda">${precoCel}</td><td class="n" data-l="Margem / Lucro">${margemCel(l,k)}</td></tr>`}).join('')}</tbody></table></div>
   ${cardPagamento()}
@@ -551,7 +567,7 @@ function telaNF(){const M=$('#main');
   if(f==='nome')l.nome=v;
   if(f==='preco'){const c=Math.round(parseFloat(v.replace(/\./g,'').replace(',','.'))*100);if(c>0)l.preco=c;render()}
   if(f==='novoPreco'){if(!v){l.novoPreco='';return}const c=Math.round(parseFloat(v.replace(/\./g,'').replace(',','.'))*100);l.novoPreco=c>0?(c/100).toFixed(2).replace('.',','):'';render()}
-  if(f==='fator'){const x=parseFloat(v.replace(',','.'));if(x>0){l.it.fator=x;l.it.custoUn=Math.round(l.it.custoTotal/(l.it.qCom*x));if(!l.prod)l.preco=precoSugerido(l.it.custoUn)}render()}});
+  if(f==='fator'){const x=parseFloat(v.replace(',','.'));if(x>0){l.it.fator=x;l.it.fatorDe=null;l.it.custoUn=Math.round(l.it.custoTotal/(l.it.qCom*x));if(!l.prod)l.preco=precoSugerido(l.it.custoUn)}render()}});
  M.querySelectorAll('input[data-f="preco"],input[data-f="novoPreco"]').forEach(inp=>inp.oninput=()=>{const k=+inp.dataset.k,c=Math.round(parseFloat(inp.value.trim().replace(/\./g,'').replace(',','.'))*100),m=M.querySelector(`[data-mg="${k}"]`);if(m)m.outerHTML=margemCel(S.linhas[k],k,c>0?c:null)});
  M.querySelectorAll('[data-fis]').forEach(c=>c.onchange=()=>{S.linhas[+c.dataset.fis].fis.aplicar=c.checked});
  M.querySelectorAll('[data-pf]').forEach(c=>c.onchange=()=>{c.checked?S.pfNovos.add(c.dataset.pf):S.pfNovos.delete(c.dataset.pf)});
@@ -697,6 +713,9 @@ function vincular(k){const l=S.linhas[k];let q='';$('#modal').classList.add('wid
   const i=$('#vq');i.focus();i.setSelectionRange(q.length,q.length);i.oninput=()=>{q=i.value;clearTimeout(i._t);i._t=setTimeout(desenha,200)};
   document.querySelectorAll('[data-esc]').forEach(b=>b.onclick=()=>{l.prod=S.produtos.find(p=>p.id===b.dataset.esc);l.por='manual';l.fis=sugerirFiscal(l.it,l.prod,S.nota);fechar();render()})};desenha()}
 function confirmarLancamento(){const n=S.nota,L=S.linhas,dest=S.locais.find(l=>l.id===S.destino),novos=L.filter(l=>!l.prod),precos=L.filter(l=>l.prod&&l.novoPreco),sem=novos.filter(l=>!l.nome.trim());
+ // fator de compra: item vendido em embalagem (fator inteiro > 1) que ainda não está assim no cadastro
+ const fc=n.tipo==='cupom'?[]:L.map(l=>{const f=Math.round(+l.it.fator||1);if(f<=1||Math.abs(f-l.it.fator)>1e-6)return null;const nome=bonito(l.prod?l.prod.nome:l.nome),cod=codEmb(l.it,nome),fa=Math.round(+l.prod?.fator_embalagem||1);
+  if(l.prod&&fa===f&&String(l.prod.unidade_compra||'').toUpperCase()===cod)return null;return {l,f,cod,nome,antes:l.prod&&fa>1?`1 ${l.prod.unidade_compra||'CX'} = ${fa} UN`:''}}).filter(Boolean);S.fc=fc;
  if(sem.length){toast('Dê nome a todos os produtos novos');return}
  const P=S.pag;if(P&&!P.sem&&P.parcelas.some(p=>!/^\d{4}-\d{2}-\d{2}$/.test(p.venc||'')||!(p.valor>0)||!p.forma)){toast('Pagamento: preencha vencimento, valor e forma de cada parcela, ou marque "Não gera conta a pagar"');document.querySelector('.pagto')?.scrollIntoView({behavior:'smooth',block:'center'});return}
  const pv=P&&!P.sem?[...P.parcelas].sort((a,b)=>a.venc<b.venc?-1:1):[],linhaPag=!P||P.sem?'Não gera conta a pagar':P.paga?`Pagamento de ${brl(pv.reduce((a,p)=>a+p.valor,0))} entra em Contas a pagar como pago`:`${pv.length===1?'1 conta':pv.length+' contas'} em Contas a pagar (${brl(pv.reduce((a,p)=>a+p.valor,0))}), ${pv.length===1?'vence':'a primeira vence'} em ${dataCurta(pv[0].venc)}`;
@@ -705,12 +724,14 @@ function confirmarLancamento(){const n=S.nota,L=S.linhas,dest=S.locais.find(l=>l
   <span>• ${novos.length} produtos novos serão cadastrados${novos.length?' e entram à venda nas lojas dos portfólios marcados':''}</span>
   <span>• ${L.filter(l=>l.prod&&l.fis.aplicar&&(l.fis.mudaNcm||l.fis.mudaGrupo)).length} produtos terão NCM ou ST corrigidos pela nota</span>${n.tipo==='cupom'&&novos.length?`<span>• Produtos novos entram sem NCM, para o contador completar</span>`:''}
   <span>• ${precos.length?precos.length+' preços alterados por você':'Nenhum preço de produto existente será alterado'}</span>
-  <span>• Custo atualizado em ${L.filter(l=>l.prod&&l.prod.custo!==l.it.custoUn).length} produtos</span>
+  <span>• Custo atualizado em ${L.filter(l=>l.prod&&l.prod.custo!==l.it.custoUn).length} produtos</span>${fc.length?`<span>• Fator de compra gravado no cadastro de ${fc.length} ${fc.length===1?'produto':'produtos'} (confira abaixo)</span>`:''}
   <span>• ${linhaPag}</span></div>
+  ${fc.length?`<div class="fcbox"><b>Fator de compra</b><p class="mu sm">Quantas unidades vêm em cada embalagem que este fornecedor manda. Fica no cadastro do produto e a lista de compras passa a sair em embalagens fechadas. Desmarque o que não estiver certo.</p>${fc.map((o,k)=>`<label class="fcl"><input type="checkbox" data-fc="${k}" checked><span>${esc(o.nome)}</span><b class="num">1 ${esc(o.cod)} = ${o.f} UN</b>${o.antes?`<span class="mu sm">hoje ${esc(o.antes)}</span>`:''}</label>`).join('')}</div>`:''}
   <p class="mu sm">Não dá para desfazer pelo painel: confira as quantidades antes.</p>
   <div class="row"><span class="sp"></span><button class="btn" data-close>Voltar</button><button class="btn pri" id="okLancar">${n.tipo==='cupom'?'Lançar cupom':'Lançar nota'}</button></div>`);
  $('#okLancar').onclick=lancar}
 async function lancar(){const bt=$('#okLancar');bt.disabled=true;bt.textContent='Lançando…';const n=S.nota,e=S.emp.id;
+ const fcOk=(S.fc||[]).filter((o,k)=>document.querySelector(`[data-fc="${k}"]`)?.checked);
  try{const cup=n.tipo==='cupom',tipo=cup?'text/html':'text/xml',path=`${e}/${n.chave}.${cup?'html':'xml'}`;const up=await sb.storage.from('notas').upload(path,new Blob([n.xml],{type:tipo}),{upsert:true,contentType:tipo});if(up.error)throw new Error('Não foi possível guardar '+(cup?'o cupom':'o XML')+': '+up.error.message);
   let notaId=n.notaId;const cab={empresa_id:e,chave:n.chave,numero:n.numero,serie:n.serie,emissao:n.emissao||null,fornecedor_cnpj:n.fornCnpj,fornecedor_nome:n.fornNome,valor_total:n.total,local_destino_id:S.destino,xml_path:path,status:'conferencia'};
   if(notaId){const r=await sb.from('notas_entrada').update(cab).eq('id',notaId);if(r.error)throw r.error}else{const r=await sb.from('notas_entrada').insert(cab).select('id').single();if(r.error)throw r.error;notaId=r.data.id}
@@ -728,9 +749,10 @@ async function lancar(){const bt=$('#okLancar');bt.disabled=true;bt.textContent=
   if(novosCod.length&&S.pfNovos.size){const {data:cf}=await sb.from('produto_codigos_fornecedor').select('produto_id,codigo').eq('empresa_id',e).eq('fornecedor_cnpj',n.fornCnpj).in('codigo',novosCod);
    const linhasPf=[];for(const pf of S.pfNovos)for(const c of cf||[])linhasPf.push({portfolio_id:pf,produto_id:c.produto_id,empresa_id:e,estoque_min:2,estoque_max:8});
    if(linhasPf.length){const ins=await sb.from('portfolio_itens').upsert(linhasPf,{onConflict:'portfolio_id,produto_id',ignoreDuplicates:true});if(ins.error)avisoPf=' (portfólios: '+ins.error.message+')'}}
+  const nFc=await gravarFatorCompra(fcOk,n);
   await carregar();
   const alertas=S.linhas.filter(l=>l.prod&&l.prod.custo!==l.it.custoUn&&!l.novoPreco);
-  modal(`<h2>${n.tipo==='cupom'?'Cupom':'Nota'} ${esc(n.numero)} lançad${n.tipo==='cupom'?'o':'a'} ✓</h2><p class="mu">${S.linhas.length} itens entraram no estoque de ${esc(S.locais.find(l=>l.id===S.destino)?.nome||'destino')}${res.novos?`, ${res.novos} produtos novos cadastrados`:''}${res.fiscal?`, fiscal corrigido em ${res.fiscal} produtos`:''}${avisoPf}.${avisoCp}</p>
+  modal(`<h2>${n.tipo==='cupom'?'Cupom':'Nota'} ${esc(n.numero)} lançad${n.tipo==='cupom'?'o':'a'} ✓</h2><p class="mu">${S.linhas.length} itens entraram no estoque de ${esc(S.locais.find(l=>l.id===S.destino)?.nome||'destino')}${res.novos?`, ${res.novos} produtos novos cadastrados`:''}${res.fiscal?`, fiscal corrigido em ${res.fiscal} produtos`:''}${nFc?`, fator de compra gravado em ${nFc} ${nFc===1?'produto':'produtos'}`:''}${avisoPf}.${avisoCp}</p>
    ${alertas.length?`<div class="aviso"><span>⚠️</span><span><b>Custo mudou e o preço não foi alterado:</b><br>${alertas.map(l=>`${esc(bonito(l.prod.nome))}: custo ${brl(l.prod.custo)} → ${brl(l.it.custoUn)}, preço ${brl(precoRef(l.prod.id))}`).join('<br>')}</span></div>`:''}
    <div class="row"><span class="sp"></span><button class="btn pri" data-close>Concluir</button></div>`);
   S.nota=null;S.linhas=[];S.pag=null;render()}catch(err){bt.disabled=false;bt.textContent=n.tipo==='cupom'?'Lançar cupom':'Lançar nota';toast('Erro: '+(err.message||err))}}
@@ -1159,7 +1181,7 @@ let ABS_LOJA=null;
 const telaErro=e=>{$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`};
 async function telaAbsLista(){const loja=ABS_LOJA;ABS_LOJA=null;const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'abs',{loja})}catch(e){telaErro(e)}}
 async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=1');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}
-async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=6');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}
+async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=7');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}
 async function telaComp(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'compra')}catch(e){telaErro(e)}}
 
 // ---------- tela: estoque ----------
@@ -1583,7 +1605,7 @@ function telaCfg(){const M=$('#main'),g=S.emp.gravacao||'intercorrencias',d=S.em
   <div class="card" id="mpCard" style="max-width:760px;margin-top:16px;display:grid;gap:12px"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:18px">Maquininha de cartão · Mercado Pago</h2><p class="mu sm" style="margin-top:4px">Credencial da conta que recebe as vendas no cartão dos caixas. Fica guardada só no servidor, nunca no tablet.</p></div><span class="pill" id="mpEstado">Verificando…</span></div><div id="mpCorpo"></div></div>
   <div class="card" id="nfCard" style="max-width:760px;margin-top:16px;display:grid;gap:12px"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:18px">Nota fiscal do consumidor · NFC-e</h2><p class="mu sm" style="margin-top:4px">O servidor emite a nota de cada venda paga, com o certificado A1 da empresa, direto na SEFAZ.</p></div><span class="pill" id="nfEstado">Verificando…</span></div><div id="nfCorpo"></div></div>
   <div class="card" style="max-width:760px;margin-top:16px"><h2 style="font-size:18px">Regra de preço para produtos novos</h2><p class="mu sm" style="margin-top:4px">Custo ÷ ${String(regra().divisor).replace('.',',')}, arredondado para cima terminando em ,${String(regra().terminacaoCentavos).padStart(2,'0')}. Exemplo: custo ${brl(204)} → ${brl(precoSugerido(204))}.</p></div><div id="cfgAvisos"></div>`;
- import('./avisos.js?v=14').then(m=>{const el=$('#cfgAvisos');if(el)m.cfgAvisos(ctxBeep(),el)}).catch(()=>{});
+ import('./avisos.js?v=15').then(m=>{const el=$('#cfgAvisos');if(el)m.cfgAvisos(ctxBeep(),el)}).catch(()=>{});
  $('#cartazCam').onclick=async()=>{const dias=S.emp.dias_video||3,g=S.emp.gravacao||'intercorrencias';$('#modal').classList.add('wide');
   modal(`<div id="cartaz" style="display:grid;gap:16px;justify-items:center;text-align:center;padding:10px">${await logoCartaz(52)}<div style="width:110px;height:110px;border-radius:30px;background:var(--y);display:grid;place-items:center"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><rect x="2" y="7" width="14" height="10" rx="2"/><path d="M16 11l6-3v8l-6-3"/><circle cx="9" cy="12" r="2.2"/></svg></div>
    <h2 style="font-size:34px;line-height:1.1">Ambiente monitorado<br>por câmera</h2><p style="max-width:520px;font-size:18px" class="mu">O caixa de autoatendimento grava vídeo ${g==='tudo'?'durante as compras':'em ocorrências (compras canceladas, abandonadas ou recusadas)'} para a segurança de todos. As imagens ficam guardadas por até ${dias} ${dias===1?'dia':'dias'}, só a loja tem acesso, e depois são apagadas.</p>

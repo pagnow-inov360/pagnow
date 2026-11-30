@@ -1,9 +1,9 @@
 // Tela "Inteligência" do Painel: o cérebro do negócio.
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
-import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=8';
-import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=10';
-import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor } from './logistica-agenda.js?v=3';
+import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=9';
+import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=11';
+import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor, fatorDaNota } from './logistica-agenda.js?v=4';
 import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=1';
 
 const ABAS = [['loja', 'Lojas'], ['meta', 'Metas do dia'], ['margem', 'Margem'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['seg', 'Caixas e segurança']];
@@ -509,7 +509,7 @@ function ordensLogistica(C, A) {
     if (st === 'atrasado') T.push({ id: 'log:atr:' + p.id, area: 'compra', nivel: 'bad', quem: 'Compras', titulo: `Pedido de ${p.nome} não chegou`, texto: `Feito ${diaTxt(dataDe(p.feito), hoje)}, previsto para ${diaTxt(dataDe(p.chega), hoje)}. Cobre o fornecedor ou, se chegou, lance a nota de entrada.`, botao: 'Ver pedidos', ir: { tela: 'log', logAba: 'pedidos' } });
     else if (st === 'hoje') T.push({ id: 'log:chg:' + p.id, area: 'compra', nivel: 'warn', quem: 'CD', titulo: `Chega hoje: pedido de ${p.nome}`, texto: `${p.itens.length} ${p.itens.length === 1 ? 'produto' : 'produtos'}${p.valor ? `, ${C.brl(p.valor)}` : ''}. Confira e lance a nota de entrada quando chegar.`, botao: 'Lançar nota', ir: { tela: 'nf' } });
   }
-  const hojeLojas = A.lojas.filter(l => janelaLoja(ag, l.id, hoje)?.ateV1 === 0);
+  const hojeLojas = A.lojas.filter(l => !ag.sem_rota?.[l.id] && janelaLoja(ag, l.id, hoje)?.ateV1 === 0);
   if (hojeLojas.length) {
     const sem = hojeLojas.filter(l => !ag.pontos[l.id]).length;
     T.push({ id: 'log:rota', area: 'abs', nivel: 'info', quem: 'Logística', titulo: `Rota de hoje: ${hojeLojas.length} ${hojeLojas.length === 1 ? 'loja' : 'lojas'}`, texto: `${hojeLojas.map(l => l.nome).join(', ')}.${sem ? ` Falta o endereço de ${sem} no mapa.` : ' Ordem pronta para abrir no Google Maps.'}`, botao: 'Abrir rota', ir: { tela: 'log', logAba: 'rota' } });
@@ -1047,9 +1047,9 @@ async function preencherEmbalagens(C) {
   C.modal('<h2>Preencher com a Inteligência</h2><p class="mu">Lendo as notas de compra…</p>');
   try { G.fb = null; await baseFornecedores(C); } catch (e) { C.modal(`<h2>Preencher com a Inteligência</h2><p class="mu">Não foi possível ler as notas: ${esc(e.message)}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Fechar</button></div>`); return; }
   const lin = L.map(x => ({ x, sg: G.fb.emb.prod[x.p.id] })).filter(o => o.sg ? o.sg.fator !== o.x.fator || !G.ag.emb_ok[o.x.p.id] : o.x.fator > 1 && !G.ag.emb_ok[o.x.p.id]);
-  if (!lin.length) { C.modal(`<h2>Preencher com a Inteligência</h2><p class="mu">${Object.keys(G.fb.emb.prod).length ? 'As embalagens da lista já batem com as notas de compra e estão conferidas.' : 'Ainda não há notas de compra lançadas com embalagem (fardo, caixa…). Preencha à mão; quando as notas forem lançadas, a Inteligência sugere sozinha.'}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Fechar</button></div>`); return; }
+  if (!lin.length) { C.modal(`<h2>Preencher com a Inteligência</h2><p class="mu">${Object.keys(G.fb.emb.prod).length ? 'As embalagens da lista já batem com as notas de compra e estão conferidas.' : (G.fb.nXml ? 'As notas de compra lidas não trazem embalagem (fardo, caixa…) para os produtos desta lista: vieram por unidade. Preencha à mão o que for comprado fechado.' : 'Ainda não há notas de compra com embalagem (fardo, caixa…). Preencha à mão; quando as notas chegarem, a Inteligência sugere sozinha.')}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Fechar</button></div>`); return; }
   C.modal(`<h2>Embalagens pelas notas de compra</h2><p class="mu">Para cada produto, a última nota diz quantas unidades vêm em cada embalagem. Confira o tipo, desmarque o que não estiver certo e clique em Usar. Depois disso a lista sai em embalagens fechadas.</p>
-    <div class="ig-ial">${lin.map(({ x, sg }, i) => { const f = sg ? sg.fator : x.fator, t = tipoEmb(x, true); return `<div class="ig-iar"><input type="checkbox" data-ie="${i}" checked aria-label="Usar"><div><b>${esc(C.bonito(x.p.nome))}</b><p>${sg ? `Nota${sg.d ? ' de ' + sg.d.split('-').reverse().join('/') : ''}: <em>${f} unidades</em> por embalagem${x.fator > 1 && x.fator !== f ? ` (hoje está ${x.fator})` : ''}` : `Já cadastrado com <em>${x.fator} unidades</em>, falta conferir`}</p></div>
+    <div class="ig-ial">${lin.map(({ x, sg }, i) => { const f = sg ? sg.fator : x.fator, t = (!G.ag.emb[x.p.id] && sg?.tipo) ? (sg.tipo === 'caixa' ? embPadrao(x.p.nome) : sg.tipo) : tipoEmb(x, true); return `<div class="ig-iar"><input type="checkbox" data-ie="${i}" checked aria-label="Usar"><div><b>${esc(C.bonito(x.p.nome))}</b><p>${sg ? `Nota${sg.d ? ' de ' + sg.d.split('-').reverse().join('/') : ''}: <em>${f} unidades</em> por embalagem${x.fator > 1 && x.fator !== f ? ` (hoje está ${x.fator})` : ''}` : `Já cadastrado com <em>${x.fator} unidades</em>, falta conferir`}</p></div>
       <select data-iet="${i}" aria-label="Tipo de embalagem">${Object.keys(EMB).filter(k => k !== 'un').map(k => `<option value="${k}" ${k === t ? 'selected' : ''}>${EMB[k][0]} de ${f}</option>`).join('')}</select></div>`; }).join('')}</div>
     <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="igIEok">Usar as marcadas</button></div>`);
   C.$('#igIEok').onclick = async e => {
@@ -1116,6 +1116,37 @@ function abaCompraFora(C) {
 // ---------------- lista de compras por fornecedor ----------------
 // Cada item mostra os fornecedores que já venderam aquele produto (notas de entrada, compras antigas ou cadastro manual)
 // com o último preço pago. Você escolhe um por item e o PagNow monta um pedido por fornecedor: texto para WhatsApp ou PDF.
+// notas de compra guardadas em XML (as que vieram da SEFAZ e do SAC Varejo): cada nota é lida uma vez e fica na memória
+async function itensDasNotasXml(C) {
+  const { sb, S } = C; if (typeof C.lerNFe !== 'function') return [];
+  const so = v => String(v || '').replace(/\D/g, '');
+  const r = await sb.from('nfe_recebidas').select('chave,emitente_cnpj,emissao').eq('empresa_id', S.emp.id).eq('status', 'xml').gte('emissao', isoDe(new Date(Date.now() - 365 * 864e5))).order('emissao', { ascending: false }).limit(300);
+  if (r.error || !r.data?.length) return [];
+  const cache = G.xmlNotas || (G.xmlNotas = new Map()), falta = r.data.filter(n => !cache.has(n.chave));
+  let i = 0;
+  const ler = async () => {
+    while (i < falta.length) {
+      const n = falta[i++]; let its = [];
+      try { const { data: f, error } = await sb.storage.from('notas').download(`${S.emp.id}/${n.chave}.xml`); if (!error && f) its = C.lerNFe(await f.text()).itens || []; } catch (e) { /* nota ilegível: fica de fora */ }
+      cache.set(n.chave, its.map(t => ({ codigo: t.codigo, ean: t.eanUn || '', ean2: t.ean || '', uCom: t.uCom, qCom: t.qCom, fator: t.fator, desc: t.desc, custoUn: t.custoUn })));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, falta.length) }, ler));
+  const porEan = new Map(); for (const p of S.produtos || []) if (p.ean) porEan.set(p.ean, p.id); for (const c of S.codigos || []) if (c.ean) porEan.set(c.ean, c.produto_id);
+  const porCod = new Map(); for (const c of S.codForn || []) porCod.set(so(c.fornecedor_cnpj) + '|' + c.codigo, c);
+  const out = [];
+  for (const n of r.data) {
+    const cnpj = so(n.emitente_cnpj);
+    for (const t of cache.get(n.chave) || []) {
+      const cf = porCod.get(cnpj + '|' + t.codigo), pid = cf?.produto_id || porEan.get(t.ean) || porEan.get(t.ean2);
+      if (!pid) continue;
+      const fz = fatorDaNota({ ...t, fator: t.fator > 1 ? t.fator : (+cf?.fator > 1 ? +cf.fator : 1) });
+      const custo = fz.fator > 1 && !(t.fator > 1) ? Math.round(t.custoUn / fz.fator) : t.custoUn;
+      out.push({ produto_id: pid, fator: fz.fator, tipo: fz.tipo, emb_qtd: t.qCom, quantidade: t.qCom * fz.fator, custo_unit: custo, notas_entrada: { fornecedor_cnpj: cnpj, emissao: String(n.emissao || '').slice(0, 10) } });
+    }
+  }
+  return out;
+}
 async function baseFornecedores(C) {
   if (G.fb && Date.now() - G.fb.em < 5 * 60 * 1000) return G.fb;
   const { sb, S } = C;
@@ -1128,8 +1159,10 @@ async function baseFornecedores(C) {
   const por = new Map(); // produto -> Map(fornecedor -> { p, d, fonte })
   const por2 = (pid, fid, p, d, fonte) => { if (!pid || !fid) return; const m = por.get(pid) || new Map(); const a = m.get(fid); if (!a || (d && (!a.d || d > a.d))) m.set(fid, { p: p || (a && a.p) || 0, d: d || (a && a.d) || null, fonte }); por.set(pid, m); };
   for (const [pid, m] of Object.entries(G.ag?.prod_forn || {})) for (const [fid, v] of Object.entries(m)) por2(pid, fid, v.p, v.d, 'base');
-  for (const x of it.data || []) { const n = x.notas_entrada; const fid = n && porCnpj.get(String(n.fornecedor_cnpj || '').replace(/\D/g, '')); por2(x.produto_id, fid, x.custo_unit, String(n?.lancada_em || n?.emissao || '').slice(0, 10) || null, 'nota'); }
-  G.fb = { em: Date.now(), forn, por, emb: sugerirEmbalagens(it.data || [], porCnpj) };
+  let xml = []; try { xml = await itensDasNotasXml(C); } catch (e) { /* segue só com as notas lançadas */ }
+  const todos = [...(it.data || []), ...xml].sort((a, b) => String(b.notas_entrada?.lancada_em || b.notas_entrada?.emissao || '').localeCompare(String(a.notas_entrada?.lancada_em || a.notas_entrada?.emissao || '')));
+  for (const x of todos) { const n = x.notas_entrada; const fid = n && porCnpj.get(String(n.fornecedor_cnpj || '').replace(/\D/g, '')); por2(x.produto_id, fid, x.custo_unit, String(n?.lancada_em || n?.emissao || '').slice(0, 10) || null, 'nota'); }
+  G.fb = { em: Date.now(), forn, por, emb: sugerirEmbalagens(todos, porCnpj), nXml: xml.length };
   return G.fb;
 }
 function escolhaDe(x, fb) {

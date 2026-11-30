@@ -14,6 +14,7 @@
 //   regra_pf: { [produto_id]: { [fornecedor_id]: { tipo, fator, min } } }  como cada fornecedor vende o produto e o mínimo (em embalagens)
 //   fora_compra: { [produto_id]: 'AAAA-MM-DD' }        produtos que não entram mais nas listas de compra do CD (até voltar a contar)
 //   lojas: { [local_id]: { dias } }                   dias em que o carro passa na loja
+//   sem_rota: { [local_id]: true }   loja fora da logística (sem endereço, sem rota, sem pendência)
 //   pontos: { [local_id | 'f:'+id da agenda]: { lat, lng } }   ponto no mapa (o texto da loja fica em locais.endereco)
 //   rota: { saida: '09:00', parada: 12 }
 // A Inteligência lê esta agenda; sem agenda, ela continua com os prazos fixos dos Ajustes.
@@ -21,10 +22,26 @@
 const DIA = 864e5;
 // embalagens de compra: nome no singular e plural e o código usado nas notas
 export const EMB = { un: ['unidade', 'unidades', 'UN'], fardo: ['fardo', 'fardos', 'FD'], caixa: ['caixa', 'caixas', 'CX'], pacote: ['pacote', 'pacotes', 'PCT'], saco: ['saco', 'sacos', 'SC'], display: ['display', 'displays', 'DP'], palete: ['palete', 'paletes', 'PL'] };
-const COD = { UN: 'un', UND: 'un', FD: 'fardo', FARDO: 'fardo', CX: 'caixa', CAIXA: 'caixa', PCT: 'pacote', PC: 'pacote', PT: 'pacote', SC: 'saco', SACO: 'saco', DP: 'display', DZ: 'caixa', PL: 'palete', PALETE: 'palete' };
+const COD = { UN: 'un', UND: 'un', UNID: 'un', FD: 'fardo', FDO: 'fardo', FARDO: 'fardo', CX: 'caixa', CXA: 'caixa', CAIXA: 'caixa', PCT: 'pacote', PC: 'pacote', PT: 'pacote', PAC: 'pacote', PACOTE: 'pacote', SC: 'saco', SACO: 'saco', DP: 'display', DZ: 'caixa', PL: 'palete', PALETE: 'palete' };
 export const embDoCodigo = c => COD[String(c || '').toUpperCase().trim()] || null;
 // sem embalagem informada: bebida costuma vir em fardo, o resto em caixa
 export const embPadrao = nome => (/\blata\b|\bpet\b|garraf|long ?neck|refri|cerveja|[áa]gua (mineral|de coco|com g[áa]s|sem g[áa]s)|^[áa]gua\b|\bsuco\b|energ[ée]tico|isot[ôo]nico|coca|guaran|pepsi|fanta|sprite|\bch[áa]\b/i.test(nome || '') ? 'fardo' : 'caixa');
+// fator de compra de um item de NF-e: { fator, tipo, de }
+// 1) qTrib/qCom da nota (ex.: 2 CX = 24 UN → 12); 2) número no código da unidade (CX010 → 10, FD12 → 12);
+// 3) quantidade na descrição quando a unidade não é UN ("C/12", "12X350ML"). tipo vem do código da unidade.
+const UNIT = /^(U|UN|UND|UNID|UNIDADE|UNI|KG|KGS|G|GR|L|LT|ML|M|MT|M2|M3|PAR|PR)$/;
+export function fatorDaNota(it) {
+  const u = String(it?.uCom || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), letras = u.replace(/\d+/g, ''), dig = +((u.match(/\d+/) || [0])[0]);
+  const emb = !!letras && !UNIT.test(letras);
+  let f = Math.round(+it?.fator || 1), de = f > 1 ? 'nota' : '';
+  if (f <= 1 && emb && dig > 1 && dig <= 1000) { f = dig; de = 'unidade'; }
+  if (f <= 1 && emb) {
+    const d = String(it?.desc || '').toUpperCase(), m = d.match(/\bC\s?\/\s?(\d{1,3})\b/) || d.match(/\b(\d{1,3})\s?X\s?\d+(?:[.,]\d+)?\s?(?:ML|L|LT|G|GR|KG)\b/);
+    if (m && +m[1] > 1 && +m[1] <= 500) { f = +m[1]; de = 'descricao'; }
+  }
+  const t = COD[letras] || (emb ? 'caixa' : null);
+  return { fator: f > 1 ? f : 1, tipo: f > 1 ? (t && t !== 'un' ? t : null) : null, de };
+}
 export const embNome = (t, n) => { const e = EMB[t] || EMB.caixa; return n === 1 ? e[0] : e[1]; };
 export const DIAS_SEM = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 export const isoDow = d => ((d.getDay() + 6) % 7) + 1;
@@ -68,6 +85,7 @@ export function lerAgenda(intel) {
     regra_pf[pid] = o;
   }
   const fora_compra = {}; for (const [pid, v] of Object.entries(g.fora_compra || {})) if (v) fora_compra[pid] = dataOk(v) || '2026-01-01';
+  const sem_rota = {}; for (const [id, v] of Object.entries(g.sem_rota || {})) if (v) sem_rota[id] = true;
   const forn_end = {};
   for (const [k, v] of Object.entries(g.forn_end || {})) if (typeof v === 'string' && v.trim()) forn_end[k] = v.trim().slice(0, 200);
   const lojas = {};
@@ -77,7 +95,7 @@ export function lerAgenda(intel) {
   const r = g.rota || {};
   return {
     compra_geral: { dias: limpaDias(cg.dias), prazo: inteiro(cg.prazo, 0, 30, 2) },
-    fornecedores: forn, lojas, pontos, pedidos, forn_end, prod_forn, escolha, emb, emb_ok, regra_pf, fora_compra,
+    fornecedores: forn, lojas, pontos, pedidos, forn_end, prod_forn, escolha, emb, emb_ok, regra_pf, fora_compra, sem_rota,
     rota: { saida: /^\d{2}:\d{2}$/.test(r.saida || '') ? r.saida : '09:00', parada: inteiro(r.parada, 0, 120, 12) },
   };
 }
@@ -245,9 +263,11 @@ export function sugerirEmbalagens(itens, porCnpj) {
   const prod = {}, pf = {};
   for (const x of itens || []) {
     const fat = Math.round(+x.fator || 0); if (!x.produto_id || fat <= 1) continue;
-    if (!prod[x.produto_id]) prod[x.produto_id] = { fator: fat, d: String(x.notas_entrada?.emissao || '').slice(0, 10) };
+    if (!prod[x.produto_id]) prod[x.produto_id] = { fator: fat, d: String(x.notas_entrada?.emissao || '').slice(0, 10), ...(x.tipo ? { tipo: x.tipo } : {}) };
     const fid = porCnpj && porCnpj.get(String(x.notas_entrada?.fornecedor_cnpj || '').replace(/\D/g, ''));
-    if (fid) { const m = pf[x.produto_id] || (pf[x.produto_id] = {}); if (!m[fid]) m[fid] = { fator: fat, min: Math.max(1, Math.round(+x.quantidade || 1)) }; else m[fid].min = Math.min(m[fid].min, Math.max(1, Math.round(+x.quantidade || 1))); }
+    // quantidade vem em unidades: o mínimo do fornecedor é contado em embalagens
+    const q = Math.max(1, Math.round(x.emb_qtd != null ? +x.emb_qtd : (+x.quantidade || fat) / fat));
+    if (fid) { const m = pf[x.produto_id] || (pf[x.produto_id] = {}); if (!m[fid]) m[fid] = { fator: fat, min: q }; else m[fid].min = Math.min(m[fid].min, q); }
   }
   return { prod, pf };
 }

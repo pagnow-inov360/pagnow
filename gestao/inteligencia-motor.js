@@ -11,7 +11,7 @@ export const CFG_PADRAO = {
   margem_alvo: 35,          // % de margem que o dono considera saudável
 };
 
-import { janelaCompra, janelaLoja, agendaDoProduto, aCaminho, embDoCodigo, embPadrao } from './logistica-agenda.js?v=3';
+import { janelaCompra, janelaLoja, agendaDoProduto, aCaminho, embDoCodigo, embPadrao } from './logistica-agenda.js?v=4';
 
 const DIA = 864e5;
 const n = v => (v == null || v === '' ? 0 : +v);
