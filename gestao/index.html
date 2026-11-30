@@ -45,6 +45,7 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mu);font-weight:500}
 .login img{height:56px;width:auto;justify-self:start;object-fit:contain}
 .tabs2{display:grid;grid-template-columns:1fr 1fr;background:var(--p2);border-radius:12px;padding:4px}
 .tabs2 button{min-height:38px;border-radius:9px;font-weight:600;color:var(--mu)}.tabs2 button.on{background:var(--p3);color:var(--ink)}
+.vdabas{display:inline-grid;grid-template-columns:auto auto;padding:3px;border:1px solid var(--line)}.vdabas button{min-height:36px;padding:0 14px;font-size:13.5px;white-space:nowrap}
 .erro{color:var(--badt);font-size:13px;min-height:18px}
 .lembrar{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mu,#9aa0a6);cursor:pointer;user-select:none}.lembrar input{width:18px;height:18px;accent-color:var(--y);margin:0;flex:none}
 /* app */
@@ -997,11 +998,13 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
 
 // ---------- tela: vendas ----------
 const hojeISO=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
-let VD={dia:null,teste:true};
+let VD={dia:null,teste:true,aba:'resumo'};
 const FORMA={pix:'Pix',credito:'Crédito',debito:'Débito',dinheiro:'Dinheiro'};
-async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();
- M.innerHTML=`<div class="head"><div><h1>Vendas</h1><p>Resumo do dia por loja e por forma de pagamento.</p></div><div class="row"><label class="chk"><input type="checkbox" id="vTeste" ${VD.teste?'checked':''}> Incluir vendas de teste</label><input type="date" id="vDia" value="${VD.dia}" style="width:170px"></div></div><div id="vCorpo"><p class="vazio">Carregando…</p></div>`;
- $('#vDia').onchange=e=>{VD.dia=e.target.value||hojeISO();telaVend()};$('#vTeste').onchange=e=>{VD.teste=e.target.checked;telaVend()};
+async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();const conf=VD.aba==='conf';
+ M.innerHTML=`<div class="head"><div><h1>Vendas</h1><p>${conf?'Confira com o vídeo da loja o que foi pago, o que foi tentado e o que ficou sem pagar.':'Resumo do dia por loja e por forma de pagamento.'}</p></div><div class="row"><div class="tabs2 vdabas" role="tablist"><button role="tab" class="${conf?'':'on'}" data-aba="resumo">Resumo do dia</button><button role="tab" class="${conf?'on':''}" data-aba="conf">Conferir com vídeo</button></div><label class="chk"><input type="checkbox" id="vTeste" ${VD.teste?'checked':''}> Incluir vendas de teste</label>${conf?'':`<input type="date" id="vDia" value="${VD.dia}" style="width:170px">`}</div></div><div id="vCorpo"><p class="vazio">Carregando…</p></div>`;
+ M.querySelectorAll('[data-aba]').forEach(b=>b.onclick=()=>{if(VD.aba===b.dataset.aba)return;VD.aba=b.dataset.aba;telaVend()});
+ if($('#vDia'))$('#vDia').onchange=e=>{VD.dia=e.target.value||hojeISO();telaVend()};$('#vTeste').onchange=e=>{VD.teste=e.target.checked;telaVend()};
+ if(conf){const t0=S.tela;try{const m=await import('./conferencia.js?v=1');if(S.tela!==t0)return;await m.telaConferencia(ctxBeep(),$('#vCorpo'),{dia:VD.dia,teste:VD.teste})}catch(e){const C=$('#vCorpo');if(C)C.innerHTML=`<p class="vazio">Não foi possível abrir a conferência: ${esc(e.message)}</p>`}return}
  const ini=new Date(VD.dia+'T00:00:00'),fim=new Date(ini.getTime()+864e5);
  let q=sb.from('vendas').select('id,local_id,total,status,teste,finalizada_em,origem,pagamentos(forma,valor,status),venda_itens(quantidade)').eq('empresa_id',S.emp.id).gte('finalizada_em',ini.toISOString()).lt('finalizada_em',fim.toISOString()).order('finalizada_em',{ascending:false}).limit(1000);
  if(!VD.teste)q=q.eq('teste',false);const {data,error}=await q;const C=$('#vCorpo');if(!C)return;if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}
