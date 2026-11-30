@@ -386,7 +386,7 @@ async function carregarOperacao(C, hoje) {
     seguro(sb.from('dispositivos').select('id,nome,local_id,ultimo_sinal').eq('empresa_id', e).eq('ativo', true).then(r => r.data || [])),
     seguro(pag(() => sb.from('eventos_seguranca').select('local_id,dispositivo_id,tipo,ocorrido_em').eq('empresa_id', e).gte('ocorrido_em', new Date(Date.now() - 31 * 864e5).toISOString()).order('ocorrido_em'))),
     seguro(sb.from('contingencias').select('id,local_id,inicio,fim').eq('empresa_id', e).is('fim', null).then(r => r.data || [])),
-    seguro(import('./contas.js?v=1').then(m => m.avisosContas(C))),
+    seguro(import('./contas.js?v=2').then(m => m.avisosContas(C))),
     seguro(sb.from('nfe_recebidas').select('id', { count: 'exact', head: true }).eq('empresa_id', e).eq('status', 'xml').then(r => r.count || 0)),
   ]);
   return { hoje, hist: hist || [], pdv: pdv || [], diario: montarDiario(hist, pdv), disp: disp || [], ev: ev || [], cont: cont || [], contas, notas: notas || 0, taxasSalvas: G.taxasSalvas, base: G.base };

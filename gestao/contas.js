@@ -47,34 +47,47 @@ export async function telaContas(C) {
   const abertas = todas.filter(c => !c.pago_em), soma = a => a.reduce((s, c) => s + c.valor, 0);
   const venc = abertas.filter(c => c.sit.k === 'vencida'), hj = abertas.filter(c => c.sit.k === 'hoje'), sem = abertas.filter(c => c.sit.k === 'semana');
   const mes = hoje.slice(0, 7), pagasMes = todas.filter(c => c.pago_em && c.pago_em.slice(0, 7) === mes);
-  const filtros = { aberto: abertas, vencidas: venc, semana: [...hj, ...sem], pagas: todas.filter(c => c.pago_em).reverse(), todas };
-  const q = F.q.trim().toLowerCase();
-  const lista = (filtros[F.filtro] || abertas).filter(c => !q || (c.descricao + ' ' + (forn.get(c.fornecedor_id) || '') + ' ' + c.categoria).toLowerCase().includes(q));
   const local = c => c.local_id ? (S.locais.find(l => l.id === c.local_id)?.nome || 'Local removido') : c.rateio === 'geral_igual' ? 'Geral (dividido igual)' : 'Geral (pelo faturamento)';
-  const chip = (k, t) => `<button class="prchip${F.filtro === k ? ' on' : ''}" data-f="${k}">${t}<span class="num">${filtros[k].length}</span></button>`;
+  const semana = c => c.sit.k === 'hoje' || c.sit.k === 'semana';
   el.innerHTML = `<div class="grid4" style="margin-bottom:16px">
     <div class="kpi"><span>Vencidas</span><b class="num" style="color:${venc.length ? 'var(--badt)' : 'inherit'}">${brl(soma(venc))}</b><small class="mu">${venc.length} ${venc.length === 1 ? 'conta' : 'contas'}</small></div>
     <div class="kpi"><span>Vencem hoje</span><b class="num" style="color:${hj.length ? 'var(--warnt)' : 'inherit'}">${brl(soma(hj))}</b><small class="mu">${hj.length} ${hj.length === 1 ? 'conta' : 'contas'}</small></div>
     <div class="kpi"><span>Próximos 7 dias</span><b class="num">${brl(soma(sem))}</b><small class="mu">${sem.length} ${sem.length === 1 ? 'conta' : 'contas'}</small></div>
     <div class="kpi"><span>Em aberto, total</span><b class="num">${brl(soma(abertas))}</b><small class="mu">pago no mês: ${brl(pagasMes.reduce((s, c) => s + (c.valor_pago || 0), 0))}</small></div></div>
-   <div class="row" style="gap:8px;margin-bottom:12px">${chip('aberto', 'Em aberto')}${chip('vencidas', 'Vencidas')}${chip('semana', 'Até 7 dias')}${chip('pagas', 'Pagas')}${chip('todas', 'Todas')}<span class="sp"></span><input type="search" id="cpQ" placeholder="Buscar fornecedor ou descrição" value="${esc(F.q)}" style="max-width:280px"></div>
-   ${lista.length ? `<div class="tblwrap"><table class="tbl cpt"><thead><tr><th>Vencimento</th><th>Conta</th><th>Centro de custo</th><th>Forma</th><th class="n">Valor</th><th>Situação</th><th></th></tr></thead><tbody>
-   ${lista.map(c => `<tr class="${c.sit.k === 'vencida' ? 'cpv' : ''}"><td class="num" data-l="Vencimento">${dataBR(c.vencimento)}</td>
+   <div id="cpLista"></div>`;
+  const nomeForn = c => forn.get(c.fornecedor_id) || null;
+  C.lista($('#cpLista'), {
+    id: 'cp', itens: todas, ph: 'Buscar fornecedor, descrição ou valor', unidade: 'contas', nome: c => c.descricao,
+    chipInicial: F.filtro || null,
+    busca: c => c.descricao + ' ' + (nomeForn(c) || '') + ' ' + (c.categoria || '') + ' ' + brl(c.valor),
+    chips: [{ v: 'aberto', t: 'Em aberto', f: c => !c.pago_em }, { v: 'vencidas', t: 'Vencidas', f: c => !c.pago_em && c.sit.k === 'vencida' }, { v: 'semana', t: 'Até 7 dias', f: c => !c.pago_em && semana(c) }, { v: 'pagas', t: 'Pagas', f: c => !!c.pago_em }, { v: 'todas', t: 'Todas' }],
+    filtros: [
+      { id: 'forn', t: 'Fornecedor', todos: 'todos', sem: 'Sem fornecedor', val: c => c.fornecedor_id, nome: v => forn.get(v) || '—' },
+      { id: 'cat', t: 'Categoria', todos: 'todas', sem: 'Sem categoria', val: c => c.categoria, nome: v => v },
+      { id: 'cc', t: 'Centro de custo', todos: 'todos', val: c => c.local_id || c.rateio || 'geral', nome: v => local(S.locais.some(l => l.id === v) ? { local_id: v } : { rateio: v }) },
+      { id: 'forma', t: 'Forma', todos: 'todas', sem: 'Sem forma', val: c => c.forma, nome: v => FORMAS[v] || v },
+      { id: 'mes', t: 'Mês do vencimento', todos: 'todos', val: c => (c.vencimento || '').slice(0, 7), nome: v => v.slice(5, 7) + '/' + v.slice(0, 4) }],
+    ordens: [{ v: 'venc', t: 'Vencimento', f: c => c.vencimento, dir: 1 }, { v: 'valor', t: 'Valor', f: c => c.valor, dir: -1 }, { v: 'forn', t: 'Fornecedor', f: c => nomeForn(c) || c.categoria || '', dir: 1 }, { v: 'pago', t: 'Data do pagamento', f: c => c.pago_em || null, dir: -1 }],
+    aoMudar: () => { F.filtro = null; },
+    desenhar: (lista, box) => {
+      box.innerHTML = lista.length ? `<div class="tblwrap"><table class="tbl cpt"><thead><tr><th>Vencimento</th><th>Conta</th><th>Centro de custo</th><th>Forma</th><th class="n">Valor</th><th>Situação</th><th></th></tr></thead><tbody>
+   ${lista.map(c => `<tr class="${c.sit.k === 'vencida' && !c.pago_em ? 'cpv' : ''}"><td class="num" data-l="Vencimento">${dataBR(c.vencimento)}</td>
      <td><b>${esc(c.descricao)}</b><br><span class="mu sm">${esc(forn.get(c.fornecedor_id) || c.categoria)}${c.nota_entrada_id ? ' · da nota de compra' : ''}${c.recorrente ? ' · repete ' + (c.recorrente === 'mensal' ? 'todo mês' : 'toda semana') : ''}</span></td>
      <td data-l="Centro de custo">${esc(local(c))}</td><td data-l="Forma">${esc(FORMAS[c.forma] || '—')}</td>
      <td class="n num" data-l="Valor">${brl(c.valor)}${c.pago_em && c.valor_pago !== c.valor ? `<br><span class="mu sm">pago ${brl(c.valor_pago)}</span>` : ''}</td>
      <td data-l="Situação"><span class="pill ${c.sit.pill}">${c.sit.t}</span></td>
      <td class="n"><div class="row" style="justify-content:flex-end;gap:6px;flex-wrap:nowrap;white-space:nowrap">${c.codigo_barras && !c.pago_em ? `<button class="btn sm" data-cod="${c.id}">Copiar código</button>` : ''}${c.pago_em ? `<button class="btn sm" data-desf="${c.id}">Desfazer pagamento</button>` : `<button class="btn sm pri" data-pagar="${c.id}">Pagar</button>`}<button class="btn sm" data-ed="${c.id}">Editar</button></div></td></tr>`).join('')}</tbody></table></div>`
-      : `<p class="vazio">${todas.length ? 'Nenhuma conta neste filtro.' : 'Nenhuma conta ainda. As parcelas das notas de compra entram aqui ao lançar a nota. Para aluguel, energia e outras despesas, use "Nova conta".'}</p>`}`;
-  el.querySelectorAll('.prchip').forEach(b => b.onclick = () => { F.filtro = b.dataset.f; telaContas(C); });
-  const iq = $('#cpQ'); iq.oninput = () => { F.q = iq.value; clearTimeout(iq._t); iq._t = setTimeout(() => { telaContas(C).then(() => { const i = $('#cpQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }); }, 250); };
-  const achar = id => todas.find(c => c.id === id);
-  el.querySelectorAll('[data-cod]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(achar(b.dataset.cod).codigo_barras); toast('Código copiado. Cole no app do banco.'); } catch (e) { toast('Não consegui copiar: ' + achar(b.dataset.cod).codigo_barras); } });
-  el.querySelectorAll('[data-pagar]').forEach(b => b.onclick = () => pagar(C, achar(b.dataset.pagar)));
-  el.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editar(C, achar(b.dataset.ed), forn));
-  el.querySelectorAll('[data-desf]').forEach(b => b.onclick = async () => {
-    if (!window.confirm('Voltar esta conta para "em aberto"?')) return;
-    const x = await sb.from('contas_pagar').update({ pago_em: null, valor_pago: null }).eq('id', b.dataset.desf); if (x.error) toast(x.error.message); else telaContas(C);
+        : `<p class="vazio">${todas.length ? 'Nenhuma conta neste filtro.' : 'Nenhuma conta ainda. As parcelas das notas de compra entram aqui ao lançar a nota. Para aluguel, energia e outras despesas, use "Nova conta".'}</p>`;
+      const el = box;
+    const achar = id => todas.find(c => c.id === id);
+    el.querySelectorAll('[data-cod]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(achar(b.dataset.cod).codigo_barras); toast('Código copiado. Cole no app do banco.'); } catch (e) { toast('Não consegui copiar: ' + achar(b.dataset.cod).codigo_barras); } });
+    el.querySelectorAll('[data-pagar]').forEach(b => b.onclick = () => pagar(C, achar(b.dataset.pagar)));
+    el.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editar(C, achar(b.dataset.ed), forn));
+    el.querySelectorAll('[data-desf]').forEach(b => b.onclick = async () => {
+      if (!window.confirm('Voltar esta conta para "em aberto"?')) return;
+      const x = await sb.from('contas_pagar').update({ pago_em: null, valor_pago: null }).eq('id', b.dataset.desf); if (x.error) toast(x.error.message); else telaContas(C);
+    });
+    }
   });
 }
 
