@@ -416,7 +416,7 @@ const ctxBeep=()=>({sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,prec
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
 async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=9');m.iniciarAvisos(ctxBeep())}catch(e){}}
 async function talvezAssistente(){if(S.papel!=='dono'||S.produtos.length)return;try{const c=ctxBeep(),r=await c.resumoAssistente();if(!r.concluido)c.abrirAssistente()}catch(e){}}
-async function telaAg(){try{const m=await import('./agente.js?v=6');await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=6');if(S.tela!==t0)return;await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
 async function abrirCmd(t=''){try{const m=await import('./comando.js?v=2');m.abrirComando(ctxBeep(),t)}catch(e){toast('Não foi possível abrir: '+e.message)}}
 addEventListener('keydown',e=>{if(!S.emp||!$('#main'))return;const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k==='k'){e.preventDefault();abrirCmd()}else if(k==='/'&&!/input|textarea|select/i.test(document.activeElement?.tagName||'')&&!$('#modal').classList.contains('on')){e.preventDefault();abrirCmd()}});
@@ -899,9 +899,9 @@ const inicioDia=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
 const vez=(n,um,varios)=>n===1?um:varios.replace('#',n.toLocaleString('pt-BR'));
 async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
  M.innerHTML=`<div class="head"><div><h1>${saud}</h1><p>${esc(S.emp.nome_exibicao||S.emp.razao_social)} · como estão as lojas agora e o que precisa de você.</p></div><div class="row"><span class="mu sm" id="iHora"></span><button class="btn" id="iAtualizar">Atualizar</button></div></div>
-  <div id="iDash" class="fndash"></div>
   <div class="ini"><section class="card" id="iCentral"><h2>Central de ações</h2><p class="mu sm">Avisos do sistema e ordens da Inteligência num lugar só, da mais urgente para a menos. O botão de cada uma já resolve.</p><div id="iAt" style="margin-top:8px"><div class="at"><span class="dot"></span><div class="tx"><i class="sk" style="width:70%"></i><i class="sk" style="width:45%;margin-top:8px"></i></div></div></div></section>
   <section class="card" style="padding:0;overflow:hidden"><div style="padding:20px 20px 10px"><h2>Lojas hoje</h2><p class="mu sm">Toque numa loja para ver o estoque dela.</p></div><div id="iLj"><p class="vazio">Carregando…</p></div></section></div>
+  <div id="iDash" class="fndash" style="margin-top:22px"></div>
   <div id="iPassos"></div>
   <h2 style="font-size:17px;margin:28px 0 12px">Atalhos</h2>
   <div class="atalhos">
@@ -1015,15 +1015,15 @@ async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();
   try{const r=await apiPag('estornar',{venda_id:b.dataset.estornar});toast(r.status==='estornado'?'Estorno feito':'Estorno pedido ao Mercado Pago. Confirma em instantes.');telaVend()}catch(err){toast(err.message);b.disabled=false;b.textContent='Estornar'}}}
 
 // ---------- tela: financeiro (arquivo próprio, carregado só quando abre a tela) ----------
-async function telaCp(){try{const m=await import('./contas.js?v=1');await m.telaContas(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
-async function telaInt(){try{const m=await import('./inteligencia.js?v='+INT_V);await m.telaInteligencia(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
-async function telaFin(){try{const m=await import('./financeiro.js?v=3');await m.telaFinanceiro(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaCp(){const t0=S.tela;try{const m=await import('./contas.js?v=1');if(S.tela!==t0)return;await m.telaContas(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaInt(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaInteligencia(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaFin(){const t0=S.tela;try{const m=await import('./financeiro.js?v=3');if(S.tela!==t0)return;await m.telaFinanceiro(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 
 // ---------- telas de mercadoria que usam as contas da inteligência ----------
 let ABS_LOJA=null;
 const telaErro=e=>{$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`};
-async function telaAbsLista(){const loja=ABS_LOJA;ABS_LOJA=null;try{const m=await import('./inteligencia.js?v='+INT_V);await m.telaOperacao(ctxBeep(),'abs',{loja})}catch(e){telaErro(e)}}
-async function telaComp(){try{const m=await import('./inteligencia.js?v='+INT_V);await m.telaOperacao(ctxBeep(),'compra')}catch(e){telaErro(e)}}
+async function telaAbsLista(){const loja=ABS_LOJA;ABS_LOJA=null;const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'abs',{loja})}catch(e){telaErro(e)}}
+async function telaComp(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'compra')}catch(e){telaErro(e)}}
 
 // ---------- tela: estoque ----------
 let EST_LOCAL=null;
@@ -1074,7 +1074,7 @@ const mmAbas=()=>`<div class="fnseg" id="mmVista"><button data-v="loja" class="$
 function ligarMmVista(){$('#mmVista').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.v===AB.vista)return;if(AB.ed.size&&!confirmar('Há alterações de mínimo e máximo não salvas. Descartar?'))return;AB.ed.clear();AB.vista=b.dataset.v;telaMM()})}
 async function telaMM(){const M=$('#main'),ls=lojas();
  if(AB.vista==='sug'){M.innerHTML=`<div class="head"><div><h1>Mínimo e máximo</h1><p>A Inteligência compara o máximo de cada loja com o ritmo real de venda e sugere ajustes.</p></div><div class="row">${mmAbas()}</div></div><div id="mmSug"></div>`;ligarMmVista();
-  try{const m=await import('./inteligencia.js?v='+INT_V);await m.telaOperacao(ctxBeep(),'minmax',{el:$('#mmSug')})}catch(e){$('#mmSug').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}return}
+  try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!=='mm'||!$('#mmSug'))return;await m.telaOperacao(ctxBeep(),'minmax',{el:$('#mmSug')})}catch(e){if($('#mmSug'))$('#mmSug').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}return}
  if(!ls.length){M.innerHTML='<div class="head"><div><h1>Mínimo e máximo</h1></div></div><p class="vazio">Nenhuma loja ativa.</p>';return}
  if(!ls.some(l=>l.id===AB.loja))AB.loja=(ls.find(l=>/lira holanda/i.test(l.nome))||ls[0]).id;
  const L=abBase(),loc=S.locais.find(l=>l.id===AB.loja),pf=S.portfolios.find(p=>p.id===loc.portfolio_id);
