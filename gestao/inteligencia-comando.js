@@ -13,6 +13,17 @@ const somaDia = (iso, k) => new Date(new Date(iso + 'T12:00:00Z').getTime() + k 
 const dow = iso => new Date(iso + 'T12:00:00Z').getUTCDay();
 const SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const dataBr = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
+import { diaTxt, embNome } from './logistica-agenda.js?v=2';
+
+// quantidade em fardos quando o produto tem embalagem cadastrada ("10 fardos (120 un)"), senão em unidades
+export const qtdCompra = x => (x.fator > 1 ? `${nf(x.caixas)} ${embNome(x.emb || 'fardo', x.caixas)} de ${nf(x.fator)} (${nf(x.qtd)} un)` : `${nf(x.qtd)} un`);
+// a frase da compra pelo ritmo até a próxima data (usada na tela de Compras e no Pergunte)
+export function fraseCompra(x, hojeIso, bonito) {
+  const hoje = new Date(hojeIso + 'T12:00:00'), g = x.agenda, r = x.r >= 1 ? nf(x.r, 1) + ' por dia' : nf(x.r * 7, 1) + ' por semana';
+  const base = `Baseado no ritmo de vendas de ${bonito(x.p.nome)}, que é de ${r} somando as lojas, você precisa comprar ${qtdCompra(x)}`;
+  if (!g) return `${base} para cobrir ${x.diasCobrir} dias (prazos fixos dos Ajustes; cadastre os dias de compra na Logística para usar a data real).`;
+  return `${base}${g.ateP1 ? ` no pedido de ${diaTxt(g.p1, hoje)}` : ''} para durar até a próxima compra, que só será ${diaTxt(g.p2, hoje)}, com entrega ${diaTxt(g.a2, hoje)}.`;
+}
 
 // quanto do dia de venda já passou, pela hora (mercadinho de condomínio: pouco de manhã, pico no fim da tarde e à noite)
 const CURVA = [0, 0, 0, 0, 0, 0, 1, 2.5, 3.5, 4, 4, 4.5, 5.5, 5, 4.5, 5, 6, 8, 10, 11, 10, 8, 5, 2.5];
@@ -319,6 +330,13 @@ export function responder(pergunta, A, X, M, V, brl, bonito) {
       nota: `${L.length} de ${nTot} produtos com preço e custo${neg ? `, ${neg} abaixo do custo` : ''}${L.length > 20 ? '. Mostrando os 20 que mais vendem' : ''}. Margem = (preço − custo) ÷ preço. Custo da última nota ou do cadastro.`, ir: { aba: 'margem' } };
   }
   const prod = acharProduto(qp, A);
+  // quanto comprar de um produto: a frase pelo ritmo até a próxima data de compra
+  if (prod && /compr|pedi|pedido|fardo|caixa/.test(q) && !/acaba|dura|quanto tem/.test(q)) {
+    const x = A.compra.find(c => c.p.id === prod.id), cd = A.cd ? A.saldoDe(A.cd.id, prod.id) : { q: null };
+    if (x) return { tipo: 'comprar', titulo: `Compra de ${bonito(prod.nome)}`, analise: [fraseCompra(x, X.hoje, bonito)], linhas: [['Ritmo da rede', ritmo(x.r)], ['CD tem', nf(x.saldoCD)], ['Comprar', qtdCompra(x), x.urgente ? 'warn' : ''], ['Valor', brl(Math.round(x.valor)), 'tot']], ir: { aba: 'compra' } };
+    const rTot = A.itensLoja.filter(i => i.p.id === prod.id).reduce((s, i) => s + i.r, 0);
+    return { tipo: 'comprar', titulo: `Compra de ${bonito(prod.nome)}`, analise: [rTot <= 0 ? 'Não vende nas lojas nos últimos dias: não precisa comprar.' : cd.q == null ? 'O CD ainda não tem estoque confiável deste produto, então não dá para calcular a compra. Dê entrada nas notas de compra.' : `O CD tem ${nf(cd.q)} e isso cobre a venda até a próxima entrega. Não precisa comprar agora.`], linhas: [['Ritmo da rede', ritmo(rTot)], ['CD tem', cd.q == null ? '—' : nf(cd.q)]], ir: { aba: 'compra' } };
+  }
   // quando acaba / quanto tem de um produto
   if (prod && /acaba|dura|quanto tem|tem quanto|estoque|saldo|falta|tem\b/.test(q)) {
     const it = A.itensLoja.filter(x => x.p.id === prod.id && (!loja || x.loja.id === loja.id)).sort((a, b) => (a.dias ?? 999) - (b.dias ?? 999));
@@ -397,12 +415,17 @@ export function responder(pergunta, A, X, M, V, brl, bonito) {
   if (/compr|pedido|fornecedor/.test(q)) {
     const an = [];
     if (A.compra.length) {
+      const top = [...A.compra].sort((a, b) => (b.urgente - a.urgente) || (b.valor - a.valor))[0];
+      an.push(fraseCompra(top, X.hoje, bonito));
+      const hj = new Date(X.hoje + 'T12:00:00'), grupos = new Map();
+      for (const x of A.compra) if (x.agenda) { const g = grupos.get(x.agenda.id) || { nome: x.agenda.nome, p1: x.agenda.p1, n: 0, v: 0 }; g.n++; g.v += x.valor; grupos.set(x.agenda.id, g); }
+      for (const g of grupos.values()) an.push(`${g.nome}: pedir ${diaTxt(g.p1, hj)}, ${g.n} ${g.n === 1 ? 'produto' : 'produtos'}, ${brl(Math.round(g.v))}.`);
       const urg = A.compra.filter(x => x.urgente), tot = A.resumo.compraValor || 1, top3 = [...A.compra].sort((a, b) => b.valor - a.valor).slice(0, 3);
       if (urg.length) an.push(`${urg.length} ${urg.length === 1 ? 'item é urgente' : 'itens são urgentes'}: o CD não aguenta até o fornecedor entregar.`);
       an.push(`${top3.map(x => bonito(x.p.nome)).join(', ')} somam ${nf(top3.reduce((s, x) => s + x.valor, 0) / tot * 100)}% do valor do pedido.`);
       const fs = new Set(A.compra.map(x => x.fornecedor).filter(Boolean)); if (fs.size) an.push(`Envolve ${fs.size} ${fs.size === 1 ? 'fornecedor' : 'fornecedores'} pelas últimas notas.`);
     }
-    return { tipo: 'comprar', titulo: 'Pedido de compra sugerido', analise: an, linhas: A.compra.length ? [...A.compra.slice(0, 12).map(x => [bonito(x.p.nome), `${nf(x.qtd)}${x.fator > 1 ? ` (${nf(x.caixas)} cx)` : ''} · ${brl(Math.round(x.valor))}`, x.urgente ? 'warn' : '']), ['Total', brl(Math.round(A.resumo.compraValor)), 'tot']] : [['O CD está coberto', '—']], ir: { aba: 'compra' } };
+    return { tipo: 'comprar', titulo: 'Lista de compras do CD', analise: an, linhas: A.compra.length ? [...A.compra.slice(0, 12).map(x => [bonito(x.p.nome), `${qtdCompra(x)} · ${brl(Math.round(x.valor))}`, x.urgente ? 'warn' : '']), ['Total', brl(Math.round(A.resumo.compraValor)), 'tot']] : [['O CD está coberto', '—']], ir: { aba: 'compra' } };
   }
   // parados
   if (/parad|encalh|nao vende|sem venda|tirar do/.test(q)) {
