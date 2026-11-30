@@ -2,7 +2,7 @@
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
 import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=8';
-import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=9';
+import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=10';
 import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor } from './logistica-agenda.js?v=3';
 import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=1';
 
@@ -385,7 +385,7 @@ async function carregarOperacao(C, hoje) {
   const desde = new Date(new Date(hoje + 'T12:00:00Z').getTime() - 41 * 864e5).toISOString().slice(0, 10);
   const pag = async (q) => { const out = []; for (let de = 0; de < 30000; de += 1000) { const r = await q().range(de, de + 999); if (r.error) return out; out.push(...r.data); if (r.data.length < 1000) break; } return out; };
   const seguro = p => Promise.resolve(p).catch(() => null);
-  const [hist, pdv, disp, ev, cont, contas, notas] = await Promise.all([
+  const [hist, pdv, disp, ev, cont, contas, notas, mov] = await Promise.all([
     seguro(pag(() => sb.from('vendas_historico').select('local_id,dia,valor').eq('empresa_id', e).gte('dia', desde).order('dia').order('local_id').order('produto_id'))),
     seguro(pag(() => sb.from('vendas').select('local_id,total,finalizada_em').eq('empresa_id', e).eq('status', 'paga').eq('teste', false).gte('finalizada_em', desde + 'T03:00:00Z').order('finalizada_em'))),
     seguro(sb.from('dispositivos').select('id,nome,local_id,ultimo_sinal').eq('empresa_id', e).eq('ativo', true).then(r => r.data || [])),
@@ -393,8 +393,9 @@ async function carregarOperacao(C, hoje) {
     seguro(sb.from('contingencias').select('id,local_id,inicio,fim').eq('empresa_id', e).is('fim', null).then(r => r.data || [])),
     seguro(import('./contas.js?v=2').then(m => m.avisosContas(C))),
     seguro(sb.from('nfe_recebidas').select('id', { count: 'exact', head: true }).eq('empresa_id', e).eq('status', 'xml').then(r => r.count || 0)),
+    seguro(import('./movimentos.js?v=1').then(m => Promise.all([m.resumoMovimentos(C, 30), m.resumoMovimentos(C, 90)]))),
   ]);
-  return { hoje, hist: hist || [], pdv: pdv || [], diario: montarDiario(hist, pdv), disp: disp || [], ev: ev || [], cont: cont || [], contas, notas: notas || 0, taxasSalvas: G.taxasSalvas, base: G.base };
+  return { hoje, hist: hist || [], pdv: pdv || [], diario: montarDiario(hist, pdv), disp: disp || [], ev: ev || [], cont: cont || [], contas, notas: notas || 0, mov: mov?.[0] || null, mov90: mov?.[1] || null, taxasSalvas: G.taxasSalvas, base: G.base };
 }
 
 // ordens já feitas hoje (ficam em empresas.inteligencia.feitos, só os últimos 14 dias)
@@ -803,7 +804,7 @@ function feed(C) {
 // o botão de cada ordem diz o que ele faz
 function botaoDe(ir) {
   if (!ir) return 'Abrir';
-  const a = { abs: 'Montar lista', compra: 'Ver pedido', minmax: 'Revisar sugestões', loja: 'Ver produtos', margem: 'Corrigir preços', parado: 'Ver parados', meta: 'Ver metas' }, t = { nf: 'Lançar notas', cp: 'Ver contas', cx: 'Ver caixas', vid: 'Assistir', fin: 'Abrir Financeiro', vend: 'Ver vendas', cfg: 'Configurar', pf: 'Ver portfólios', est: 'Ver estoque', app: 'Ver pedidos', abs: 'Montar lista' };
+  const a = { abs: 'Montar lista', compra: 'Ver pedido', minmax: 'Revisar sugestões', loja: 'Ver produtos', margem: 'Corrigir preços', parado: 'Ver parados', meta: 'Ver metas' }, t = { nf: 'Lançar notas', cp: 'Ver contas', cx: 'Ver caixas', vid: 'Assistir', mov: 'Ver movimentações', fin: 'Abrir Financeiro', vend: 'Ver vendas', cfg: 'Configurar', pf: 'Ver portfólios', est: 'Ver estoque', app: 'Ver pedidos', abs: 'Montar lista' };
   return ir.tela ? (t[ir.tela] || 'Abrir') : (a[ir.aba] || 'Abrir');
 }
 function aba(C) {
@@ -1306,16 +1307,21 @@ function abaMargem(C) {
   const tot = ML.reduce((s, x) => ({ bruto: s.bruto + x.bruto, cmv: s.cmv + x.cmv, sem: s.sem + x.semCusto, lucro: s.lucro + (x.lucro || 0) }), { bruto: 0, cmv: 0, sem: 0, lucro: 0 });
   const mTot = tot.bruto - tot.sem ? tot.lucro / (tot.bruto - tot.sem) : null;
   const cor = m => (m == null ? '' : m * 100 < meta * 0.6 ? 'baixa' : m * 100 < meta ? 'media' : 'boa');
+  const P90 = G.X?.mov90, perdaLoja = id => P90?.porLoja.get(id) || 0;
   $('#igAba').innerHTML = `<div class="grid4 ig-kpi">
       <div class="kpi"><span>Margem da rede</span><b class="num"><span class="mg ${cor(mTot)}">${mTot == null ? '—' : nf(mTot * 100, 1) + '%'}</span></b><small>90 dias, após custo e taxas · meta ${meta}%</small></div>
-      <div class="kpi"><span>Lucro bruto (90 dias)</span><b class="num">${brl(Math.round(tot.lucro))}</b><small>sem aluguel, salários e perdas</small></div>
+      <div class="kpi"><span>Lucro bruto (90 dias)</span><b class="num">${brl(Math.round(tot.lucro))}</b><small>${P90 && P90.perdaValor ? `menos ${brl(P90.perdaValor)} de perdas = ${brl(Math.round(tot.lucro - P90.perdaValor))}` : 'sem aluguel e salários; nenhuma perda registrada'}</small></div>
       <div class="kpi"><span>Abaixo do custo</span><b class="num" style="color:${A.abaixoCusto.length ? 'var(--badt)' : 'inherit'}">${nf(A.abaixoCusto.length)}</b><small>${A.abaixoCusto.length ? 'cada venda dá prejuízo' : 'nenhum preço abaixo do custo'}</small></div>
       <div class="kpi"><span>Custo subiu na nota</span><b class="num" style="color:${A.custoSubiu.length ? 'var(--warnt)' : 'inherit'}">${nf(A.custoSubiu.length)}</b><small>${A.custoSubiu.length ? 'preço pode estar com custo antigo' : 'nenhuma alta acima de 5%'}</small></div>
     </div>
     <section class="card" style="margin-bottom:16px"><h2 style="font-size:17px">Margem por loja</h2><p class="mu sm" style="margin:2px 0 8px">Últimos 90 dias. Desconta o custo das mercadorias e a taxa média de ${nf(A.cfg.taxa_media, 2)}% de cartão e Pix${G.taxasSalvas ? ' (taxas do Financeiro)' : ' (taxa padrão: ajuste em Financeiro › Taxas)'}.</p>
-    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Loja</th><th class="n">Vendeu</th><th class="n ig-hm">Custo</th><th class="n ig-hm">Taxas</th><th class="n">Lucro</th><th class="n">Margem</th><th class="n ig-hm">Com custo</th></tr></thead><tbody>
-    ${ML.map(x => `<tr><td><b>${esc(x.loja.nome)}</b></td><td class="n num">${brl(x.bruto)}</td><td class="n num ig-hm">${brl(Math.round(x.cmv))}</td><td class="n num ig-hm">${brl(x.taxas)}</td><td class="n num">${brl(Math.round(x.lucro))}</td><td class="n num"><b class="mg ${cor(x.margem)}">${x.margem == null ? '—' : nf(x.margem * 100, 1) + '%'}</b></td><td class="n num ig-hm ${x.cobertura < 0.9 ? 'mu' : ''}">${nf(x.cobertura * 100)}%</td></tr>`).join('') || vazio('Ainda não há vendas para calcular a margem.')}
-    </tbody></table></div><p class="mu sm" style="margin-top:8px">"Com custo" é quanto das vendas tem custo conhecido. A margem conta só essa parte.</p></section>
+    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Loja</th><th class="n">Vendeu</th><th class="n ig-hm">Custo</th><th class="n ig-hm">Taxas</th><th class="n">Lucro</th><th class="n">Margem</th><th class="n ig-hm">Com custo</th><th class="n ig-hm">Perdas</th></tr></thead><tbody>
+    ${ML.map(x => `<tr><td><b>${esc(x.loja.nome)}</b></td><td class="n num">${brl(x.bruto)}</td><td class="n num ig-hm">${brl(Math.round(x.cmv))}</td><td class="n num ig-hm">${brl(x.taxas)}</td><td class="n num">${brl(Math.round(x.lucro))}</td><td class="n num"><b class="mg ${cor(x.margem)}">${x.margem == null ? '—' : nf(x.margem * 100, 1) + '%'}</b></td><td class="n num ig-hm ${x.cobertura < 0.9 ? 'mu' : ''}">${nf(x.cobertura * 100)}%</td><td class="n num ig-hm">${perdaLoja(x.loja.id) ? `<span style="color:var(--badt)">${brl(perdaLoja(x.loja.id))}</span>` : '<span class="mu">—</span>'}</td></tr>`).join('') || vazio('Ainda não há vendas para calcular a margem.')}
+    </tbody></table></div><p class="mu sm" style="margin-top:8px">"Com custo" é quanto das vendas tem custo conhecido. A margem conta só essa parte. Perdas são os vencidos e avariados registrados no app do abastecedor, pelo custo.</p></section>
+    ${P90?.produtos.length ? `<section class="card" style="margin-bottom:16px"><h2 style="font-size:17px">Produtos que mais deram perda</h2><p class="mu sm" style="margin:2px 0 8px">Vencidos e avariados nos últimos 90 dias. Produto que vence muito pede mínimo e máximo menores na loja.</p>
+    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Unidades</th><th class="n">Vencido</th><th class="n">Avariado</th><th class="n">Perda</th></tr></thead><tbody>
+    ${P90.produtos.slice(0, 30).map(x => `<tr><td><b>${esc(C.bonito(x.nome))}</b></td><td class="n num">${nf(x.q)}</td><td class="n num">${x.venc ? brl(x.venc) : '—'}</td><td class="n num">${x.avar ? brl(x.avar) : '—'}</td><td class="n num"><b style="color:var(--badt)">${brl(x.valor)}</b></td></tr>`).join('')}
+    </tbody></table></div></section>` : ''}
     ${A.abaixoCusto.length ? `<section class="card" style="margin-bottom:16px"><h2 style="font-size:17px;margin-bottom:10px">Vendendo abaixo do custo</h2>
     <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th>Loja</th><th class="n">Custo</th><th class="n">Preço</th><th class="n ig-hm">Prejuízo por semana</th><th>O que o cérebro viu</th></tr></thead><tbody>
     ${A.abaixoCusto.slice(0, 100).map(x => `<tr class="ig-x"><td>${nomeP(C, x.p, x.essencial)}</td><td>${esc(x.loja.nome)}</td><td class="n num">${brl(x.custo)}</td><td class="n num">${brl(x.preco)}</td><td class="n num ig-hm">${x.r ? brl(Math.round(x.r * 7 * (x.custo - x.preco))) : '<span class="mu">sem venda</span>'}</td><td class="ig-why">${x.diag ? `${esc(x.diag.texto)} <b>${esc(x.diag.correcao)}</b>` : ''}</td></tr>`).join('')}

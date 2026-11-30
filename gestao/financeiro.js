@@ -204,10 +204,12 @@ export async function telaFinanceiro(C) {
    </div>
    <section class="card fncard" id="fAbc"></section>
    <section class="card fncard"><div class="fnch"><div><h2>Mapa de horários</h2><p class="mu sm">Faturamento por dia da semana e hora. Ajuda a decidir reposição, limpeza e promoções.</p></div><div class="fnleg"><span class="fnescala"><em>menos</em><i></i><em>mais</em></span></div></div><div data-ch="mapa"></div></section>
+   <section class="card fncard" id="fPerdas"></section>
    <h2 style="font-size:18px;margin:26px 0 12px">Fechamento</h2><div data-ch="fech"></div>
    <p class="mu sm" style="margin-top:10px">Só vendas pagas${F.teste ? ', incluindo as de teste' : ', sem as de teste'}. CPV é o custo que estava no cadastro na hora de cada venda. Taxas estimadas pelas taxas informadas em Taxas. Estornos contam no dia da venda original.${T.nEstorno ? ` Estornos no período: ${C.brl(T.estornado)} em ${T.nEstorno} ${T.nEstorno === 1 ? 'pagamento' : 'pagamentos'}.` : ''}${T.notas ? ` Compras lançadas por NF-e: ${C.brl(T.compras)} em ${T.notas} ${T.notas === 1 ? 'nota' : 'notas'}.` : ''}</p>`;
   desenhar(C, Cp, R, D, P, A, Y);
   abc(C, Cp.querySelector('#fAbc'), R);
+  perdasConsumo(C, Cp.querySelector('#fPerdas'), R, P);
   $('#fCsv').onclick = () => exportar(D.atual, F.loja, id => S.locais.find(l => l.id === id)?.nome || 'Loja removida', P);
 }
 
@@ -441,6 +443,33 @@ function fechamento(C, el, R, P) {
       if (!x.vendas && !x.compras) return `<tr class="fnzero"><td class="num"><b>${rot(k)}</b> <span class="mu sm">${sem(k)}</span></td><td colspan="8" class="sm">Sem vendas</td></tr>`;
       return `<tr><td class="num"><b>${rot(k)}</b> <span class="mu sm">${sem(k)}</span></td><td class="n num hc">${x.vendas}</td><td class="n num">${$c(x.bruto)}</td><td class="n num hm">${$c(x.cmv)}</td><td class="n num hm">${$c(lb)}</td><td class="n num hm">${$c(x.taxas)}</td><td class="n num"><b>${$c(res)}</b></td><td class="n num">${x.bruto ? porc(res / x.bruto) : d}</td><td class="n num hm">${x.compras ? $c(x.compras) : d}</td></tr>`; }).join('') || '<tr><td colspan="9" class="vazio">Sem movimento no período.</td></tr>'}
    </tbody><tfoot><tr><td>Total</td><td class="n num hc">${T.vendas}</td><td class="n num">${$c(T.bruto)}</td><td class="n num hm">${$c(T.cmv)}</td><td class="n num hm">${$c(T.lucroBruto)}</td><td class="n num hm">${$c(T.taxas)}</td><td class="n num">${$c(T.resultado)}</td><td class="n num">${T.bruto ? porc(T.margem) : '—'}</td><td class="n num hm">${T.notas ? $c(T.compras) : '—'}</td></tr></tfoot></table></div>`;
+}
+
+// ---------- perdas e consumo (vêm das movimentações do app do abastecedor) ----------
+// Perda = vencido + avariado pelo custo. Consumo sai do estoque pelo custo e volta o que for descontado do colaborador.
+async function perdasConsumo(C, el, R, P) {
+  if (!el) return;
+  const { sb, S, brl, esc, bonito } = C;
+  let q = sb.from('movimentacoes').select('tipo,origem_id,itens,valor_custo,valor_cobrar,descontado_em').eq('empresa_id', S.emp.id).is('desfeita_em', null)
+    .in('tipo', ['vencido', 'avariado', 'consumo']).gte('criado_em', P.ini.toISOString()).lt('criado_em', P.fim.toISOString()).limit(5000);
+  if (F.loja) q = q.eq('origem_id', F.loja);
+  const r = await q;
+  if (r.error) { el.remove(); return; }
+  const L = r.data, s = (t, k) => L.filter(m => t.includes(m.tipo)).reduce((a, m) => a + (m[k] || 0), 0);
+  const venc = s(['vencido'], 'valor_custo'), avar = s(['avariado'], 'valor_custo'), cCusto = s(['consumo'], 'valor_custo'), cCobrar = s(['consumo'], 'valor_cobrar');
+  const pend = L.filter(m => m.tipo === 'consumo' && !m.descontado_em).reduce((a, m) => a + m.valor_cobrar, 0);
+  const efeito = -(venc + avar) - cCusto + cCobrar, res = R.tot.resultado + efeito;
+  const porProd = new Map();
+  for (const m of L) if (m.tipo !== 'consumo') for (const x of m.itens || []) { const a = porProd.get(x.produto_id) || { nome: x.nome, q: 0, v: 0 }; a.q += +x.qtd; a.v += Math.round(x.qtd * (x.custo_unit || 0)); porProd.set(x.produto_id, a); }
+  const top = [...porProd.values()].sort((a, b) => b.v - a.v).slice(0, 5);
+  el.innerHTML = `<div class="fnch"><div><h2>Perdas e consumo</h2><p class="mu sm">Vencidos, avariados e consumo de colaboradores registrados no app do abastecedor, pelo custo.</p></div><button class="btn sm" id="fPerVer">Ver movimentações</button></div>
+    <div class="grid4" style="margin-top:6px">
+     <div class="kpi"><span>Vencidos</span><b class="num" style="color:${venc ? 'var(--badt)' : 'inherit'}">${brl(venc)}</b><small>${L.filter(m => m.tipo === 'vencido').length} registros</small></div>
+     <div class="kpi"><span>Avariados</span><b class="num" style="color:${avar ? 'var(--warnt)' : 'inherit'}">${brl(avar)}</b><small>${L.filter(m => m.tipo === 'avariado').length} registros</small></div>
+     <div class="kpi"><span>Consumo de colaboradores</span><b class="num">${brl(cCusto)}</b><small>a descontar ${brl(cCobrar)}${pend ? ` · falta ${brl(pend)}` : ''}</small></div>
+     <div class="kpi"><span>Resultado depois disso</span><b class="num">${brl(res)}</b><small>${efeito ? (efeito < 0 ? 'menos ' : 'mais ') + brl(Math.abs(efeito)) + ' que o resultado das vendas' : 'sem perdas no período'}</small></div></div>
+    ${top.length ? `<p class="mu sm" style="margin-top:12px">Mais perdidos: ${top.map(x => `${esc(bonito(x.nome))} ${x.q.toLocaleString('pt-BR')} un (${brl(x.v)})`).join(' · ')}</p>` : ''}`;
+  el.querySelector('#fPerVer').onclick = () => C.ir('mov');
 }
 
 // ---------- curva ABC ----------

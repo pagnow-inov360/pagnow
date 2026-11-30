@@ -1,0 +1,287 @@
+// Movimentações de produto (vindas do app do abastecedor), consumo a descontar dos colaboradores,
+// cadastro de colaboradores com desconto e convite de abastecedor.
+// Tudo é registrado pela função registrar_movimentacao do servidor; aqui o Painel só lê, desfaz
+// (grava as linhas contrárias, nada é apagado) e marca consumo como descontado.
+
+export const TIPOS = {
+  abastecimento: { n: 'Abastecimento', p: '', txt: 'CD para a loja' },
+  retorno: { n: 'Retorno ao CD', p: 'new', txt: 'loja para o CD' },
+  transferencia: { n: 'Troca de loja', p: 'ok', txt: 'loja para loja' },
+  vencido: { n: 'Vencido', p: 'bad', txt: 'perda pelo custo' },
+  avariado: { n: 'Avariado', p: 'warn', txt: 'perda pelo custo' },
+  consumo: { n: 'Consumo', p: 'vi', txt: 'colaborador, para descontar' },
+};
+const PERDA = new Set(['vencido', 'avariado']);
+const G = { aba: 'mov', per: '30', tipo: '', loc: '', quem: '', q: '', ord: 'rec', cq: '', cord: 'nome', cst: 'ativos', dados: null, colab: null };
+const LINK_APP = () => new URL('../abastecedor/', location.href).href;
+const nf = n => (+n || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+const dataH = iso => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+const pct = v => nf(v) + '%';
+const semAc = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// resumo usado pelo Financeiro, pela Inteligência e pela Central de ações
+export async function resumoMovimentos(C, dias = 30) {
+  const { sb, S } = C, desde = new Date(Date.now() - dias * 864e5).toISOString();
+  const r = await sb.from('movimentacoes').select('id,tipo,origem_id,itens,valor_custo,valor_cobrar,colaborador_id,colaborador_nome,descontado_em,criado_em').eq('empresa_id', S.emp.id).is('desfeita_em', null).gte('criado_em', desde).limit(5000);
+  if (r.error) return null;
+  const perdas = r.data.filter(m => PERDA.has(m.tipo)), cons = r.data.filter(m => m.tipo === 'consumo');
+  const porProd = new Map(), porLoja = new Map();
+  for (const m of perdas) {
+    porLoja.set(m.origem_id, (porLoja.get(m.origem_id) || 0) + m.valor_custo);
+    for (const x of m.itens || []) { const a = porProd.get(x.produto_id) || { id: x.produto_id, nome: x.nome, q: 0, valor: 0, venc: 0, avar: 0 }; const v = Math.round(x.qtd * (x.custo_unit || 0)); a.q += +x.qtd; a.valor += v; a[m.tipo === 'vencido' ? 'venc' : 'avar'] += v; porProd.set(x.produto_id, a); }
+  }
+  const pend = cons.filter(m => !m.descontado_em), pessoas = new Set(pend.map(m => m.colaborador_id));
+  return {
+    dias, perdaValor: perdas.reduce((s, m) => s + m.valor_custo, 0), vencidoValor: perdas.filter(m => m.tipo === 'vencido').reduce((s, m) => s + m.valor_custo, 0),
+    avariadoValor: perdas.filter(m => m.tipo === 'avariado').reduce((s, m) => s + m.valor_custo, 0), perdasN: perdas.length,
+    consumoCusto: cons.reduce((s, m) => s + m.valor_custo, 0), consumoCobrar: cons.reduce((s, m) => s + m.valor_cobrar, 0),
+    pendenteCobrar: pend.reduce((s, m) => s + m.valor_cobrar, 0), pendentePessoas: pessoas.size,
+    produtos: [...porProd.values()].sort((a, b) => b.valor - a.valor), porLoja,
+  };
+}
+
+export async function telaMovimentos(C) {
+  const { $, S } = C, M = $('#main');
+  M.innerHTML = `<div class="head"><div><h1>Movimentações</h1><p>Tudo o que o app do abastecedor registra: retorno ao CD, vencido, avariado, consumo de colaborador, troca de loja e abastecimento avulso.</p></div>
+    <div class="row"><button class="btn" id="mvApp">App do abastecedor</button></div></div>
+    <div class="fnseg" role="tablist" style="margin-bottom:18px">${[['mov', 'Movimentações'], ['cons', 'Consumo a descontar'], ['col', 'Colaboradores'], ['abs', 'Abastecedores']].map(([k, n]) => `<button class="${G.aba === k ? 'on' : ''}" data-aba="${k}">${n}</button>`).join('')}</div>
+    <div id="mvCorpo"><p class="vazio">Carregando…</p></div>`;
+  M.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { G.aba = b.dataset.aba; telaMovimentos(C); });
+  $('#mvApp').onclick = () => { G.aba = 'abs'; telaMovimentos(C); };
+  try { await carregar(C); } catch (e) { const el = $('#mvCorpo'); if (el) el.innerHTML = `<p class="vazio">Não foi possível carregar: ${C.esc(e.message)}</p>`; return; }
+  if (S.tela !== 'mov') return;
+  ({ mov: abaMov, cons: abaCons, col: abaCol, abs: abaAbs })[G.aba](C);
+}
+async function carregar(C) {
+  const { sb, S } = C;
+  const [m, c] = await Promise.all([
+    sb.from('movimentacoes').select('*').eq('empresa_id', S.emp.id).gte('criado_em', new Date(Date.now() - 400 * 864e5).toISOString()).order('criado_em', { ascending: false }).limit(5000),
+    sb.from('colaboradores').select('*').eq('empresa_id', S.emp.id).order('nome')]);
+  if (m.error) throw m.error; if (c.error) throw c.error;
+  G.dados = m.data; G.colab = c.data;
+}
+const nomeLocal = (S, id) => S.locais.find(l => l.id === id)?.nome || '—';
+const quemFez = m => (m.usuario_email || '').split('@')[0] || '—';
+
+// ---------- aba: movimentações (filtros e ordenação) ----------
+function abaMov(C) {
+  const { $, esc, brl, S, bonito } = C, el = $('#mvCorpo');
+  const dias = +G.per, desde = dias ? Date.now() - dias * 864e5 : 0;
+  const noPer = G.dados.filter(m => new Date(m.criado_em).getTime() >= desde);
+  const ativos = noPer.filter(m => !m.desfeita_em);
+  const soma = (L, k) => L.reduce((s, m) => s + (m[k] || 0), 0);
+  const perdas = ativos.filter(m => PERDA.has(m.tipo)), cons = ativos.filter(m => m.tipo === 'consumo'), moveu = ativos.filter(m => ['retorno', 'transferencia', 'abastecimento'].includes(m.tipo));
+  const pessoas = [...new Set(noPer.map(quemFez))].sort();
+  const q = semAc(G.q.trim());
+  let L = noPer.filter(m => (!G.tipo || m.tipo === G.tipo) && (!G.loc || m.origem_id === G.loc || m.destino_id === G.loc) && (!G.quem || quemFez(m) === G.quem || m.colaborador_nome === G.quem)
+    && (!q || semAc((m.itens || []).map(x => x.nome).join(' ') + ' ' + (m.colaborador_nome || '') + ' ' + (m.obs || '')).includes(q)));
+  const val = m => m.tipo === 'consumo' ? m.valor_cobrar : m.valor_custo;
+  L.sort({ rec: (a, b) => b.criado_em.localeCompare(a.criado_em), ant: (a, b) => a.criado_em.localeCompare(b.criado_em), val: (a, b) => val(b) - val(a), prod: (a, b) => b.qtd_produtos - a.qtd_produtos }[G.ord]);
+  const contaTipo = k => noPer.filter(m => m.tipo === k).length;
+  el.innerHTML = `<div class="grid4" style="margin-bottom:16px">
+    <div class="kpi"><span>Perdas</span><b class="num" style="color:${perdas.length ? 'var(--badt)' : 'inherit'}">${brl(soma(perdas, 'valor_custo'))}</b><small>vencido ${brl(soma(perdas.filter(m => m.tipo === 'vencido'), 'valor_custo'))} · avariado ${brl(soma(perdas.filter(m => m.tipo === 'avariado'), 'valor_custo'))}</small></div>
+    <div class="kpi"><span>Consumo de colaboradores</span><b class="num">${brl(soma(cons, 'valor_cobrar'))}</b><small>a descontar · custo ${brl(soma(cons, 'valor_custo'))}</small></div>
+    <div class="kpi"><span>Mudou de lugar</span><b class="num">${moveu.length}</b><small>${moveu.filter(m => m.tipo === 'retorno').length} retornos · ${moveu.filter(m => m.tipo === 'transferencia').length} trocas · ${moveu.filter(m => m.tipo === 'abastecimento').length} abastecimentos</small></div>
+    <div class="kpi"><span>Registros no período</span><b class="num">${noPer.length}</b><small>${noPer.filter(m => m.desfeita_em).length} desfeitos</small></div></div>
+   <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
+    <div class="fnseg">${[['7', '7 dias'], ['30', '30 dias'], ['90', '90 dias'], ['0', 'Tudo']].map(([k, n]) => `<button class="${G.per === k ? 'on' : ''}" data-per="${k}">${n}</button>`).join('')}</div>
+    <span class="sp"></span><input type="search" id="mvQ" placeholder="Buscar produto, colaborador ou observação" value="${esc(G.q)}" style="max-width:300px"></div>
+   <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap">
+    <button class="prchip${!G.tipo ? ' on' : ''}" data-tp="">Todos<span class="num">${noPer.length}</span></button>
+    ${Object.entries(TIPOS).map(([k, t]) => `<button class="prchip${G.tipo === k ? ' on' : ''}" data-tp="${k}">${t.n}<span class="num">${contaTipo(k)}</span></button>`).join('')}
+    <span class="sp"></span>
+    <select id="mvLoc" style="width:190px"><option value="">Todos os locais</option>${S.locais.filter(l => l.ativo).map(l => `<option value="${l.id}" ${G.loc === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>
+    <select id="mvQuem" style="width:170px"><option value="">Todas as pessoas</option>${[...new Set([...pessoas, ...noPer.map(m => m.colaborador_nome).filter(Boolean)])].sort().map(p => `<option ${G.quem === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+    <select id="mvOrd" style="width:160px">${[['rec', 'Mais recentes'], ['ant', 'Mais antigas'], ['val', 'Maior valor'], ['prod', 'Mais produtos']].map(([k, n]) => `<option value="${k}" ${G.ord === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+   <div class="tblwrap"><table class="tbl"><thead><tr><th>Quando</th><th>Tipo</th><th>Onde</th><th>Produtos</th><th class="n">Valor</th><th>Quem</th><th></th></tr></thead><tbody>
+   ${L.slice(0, 500).map(m => { const t = TIPOS[m.tipo], it = m.itens || [];
+     return `<tr style="${m.desfeita_em ? 'opacity:.5' : ''}"><td class="num" style="white-space:nowrap">${dataH(m.criado_em)}</td>
+      <td><span class="pill ${t.p}"${t.p === 'vi' ? ' style="background:rgba(167,139,250,.14);color:#a78bfa"' : ''}>${t.n}</span>${m.desfeita_em ? '<div class="mu sm">desfeita' + (m.desfeita_motivo ? ': ' + esc(m.desfeita_motivo) : '') + '</div>' : ''}</td>
+      <td>${esc(nomeLocal(S, m.origem_id))}${m.destino_id ? ' → ' + esc(nomeLocal(S, m.destino_id)) : ''}${m.colaborador_nome ? `<div class="mu sm">${esc(m.colaborador_nome)}${m.desconto_pct ? ' · ' + pct(m.desconto_pct) + ' de desconto' : ''}</div>` : ''}</td>
+      <td><b>${m.qtd_produtos} ${m.qtd_produtos === 1 ? 'produto' : 'produtos'}</b><div class="mu sm">${it.slice(0, 3).map(x => `${esc(bonito(x.nome))} ${nf(x.qtd)}`).join(' · ')}${it.length > 3 ? ` e mais ${it.length - 3}` : ''}</div>${m.obs ? `<div class="mu sm">"${esc(m.obs)}"</div>` : ''}</td>
+      <td class="n num">${m.tipo === 'consumo' ? `${brl(m.valor_cobrar)}<div class="mu sm">a descontar</div>` : PERDA.has(m.tipo) ? `<b>${brl(m.valor_custo)}</b><div class="mu sm">perda</div>` : `${brl(m.valor_custo)}<div class="mu sm">no custo</div>`}</td>
+      <td>${esc(quemFez(m))}</td>
+      <td class="n" style="white-space:nowrap"><button class="btn sm" data-ver="${m.id}">Ver</button>${!m.desfeita_em ? ` <button class="btn sm dang" data-desf="${m.id}">Desfazer</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="vazio">Nada registrado com esses filtros. As movimentações aparecem aqui assim que o abastecedor registra no app.</td></tr>'}
+   </tbody></table></div>${L.length > 500 ? '<p class="mu sm" style="margin-top:8px">Mostrando as 500 primeiras. Use os filtros para ver as outras.</p>' : ''}`;
+  el.querySelectorAll('[data-per]').forEach(b => b.onclick = () => { G.per = b.dataset.per; abaMov(C); });
+  el.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { G.tipo = b.dataset.tp; abaMov(C); });
+  $('#mvLoc').onchange = e => { G.loc = e.target.value; abaMov(C); };
+  $('#mvQuem').onchange = e => { G.quem = e.target.value; abaMov(C); };
+  $('#mvOrd').onchange = e => { G.ord = e.target.value; abaMov(C); };
+  const qi = $('#mvQ'); qi.oninput = () => { G.q = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { abaMov(C); const n = $('#mvQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
+  el.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => verMov(C, G.dados.find(m => m.id === b.dataset.ver)));
+  el.querySelectorAll('[data-desf]').forEach(b => b.onclick = () => desfazer(C, G.dados.find(m => m.id === b.dataset.desf)));
+}
+function verMov(C, m) {
+  const { esc, brl, modal, S, bonito } = C, t = TIPOS[m.tipo];
+  document.getElementById('modal').classList.add('wide');
+  modal(`<h2>${t.n}</h2><p class="mu">${dataH(m.criado_em)} · ${esc(m.usuario_email || '')}</p>
+    <p style="margin:10px 0">${esc(nomeLocal(S, m.origem_id))}${m.destino_id ? ' → ' + esc(nomeLocal(S, m.destino_id)) : ''}${m.colaborador_nome ? ' · ' + esc(m.colaborador_nome) + (m.desconto_pct ? ` (${pct(m.desconto_pct)} de desconto)` : '') : ''}</p>
+    ${m.obs ? `<p class="mu">"${esc(m.obs)}"</p>` : ''}
+    <div class="tblwrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>Produto</th><th class="n">Qtd.</th><th class="n">Custo un.</th><th class="n">Preço un.</th><th class="n">Total custo</th></tr></thead><tbody>
+    ${(m.itens || []).map(x => `<tr><td>${esc(bonito(x.nome))}</td><td class="n num">${nf(x.qtd)}</td><td class="n num">${x.custo_unit ? brl(x.custo_unit) : '<span class="mu">sem custo</span>'}</td><td class="n num">${x.preco_unit ? brl(x.preco_unit) : '—'}</td><td class="n num">${brl(Math.round(x.qtd * (x.custo_unit || 0)))}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="4">${m.tipo === 'consumo' ? `Preço de venda ${brl(m.valor_venda)} · a descontar ${brl(m.valor_cobrar)}${m.descontado_em ? ' · descontado em ' + dataH(m.descontado_em) : ''}` : 'Total'}</td><td class="n num">${brl(m.valor_custo)}</td></tr></tfoot></table></div>
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-close>Fechar</button></div>`);
+}
+function desfazer(C, m) {
+  const { esc, modal, fechar, toast, sb, S } = C, t = TIPOS[m.tipo];
+  if (!['dono', 'gerente'].includes(S.papel)) { toast('Só dono ou gerente desfaz'); return; }
+  modal(`<h2>Desfazer ${t.n.toLowerCase()}?</h2><p class="mu">O estoque volta como estava antes (${m.qtd_produtos} ${m.qtd_produtos === 1 ? 'produto' : 'produtos'}${m.destino_id ? `, ${esc(nomeLocal(S, m.destino_id))} devolve para ${esc(nomeLocal(S, m.origem_id))}` : ` voltam para ${esc(nomeLocal(S, m.origem_id))}`}). Nada é apagado: o registro fica marcado como desfeito.</p>
+    <label class="f" style="margin-top:12px">Motivo (opcional)<input id="dfMot" maxlength="200" placeholder="Ex.: quantidade errada"></label>
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="dfOk">Desfazer</button></div>`);
+  document.getElementById('dfOk').onclick = async e => {
+    e.target.disabled = true;
+    const r = await sb.rpc('desfazer_movimentacao', { p_id: m.id, p_motivo: document.getElementById('dfMot').value || null });
+    if (r.error) { e.target.disabled = false; toast(r.error.message); return; }
+    fechar(); toast('Movimentação desfeita'); telaMovimentos(C);
+  };
+}
+
+// ---------- aba: consumo a descontar ----------
+function abaCons(C) {
+  const { $, esc, brl, toast, sb, bonito } = C, el = $('#mvCorpo');
+  const cons = G.dados.filter(m => m.tipo === 'consumo' && !m.desfeita_em);
+  const porCol = new Map();
+  for (const m of cons) { const k = m.colaborador_id; const a = porCol.get(k) || { id: k, nome: m.colaborador_nome, pend: [], feitos: [], } ; (m.descontado_em ? a.feitos : a.pend).push(m); porCol.set(k, a); }
+  const col = new Map(G.colab.map(c => [c.id, c]));
+  const L = [...porCol.values()].map(a => ({ ...a, c: col.get(a.id), valor: a.pend.reduce((s, m) => s + m.valor_cobrar, 0), custo: a.pend.reduce((s, m) => s + m.valor_custo, 0) })).sort((a, b) => b.valor - a.valor);
+  const total = L.reduce((s, a) => s + a.valor, 0);
+  el.innerHTML = `<div class="grid4" style="margin-bottom:16px"><div class="kpi"><span>A descontar</span><b class="num">${brl(total)}</b><small>${L.filter(a => a.pend.length).length} ${L.filter(a => a.pend.length).length === 1 ? 'colaborador' : 'colaboradores'}</small></div>
+    <div class="kpi"><span>Custo do que foi consumido</span><b class="num">${brl(L.reduce((s, a) => s + a.custo, 0))}</b><small>ainda não descontado</small></div>
+    <div class="kpi"><span>Já descontado</span><b class="num">${brl(cons.filter(m => m.descontado_em).reduce((s, m) => s + m.valor_cobrar, 0))}</b><small>últimos 400 dias</small></div>
+    <div class="kpi"><span>Desconto médio</span><b class="num">${G.colab.length ? pct(Math.round(G.colab.filter(c => c.ativo).reduce((s, c) => s + +c.desconto_pct, 0) / Math.max(1, G.colab.filter(c => c.ativo).length))) : '—'}</b><small>dos colaboradores ativos</small></div></div>
+   <p class="mu sm" style="margin-bottom:12px">Cada consumo já sai do estoque com o preço da loja e o desconto do colaborador. Quando descontar na folha ou receber, marque como descontado.</p>
+   ${L.map(a => `<div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h3 style="font-size:17px">${esc(a.nome || 'Colaborador')}</h3><p class="mu sm">${a.c ? `${a.c.funcao ? esc(a.c.funcao) + ' · ' : ''}${pct(a.c.desconto_pct)} de desconto` : ''}</p></div>
+     <div class="row" style="gap:10px"><b class="num" style="font-size:20px">${brl(a.valor)}</b>${a.pend.length ? `<button class="btn sm pri" data-desc="${a.id}">Marcar como descontado</button>` : '<span class="pill ok">Em dia</span>'}</div></div>
+     ${a.pend.length ? `<div class="tblwrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>Quando</th><th>Loja</th><th>Produtos</th><th class="n">Venda</th><th class="n">A descontar</th></tr></thead><tbody>${a.pend.map(m => `<tr><td class="num">${dataH(m.criado_em)}</td><td>${esc(nomeLocal(C.S, m.origem_id))}</td><td>${(m.itens || []).map(x => `${esc(bonito(x.nome))} ${nf(x.qtd)}`).join(' · ')}</td><td class="n num">${brl(m.valor_venda)}</td><td class="n num"><b>${brl(m.valor_cobrar)}</b></td></tr>`).join('')}</tbody></table></div>` : ''}
+     ${a.feitos.length ? `<p class="mu sm" style="margin-top:10px">${a.feitos.length} ${a.feitos.length === 1 ? 'consumo já descontado' : 'consumos já descontados'} (${brl(a.feitos.reduce((s, m) => s + m.valor_cobrar, 0))}). <button class="lnk sm" data-desf="${a.id}">Desmarcar o último</button></p>` : ''}</div>`).join('') || '<p class="vazio">Nenhum consumo registrado. No app do abastecedor: Movimentação de produto › Consumo de colaborador.</p>'}`;
+  el.querySelectorAll('[data-desc]').forEach(b => b.onclick = async () => {
+    const a = porCol.get(b.dataset.desc); if (!confirm(`Marcar ${brl(a.pend.reduce((s, m) => s + m.valor_cobrar, 0))} de ${a.nome} como descontado?`)) return;
+    b.disabled = true; const r = await sb.rpc('marcar_consumo_descontado', { p_ids: a.pend.map(m => m.id), p_descontado: true });
+    if (r.error) { b.disabled = false; toast(r.error.message); return; } toast('Marcado como descontado'); telaMovimentos(C);
+  });
+  el.querySelectorAll('[data-desf]').forEach(b => b.onclick = async () => {
+    const a = porCol.get(b.dataset.desf), u = a.feitos.sort((x, y) => y.descontado_em.localeCompare(x.descontado_em))[0];
+    const r = await sb.rpc('marcar_consumo_descontado', { p_ids: [u.id], p_descontado: false }); if (r.error) { toast(r.error.message); return; } toast('Desmarcado'); telaMovimentos(C);
+  });
+}
+
+// ---------- aba: colaboradores (desconto de 0 a 100%) ----------
+function abaCol(C) {
+  const { $, esc, brl, S } = C, el = $('#mvCorpo');
+  const pend = new Map(); for (const m of G.dados) if (m.tipo === 'consumo' && !m.desfeita_em && !m.descontado_em) pend.set(m.colaborador_id, (pend.get(m.colaborador_id) || 0) + m.valor_cobrar);
+  const funcoes = [...new Set(G.colab.map(c => c.funcao).filter(Boolean))].sort();
+  const q = semAc(G.cq.trim());
+  let L = G.colab.filter(c => (G.cst === 'todos' || (G.cst === 'ativos' ? c.ativo : !c.ativo)) && (!G.cfun || c.funcao === G.cfun) && (!G.cloj || c.local_id === G.cloj) && (!q || semAc(c.nome + ' ' + (c.funcao || '')).includes(q)));
+  L.sort({ nome: (a, b) => a.nome.localeCompare(b.nome), desc: (a, b) => b.desconto_pct - a.desconto_pct || a.nome.localeCompare(b.nome), pend: (a, b) => (pend.get(b.id) || 0) - (pend.get(a.id) || 0), novo: (a, b) => b.criado_em.localeCompare(a.criado_em) }[G.cord]);
+  el.innerHTML = `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
+    ${[['ativos', 'Ativos'], ['inativos', 'Inativos'], ['todos', 'Todos']].map(([k, n]) => `<button class="prchip${G.cst === k ? ' on' : ''}" data-st="${k}">${n}<span class="num">${G.colab.filter(c => k === 'todos' || (k === 'ativos' ? c.ativo : !c.ativo)).length}</span></button>`).join('')}
+    <span class="sp"></span><button class="btn sm" id="coInt">Preencher com a Inteligência</button><button class="btn sm pri" id="coNovo">Novo colaborador</button></div>
+   <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap">
+    <input type="search" id="coQ" placeholder="Buscar nome ou função" value="${esc(G.cq)}" style="max-width:220px">
+    ${funcoes.length ? `<select id="coFun" style="width:160px"><option value="">Todas as funções</option>${funcoes.map(f => `<option ${G.cfun === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select>` : ''}
+    <select id="coLoj" style="width:170px"><option value="">Todas as lojas</option>${S.locais.filter(l => l.ativo).map(l => `<option value="${l.id}" ${G.cloj === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>
+    <select id="coOrd" style="width:170px">${[['nome', 'Nome (A a Z)'], ['desc', 'Maior desconto'], ['pend', 'Mais a descontar'], ['novo', 'Mais recentes']].map(([k, n]) => `<option value="${k}" ${G.cord === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+   </div>
+   <div class="tblwrap"><table class="tbl"><thead><tr><th>Nome</th><th>Função</th><th>Loja</th><th class="n">Desconto</th><th class="n">A descontar</th><th>Situação</th><th></th></tr></thead><tbody>
+   ${L.map(c => `<tr><td><b>${esc(c.nome)}</b>${c.telefone ? `<div class="mu sm">${esc(c.telefone)}</div>` : ''}</td><td>${esc(c.funcao || '—')}</td><td>${c.local_id ? esc(nomeLocal(S, c.local_id)) : '<span class="mu">Todas</span>'}</td>
+     <td class="n num"><b>${pct(c.desconto_pct)}</b></td><td class="n num">${pend.get(c.id) ? brl(pend.get(c.id)) : '<span class="mu">—</span>'}</td><td>${c.ativo ? '<span class="pill ok">Ativo</span>' : '<span class="pill">Inativo</span>'}</td>
+     <td class="n"><button class="btn sm" data-ed="${c.id}">Editar</button></td></tr>`).join('') || `<tr><td colspan="7" class="vazio">${G.colab.length ? 'Nenhum colaborador com esses filtros.' : 'Cadastre quem trabalha com você. O desconto de cada um (0 a 100%) vale no consumo registrado no app do abastecedor.'}</td></tr>`}
+   </tbody></table></div>`;
+  el.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { G.cst = b.dataset.st; abaCol(C); });
+  const qi = $('#coQ'); qi.oninput = () => { G.cq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { abaCol(C); const n = $('#coQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
+  if ($('#coFun')) $('#coFun').onchange = e => { G.cfun = e.target.value; abaCol(C); };
+  $('#coLoj').onchange = e => { G.cloj = e.target.value; abaCol(C); };
+  $('#coOrd').onchange = e => { G.cord = e.target.value; abaCol(C); };
+  $('#coNovo').onclick = () => editarColab(C, null);
+  $('#coInt').onclick = () => sugerirColabs(C);
+  el.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editarColab(C, G.colab.find(c => c.id === b.dataset.ed)));
+}
+// sugestão da Inteligência: o desconto mais usado na equipe e, para cada função, o desconto que ela costuma ter
+function sugestaoDesconto(funcao) {
+  const ativos = G.colab.filter(c => c.ativo), mesma = ativos.filter(c => funcao && c.funcao === funcao), base = mesma.length ? mesma : ativos;
+  if (!base.length) return { v: 0, txt: 'Ainda não há colaboradores para comparar: comece com 0% e ajuste.' };
+  const cont = new Map(); base.forEach(c => cont.set(+c.desconto_pct, (cont.get(+c.desconto_pct) || 0) + 1));
+  const [v, n] = [...cont].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
+  return { v, txt: mesma.length ? `${n} de ${mesma.length} ${mesma.length === 1 ? 'pessoa' : 'pessoas'} na função ${funcao} têm ${pct(v)}.` : `${n} de ${base.length} ${base.length === 1 ? 'colaborador tem' : 'colaboradores têm'} ${pct(v)}.` };
+}
+function editarColab(C, c) {
+  const { esc, modal, fechar, toast, sb, S } = C, novo = !c;
+  c = c || { nome: '', funcao: '', telefone: '', documento: '', local_id: '', desconto_pct: 0, ativo: true };
+  const funcoes = [...new Set(['Abastecedor', 'Operador de loja', 'Gerente', 'Vendedor', 'Limpeza', 'Entregador', ...G.colab.map(x => x.funcao).filter(Boolean)])];
+  document.getElementById('modal').classList.remove('wide');
+  modal(`<h2>${novo ? 'Novo colaborador' : 'Editar colaborador'}</h2><p class="mu sm">O desconto vale no consumo dele registrado no app do abastecedor (e, quando ligado, nas compras).</p>
+    <div style="display:grid;gap:12px;margin-top:14px">
+     <label class="f">Nome<input id="ceNome" maxlength="120" value="${esc(c.nome)}" placeholder="Nome completo"></label>
+     <div class="row" style="gap:10px"><label class="f" style="flex:1">Função<input id="ceFun" list="ceFunL" maxlength="60" value="${esc(c.funcao || '')}" placeholder="Ex.: Abastecedor"><datalist id="ceFunL">${funcoes.map(f => `<option value="${esc(f)}">`).join('')}</datalist></label>
+      <label class="f" style="flex:1">Loja onde trabalha<select id="ceLoj"><option value="">Todas</option>${S.locais.filter(l => l.ativo).map(l => `<option value="${l.id}" ${c.local_id === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select></label></div>
+     <div class="row" style="gap:10px"><label class="f" style="flex:1">Telefone (opcional)<input id="ceTel" maxlength="30" inputmode="tel" value="${esc(c.telefone || '')}"></label><label class="f" style="flex:1">CPF ou documento (opcional)<input id="ceDoc" maxlength="30" value="${esc(c.documento || '')}"></label></div>
+     <label class="f">Desconto no consumo e nas compras: <b id="cePctT" style="color:var(--ink)">${pct(c.desconto_pct)}</b>
+      <div class="row" style="gap:10px;align-items:center"><input type="range" id="cePctR" min="0" max="100" step="1" value="${+c.desconto_pct}" style="flex:1;accent-color:var(--y)"><input id="cePct" inputmode="decimal" value="${nf(c.desconto_pct)}" style="width:84px;text-align:right"></div></label>
+     <div class="row" style="gap:10px;align-items:center"><button class="btn sm" id="ceInt" type="button">Preencher com a Inteligência</button><span class="mu sm" id="ceIntT"></span></div>
+     ${novo ? '' : `<label class="lembrar"><input type="checkbox" id="ceAtv" ${c.ativo ? 'checked' : ''}> Ativo (inativo some da lista do app, o histórico fica)</label>`}
+     <p class="erro" id="ceErr" style="color:var(--badt);font-size:13px;min-height:18px"></p></div>
+    <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="ceOk">Salvar</button></div>`);
+  const $m = s => document.getElementById(s);
+  const setPct = v => { v = Math.max(0, Math.min(100, Math.round((+String(v).replace(',', '.') || 0) * 100) / 100)); $m('cePctR').value = v; $m('cePct').value = nf(v); $m('cePctT').textContent = pct(v); return v; };
+  $m('cePctR').oninput = e => setPct(e.target.value); $m('cePct').onchange = e => setPct(e.target.value);
+  $m('ceInt').onclick = () => {
+    const fun = $m('ceFun').value.trim(), s = sugestaoDesconto(fun); setPct(s.v);
+    if (!fun) { $m('ceFun').value = 'Abastecedor'; }
+    $m('ceIntT').textContent = 'Sugestão: ' + s.txt + ' Confira antes de salvar.';
+  };
+  $m('ceOk').onclick = async e => {
+    const nome = $m('ceNome').value.trim(); if (nome.length < 2) { $m('ceErr').textContent = 'Digite o nome'; return; }
+    const d = setPct($m('cePct').value);
+    const row = { nome, funcao: $m('ceFun').value.trim() || null, local_id: $m('ceLoj').value || null, telefone: $m('ceTel').value.trim() || null, documento: $m('ceDoc').value.trim() || null, desconto_pct: d, atualizado_em: new Date().toISOString() };
+    if (!novo) row.ativo = $m('ceAtv').checked;
+    e.target.disabled = true;
+    const r = novo ? await sb.from('colaboradores').insert({ ...row, empresa_id: S.emp.id }) : await sb.from('colaboradores').update(row).eq('id', c.id);
+    if (r.error) { e.target.disabled = false; $m('ceErr').textContent = r.error.message; return; }
+    fechar(); toast(novo ? 'Colaborador cadastrado' : 'Colaborador salvo'); G.aba = 'col'; telaMovimentos(C);
+  };
+}
+// Inteligência na lista: quem já registra movimentações no app e ainda não está cadastrado vira sugestão
+function sugerirColabs(C) {
+  const { esc, modal, fechar, toast, sb, S } = C;
+  const tem = new Set(G.colab.map(c => semAc(c.nome)));
+  const usuarios = new Map();
+  for (const m of G.dados) { const u = (m.usuario_email || '').split('@')[0]; if (!u) continue; const a = usuarios.get(u) || { u, n: 0, lojas: new Map() }; a.n++; a.lojas.set(m.origem_id, (a.lojas.get(m.origem_id) || 0) + 1); usuarios.set(u, a); }
+  const sug = [...usuarios.values()].filter(a => !tem.has(semAc(a.u))).map(a => { const loja = [...a.lojas].sort((x, y) => y[1] - x[1])[0]?.[0]; const s = sugestaoDesconto('Abastecedor'); return { nome: a.u.replace(/[._-]+/g, ' ').replace(/\b\w/g, x => x.toUpperCase()), funcao: 'Abastecedor', local_id: S.locais.find(l => l.id === loja && l.tipo === 'loja') ? loja : null, desconto_pct: s.v, por: `${a.n} ${a.n === 1 ? 'registro' : 'registros'} no app` }; });
+  if (!sug.length) { toast(G.dados.length ? 'Todos que usam o app já estão cadastrados' : 'Sem registros no app ainda: cadastre manualmente'); return; }
+  document.getElementById('modal').classList.add('wide');
+  modal(`<h2>Sugestões da Inteligência</h2><p class="mu">Pessoas que já registram no app do abastecedor e não estão na lista. Confira o nome e o desconto antes de cadastrar.</p>
+    <div class="tblwrap" style="margin-top:12px"><table class="tbl"><thead><tr><th></th><th>Nome</th><th>Função</th><th class="n">Desconto</th><th>Por quê</th></tr></thead><tbody>
+    ${sug.map((s, i) => `<tr><td><input type="checkbox" data-i="${i}" checked></td><td><input data-n="${i}" value="${esc(s.nome)}" style="min-height:36px"></td><td>${esc(s.funcao)}</td><td class="n"><input data-d="${i}" value="${nf(s.desconto_pct)}" style="width:70px;min-height:36px;text-align:right"></td><td class="mu sm">${esc(s.por)}</td></tr>`).join('')}
+    </tbody></table></div><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="sgOk">Cadastrar marcados</button></div>`);
+  document.getElementById('sgOk').onclick = async e => {
+    const q = s => document.querySelector(s);
+    const rows = sug.map((s, i) => ({ s, i })).filter(({ i }) => q(`[data-i="${i}"]`).checked).map(({ s, i }) => ({ empresa_id: S.emp.id, nome: q(`[data-n="${i}"]`).value.trim(), funcao: s.funcao, local_id: s.local_id, desconto_pct: Math.max(0, Math.min(100, +String(q(`[data-d="${i}"]`).value).replace(',', '.') || 0)) })).filter(r => r.nome.length >= 2);
+    if (!rows.length) { fechar(); return; }
+    e.target.disabled = true; const r = await sb.from('colaboradores').insert(rows);
+    if (r.error) { e.target.disabled = false; toast(r.error.message); return; }
+    fechar(); toast(`${rows.length} ${rows.length === 1 ? 'colaborador cadastrado' : 'colaboradores cadastrados'}`); telaMovimentos(C);
+  };
+}
+
+// ---------- aba: abastecedores (link do app e convite) ----------
+async function qr(txt) { try { const { default: Q } = await import('https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/+esm'); const q = Q(0, 'M'); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { return ''; } }
+async function abaAbs(C) {
+  const { $, esc, toast, sb, S } = C, el = $('#mvCorpo'), link = LINK_APP();
+  const pode = ['dono', 'gerente'].includes(S.papel);
+  el.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+   <div class="card"><h3 style="font-size:18px">App do abastecedor</h3><p class="mu sm" style="margin:4px 0 14px">Abra no celular de quem abastece as lojas e adicione à tela inicial. Funciona com o leitor de código de barras ou com a câmera, e guarda as movimentações quando a internet cai.</p>
+    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div id="abQr" style="width:160px;height:160px;background:#fff;border-radius:12px;padding:6px"></div>
+    <div style="display:grid;gap:8px;flex:1;min-width:160px"><code style="font-size:12.5px;word-break:break-all;color:var(--mu)">${esc(link)}</code><button class="btn sm" id="abCop">Copiar link</button><a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">Abrir</a></div></div></div>
+   <div class="card"><h3 style="font-size:18px">Convidar abastecedor</h3><p class="mu sm" style="margin:4px 0 14px">Gera um código de uso único, válido por 7 dias. No app, a pessoa toca em "Tenho um convite", digita o código, o e-mail e cria a senha. Ela só vê estoque e movimentação, sem financeiro nem cadastros.</p>
+    ${pode ? '<button class="btn pri" id="abConv">Gerar convite</button>' : '<p class="mu sm">Só dono ou gerente gera convite.</p>'}<div id="abCod" style="margin-top:14px"></div></div></div>`;
+  qr(link).then(s => { const q = $('#abQr'); if (q) q.innerHTML = s; });
+  $('#abCop').onclick = async () => { try { await navigator.clipboard.writeText(link); toast('Link copiado'); } catch (e) { toast('Não foi possível copiar'); } };
+  if ($('#abConv')) $('#abConv').onclick = async e => {
+    e.target.disabled = true; const r = await sb.rpc('criar_convite_abastecedor'); e.target.disabled = false;
+    if (r.error) { toast(r.error.message); return; }
+    const ate = new Date(r.data.expira_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    $('#abCod').innerHTML = `<div class="faixa" style="margin:0"><div><b style="font-size:24px;letter-spacing:.12em" class="num">${esc(r.data.codigo)}</b><p>Vale até ${ate}. Envie junto com o link do app.</p></div><span class="sp"></span><button class="btn sm" id="abCopC">Copiar mensagem</button></div>`;
+    $('#abCopC').onclick = async () => { try { await navigator.clipboard.writeText(`App do abastecedor: ${link}\nToque em "Tenho um convite" e use o código ${r.data.codigo} (vale até ${ate}).`); toast('Mensagem copiada'); } catch (er) { toast('Não foi possível copiar'); } };
+  };
+}

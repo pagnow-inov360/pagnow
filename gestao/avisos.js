@@ -75,10 +75,10 @@ async function montar(C, cfg) {
   }
   if (cfg.tipos.estrategico || cfg.tipos.abastecimento) {
     try {
-      const m = await import('./inteligencia.js?v=17'), { A, ins } = await m.analiseParaAvisos(C);
+      const m = await import('./inteligencia.js?v=18'), { A, ins } = await m.analiseParaAvisos(C);
       const R = A.resumo, abs = A.itensLoja.filter(x => x.levar > 0 && x.status !== 'parado').length;
       if (cfg.tipos.estrategico) for (const x of ins.filter(x => x.tipo !== 'compra').slice(0, 4)) out.push({ id: 'ig-' + x.titulo, tipo: 'estrategico', nivel: x.nivel, titulo: x.titulo, texto: x.texto, tela: 'int' });
-      if (cfg.tipos.abastecimento && (abs || R.compraItens)) out.push({ id: 'ig-abs-' + abs + '-' + R.compraItens, tipo: 'abastecimento', nivel: R.compraUrgente ? 'warn' : 'info', titulo: 'Abastecimento e compras', texto: `${abs ? `${abs} produtos para levar às lojas` : ''}${abs && R.compraItens ? ' e ' : ''}${R.compraItens ? `pedido de compra de ${C.brl(Math.round(R.compraValor))}${R.compraUrgente ? ` (${R.compraUrgente} urgentes)` : ''}` : '.}.`, tela: abs ? 'abs' : 'comp' });
+      if (cfg.tipos.abastecimento && (abs || R.compraItens)) out.push({ id: 'ig-abs-' + abs + '-' + R.compraItens, tipo: 'abastecimento', nivel: R.compraUrgente ? 'warn' : 'info', titulo: 'Abastecimento e compras', texto: `${abs ? `${abs} produtos para levar às lojas` : ''}${abs && R.compraItens ? ' e ' : ''}${R.compraItens ? `pedido de compra de ${C.brl(Math.round(R.compraValor))}${R.compraUrgente ? ` (${R.compraUrgente} urgentes)` : ''}` : ''}.`, tela: abs ? 'abs' : 'comp' });
       // guarda o resumo para o aviso das 8h no celular (o servidor não refaz a análise)
       const hoje = new Date().toISOString().slice(0, 10), ult = (await lerCfg(C)).intel.resumo_avisos;
       if (!ult || ult.em.slice(0, 10) !== hoje || Date.now() - new Date(ult.em).getTime() > 3 * 3600 * 1000) {
