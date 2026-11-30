@@ -126,7 +126,7 @@ html[data-tema=claro] .ig-halo,html[data-tema=claro] .ig-ring,html[data-tema=cla
 .ig-st{color:var(--yt);flex:none;display:inline-flex}
 .ig-st.off{color:var(--mu3)}
 .ig-st button{display:inline-flex;color:inherit}
-.ig-why{font-size:12px;color:var(--mu)}
+.ig-why{font-size:12px;color:var(--mu)}.ig-orc{color:var(--warnt);font-weight:600}
 .ig-frase{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:14px;margin-bottom:14px;background:color-mix(in srgb,var(--y) 8%,var(--p1));border:1px solid color-mix(in srgb,var(--y) 35%,var(--line))}
 .ig-frase p{font-size:15px;line-height:1.5;max-width:90ch}.ig-fi{color:var(--yt,var(--y));flex:none;margin-top:1px}
 .ig-grp{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin:6px 0 10px}.ig-grp h3{font-size:16px}.ig-grpi{flex:1 1 300px;min-width:0}.ig-grpb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}.ig-grpb b{margin:0 4px}
@@ -1120,7 +1120,7 @@ function abaCompraFora(C) {
 async function itensDasNotasXml(C) {
   const { sb, S } = C; if (typeof C.lerNFe !== 'function') return [];
   const so = v => String(v || '').replace(/\D/g, '');
-  const r = await sb.from('nfe_recebidas').select('chave,emitente_cnpj,emissao').eq('empresa_id', S.emp.id).eq('status', 'xml').gte('emissao', isoDe(new Date(Date.now() - 365 * 864e5))).order('emissao', { ascending: false }).limit(300);
+  const r = await sb.from('nfe_recebidas').select('chave,emitente_cnpj,emitente_nome,emissao').eq('empresa_id', S.emp.id).eq('status', 'xml').gte('emissao', isoDe(new Date(Date.now() - 365 * 864e5))).order('emissao', { ascending: false }).limit(300);
   if (r.error || !r.data?.length) return [];
   const cache = G.xmlNotas || (G.xmlNotas = new Map()), falta = r.data.filter(n => !cache.has(n.chave));
   let i = 0;
@@ -1142,7 +1142,7 @@ async function itensDasNotasXml(C) {
       if (!pid) continue;
       const fz = fatorDaNota({ ...t, fator: t.fator > 1 ? t.fator : (+cf?.fator > 1 ? +cf.fator : 1) });
       const custo = fz.fator > 1 && !(t.fator > 1) ? Math.round(t.custoUn / fz.fator) : t.custoUn;
-      out.push({ produto_id: pid, fator: fz.fator, tipo: fz.tipo, emb_qtd: t.qCom, quantidade: t.qCom * fz.fator, custo_unit: custo, notas_entrada: { fornecedor_cnpj: cnpj, emissao: String(n.emissao || '').slice(0, 10) } });
+      out.push({ produto_id: pid, fator: fz.fator, tipo: fz.tipo, emb_qtd: t.qCom, quantidade: t.qCom * fz.fator, custo_unit: custo, notas_entrada: { fornecedor_cnpj: cnpj, emissao: String(n.emissao || '').slice(0, 10), nome: n.emitente_nome || '' } });
     }
   }
   return out;
@@ -1160,16 +1160,23 @@ async function baseFornecedores(C) {
   const por2 = (pid, fid, p, d, fonte) => { if (!pid || !fid) return; const m = por.get(pid) || new Map(); const a = m.get(fid); if (!a || (d && (!a.d || d > a.d))) m.set(fid, { p: p || (a && a.p) || 0, d: d || (a && a.d) || null, fonte }); por.set(pid, m); };
   for (const [pid, m] of Object.entries(G.ag?.prod_forn || {})) for (const [fid, v] of Object.entries(m)) por2(pid, fid, v.p, v.d, 'base');
   let xml = []; try { xml = await itensDasNotasXml(C); } catch (e) { /* segue só com as notas lançadas */ }
+  // quem vendeu pelas notas mas ainda não está no cadastro de fornecedores entra como opção (marcado "das notas")
+  const nomeNota = v => String(v || '').toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\b(Ltda|S\.?a\.?|Me|Epp|Eireli)\b\.?/gi, w => w.toUpperCase()).replace(/\b[^\s\daeiouáéíóúâêôãõ-]{2,5}\b/gi, w => w.toUpperCase()).trim();
+  for (const x of xml) { const c = x.notas_entrada.fornecedor_cnpj; if (c && !porCnpj.has(c)) { const f = { id: 'cnpj:' + c, nome: nomeNota(x.notas_entrada.nome) || 'Fornecedor ' + c, cnpj: c, tel: '', daNota: true }; forn.push(f); porCnpj.set(c, f.id); } }
   const todos = [...(it.data || []), ...xml].sort((a, b) => String(b.notas_entrada?.lancada_em || b.notas_entrada?.emissao || '').localeCompare(String(a.notas_entrada?.lancada_em || a.notas_entrada?.emissao || '')));
   for (const x of todos) { const n = x.notas_entrada; const fid = n && porCnpj.get(String(n.fornecedor_cnpj || '').replace(/\D/g, '')); por2(x.produto_id, fid, x.custo_unit, String(n?.lancada_em || n?.emissao || '').slice(0, 10) || null, 'nota'); }
   G.fb = { em: Date.now(), forn, por, emb: sugerirEmbalagens(todos, porCnpj), nXml: xml.length };
   return G.fb;
 }
+// fornecedores que já venderam o produto (notas, compras antigas, escolhas salvas), do menor último preço para o maior
+const fornDoProduto = (x, fb) => [...(fb.por.get(x.p.id) || new Map()).entries()].filter(([fid]) => fb.forn.some(f => f.id === fid)).sort((a, b) => (a[1].p || 9e9) - (b[1].p || 9e9));
+// escolha: a sua (salva ao gerar as listas); senão, se as notas mostram um fornecedor só, ele; com mais de um, fica para você orçar
 function escolhaDe(x, fb) {
   const e = G.ag?.escolha?.[x.p.id];
   if (e && fb.forn.some(f => f.id === e)) return e;
-  const m = fb.por.get(x.p.id);
-  if (m && m.size) return [...m.entries()].sort((a, b) => String(b[1].d || '').localeCompare(String(a[1].d || '')))[0][0];
+  const k = fornDoProduto(x, fb);
+  if (k.length === 1) return k[0][0];
+  if (k.length > 1) return '';
   const ag = x.agenda && G.ag?.fornecedores.find(f => f.id === x.agenda.id);
   return ag?.fornecedor_id || '';
 }
@@ -1187,23 +1194,25 @@ async function abaCompraForn(C) {
     const m = fb.por.get(x.p.id) || new Map(), sel = esc2(x);
     const conhecidos = [...m.entries()].sort((a, b) => (a[1].p || 9e9) - (b[1].p || 9e9));
     const resto = fb.forn.filter(f => !m.has(f.id));
-    return `<option value="">Escolher…</option>${conhecidos.length ? `<optgroup label="Já vendeu este produto">${conhecidos.map(([fid, v]) => { const f = fb.forn.find(z => z.id === fid); return f ? `<option value="${fid}" ${fid === sel ? 'selected' : ''}>${esc(f.nome)}${v.p ? ' · ' + brl(v.p) : ''}${v.d ? ' · ' + dBr(v.d) : ''}</option>` : ''; }).join('')}</optgroup>` : ''}
-      <optgroup label="${conhecidos.length ? 'Outros fornecedores' : 'Fornecedores'}">${resto.map(f => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}</optgroup>`;
+    return `<option value="">Escolher…</option>${conhecidos.length ? `<optgroup label="Já vendeu este produto">${conhecidos.map(([fid, v]) => { const f = fb.forn.find(z => z.id === fid); return f ? `<option value="${fid}" ${fid === sel ? 'selected' : ''}>${esc(f.nome)}${f.daNota ? ' (das notas)' : ''}${v.p ? ' · ' + brl(v.p) : ''}${v.d ? ' · ' + dBr(v.d) : ''}</option>` : ''; }).join('')}</optgroup>` : ''}
+      <optgroup label="${conhecidos.length ? 'Outros fornecedores' : 'Fornecedores'}">${resto.filter(f => !f.daNota).map(f => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}</optgroup>`;
   };
   // como cada fornecedor vende o produto: unidades por embalagem (manual ou da nota dele) e mínimo em embalagens
   const regraPar = (x, fid) => { const m = G.ag.regra_pf?.[x.p.id]?.[fid], n = fb.emb?.pf?.[x.p.id]?.[fid]; return { fator: m?.fator || n?.fator || x.fator, min: m?.min || 0, tipo: m?.tipo || null, daNota: !m?.fator && n?.fator && n.fator !== x.fator }; };
   const qf = x => { const fid = esc2(x); if (!fid) return { fator: x.fator, emb: x.caixas, qtd: x.qtd, tipo: tipoEmb(x), min: 0 };
     const r = regraPar(x, fid), q = qtdNoFornecedor(x.precisa ?? x.qtd, x.fator, r); return { ...q, min: r.min, daNota: r.daNota, tipo: q.fator > 1 ? (r.tipo || tipoEmb(x, true)) : 'un' }; };
+  const dica = x => { const k = fornDoProduto(x, fb); if (!k.length) return '<div class="ig-why">sem compra nas notas</div>'; if (k.length === 1) return '<div class="ig-why">único fornecedor nas notas</div>';
+    const f = fb.forn.find(z => z.id === k[0][0]); return `<div class="ig-why ig-orc">${k.length} fornecedores nas notas${k[0][1].p ? ` · menor ${brl(k[0][1].p)} (${esc(f?.nome || '')})` : ''}</div>`; };
   const qtxt = q => (q.fator > 1 ? `${nf(q.emb)} ${embNome(q.tipo, q.emb)} de ${q.fator} (${nf(q.qtd)} un)` : `${nf(q.qtd)} un`);
   const valor = x => { const p = precoDe(x, esc2(x)); return p ? p * qf(x).qtd : x.valor; };
   const semF = L.filter(x => !esc2(x)).length;
   $('#igCtl').innerHTML = '';
-  $('#igAba').innerHTML = `<div class="ig-frase"><span class="ig-fi">${svg('forn', 20)}</span><p>Escolha o fornecedor de cada produto. Aparecem primeiro os que já venderam o item, com o último preço pago; <b>Preencher com a Inteligência</b> escolhe o de menor preço recente. Em "Mín." vai o pedido mínimo daquele fornecedor para o produto, em embalagens. Depois clique em <b>Gerar listas</b>: sai um pedido por fornecedor, pronto para WhatsApp ou PDF. Se um fornecedor não tiver o produto, troque aqui e gere de novo.</p></div>
+  $('#igAba').innerHTML = `<div class="ig-frase"><span class="ig-fi">${svg('forn', 20)}</span><p>A Inteligência olha as notas de compra: se o produto só veio de um fornecedor, ele já fica escolhido; se veio de mais de um, todos aparecem como opção com o último preço, e <b>Pedir orçamento</b> monta a cotação para cada um; <b>Preencher com a Inteligência</b> escolhe o de menor preço recente. Em "Mín." vai o pedido mínimo daquele fornecedor para o produto, em embalagens. Depois clique em <b>Gerar listas</b>: sai um pedido por fornecedor, pronto para WhatsApp ou PDF. Se um fornecedor não tiver o produto, troque aqui e gere de novo.</p></div>
     ${avisoTirados()}<div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Comprar</th><th style="min-width:240px">Fornecedor</th><th class="n" title="Mínimo que este fornecedor vende do produto, em embalagens">Mín.</th><th class="n ig-hm">Último preço</th><th class="n">Valor</th><th class="ig-act"><span class="sr">Opções</span></th></tr></thead><tbody>
     ${L.map(x => { const p = precoDe(x, esc2(x)), q = qf(x); return `<tr class="${x.urgente ? 'ig-w' : ''}"><td>${nomeP(C, x.p, x.essencial)}</td><td class="n"><b class="num" data-q="${x.p.id}">${esc(qtxt(q))}</b>${q.subiu ? '<div class="ig-why">subiu para o mínimo</div>' : q.daNota ? '<div class="ig-why">embalagem da nota deste fornecedor</div>' : ''}</td>
-      <td><select data-forn="${x.p.id}" aria-label="Fornecedor de ${esc(C.bonito(x.p.nome))}">${opcoes(x)}</select></td><td class="n"><input class="inp-s num ig-min" inputmode="numeric" data-pfmin="${x.p.id}" value="${q.min || ''}" placeholder="—" ${esc2(x) ? '' : 'disabled'} aria-label="Mínimo do fornecedor em embalagens"></td><td class="n num ig-hm">${p ? brl(p) + '<div class="ig-why">por unidade</div>' : '<span class="mu">—</span>'}</td><td class="n num">${brl(Math.round(valor(x)))}</td><td class="n ig-act"><button class="ig-tira" data-tirar="${x.p.id}" title="Retirar da lista ou não contar mais" aria-label="Opções de ${esc(C.bonito(x.p.nome))}">${svg('x', 15)}</button></td></tr>`; }).join('')}
+      <td><select data-forn="${x.p.id}" aria-label="Fornecedor de ${esc(C.bonito(x.p.nome))}">${opcoes(x)}</select>${dica(x)}</td><td class="n"><input class="inp-s num ig-min" inputmode="numeric" data-pfmin="${x.p.id}" value="${q.min || ''}" placeholder="—" ${esc2(x) ? '' : 'disabled'} aria-label="Mínimo do fornecedor em embalagens"></td><td class="n num ig-hm">${p ? brl(p) + '<div class="ig-why">por unidade</div>' : '<span class="mu">—</span>'}</td><td class="n num">${brl(Math.round(valor(x)))}</td><td class="n ig-act"><button class="ig-tira" data-tirar="${x.p.id}" title="Retirar da lista ou não contar mais" aria-label="Opções de ${esc(C.bonito(x.p.nome))}">${svg('x', 15)}</button></td></tr>`; }).join('')}
     </tbody></table></div>
-    <div class="row" style="margin-top:14px"><span class="mu sm" id="igSemF">${semF ? `${semF} ${semF === 1 ? 'produto sem fornecedor escolhido' : 'produtos sem fornecedor escolhido'}` : 'Todos os produtos com fornecedor.'}</span><span class="sp"></span><button class="btn" id="igIAforn" title="Escolhe, em cada produto, o fornecedor com o menor preço nas compras dos últimos 120 dias">${svg('ia', 16)}Preencher com a Inteligência</button><button class="btn pri" id="igGerar">Gerar listas por fornecedor</button></div>
+    <div class="row" style="margin-top:14px"><span class="mu sm" id="igSemF">${semF ? `${semF} ${semF === 1 ? 'produto sem fornecedor escolhido' : 'produtos sem fornecedor escolhido'}` : 'Todos os produtos com fornecedor.'}</span><span class="sp"></span>${L.some(x => !esc2(x) && fornDoProduto(x, fb).length > 1) ? '<button class="btn" id="igOrc" title="Monta um pedido de cotação para cada fornecedor dos produtos que têm mais de uma opção">Pedir orçamento</button>' : ''}<button class="btn" id="igIAforn" title="Escolhe, em cada produto, o fornecedor com o menor preço nas compras dos últimos 120 dias">${svg('ia', 16)}Preencher com a Inteligência</button><button class="btn pri" id="igGerar">Gerar listas por fornecedor</button></div>
     <div id="igListas"></div>`;
   seletorModo(C); ligarTirar(C);
   $('#igAba').querySelectorAll('[data-pfmin]').forEach(i => i.onchange = async () => {
@@ -1262,6 +1271,19 @@ async function abaCompraForn(C) {
     $('#igListas').scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   $('#igGerar').onclick = gerar;
+  // orçamento: produtos com mais de um fornecedor nas notas e sem escolha; uma cotação por fornecedor
+  const orc = $('#igOrc');
+  if (orc) orc.onclick = () => {
+    const g = new Map();
+    for (const x of L) { if (esc2(x)) continue; const k = fornDoProduto(x, fb); if (k.length < 2) continue; for (const [fid] of k) (g.get(fid) || g.set(fid, []).get(fid)).push(x); }
+    const O = [...g.entries()].map(([fid, itens]) => ({ f: fb.forn.find(z => z.id === fid), itens })).filter(o => o.f);
+    const txt = (f, itens) => `*Pedido de orçamento${empresa ? ' · ' + empresa : ''}*\nFornecedor: ${f.nome}\nData: ${new Date().toLocaleDateString('pt-BR')}\n\nPor favor, envie o preço e a disponibilidade de:\n` + itens.map(x => `• ${C.bonito(x.p.nome)}: ${nf(x.precisa ?? x.qtd)} un`).join('\n') + `\n\nInforme também como vem cada item (fardo, caixa…) e o pedido mínimo. Obrigado!`;
+    $('#igListas').innerHTML = `<h2 style="font-size:17px;margin:24px 0 6px">Pedidos de orçamento</h2><p class="mu sm" style="margin:0 0 12px">Mande para cada fornecedor. Quando chegarem os preços, escolha o melhor na coluna Fornecedor e clique em Gerar listas.</p>${O.map((o, i) => `<div class="ig-lista"><div class="ig-grp"><div><h3>${esc(o.f.nome)}</h3><p class="mu sm">${o.itens.length} ${o.itens.length === 1 ? 'produto' : 'produtos'} para cotar</p></div><span class="sp"></span>
+      <button class="btn sm" data-ocp="${i}">Copiar texto</button><button class="btn sm pri" data-owz="${i}">WhatsApp</button></div><pre class="ig-pre">${esc(txt(o.f, o.itens))}</pre></div>`).join('')}`;
+    $('#igListas').querySelectorAll('[data-ocp]').forEach(b => b.onclick = async () => { const o = O[+b.dataset.ocp]; try { await navigator.clipboard.writeText(txt(o.f, o.itens)); C.toast('Texto copiado: cole no WhatsApp'); } catch (e) { C.toast('Não foi possível copiar'); } });
+    $('#igListas').querySelectorAll('[data-owz]').forEach(b => b.onclick = () => { const o = O[+b.dataset.owz], ag = G.ag?.fornecedores.find(f => f.fornecedor_id === o.f.id); let n = ag?.zap || (/^\d{2}9\d{8}$/.test(o.f.tel) ? o.f.tel : ''); if (n && n.length <= 11) n = '55' + n; window.open(`https://wa.me/${n}?text=${encodeURIComponent(txt(o.f, o.itens))}`, '_blank', 'noopener'); });
+    $('#igListas').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 }
 
 function abaMinmax(C) {
