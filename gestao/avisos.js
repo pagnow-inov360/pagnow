@@ -75,7 +75,11 @@ async function montar(C, cfg) {
   }
   if (cfg.tipos.estrategico || cfg.tipos.abastecimento) {
     try {
+<<<<<<< HEAD
       const m = await import('./inteligencia.js?v=14'), { A, ins } = await m.analiseParaAvisos(C);
+=======
+      const m = await import('./inteligencia.js?v=13'), { A, ins } = await m.analiseParaAvisos(C);
+>>>>>>> 7f3b7c803d791096cb1f8e3e4f50f412dd841a8a
       const R = A.resumo, abs = A.itensLoja.filter(x => x.levar > 0 && x.status !== 'parado').length;
       if (cfg.tipos.estrategico) for (const x of ins.filter(x => x.tipo !== 'compra').slice(0, 4)) out.push({ id: 'ig-' + x.titulo, tipo: 'estrategico', nivel: x.nivel, titulo: x.titulo, texto: x.texto, tela: 'int' });
       if (cfg.tipos.abastecimento && (abs || R.compraItens)) out.push({ id: 'ig-abs-' + abs + '-' + R.compraItens, tipo: 'abastecimento', nivel: R.compraUrgente ? 'warn' : 'info', titulo: 'Abastecimento e compras', texto: `${abs ? `${abs} produtos para levar às lojas` : ''}${abs && R.compraItens ? ' e ' : ''}${R.compraItens ? `pedido de compra de ${C.brl(Math.round(R.compraValor))}${R.compraUrgente ? ` (${R.compraUrgente} urgentes)` : ''}` : '.}.`, tela: abs ? 'abs' : 'comp' });
