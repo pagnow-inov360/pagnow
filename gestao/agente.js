@@ -37,6 +37,7 @@ function unidade(u, fator) {
 // ---------- dicionário ----------
 const dic = () => (A.agente?.dicionario?.length ? A.agente.dicionario : DIC_PADRAO);
 // regra: a palavra que aparece primeiro no nome ganha; empate, a mais longa. Sem palavra, tenta o começo do NCM.
+// Se a palavra não está no começo do nome e o NCM (6+ dígitos) aponta outra categoria, vale o NCM.
 export function classificar(nome, ncm, regras) {
   const t = texto(nome); let best = null;
   for (const r of regras) for (const k0 of r.p || []) {
@@ -45,10 +46,12 @@ export function classificar(nome, ncm, regras) {
     if (pos < 0) continue;
     if (!best || pos < best.pos || (pos === best.pos && k.length > best.n)) best = { c: r.c, s: r.s || '', pos, n: k.length, por: 'palavra', k: k0.trim() };
   }
-  if (best) return best;
-  const n = soDig(ncm);
-  if (n) { let m = null; for (const r of regras) for (const p of r.ncm || []) if (p && n.startsWith(p) && (!m || p.length > m.n)) m = { c: r.c, s: r.s || '', n: p.length, por: 'ncm', k: p }; if (m) return m; }
-  return null;
+  const n = soDig(ncm); let m = null;
+  if (n) for (const r of regras) for (const p of r.ncm || []) if (p && n.startsWith(p) && (!m || p.length > m.n)) m = { c: r.c, s: r.s || '', n: p.length, por: 'ncm', k: p };
+  // a palavra do começo do nome é o tipo do produto e manda; palavra no meio costuma ser sabor ("Pippos Bacon",
+  // "Gatorade Limão"): aí um NCM específico (6+ dígitos) de outra categoria vence
+  if (best && best.pos > 0 && m && m.n >= 6 && (m.c !== best.c || m.s !== best.s)) return m;
+  return best || m;
 }
 
 // ---------- estado do catálogo atual ----------
