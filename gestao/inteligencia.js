@@ -1,9 +1,9 @@
 // Tela "Inteligência" do Painel: o cérebro do negócio.
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
-import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=7';
-import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=8';
-import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor } from './logistica-agenda.js?v=2';
+import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=8';
+import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=9';
+import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor } from './logistica-agenda.js?v=3';
 import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=1';
 
 const ABAS = [['loja', 'Lojas'], ['meta', 'Metas do dia'], ['margem', 'Margem'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['seg', 'Caixas e segurança']];
@@ -27,6 +27,7 @@ const IC = {
   warn: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   info: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
   ok: '<path d="M20 6L9 17l-5-5"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
   ia: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/>',
@@ -134,6 +135,10 @@ html[data-tema=claro] .ig-halo,html[data-tema=claro] .ig-ring,html[data-tema=cla
 .ig-pill.w{background:color-mix(in srgb,var(--warn,#f59e0b) 16%,transparent);color:var(--warnt)}.ig-pill.b{background:color-mix(in srgb,var(--bad,#ef4444) 14%,transparent);color:var(--badt)}
 .ig-lista{border:1px solid var(--line);border-radius:14px;background:var(--p1);padding:12px 16px;margin-bottom:12px}.ig-lista .ig-grp{margin:0 0 8px}
 .ig-pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;max-height:260px;overflow:auto}
+.ig-act{width:44px;padding-left:4px!important;padding-right:10px!important}.ig-tira{width:30px;height:30px;border-radius:8px;display:inline-grid;place-items:center;color:var(--mu)}.ig-tira:hover{background:var(--p2);color:var(--badt)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ig-tirados{display:flex;gap:8px;align-items:center;padding:9px 14px;border-radius:10px;background:var(--p2);border:1px dashed var(--line);font-size:13px;color:var(--mu);margin-bottom:12px}
+.ig-opts{display:grid;gap:10px}.ig-opt{display:grid;gap:3px;text-align:left;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--p2)}.ig-opt:hover{border-color:var(--y)}.ig-opt b{font-size:15px}.ig-opt span{font-size:13px;color:var(--mu)}
 .ig-emb{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}.ig-emb select{min-height:32px;height:32px;padding:0 26px 0 8px;font-size:13px;width:104px}.ig-emb input.inp-s{width:64px;min-width:0;text-align:right;height:32px;flex:none}
 .ig-sug{display:inline-flex;margin-top:5px;padding:2px 9px;border-radius:99px;border:1px dashed color-mix(in srgb,var(--y) 60%,transparent);background:color-mix(in srgb,var(--y) 8%,transparent);color:var(--yt);font-size:11.5px;font-weight:600;white-space:nowrap}.ig-sug:hover{background:color-mix(in srgb,var(--y) 16%,transparent)}
 .ig-ial{display:grid;gap:8px;max-height:52vh;overflow:auto;padding-right:4px}
@@ -920,16 +925,19 @@ function abaLoja(C) {
 }
 
 function seletorModo(C) {
-  const { $ } = C, el = $('#igCtl'); if (!el || !G.A.compra.length) return;
-  el.insertAdjacentHTML('afterbegin', `<div class="fnseg fnseg-s" id="igModo">${[['agenda', 'Por agenda'], ['forn', 'Lista por fornecedor']].map(([k, t]) => `<button data-m="${k}" class="${(G.compraModo || 'agenda') === k ? 'on' : ''}">${t}</button>`).join('')}</div>`);
+  const { $ } = C, el = $('#igCtl'), nF = Object.keys(G.ag?.fora_compra || {}).length; if (!el || (!G.A.compra.length && !nF)) return;
+  el.insertAdjacentHTML('afterbegin', `<div class="fnseg fnseg-s" id="igModo">${[['agenda', 'Por agenda'], ['forn', 'Lista por fornecedor'], ...(nF ? [['fora', `Fora da lista (${nF})`]] : [])].map(([k, t]) => `<button data-m="${k}" class="${(G.compraModo || 'agenda') === k ? 'on' : ''}">${t}</button>`).join('')}</div>`);
   el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { G.compraModo = b.dataset.m; aba(C); });
 }
+// itens desta lista: tira os retirados só desta vez (ficam até recarregar a tela)
+const listaCompra = () => G.A.compra.filter(x => !G.tirados?.has(x.p.id));
 function abaCompra(C) {
+  if (G.compraModo === 'fora') { abaCompraFora(C); return; }
   if (G.compraModo === 'forn' && G.A.compra.length) { abaCompraForn(C); return; }
-  abaCompraAgenda(C); seletorModo(C);
+  abaCompraAgenda(C); seletorModo(C); ligarTirar(C);
 }
 function abaCompraAgenda(C) {
-  const { $, brl, esc } = C, A = G.A, L = A.compra, hoje = hojeD(), comAg = temAgendaCompra(G.ag);
+  const { $, brl, esc } = C, A = G.A, L = listaCompra(), hoje = hojeD(), comAg = temAgendaCompra(G.ag);
   // grupos por agenda de fornecedor (ou um grupo só, sem agenda); dentro, urgentes primeiro
   const grupos = new Map();
   for (const x of L) { const k = x.agenda ? x.agenda.id : '-'; const g = grupos.get(k) || { ag: x.agenda, itens: [] }; g.itens.push(x); grupos.set(k, g); }
@@ -949,8 +957,8 @@ function abaCompraAgenda(C) {
   const linha = x => `<tr class="${x.urgente ? 'ig-w' : ''}"><td>${nomeP(C, x.p, x.essencial)}<div class="ig-why">${esc(conta(x))}</div></td><td class="n num">${ritmoTxt(x.r)}</td><td class="n num">${nf(x.saldoCD)}</td>
       <td class="n ig-hm">${x.saldoCD <= 0 ? '<b style="color:var(--badt)">zerado</b>' : x.cobre > 120 ? '+4 meses' : x.cobre + ' dias'}</td>
       <td>${embCel(x)}</td>
-      <td class="n"><b class="num">${x.fator > 1 ? `${nf(x.caixas)} ${embNome(tipoEmb(x), x.caixas)}` : `${nf(x.qtd)} un`}</b>${x.fator > 1 ? `<div class="ig-why num">${nf(x.qtd)} un</div>` : ''}</td><td class="n num">${brl(Math.round(x.valor))}</td></tr>`;
-  const cab = `<thead><tr><th>Produto</th><th class="n">Rede vende</th><th class="n">CD tem</th><th class="n ig-hm">Cobre</th><th title="Como o produto é comprado: fardo, caixa, pacote… e quantas unidades vêm em cada um">Embalagem</th><th class="n">Comprar</th><th class="n">Valor</th></tr></thead>`;
+      <td class="n"><b class="num">${x.fator > 1 ? `${nf(x.caixas)} ${embNome(tipoEmb(x), x.caixas)}` : `${nf(x.qtd)} un`}</b>${x.fator > 1 ? `<div class="ig-why num">${nf(x.qtd)} un</div>` : ''}</td><td class="n num">${brl(Math.round(x.valor))}</td><td class="n ig-act"><button class="ig-tira" data-tirar="${x.p.id}" title="Retirar da lista ou não contar mais" aria-label="Opções de ${esc(C.bonito(x.p.nome))}">${svg('x', 15)}</button></td></tr>`;
+  const cab = `<thead><tr><th>Produto</th><th class="n">Rede vende</th><th class="n">CD tem</th><th class="n ig-hm">Cobre</th><th title="Como o produto é comprado: fardo, caixa, pacote… e quantas unidades vêm em cada um">Embalagem</th><th class="n">Comprar</th><th class="n">Valor</th><th class="ig-act"><span class="sr">Opções</span></th></tr></thead>`;
   const bloco = g => {
     const v = g.itens.reduce((s, x) => s + x.valor, 0), a = g.ag;
     const feitoHj = a && G.ag.pedidos.find(p => p.agenda === a.id && p.feito === G.base.hoje);
@@ -961,10 +969,10 @@ function abaCompraAgenda(C) {
   };
   $('#igAba').innerHTML = L.length ? `<div class="ig-frase"><span class="ig-fi">${svg('info', 20)}</span><p>${esc(fraseCompra(topo, G.base.hoje, C.bonito))}</p></div>
     ${!comAg ? `<div class="ig-aviso">${svg('cal', 18)}<div>Ainda sem agenda de compras: a lista usa prazos fixos (${A.cfg.prazo_fornecedor} dias de entrega + ${A.cfg.ciclo_compra} até a próxima compra). <button class="lnk" id="igAgL">Cadastre os dias de pedido e entrega na Logística</button> para a conta ir até a próxima data real.</div></div>` : ''}
-    ${lista.map(bloco).join('')}
+    ${avisoTirados()}${lista.map(bloco).join('')}
     <div class="ig-totl"><span>Total da lista</span><b class="num">${brl(Math.round(tot))}</b></div>
     <p class="mu sm" style="margin-top:10px">Cada compra precisa durar até chegar a próxima${comAg ? ', pela agenda de cada fornecedor na Logística' : ''}, mais ${A.cfg.seguranca} dias de folga, descontando o que o CD tem. Em "Embalagem", diga como o produto é comprado (fardo, caixa, pacote, saco, palete…) e quantas unidades vêm em cada um, ou clique em Preencher com a Inteligência para tirar das notas de compra. A quantidade passa a sair em embalagens fechadas e fica salva no produto.</p>`
-    : `<div class="tblwrap"><table class="tbl ig-tbl"><tbody>${vazio('O CD cobre a venda das lojas até a próxima compra. Nada a pedir.')}</tbody></table></div>`;
+    : `${avisoTirados()}<div class="tblwrap"><table class="tbl ig-tbl"><tbody>${vazio(G.tirados?.size ? 'Todos os produtos foram retirados desta lista.' : 'O CD cobre a venda das lojas até a próxima compra. Nada a pedir.')}</tbody></table></div>`;
   const al = $('#igAgL'); if (al) al.onclick = () => { try { sessionStorage.setItem('logAba', 'agenda'); } catch (e) { /* sem sessionStorage */ } C.ir('log'); };
   const texto = g => `Pedido ${g.ag ? (g.ag.id === 'geral' ? '' : g.ag.nome + ' ') : ''}(${new Date().toLocaleDateString('pt-BR')})\n` + g.itens.map(x => `${C.bonito(x.p.nome)}: ${qtdCompra(x)}`).join('\n');
   const cp = $('#igCopiar');
@@ -1058,6 +1066,52 @@ async function preencherEmbalagens(C) {
   };
 }
 
+// ---------------- tirar da lista ----------------
+function avisoTirados() {
+  const n = G.tirados?.size || 0;
+  return n ? `<div class="ig-tirados">${n} ${n === 1 ? 'produto retirado' : 'produtos retirados'} desta lista <button class="lnk" id="igDesTira">Desfazer</button></div>` : '';
+}
+function ligarTirar(C) {
+  const A2 = C.$('#igAba'); if (!A2) return;
+  const d = C.$('#igDesTira'); if (d) d.onclick = () => { G.tirados = new Set(); aba(C); };
+  A2.querySelectorAll('[data-tirar]').forEach(b => b.onclick = () => {
+    const x = G.A.compra.find(z => z.p.id === b.dataset.tirar); if (!x) return;
+    const nome = C.esc(C.bonito(x.p.nome));
+    C.modal(`<h2>${nome}</h2><p class="mu">O que fazer com este produto na lista de compras do CD?</p>
+      <div class="ig-opts"><button class="ig-opt" id="igOpT"><b>Retirar desta lista</b><span>Só desta vez. A Inteligência volta a sugerir na próxima lista.</span></button>
+      <button class="ig-opt" id="igOpF"><b>Não contar em listas de compras</b><span>Para o que não se compra mais ou chega de outro jeito. Fica em "Fora da lista" e você reativa quando quiser.</span></button></div>
+      <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancelar</button></div>`);
+    C.$('#igOpT').onclick = () => { (G.tirados = G.tirados || new Set()).add(x.p.id); C.fechar(); aba(C); C.toast(`${C.bonito(x.p.nome)} retirado desta lista`); };
+    C.$('#igOpF').onclick = async e => {
+      e.currentTarget.disabled = true;
+      try {
+        G.ag = await salvarLogistica(C, log => { log.fora_compra = { ...(log.fora_compra || {}), [x.p.id]: isoDe(hojeD()) }; return log; });
+        C.fechar(); C.toast(`${C.bonito(x.p.nome)} não entra mais nas listas de compra`);
+        G.A = null; await carregarJa(C); redesenhar(C);
+      } catch (er) { C.toast('Não foi possível salvar: ' + er.message); }
+    };
+  });
+}
+function abaCompraFora(C) {
+  const { $, esc } = C, F = G.ag?.fora_compra || {};
+  const prods = new Map((C.S.produtos || []).map(p => [p.id, p]));
+  const L = Object.entries(F).map(([pid, d]) => ({ pid, d, p: prods.get(pid) })).sort((a, b) => String(a.p?.nome || '').localeCompare(String(b.p?.nome || '')));
+  $('#igCtl').innerHTML = '';
+  $('#igAba').innerHTML = `<div class="ig-frase"><span class="ig-fi">${svg('info', 20)}</span><p>Produtos que você tirou das listas de compra do CD. A Inteligência não sugere comprar nenhum deles, nem na lista por agenda, nem por fornecedor, nem no Pergunte. O abastecimento das lojas continua normal.</p></div>
+    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Fora desde</th><th class="n"></th></tr></thead><tbody>
+    ${L.map(o => `<tr><td>${o.p ? nomeP(C, o.p, false) : '<span class="mu">Produto removido do cadastro</span>'}</td><td class="n num">${esc(o.d.split('-').reverse().join('/'))}</td><td class="n"><button class="btn sm" data-volta="${o.pid}">Voltar a contar</button></td></tr>`).join('') || vazio('Nenhum produto fora da lista.')}
+    </tbody></table></div>`;
+  seletorModo(C);
+  $('#igAba').querySelectorAll('[data-volta]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try {
+      G.ag = await salvarLogistica(C, log => { const f = { ...(log.fora_compra || {}) }; delete f[b.dataset.volta]; log.fora_compra = f; return log; });
+      C.toast('Voltou para as listas de compra'); if (!Object.keys(G.ag.fora_compra).length) G.compraModo = 'agenda';
+      G.A = null; await carregarJa(C); redesenhar(C);
+    } catch (er) { b.disabled = false; C.toast('Não foi possível salvar: ' + er.message); }
+  });
+}
+
 // ---------------- lista de compras por fornecedor ----------------
 // Cada item mostra os fornecedores que já venderam aquele produto (notas de entrada, compras antigas ou cadastro manual)
 // com o último preço pago. Você escolhe um por item e o PagNow monta um pedido por fornecedor: texto para WhatsApp ou PDF.
@@ -1086,7 +1140,7 @@ function escolhaDe(x, fb) {
   return ag?.fornecedor_id || '';
 }
 async function abaCompraForn(C) {
-  const { $, esc, brl } = C, A = G.A, L = A.compra;
+  const { $, esc, brl } = C, A = G.A, L = listaCompra();
   $('#igAba').innerHTML = '<p class="vazio">Buscando fornecedores e últimos preços…</p>';
   let fb;
   try { fb = await baseFornecedores(C); } catch (e) { $('#igAba').innerHTML = `<p class="vazio">Não foi possível buscar os fornecedores: ${esc(e.message)}</p>`; return; }
@@ -1111,13 +1165,13 @@ async function abaCompraForn(C) {
   const semF = L.filter(x => !esc2(x)).length;
   $('#igCtl').innerHTML = '';
   $('#igAba').innerHTML = `<div class="ig-frase"><span class="ig-fi">${svg('forn', 20)}</span><p>Escolha o fornecedor de cada produto. Aparecem primeiro os que já venderam o item, com o último preço pago; <b>Preencher com a Inteligência</b> escolhe o de menor preço recente. Em "Mín." vai o pedido mínimo daquele fornecedor para o produto, em embalagens. Depois clique em <b>Gerar listas</b>: sai um pedido por fornecedor, pronto para WhatsApp ou PDF. Se um fornecedor não tiver o produto, troque aqui e gere de novo.</p></div>
-    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Comprar</th><th style="min-width:240px">Fornecedor</th><th class="n" title="Mínimo que este fornecedor vende do produto, em embalagens">Mín.</th><th class="n ig-hm">Último preço</th><th class="n">Valor</th></tr></thead><tbody>
+    ${avisoTirados()}<div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Comprar</th><th style="min-width:240px">Fornecedor</th><th class="n" title="Mínimo que este fornecedor vende do produto, em embalagens">Mín.</th><th class="n ig-hm">Último preço</th><th class="n">Valor</th><th class="ig-act"><span class="sr">Opções</span></th></tr></thead><tbody>
     ${L.map(x => { const p = precoDe(x, esc2(x)), q = qf(x); return `<tr class="${x.urgente ? 'ig-w' : ''}"><td>${nomeP(C, x.p, x.essencial)}</td><td class="n"><b class="num" data-q="${x.p.id}">${esc(qtxt(q))}</b>${q.subiu ? '<div class="ig-why">subiu para o mínimo</div>' : q.daNota ? '<div class="ig-why">embalagem da nota deste fornecedor</div>' : ''}</td>
-      <td><select data-forn="${x.p.id}" aria-label="Fornecedor de ${esc(C.bonito(x.p.nome))}">${opcoes(x)}</select></td><td class="n"><input class="inp-s num ig-min" inputmode="numeric" data-pfmin="${x.p.id}" value="${q.min || ''}" placeholder="—" ${esc2(x) ? '' : 'disabled'} aria-label="Mínimo do fornecedor em embalagens"></td><td class="n num ig-hm">${p ? brl(p) + '<div class="ig-why">por unidade</div>' : '<span class="mu">—</span>'}</td><td class="n num">${brl(Math.round(valor(x)))}</td></tr>`; }).join('')}
+      <td><select data-forn="${x.p.id}" aria-label="Fornecedor de ${esc(C.bonito(x.p.nome))}">${opcoes(x)}</select></td><td class="n"><input class="inp-s num ig-min" inputmode="numeric" data-pfmin="${x.p.id}" value="${q.min || ''}" placeholder="—" ${esc2(x) ? '' : 'disabled'} aria-label="Mínimo do fornecedor em embalagens"></td><td class="n num ig-hm">${p ? brl(p) + '<div class="ig-why">por unidade</div>' : '<span class="mu">—</span>'}</td><td class="n num">${brl(Math.round(valor(x)))}</td><td class="n ig-act"><button class="ig-tira" data-tirar="${x.p.id}" title="Retirar da lista ou não contar mais" aria-label="Opções de ${esc(C.bonito(x.p.nome))}">${svg('x', 15)}</button></td></tr>`; }).join('')}
     </tbody></table></div>
     <div class="row" style="margin-top:14px"><span class="mu sm" id="igSemF">${semF ? `${semF} ${semF === 1 ? 'produto sem fornecedor escolhido' : 'produtos sem fornecedor escolhido'}` : 'Todos os produtos com fornecedor.'}</span><span class="sp"></span><button class="btn" id="igIAforn" title="Escolhe, em cada produto, o fornecedor com o menor preço nas compras dos últimos 120 dias">${svg('ia', 16)}Preencher com a Inteligência</button><button class="btn pri" id="igGerar">Gerar listas por fornecedor</button></div>
     <div id="igListas"></div>`;
-  seletorModo(C);
+  seletorModo(C); ligarTirar(C);
   $('#igAba').querySelectorAll('[data-pfmin]').forEach(i => i.onchange = async () => {
     const pid = i.dataset.pfmin, fid = esc2(L.find(z => z.p.id === pid)), v = Math.max(0, Math.min(10000, Math.round(+i.value || 0)));
     if (!fid) return;
