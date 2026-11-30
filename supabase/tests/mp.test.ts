@@ -93,3 +93,18 @@ test("lerPix: pega o QR e recusa imagem estranha", () => {
   assert.equal(lerPix({ transactions: { payments: [{ payment_method: { qr_code_base64: "<script>" } }] } }).img, null);
   assert.deepEqual(lerPix({}), { qr: null, img: null });
 });
+
+test("nome da loja no Mercado Pago: sem acento, curto e nunca vazio", async () => {
+  const { pagadorLoja, descricaoLoja, textoMp } = await import("../functions/_shared/mp.ts");
+  assert.deepEqual(pagadorLoja("Benvinda Condomínio Club"), { first_name: "Benvinda", last_name: "Condominio Club" });
+  assert.deepEqual(pagadorLoja("Tríade"), { first_name: "Triade", last_name: "Triade" });
+  assert.deepEqual(pagadorLoja("Maison Privé — Torre 2!"), { first_name: "Maison", last_name: "Prive Torre 2" });
+  assert.equal(pagadorLoja(""), null);
+  assert.equal(pagadorLoja(null), null);
+  assert.equal(pagadorLoja("***"), null);
+  assert.equal(descricaoLoja("Villa Umbria"), "Compra Villa Umbria");
+  assert.equal(descricaoLoja(null), "Compra");
+  assert.ok(textoMp("x".repeat(200), 50).length <= 50);
+  const p = pagadorLoja("A".repeat(40) + " " + "B".repeat(40))!;
+  assert.ok(p.first_name.length <= 30 && p.last_name.length <= 30);
+});
