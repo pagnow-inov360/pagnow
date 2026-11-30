@@ -141,7 +141,8 @@ Deno.serve(async (req) => {
     }
     const produtos = ativos.map((p: any) => ({
       id: p.produtos.id, nome: p.produtos.nome, preco: p.preco, unidade: p.produtos.unidade, maior18: p.produtos.idade_minima === 18, foto: fotos.get(p.produtos.id) ?? null,
-      codigos: [...new Set([p.produtos.ean, ...(p.produtos.produto_codigos ?? []).map((c: any) => c.ean)].filter(Boolean))],
+      // código de caixa/pack (quantidade > 1) é só de compra: entra na nota fiscal, mas o bip dele no caixa não vende 1 unidade
+      codigos: [...new Set([p.produtos.ean, ...(p.produtos.produto_codigos ?? []).filter((c: any) => !(Number(c.quantidade) > 1)).map((c: any) => c.ean)].filter(Boolean))],
       categoria: p.produtos.categoria_id ?? null,
       // "esconder da lista": fora da lista e dos cards, mas vende pelo bip e aparece quando o cliente digita na busca
       oculto: !!p.produtos.esconder_lista,
