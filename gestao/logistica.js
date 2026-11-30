@@ -72,7 +72,7 @@ const CSS = `
 .lg-iar{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--p2);cursor:pointer}
 .lg-iar input{margin-top:3px;width:18px;height:18px;accent-color:var(--y)}.lg-iar b{font-size:14px}.lg-iar p{font-size:12.5px;color:var(--mu);margin-top:2px}.lg-iar p em{font-style:normal;color:var(--ink);font-weight:600}
 .lg-iah{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mu);margin-top:8px}
-.lg-cep{display:grid;grid-template-columns:140px 100px auto;gap:10px;align-items:end;margin-top:10px}.lg-cep .btn{height:40px}
+.lg-cep{display:grid;grid-template-columns:140px 100px max-content;gap:10px;align-items:end;margin-top:10px}.lg-cep .btn{height:40px}
 .lg-fo td{vertical-align:middle}.lg-fo small{display:block;color:var(--mu);font-size:12px}
 .lg-cnpj{display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--p1);margin-bottom:14px}.lg-cnpj label{width:240px}
 .lg-prevf{display:grid;gap:4px;padding:12px 14px;border-radius:12px;background:var(--p2);border:1px solid var(--line);font-size:13.5px}.lg-prevf b{font-size:15px}
