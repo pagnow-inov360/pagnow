@@ -1335,7 +1335,7 @@ async function abaCompraForn(C) {
   };
   $('#igGerar').onclick = gerar;
   const cf = $('#igCadForn');
-  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=12'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
+  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=13'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
   // orçamento: produtos com mais de um fornecedor nas notas e sem escolha; uma cotação por fornecedor
   const orc = $('#igOrc');
   if (orc) orc.onclick = () => {
@@ -1415,7 +1415,7 @@ function abaParado(C) {
   $('#igAba').innerHTML = `<section class="card" style="margin-bottom:16px"><div class="row" style="align-items:flex-start"><div><h2 style="font-size:17px">Sugestão: inativar</h2><p class="mu sm" style="margin:2px 0 8px">Sem venda em nenhuma loja há mais de ${SI.dias} dias e sem estoque em lugar nenhum. Inativo continua no cadastro, mas sai da venda, do abastecimento, das compras e das análises. Se aparecer numa nota de compra, a entrada avisa e ativa com um clique.</p></div><span class="sp"></span><button class="btn sm" id="igInaOutro">Inativar outro produto</button></div>
     ${SI.L.length ? `<div class="row" style="margin:4px 0 10px"><label class="chk"><input type="checkbox" id="igInaTodos"> Marcar todos (${SI.L.length})</label><span class="sp"></span><button class="btn sm pri" id="igInaOk" disabled>Inativar marcados</button></div>
     <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th style="width:36px"></th><th>Produto</th><th class="n">Última venda</th><th class="n">Estoque</th></tr></thead><tbody>
-    ${SI.L.slice(0, 300).map(x => `<tr><td><input type="checkbox" data-ina="${x.p.id}" aria-label="Inativar ${esc(C.bonito(x.p.nome))}"></td><td>${nomeP(C, x.p)}</td><td class="n num">${x.ult ? new Date(x.ult + 'T12:00:00').toLocaleDateString('pt-BR') : '<span class="mu">nunca vendeu</span>'}</td><td class="n num">${nf(x.saldo)}</td></tr>`).join('')}
+    ${SI.L.map(x => `<tr><td><input type="checkbox" data-ina="${x.p.id}" aria-label="Inativar ${esc(C.bonito(x.p.nome))}"></td><td>${nomeP(C, x.p)}</td><td class="n num">${x.ult ? new Date(x.ult + 'T12:00:00').toLocaleDateString('pt-BR') : '<span class="mu">sem venda em 90 dias</span>'}</td><td class="n num">${nf(x.saldo)}</td></tr>`).join('')}
     </tbody></table></div>` : `<p class="vazio">Nenhum produto ativo sem venda e sem estoque agora.</p>`}</section>
     `;
   $('#igAba').insertAdjacentHTML('beforeend', `<section class="card" style="margin-bottom:16px"><h2 style="font-size:17px">Candidatos a sair do portfólio</h2><p class="mu sm" style="margin:2px 0 8px">Não venderam em nenhuma loja nos últimos ${Math.min(90, A.resumo.diasRede)} dias.</p>
