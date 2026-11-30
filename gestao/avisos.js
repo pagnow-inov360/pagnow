@@ -66,7 +66,7 @@ async function montar(C, cfg) {
   const out = [];
   if (cfg.tipos.vencimentos) {
     try {
-      const m = await import('./contas.js?v=1'), a = await m.avisosContas(C);
+      const m = await import('./contas.js?v=2'), a = await m.avisosContas(C);
       if (a) {
         if (a.vencidas) out.push({ id: 'cp-venc', tipo: 'vencimentos', nivel: 'bad', titulo: `${a.vencidas} ${a.vencidas === 1 ? 'conta vencida' : 'contas vencidas'}`, texto: `${C.brl(a.vencidasValor)} em atraso. Pague ou marque como paga.`, tela: 'cp' });
         if (a.proximas) out.push({ id: 'cp-prox', tipo: 'vencimentos', nivel: a.hoje ? 'warn' : 'info', titulo: a.hoje ? `${a.hoje} ${a.hoje === 1 ? 'conta vence' : 'contas vencem'} hoje` : `${a.proximas} ${a.proximas === 1 ? 'conta vence' : 'contas vencem'} em até 3 dias`, texto: `${C.brl(a.proximasValor)} nos próximos dias.`, tela: 'cp' });
