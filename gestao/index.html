@@ -45,6 +45,7 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mu);font-weight:500}
 .login img{height:56px;width:auto;justify-self:start;object-fit:contain}
 .tabs2{display:grid;grid-template-columns:1fr 1fr;background:var(--p2);border-radius:12px;padding:4px}
 .tabs2 button{min-height:38px;border-radius:9px;font-weight:600;color:var(--mu)}.tabs2 button.on{background:var(--p3);color:var(--ink)}
+.vdabas{display:inline-grid;grid-template-columns:auto auto;padding:3px;border:1px solid var(--line)}.vdabas button{min-height:36px;padding:0 14px;font-size:13.5px;white-space:nowrap}
 .erro{color:var(--badt);font-size:13px;min-height:18px}
 .lembrar{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mu,#9aa0a6);cursor:pointer;user-select:none}.lembrar input{width:18px;height:18px;accent-color:var(--y);margin:0;flex:none}
 /* app */
@@ -157,6 +158,19 @@ input[type=file]{font-size:13px;color:var(--mu)}input[type=file]::file-selector-
 .lnk{color:var(--yt);font-weight:600;font-size:13px;padding:2px 0}.lnk:hover{text-decoration:underline}
 @media(max-width:900px){.mmin{width:56px!important}.so-m{display:block}.mmtbl td,.mmtbl th{padding-left:8px;padding-right:8px}}
 .lnk{white-space:nowrap}
+.lbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.lbar .prbusca{min-width:240px}
+.lord{display:flex;align-items:center;gap:6px;flex:none}
+.lrot{font-size:12px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.lbar select.lo,.lfil select.lf{width:auto!important;flex:none!important;min-height:38px!important;height:38px!important;font-size:13.5px;max-width:260px}
+.ldir{width:38px;height:38px;display:inline-grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:var(--p2);color:var(--ink);flex:none}
+.ldir:hover{border-color:var(--y)}
+.lfil{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.lfil select.lf.on{border-color:var(--y);background:rgba(255,214,10,.08)}
+.lcont{margin-left:auto;font-size:13px;color:var(--mu);white-space:nowrap}
+.lcont b{color:var(--ink)}
+@media(max-width:700px){.lbar .prbusca{flex-basis:100%}.lord{flex:1}.lbar select.lo{flex:1!important;max-width:none}.lfil select.lf{max-width:100%;flex:1 1 140px!important}.lcont{margin-left:0;flex-basis:100%}}
+
 /* financeiro */
 :root{--fn-custo:#4b5263;--fn-taxa:#f59e0b;--fn-lucro:#22c55e}
 .fnbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
@@ -230,6 +244,14 @@ input[type=file]{font-size:13px;color:var(--mu)}input[type=file]::file-selector-
 .cupom-ac .btn svg{margin-right:2px}
 .cupom-ac label.btn{cursor:pointer;justify-content:center}
 .cupom-in{grid-column:1/-1;flex-wrap:nowrap}.cupom-in input{flex:1;min-width:0}
+.eanin{display:flex;gap:8px}.eanin input{flex:1;min-width:0}
+.eanbt{width:42px;height:42px;flex:none;display:inline-grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:var(--p2);color:var(--ink)}
+.eanbt:hover{border-color:var(--y)}
+.eanac{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:-6px}
+.camqr.barra .mira{width:min(78%,420px);aspect-ratio:2.6/1}
+.prbar13{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:var(--p2);border:1px solid var(--line);border-radius:14px;padding:12px}
+.prbar13 .img{background:#fff;border-radius:10px;padding:6px 8px;line-height:0}.prbar13 .img svg{height:84px;width:auto}
+.prbar13 .stack{gap:8px;flex:1;min-width:200px}
 .camqr{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:58vh}
 .camqr video{width:100%;height:100%;object-fit:cover;display:block}
 .camqr .mira{position:absolute;inset:50% auto auto 50%;width:min(56%,260px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);outline:2px solid var(--y);outline-offset:-2px}
@@ -411,8 +433,8 @@ function shell(){$('#raiz').innerHTML=`<div class="app"><aside class="side"><img
 function render(){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tela));({ini:telaIni,ag:telaAg,int:telaInt,comp:telaComp,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,fin:telaFin,cp:telaCp,prod:telaProd,est:telaEst,mov:telaMov,nf:telaNF,pf:telaPF,cx:telaCx,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
 
 // ---------- agente "Configurar minha loja" (arquivo próprio, carregado só quando abre a tela) ----------
-const ctxBeep=()=>({sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,precoSugerido,regra,lojas,carregar,render,
- ir:t=>ir(t),setFiltroProd:k=>{PR.filtro=k;PR.pag=0},setDiaVendas:d=>{VD.dia=d},setLocalEstoque:id=>{EST_LOCAL=id},setLojaAbs:id=>{ABS_LOJA=id},verSugestoesMM:()=>{AB.vista='sug'},contarAcoes:n=>{const e=$('#navAcoes');if(e){e.hidden=!n;e.textContent=n>99?'99+':n}},novoProduto:()=>prEditar(null),editarProduto:id=>prEditar(id),gerarCodigo,apiPag,apiNf,cartaoMp,cartaoNf,
+const ctxBeep=()=>({lista,sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,precoSugerido,regra,lojas,carregar,render,
+ ir:t=>ir(t),setFiltroProd:k=>{PR.filtroPend=k;PR.pag=0;if(LST.prod){LST.prod.chip=k;LST.prod.q=''}},setDiaVendas:d=>{VD.dia=d},setLocalEstoque:id=>{EST_LOCAL=id},setLojaAbs:id=>{ABS_LOJA=id},verSugestoesMM:()=>{AB.vista='sug'},contarAcoes:n=>{const e=$('#navAcoes');if(e){e.hidden=!n;e.textContent=n>99?'99+':n}},novoProduto:()=>prEditar(null),editarProduto:id=>prEditar(id),gerarCodigo,apiPag,apiNf,cartaoMp,cartaoNf,
  abrirAssistente:async e=>{const m=await import('./assistente.js?v=4');m.abrirAssistente(ctxBeep(),e)},resumoAssistente:async()=>{const m=await import('./assistente.js?v=3');return m.resumoAssistente(ctxBeep())}});
 // conta nova (sem produtos): abre os primeiros passos sozinho
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
@@ -613,12 +635,21 @@ async function recebidas(){const el=$('#recebidas');if(!el)return;
  const inf=$('#sincInfo');if(inf)inf.textContent=ctl?.ultima_em?`Última busca ${new Date(ctl.ultima_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${ctl.proxima_em&&new Date(ctl.proxima_em)>new Date()?' · nova busca liberada às '+hora(ctl.proxima_em):''}${ctl.ultimo_erro?' · '+ctl.ultimo_erro:''}`:'Ainda não houve busca. Aperte "Atualizar notas".';
  if(error){el.innerHTML='<p class="vazio">Lista indisponível até o banco ser atualizado.</p>';return}
  if(!data?.length){el.innerHTML='<p class="vazio">Nenhuma nota pendente. Aperte "Atualizar notas" para buscar na SEFAZ.</p>';return}
- el.innerHTML=`<table class="tbl"><thead><tr><th>Emissão</th><th>Fornecedor</th><th>Nota</th><th class="n">Valor</th><th>Situação</th><th></th></tr></thead><tbody>${data.map(r=>{const [c,t]=REC_ST[r.status]||['',r.status];
+ const linha=r=>{const [c,t]=REC_ST[r.status]||['',r.status];
   return `<tr><td class="mu">${r.emissao?new Date(r.emissao).toLocaleDateString('pt-BR'):'—'}</td><td>${esc(bonito(r.emitente_nome||'Fornecedor'))}<br><span class="mu sm">${esc(fmtCnpj(r.emitente_cnpj))}</span></td><td class="num">${+r.chave.slice(25,34)}<span class="mu sm"> · série ${+r.chave.slice(22,25)}</span></td><td class="n num">${r.valor!=null?brl(r.valor):'—'}</td>
   <td><span class="pill ${c}" title="${esc(r.ultimo_erro||'')}">${t}</span>${r.ultimo_erro&&r.status!=='xml'?`<div class="mu sm" style="max-width:260px;margin-top:4px">${esc(r.ultimo_erro)}</div>`:''}</td>
-  <td class="n"><div class="row" style="justify-content:flex-end;gap:6px">${r.status==='xml'?`<button class="btn sm pri" data-conf="${r.chave}">Conferir</button>`:r.status!=='cancelada'?`<span class="mu sm">${/\(596\)/.test(r.ultimo_erro||'')?'Fora do prazo: peça o XML ao fornecedor':'XML vem na próxima busca'}</span>`:''}<button class="btn sm" data-ign="${r.id}">Ignorar</button></div></td></tr>`}).join('')}</tbody></table>`;
- el.querySelectorAll('[data-conf]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const {data:f,error}=await sb.storage.from('notas').download(`${S.emp.id}/${b.dataset.conf}.xml`);if(error)throw new Error('XML não encontrado');await abrirTexto(await f.text())}catch(e){toast(e.message);b.disabled=false}});
- el.querySelectorAll('[data-ign]').forEach(b=>b.onclick=async()=>{if(!confirmar('Ignorar esta nota? Ela sai da lista (dá para lançar depois pela chave).'))return;const r=await sb.rpc('nfe_recebida_ignorar',{p_id:b.dataset.ign,p_ignorar:true});if(r.error)toast(r.error.message);else recebidas()})}
+  <td class="n"><div class="row" style="justify-content:flex-end;gap:6px">${r.status==='xml'?`<button class="btn sm pri" data-conf="${r.chave}">Conferir</button>`:r.status!=='cancelada'?`<span class="mu sm">${/\(596\)/.test(r.ultimo_erro||'')?'Fora do prazo: peça o XML ao fornecedor':'XML vem na próxima busca'}</span>`:''}<button class="btn sm" data-ign="${r.id}">Ignorar</button></div></td></tr>`};
+ const mes=iso=>iso?iso.slice(0,7):null,MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+ el.innerHTML='<div style="padding:14px 18px 4px" id="recLista"></div>';
+ lista($('#recLista'),{id:'nfrec',itens:data,ph:'Buscar por fornecedor, CNPJ ou número da nota',unidade:'notas',nome:r=>r.emitente_nome||'',
+  busca:r=>(r.emitente_nome||'')+' '+soDig(r.emitente_cnpj)+' '+fmtCnpj(r.emitente_cnpj)+' '+(+r.chave.slice(25,34))+' '+r.chave,
+  chips:[{v:'todos',t:'Todas'},{v:'xml',t:'Prontas para conferir',f:r=>r.status==='xml'},{v:'esp',t:'Aguardando XML',f:r=>r.status==='resumo'||r.status==='ciencia'},{v:'can',t:'Canceladas',f:r=>r.status==='cancelada',ocultarVazio:true}],
+  filtros:[{id:'forn',t:'Fornecedor',todos:'todos',val:r=>soDig(r.emitente_cnpj),nome:v=>bonito(data.find(r=>soDig(r.emitente_cnpj)===v)?.emitente_nome||fmtCnpj(v))},
+   {id:'mes',t:'Mês',todos:'todos',val:r=>mes(r.emissao),nome:v=>MESES[+v.slice(5,7)-1]+'/'+v.slice(0,4)}],
+  ordens:[{v:'data',t:'Emissão',f:r=>r.emissao||'',dir:-1},{v:'valor',t:'Valor',f:r=>r.valor,dir:-1},{v:'forn',t:'Fornecedor',f:r=>bonito(r.emitente_nome||''),dir:1}],
+  desenhar:(L,box)=>{box.innerHTML=`<div style="margin:0 -18px"><table class="tbl"><thead><tr><th>Emissão</th><th>Fornecedor</th><th>Nota</th><th class="n">Valor</th><th>Situação</th><th></th></tr></thead><tbody>${L.map(linha).join('')||'<tr><td colspan="6" class="vazio">Nenhuma nota neste filtro.</td></tr>'}</tbody></table></div>`;
+ box.querySelectorAll('[data-conf]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const {data:f,error}=await sb.storage.from('notas').download(`${S.emp.id}/${b.dataset.conf}.xml`);if(error)throw new Error('XML não encontrado');await abrirTexto(await f.text())}catch(e){toast(e.message);b.disabled=false}});
+ box.querySelectorAll('[data-ign]').forEach(b=>b.onclick=async()=>{if(!confirmar('Ignorar esta nota? Ela sai da lista (dá para lançar depois pela chave).'))return;const r=await sb.rpc('nfe_recebida_ignorar',{p_id:b.dataset.ign,p_ignorar:true});if(r.error)toast(r.error.message);else recebidas()})}})}
 // dispara a busca no GitHub e acompanha até terminar (a busca leva de 1 a 3 minutos)
 async function atualizarNotas(){const b=$('#sincr');if(!b||b.disabled)return;b.disabled=true;b.textContent='Pedindo à SEFAZ…';
  try{const r=await apiEnt('atualizar');if(!r.disparado){toast(r.mensagem||'Não foi possível buscar agora');b.disabled=false;b.textContent='Atualizar notas';return}await acompanhar(b)}catch(e){toast(e.message);b.disabled=false;b.textContent='Atualizar notas'}}
@@ -646,7 +677,7 @@ async function abrirNota(n){try{
   const cd=S.locais.find(l=>l.tipo==='cd'&&l.ativo),antes=ult?.[0]?.local_destino_id&&S.locais.find(l=>l.id===ult[0].local_destino_id&&l.ativo);
   S.destino=antes?.id||cd?.id||null;n.destinoLembrado=antes&&antes.tipo!=='cd'?antes.nome:null;render();scrollTo(0,0)}catch(e){toast(e.message)}}
 // ---------- cupom fiscal (NFC-e) de compra ----------
-let CUPOM=null;const modCupom=async()=>CUPOM||(CUPOM=await import('./cupom.js?v=2'));
+let CUPOM=null;const modCupom=async()=>CUPOM||(CUPOM=await import('./cupom.js?v=3'));
 async function buscarCupom(txt,b){txt=String(txt||'').trim();if(!txt){toast('Leia o QR code do cupom ou digite a chave');return}
  const rot=b?.textContent;if(b){b.disabled=true;b.textContent='Buscando na SEFAZ…'}
  try{const m=await modCupom(),r=await apiEnt('cupom',{qr:txt});await abrirNota(m.lerDanfe(r.html,r.chave))}catch(e){toast(e.message)}
@@ -705,6 +736,74 @@ async function lancar(){const bt=$('#okLancar');bt.disabled=true;bt.textContent=
   S.nota=null;S.linhas=[];S.pag=null;render()}catch(err){bt.disabled=false;bt.textContent=n.tipo==='cupom'?'Lançar cupom':'Lançar nota';toast('Erro: '+(err.message||err))}}
 
 // ---------- tela: produtos (cadastro) ----------
+// ---------- barra padrão das listas: busca, situação, filtros e ordenação ----------
+// Toda lista grande do Painel usa esta barra. Os filtros saem dos próprios dados (só aparecem quando há o que escolher)
+// e cada um mostra as opções que sobram com os outros filtros aplicados, com a contagem ao lado.
+const LST={};
+const semAcento=t=>String(t??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const IC_DIR={1:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',[-1]:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M6 13l6 6 6-6"/></svg>'};
+function lista(el,cfg){
+ const ords=cfg.ordens||[],filtros=cfg.filtros||[],chips=cfg.chips||[];
+ let mem={};try{mem=JSON.parse(localStorage.getItem('pn_ord_'+cfg.id)||'{}')||{}}catch(_){}
+ const st=LST[cfg.id]??={q:'',chip:chips[0]?.v??'',f:{},ord:ords.some(o=>o.v===mem.ord)?mem.ord:ords[0]?.v,dir:mem.dir===1||mem.dir===-1?mem.dir:(ords[0]?.dir||1)};
+ if(cfg.chipInicial!=null){st.chip=cfg.chipInicial}
+ if(chips.length&&!chips.some(c=>c.v===st.chip))st.chip=chips[0].v;
+ if(!ords.some(o=>o.v===st.ord)){st.ord=ords[0]?.v;st.dir=ords[0]?.dir||1}
+ const vals=(fl,it)=>{const v=fl.val(it);const a=Array.isArray(v)?v:[v];const b=a.filter(x=>x!=null&&x!=='');return b.length?b.map(String):['__sem']};
+ const termos=()=>semAcento(st.q).split(/\s+/).filter(Boolean);
+ const passa=(it,ign,T)=>{
+  if(T.length){const tx=semAcento(cfg.busca?cfg.busca(it):'');if(!T.every(t=>tx.includes(t)))return false}
+  if(ign!=='__chip'&&chips.length){const c=chips.find(x=>x.v===st.chip);if(c?.f&&!c.f(it))return false}
+  for(const fl of filtros){if(fl.id===ign)continue;const sel=st.f[fl.id];if(!sel)continue;if(!vals(fl,it).includes(sel))return false}
+  return true};
+ const ordenar=L=>{const o=ords.find(x=>x.v===st.ord);if(!o)return L;const nm=cfg.nome||(()=>'');
+  return L.sort((a,b)=>{const x=o.f(a),y=o.f(b);let r=0;if(x==null&&y!=null)return 1;if(y==null&&x!=null)return -1;
+   if(x!=null&&y!=null)r=typeof x==='string'?x.localeCompare(y,'pt-BR',{numeric:true,sensitivity:'base'}):x-y;
+   return r*st.dir||String(nm(a)).localeCompare(String(nm(b)),'pt-BR')})};
+ const itens=()=>typeof cfg.itens==='function'?cfg.itens():cfg.itens;
+ const aplicar=()=>{const T=termos();return ordenar(itens().filter(it=>passa(it,null,T)))};
+ el.innerHTML=`<div class="lbar"><div class="prbusca"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" class="lq" placeholder="${esc(cfg.ph||'Buscar')}" value="${esc(st.q)}" autocomplete="off" aria-label="${esc(cfg.ph||'Buscar')}"></div>
+  ${ords.length?`<div class="lord"><span class="lrot">Ordenar</span><select class="lo" aria-label="Ordenar por">${ords.map(o=>`<option value="${o.v}" ${o.v===st.ord?'selected':''}>${esc(o.t)}</option>`).join('')}</select><button type="button" class="ldir" aria-label="Inverter a ordem"></button></div>`:''}${cfg.extra||''}</div>
+  <div class="lfil"></div><div class="lcorpo"></div>`;
+ const fil=el.querySelector('.lfil'),corpo=el.querySelector('.lcorpo'),bd=el.querySelector('.ldir');
+ const pintarDir=()=>{if(!bd)return;bd.innerHTML=IC_DIR[st.dir];bd.title=st.dir===1?'Crescente (toque para inverter)':'Decrescente (toque para inverter)'};
+ function redesenhar(){const tudo=itens(),T=termos(),L=ordenar(tudo.filter(it=>passa(it,null,T)));
+  const chipsH=chips.length?`<div class="row" style="gap:8px">${chips.map(c=>{const n=tudo.filter(it=>passa(it,'__chip',T)&&(!c.f||c.f(it))).length;if(c.ocultarVazio&&!n&&st.chip!==c.v)return '';return `<button type="button" class="prchip${st.chip===c.v?' on':''}" data-ch="${esc(c.v)}">${esc(c.t)}<span class="num">${n.toLocaleString('pt-BR')}</span></button>`}).join('')}</div>`:'';
+  const selsH=filtros.map(fl=>{const base=tudo.filter(it=>passa(it,fl.id,T)),cont=new Map();
+   for(const it of base)for(const v of new Set(vals(fl,it)))cont.set(v,(cont.get(v)||0)+1);
+   const sel=st.f[fl.id]||'';if(sel&&!cont.has(sel))cont.set(sel,0);
+   const op=[...cont].filter(([v])=>v!=='__sem').map(([v,n])=>({v,n,t:fl.nome?fl.nome(v):v})).sort((a,b)=>fl.ordem==='n'?b.n-a.n:String(a.t).localeCompare(String(b.t),'pt-BR',{numeric:true}));
+   if(cont.has('__sem'))op.push({v:'__sem',n:cont.get('__sem'),t:fl.sem||'Sem informação'});
+   const reais=op.filter(o=>o.v!=='__sem').length;if(!sel&&(reais<2&&!(reais===1&&cont.has('__sem'))))return '';
+   return `<select class="lf${sel?' on':''}" data-f="${fl.id}" aria-label="${esc(fl.t)}"><option value="">${esc(fl.t)}: ${esc(fl.todos||'todos')}</option>${op.map(o=>`<option value="${esc(o.v)}" ${o.v===sel?'selected':''}>${esc(o.t)} (${o.n.toLocaleString('pt-BR')})</option>`).join('')}</select>`}).join('');
+  const ativo=st.q.trim()||Object.values(st.f).some(Boolean)||(chips.length&&st.chip!==chips[0].v);
+  fil.innerHTML=`${chipsH}${selsH}${ativo?'<button type="button" class="lnk" data-limpar>Limpar filtros</button>':''}<span class="lcont"><b class="num">${L.length.toLocaleString('pt-BR')}</b> de <span class="num">${tudo.length.toLocaleString('pt-BR')}</span>${cfg.unidade?' '+esc(cfg.unidade):''}</span>`;
+  fil.style.display=fil.textContent.trim()?'':'none';
+  fil.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{st.chip=b.dataset.ch;cfg.aoMudar?.();redesenhar()});
+  fil.querySelectorAll('select.lf').forEach(s=>s.onchange=()=>{st.f[s.dataset.f]=s.value;cfg.aoMudar?.();redesenhar()});
+  const lp=fil.querySelector('[data-limpar]');if(lp)lp.onclick=()=>{st.q='';st.f={};if(chips.length)st.chip=chips[0].v;const i=el.querySelector('.lq');if(i)i.value='';cfg.aoMudar?.();redesenhar()};
+  cfg.desenhar(L,corpo,tudo)}
+ const q=el.querySelector('.lq');let t;q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{st.q=q.value;cfg.aoMudar?.();redesenhar()},160)};
+ const so=el.querySelector('.lo');if(so)so.onchange=()=>{st.ord=so.value;st.dir=ords.find(o=>o.v===st.ord)?.dir||1;salvarOrd();pintarDir();cfg.aoMudar?.();redesenhar()};
+ if(bd)bd.onclick=()=>{st.dir=-st.dir;salvarOrd();pintarDir();cfg.aoMudar?.();redesenhar()};
+ function salvarOrd(){try{localStorage.setItem('pn_ord_'+cfg.id,JSON.stringify({ord:st.ord,dir:st.dir}))}catch(_){}}
+ pintarDir();redesenhar();
+ return {redesenhar,aplicar,estado:st}}
+// categorias e fornecedores de cada produto, para os filtros (carrega uma vez por sessão)
+async function dadosLista(force){if(S.lst&&!force)return S.lst;const e=S.emp.id;
+ const pag=async(t,sel)=>{const out=[];for(let de=0;;de+=1000){const r=await sb.from(t).select(sel).eq('empresa_id',e).order('id').range(de,de+999);if(r.error)return out;out.push(...r.data);if(r.data.length<1000)return out}};
+ const [cats,pc,nr,ne]=await Promise.all([pag('categorias','id,nome,pai_id'),pag('produtos','id,categoria_id,subcategoria_id'),pag('nfe_recebidas','id,emitente_cnpj,emitente_nome'),pag('notas_entrada','id,fornecedor_cnpj,fornecedor_nome')]);
+ const cat=new Map(cats.map(c=>[c.id,c.nome])),prod=new Map(pc.map(p=>[p.id,p])),forn=new Map();
+ for(const n of nr)if(n.emitente_cnpj&&n.emitente_nome)forn.set(soDig(n.emitente_cnpj),bonito(n.emitente_nome));
+ for(const n of ne)if(n.fornecedor_cnpj&&n.fornecedor_nome)forn.set(soDig(n.fornecedor_cnpj),bonito(n.fornecedor_nome));
+ const fornDe=new Map();for(const c of S.codForn||[]){const k=soDig(c.fornecedor_cnpj);if(!k)continue;(fornDe.get(c.produto_id)||fornDe.set(c.produto_id,new Set()).get(c.produto_id)).add(k)}
+ S.lst={cat,prod,forn,fornDe};return S.lst}
+// filtros prontos de produto: categoria, subcategoria e fornecedor (cada lista diz como achar o id do produto)
+function filtrosProduto(D,pid){return [
+ {id:'cat',t:'Categoria',todos:'todas',sem:'Sem categoria',val:it=>D.prod.get(pid(it))?.categoria_id,nome:v=>D.cat.get(v)||'—'},
+ {id:'sub',t:'Subcategoria',todos:'todas',sem:'Sem subcategoria',val:it=>D.prod.get(pid(it))?.subcategoria_id,nome:v=>D.cat.get(v)||'—'},
+ {id:'forn',t:'Fornecedor',todos:'todos',sem:'Sem fornecedor',val:it=>[...(D.fornDe.get(pid(it))||[])],nome:v=>D.forn.get(v)||fmtCnpj(v)}]}
+const nomeCat=(D,pid)=>D.cat.get(D.prod.get(pid)?.categoria_id)||null;
 const PR={q:'',filtro:'todos',pag:0,fotos:null,urls:{},grupos:null,det:null};
 const POR_PAG=40;
 const soDig=v=>String(v??'').replace(/\D/g,'');
@@ -718,36 +817,30 @@ async function prCarregarExtras(force){
  if(force||!PR.grupos){const {data}=await sb.from('grupos_fiscais').select('id,nome,cfop_saida,csosn,cst_pis_cofins').eq('empresa_id',e).order('nome');PR.grupos=data||[]}}
 async function prUrls(paths){const falta=paths.filter(p=>p&&!PR.urls[p]);if(!falta.length)return;const {data}=await sb.storage.from('produtos').createSignedUrls(falta,3600);(data||[]).forEach(u=>{if(u.signedUrl)PR.urls[u.path]=u.signedUrl})}
 const prPrecos=pid=>S.precos.filter(p=>p.produto_id===pid);
-function prLista(){
- const q=PR.q.trim().toLowerCase(),qd=soDig(q);
- return S.produtos.filter(p=>{const d=PR.det?.get(p.id)||{},ps=prPrecos(p.id),ativo=d.ativo??p.ativo;
-  if(PR.filtro==='inativos'){if(ativo)return false}else if(!ativo)return false;
-  if(PR.filtro==='semfoto'&&PR.fotos?.has(p.id))return false;
-  if(PR.filtro==='sempreco'&&ps.some(x=>x.preco>0))return false;
-  if(PR.filtro==='semncm'&&(d.sem_nfce||/^\d{8}$/.test(d.ncm||'')))return false;
-  if(PR.filtro==='semnota'&&!d.sem_nfce)return false;
-  if(!q)return true;
-  if(p.nome.toLowerCase().includes(q))return true;
-  if(qd.length>=3&&((p.ean||'').includes(qd)||(d.ncm||'').startsWith(qd)||S.codigos.some(c=>c.produto_id===p.id&&c.ean.includes(qd))))return true;
-  return false})}
+// filtros e ordem da lista de produtos (barra padrão)
+const prAtivo=p=>PR.det?.get(p.id)?.ativo??p.ativo;
+const prSemNcm=p=>{const d=PR.det?.get(p.id)||{};return !d.sem_nfce&&!/^\d{8}$/.test(d.ncm||'')};
+const prPrecoMin=p=>{const v=prPrecos(p.id).filter(x=>x.preco>0).map(x=>x.preco);return v.length?Math.min(...v):null};
+const prCusto=p=>{const c=+(PR.det?.get(p.id)?.custo??p.custo);return c>0?c:null};
+const prMargem=p=>{const c=prCusto(p),v=prPrecoMin(p);return c&&v?(v-c)/v:null};
+const prNoMix=p=>prPrecos(p.id).filter(x=>x.ativo_no_mix&&x.preco>0&&lojas().some(l=>l.id===x.local_id)).map(x=>x.local_id);
 async function telaProd(){const M=$('#main');
- M.innerHTML=`<div class="head"><div><h1>Produtos</h1><p>Cadastro, fotos, dados fiscais e preço de cada loja.</p></div><button class="btn pri" id="prNovo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Novo produto</button></div><div class="vazio">Carregando produtos…</div>`;
- $('#prNovo').onclick=()=>prEditar(null);
- try{await prCarregarExtras()}catch(e){M.querySelector('.vazio').textContent='Não foi possível carregar: '+e.message;return}
- const ativos=S.produtos.filter(p=>(PR.det.get(p.id)?.ativo??p.ativo));
- const cont={todos:ativos.length,semfoto:ativos.filter(p=>!PR.fotos.has(p.id)).length,sempreco:ativos.filter(p=>!prPrecos(p.id).some(x=>x.preco>0)).length,semncm:ativos.filter(p=>!PR.det.get(p.id)?.sem_nfce&&!/^\d{8}$/.test(PR.det.get(p.id)?.ncm||'')).length,semnota:ativos.filter(p=>PR.det.get(p.id)?.sem_nfce).length,inativos:S.produtos.length-ativos.length};
- const chip=(k,t)=>`<button class="prchip${PR.filtro===k?' on':''}" data-f="${k}">${t}<span class="num">${cont[k]}</span></button>`;
- M.innerHTML=`<div class="head"><div><h1>Produtos</h1><p>Cadastro, fotos, dados fiscais e preço de cada loja.</p></div><button class="btn pri" id="prNovo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Novo produto</button></div>
- <div class="prbar"><div class="prbusca"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="prQ" placeholder="Buscar por nome, código de barras ou NCM" value="${esc(PR.q)}" autocomplete="off"></div>
- <div class="row">${chip('todos','Todos')}${chip('semfoto','Sem foto')}${chip('sempreco','Sem preço')}${chip('semncm','Sem NCM')}${chip('semnota','Fora da nota')}${chip('inativos','Inativos')}</div></div>
- <div class="tblwrap"><table class="tbl prtbl"><thead><tr><th style="width:64px"></th><th>Produto</th><th class="hm">NCM</th><th class="n">Preço</th><th class="hm">Lojas</th><th></th></tr></thead><tbody id="prBody"></tbody></table></div>
- <div class="row" id="prPag" style="margin-top:14px"></div>`;
- $('#prNovo').onclick=()=>prEditar(null);
- let t;$('#prQ').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{PR.q=e.target.value;PR.pag=0;prDesenhar()},180)};
- M.querySelectorAll('.prchip').forEach(b=>b.onclick=()=>{PR.filtro=b.dataset.f;PR.pag=0;telaProd()});
- prDesenhar()}
+ M.innerHTML=`<div class="head"><div><h1>Produtos</h1><p>Cadastro, fotos, dados fiscais e preço de cada loja.</p></div><button class="btn pri" id="prNovo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Novo produto</button></div><div id="prLista"><div class="vazio">Carregando produtos…</div></div>`;
+ $('#prNovo').onclick=()=>prEditar(null);const t0=S.tela;
+ let D;try{[D]=await Promise.all([dadosLista(),prCarregarExtras()])}catch(e){const v=M.querySelector('.vazio');if(v)v.textContent='Não foi possível carregar: '+e.message;return}
+ if(S.tela!==t0||!$('#prLista'))return;
+ const ini=PR.filtroPend;PR.filtroPend=null;if(ini)PR.pag=0;
+ lista($('#prLista'),{id:'prod',itens:()=>S.produtos,ph:'Buscar por nome, código de barras ou NCM',unidade:'produtos',chipInicial:ini||null,nome:p=>p.nome,
+  busca:p=>{const d=PR.det?.get(p.id)||{};return p.nome+' '+(p.ean||'')+' '+(d.ncm||'')+' '+S.codigos.filter(c=>c.produto_id===p.id).map(c=>c.ean).join(' ')},
+  chips:[{v:'todos',t:'Ativos',f:prAtivo},{v:'semfoto',t:'Sem foto',f:p=>prAtivo(p)&&!PR.fotos?.has(p.id)},{v:'sempreco',t:'Sem preço',f:p=>prAtivo(p)&&prPrecoMin(p)==null},{v:'semncm',t:'Sem NCM',f:p=>prAtivo(p)&&prSemNcm(p)},{v:'semnota',t:'Fora da nota',f:p=>prAtivo(p)&&!!PR.det?.get(p.id)?.sem_nfce},{v:'inativos',t:'Inativos',f:p=>!prAtivo(p)}],
+  filtros:[...filtrosProduto(D,p=>p.id),
+   {id:'loja',t:'À venda na loja',todos:'todas',sem:'Em nenhuma loja',val:prNoMix,nome:v=>S.locais.find(l=>l.id===v)?.nome||'—'},
+   {id:'gf',t:'Grupo fiscal',todos:'todos',sem:'Sem grupo fiscal',val:p=>PR.det?.get(p.id)?.grupo_fiscal_id??p.grupo_fiscal_id,nome:v=>(PR.grupos||[]).find(g=>g.id===v)?.nome||'—'}],
+  ordens:[{v:'nome',t:'Nome',f:p=>p.nome,dir:1},{v:'preco',t:'Preço',f:prPrecoMin,dir:-1},{v:'custo',t:'Custo',f:prCusto,dir:-1},{v:'margem',t:'Margem',f:prMargem,dir:1},{v:'lojas',t:'Lojas onde vende',f:p=>prNoMix(p).length,dir:-1},{v:'cat',t:'Categoria',f:p=>nomeCat(D,p.id),dir:1}],
+  aoMudar:()=>{PR.pag=0},
+  desenhar:(L,el)=>{if(!el.querySelector('#prBody'))el.innerHTML=`<div class="tblwrap"><table class="tbl prtbl"><thead><tr><th style="width:64px"></th><th>Produto</th><th class="hm">NCM</th><th class="n">Preço</th><th class="hm">Lojas</th><th></th></tr></thead><tbody id="prBody"></tbody></table></div><div class="row" id="prPag" style="margin-top:14px"></div>`;PR.lista=L;prDesenhar()}})}
 async function prDesenhar(){
- const L=prLista(),tot=L.length,pags=Math.max(1,Math.ceil(tot/POR_PAG));PR.pag=Math.min(PR.pag,pags-1);
+ const L=PR.lista||[],tot=L.length,pags=Math.max(1,Math.ceil(tot/POR_PAG));PR.pag=Math.max(0,Math.min(PR.pag,pags-1));
  const pg=L.slice(PR.pag*POR_PAG,(PR.pag+1)*POR_PAG),nLojas=lojas().length;
  const B=$('#prBody');if(!B)return;
  B.innerHTML=pg.length?pg.map(p=>{const d=PR.det.get(p.id)||{},ps=prPrecos(p.id).filter(x=>x.preco>0),vs=ps.map(x=>x.preco),mix=prPrecos(p.id).filter(x=>x.ativo_no_mix&&x.preco>0&&lojas().some(l=>l.id===x.local_id)).length;
@@ -759,8 +852,8 @@ async function prDesenhar(){
   <td class="n num">${preco}</td><td class="hm"><span class="mu sm">${mix} de ${nLojas}</span></td>
   <td class="n"><button class="btn sm" data-ed="${p.id}">Editar</button></td></tr>`}).join(''):`<tr><td colspan="6"><div class="vazio">Nenhum produto encontrado.</div></td></tr>`;
  B.querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=()=>prEditar(tr.dataset.id));
- const P=$('#prPag');P.innerHTML=tot?`<span class="mu sm">${(PR.pag*POR_PAG+1).toLocaleString('pt-BR')}–${Math.min(tot,(PR.pag+1)*POR_PAG).toLocaleString('pt-BR')} de ${tot.toLocaleString('pt-BR')}</span><span class="sp"></span><button class="btn sm" id="prAnt" ${PR.pag?'':'disabled'}>Anterior</button><button class="btn sm" id="prProx" ${PR.pag<pags-1?'':'disabled'}>Próxima</button>`:'';
- if(tot){$('#prAnt').onclick=()=>{PR.pag--;prDesenhar();$('#main').scrollIntoView()};$('#prProx').onclick=()=>{PR.pag++;prDesenhar();$('#main').scrollIntoView()}}
+ const P=$('#prPag');P.innerHTML=tot>POR_PAG?`<span class="mu sm">${(PR.pag*POR_PAG+1).toLocaleString('pt-BR')}–${Math.min(tot,(PR.pag+1)*POR_PAG).toLocaleString('pt-BR')} de ${tot.toLocaleString('pt-BR')}</span><span class="sp"></span><button class="btn sm" id="prAnt" ${PR.pag?'':'disabled'}>Anterior</button><button class="btn sm" id="prProx" ${PR.pag<pags-1?'':'disabled'}>Próxima</button>`:'';
+ if(tot>POR_PAG){$('#prAnt').onclick=()=>{PR.pag--;prDesenhar();$('#main').scrollIntoView()};$('#prProx').onclick=()=>{PR.pag++;prDesenhar();$('#main').scrollIntoView()}}
  const imgs=[...B.querySelectorAll('img[data-path]')];await prUrls(imgs.map(i=>i.dataset.path));imgs.forEach(i=>{const u=PR.urls[i.dataset.path];if(u)i.src=u})}
 
 function prEditar(pid){
@@ -779,8 +872,11 @@ function prEditar(pid){
   <div class="stack" style="gap:18px">
    <section class="prsec"><h3>Identificação</h3>
     <label class="f">Nome do produto<input name="nome" required maxlength="120" value="${esc(p?.nome||'')}" placeholder="Ex.: Coca-Cola Lata 350ml"></label>
-    <div class="g2"><label class="f">Código de barras principal<input name="ean" inputmode="numeric" maxlength="14" value="${esc(p?.ean||'')}" placeholder="789..."></label>
+    <div class="g2"><label class="f">Código de barras principal<span class="eanin"><input name="ean" inputmode="numeric" maxlength="14" value="${esc(p?.ean||'')}" placeholder="Bipe com o leitor ou digite" autocomplete="off"><button type="button" class="eanbt" id="prCam" title="Ler com a câmera" aria-label="Ler o código com a câmera"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg></button></span></label>
     <label class="f">Unidade<select name="unidade">${['UN','KG','CX','PCT'].map(u=>`<option ${(d.unidade||p?.unidade||'UN')===u?'selected':''}>${u}</option>`).join('')}</select></label></div>
+    <div class="eanac"><button type="button" class="btn sm" id="prGerar">Gerar código de barras</button><span class="mu sm">Para produto sem código de fábrica, como pão artesanal.</span></div>
+    <div id="prCamBox" hidden><div class="camqr barra"><video playsinline muted></video><span class="mira"></span><div class="camqr-bt"><button type="button" data-luz hidden aria-label="Lanterna">Lanterna</button><button type="button" data-zoom hidden aria-label="Zoom">2x</button></div><p data-msg>Abrindo a câmera…</p></div><div class="row" style="margin-top:8px"><label class="btn sm" for="prCamFoto">Ler por foto<input type="file" accept="image/*" id="prCamFoto" hidden></label><span class="sp"></span><button type="button" class="btn sm" id="prCamX">Fechar câmera</button></div></div>
+    <div id="prBarras"></div>
     <label class="f">Outros códigos de barras <span class="mu" style="font-weight:400">(caixa, embalagem antiga; separe por vírgula)</span><input name="extras" value="${esc(extras.join(', '))}" inputmode="numeric"></label>
     <label class="chk" style="justify-self:start"><input type="checkbox" name="maior18" ${(d.idade_minima??0)>=18?'checked':''}> Proibido para menores de 18 anos <span class="mu">· o caixa mostra o aviso e pede confirmação de idade</span></label></section>
    <section class="prsec"><h3>Fiscal</h3>
@@ -804,7 +900,35 @@ function prEditar(pid){
  $('#prAplicar').onclick=()=>{const v=$('#prTodos').value.trim();if(Number.isNaN(prCent(v))||!v)return toast('Digite um preço, ex.: 12,90');document.querySelectorAll('[data-pl]').forEach(i=>i.value=v)};
  if(!novo)$('#prAtv').onclick=async()=>{const at=!(d.ativo??p.ativo);const r=await sb.from('produtos').update({ativo:at,atualizado_em:new Date().toISOString()}).eq('id',pid).eq('empresa_id',S.emp.id);if(r.error)return toast('Erro: '+r.error.message);toast(at?'Produto reativado':'Produto inativado. Sai dos caixas em até 10 minutos.');fechar();await carregar();await prCarregarExtras(true);telaProd()};
  $('#prSalvar').onclick=()=>prSalvar(pid,arquivo);
- $('#prF').onsubmit=e=>{e.preventDefault();prSalvar(pid,arquivo)}}
+ $('#prF').onsubmit=e=>{e.preventDefault();prSalvar(pid,arquivo)};
+ prLigarBarras(p)}
+// código de barras no cadastro: leitor USB/Bluetooth (digita e dá Enter), câmera, gerar código interno e baixar a imagem
+let BARRAS=null;const modBarras=async()=>BARRAS||(BARRAS=await import('./barras.js?v=1'));
+function prLigarBarras(p){const F=$('#prF');if(!F)return;const ie=F.ean,ix=F.extras;let pararCam=null;
+ const desenhar=async()=>{const el=$('#prBarras');if(!el)return;const c=soDig(ie.value);
+  if(c.length!==13){el.innerHTML='';return}let m;try{m=await modBarras()}catch(_){return}
+  if(soDig(ie.value)!==c||!$('#prBarras'))return;
+  if(!m.eanValido(c)){el.innerHTML=`<p class="erro" style="margin:0">O último dígito não confere com os outros 12. Confira o código ou bipe de novo.</p>`;return}
+  const nome=F.nome.value.trim()||p?.nome||'';
+  el.innerHTML=`<div class="prbar13"><div class="img">${m.svgEan13(c,{m:2})}</div><div class="stack"><b style="font-size:14px">${m.ehInterno(c)?'Código interno da sua empresa':'Código de barras do produto'}</b><span class="mu sm">${m.ehInterno(c)?'Imprima a etiqueta e cole na embalagem. Na nota fiscal sai como "sem GTIN", como manda a regra.':'Baixe a imagem se precisar refazer a etiqueta.'}</span><div class="row" style="gap:8px"><button type="button" class="btn sm" data-bx="png">Baixar PNG</button><button type="button" class="btn sm" data-bx="svg">Baixar SVG</button><button type="button" class="btn sm" data-bx="et">Imprimir etiquetas</button></div></div></div>`;
+  el.querySelectorAll('[data-bx]').forEach(b=>b.onclick=async()=>{const nm=F.nome.value.trim()||p?.nome||'produto';try{
+   if(b.dataset.bx==='png')await m.baixarPng(c,nm);else if(b.dataset.bx==='svg')m.baixarSvg(c,nm);
+   else{const q=parseInt(window.prompt('Quantas etiquetas?','12')||'0',10);if(!(q>0))return;const pr=[...document.querySelectorAll('[data-pl]')].map(i=>prCent(i.value)).filter(v=>v>0);m.imprimirEtiquetas(c,{nome:nm,preco:pr.length?brl(Math.min(...pr)):'',qtd:q})}}catch(e){toast(e.message)}})};
+ let t;ie.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(desenhar,150)});
+ // leitor de código de barras termina com Enter: não salva o formulário, só confirma o código
+ ie.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();ie.value=soDig(ie.value);desenhar();if(ie.value)toast('Código '+ie.value+' lido')});
+ ix.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();const v=ix.value.replace(/[,\s]+$/,'');ix.value=v?v+', ':''});
+ const fecharCam=()=>{if(pararCam){pararCam();pararCam=null}const b=$('#prCamBox');if(b)b.hidden=true};
+ const lido=v=>{fecharCam();ie.value=soDig(v);ie.dispatchEvent(new Event('input'));desenhar();toast('Código '+ie.value+' lido pela câmera')};
+ $('#prCam').onclick=async()=>{const box=$('#prCamBox');if(!box.hidden){fecharCam();return}box.hidden=false;const cx=box.querySelector('.camqr');cx.classList.remove('erro');
+  try{const m=await modCupom();pararCam=await m.lerBarrasCamera(cx,lido,msg=>{const q=cx.querySelector('[data-msg]');if(q)q.textContent=msg;cx.classList.add('erro')})}catch(e){toast(e.message)}};
+ $('#prCamX').onclick=fecharCam;
+ $('#prCamFoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const m=await modCupom();lido(await m.lerBarrasFoto(f))}catch(err){toast(err.message)}};
+ $('#prGerar').onclick=async()=>{const atual=soDig(ie.value);if(atual&&!window.confirm('Este produto já tem o código '+atual+'. Trocar por um código interno novo? O código atual vai para "Outros códigos", para continuar valendo.'))return;
+  try{const m=await modBarras();const usados=new Set([...S.produtos.map(x=>soDig(x.ean)),...S.codigos.map(c=>soDig(c.ean)),...ix.value.split(/[,;\s]+/).map(soDig)].filter(Boolean));
+   const c=m.gerarInterno(usados);if(atual&&!ix.value.split(/[,;\s]+/).map(soDig).includes(atual))ix.value=[ix.value.replace(/[,\s]+$/,''),atual].filter(Boolean).join(', ');
+   ie.value=c;desenhar();toast('Código '+c+' gerado. Salve o produto para valer no caixa.')}catch(e){toast(e.message)}};
+ desenhar()}
 
 async function prSalvar(pid,arquivo){
  const F=$('#prF'),err=m=>{$('#prErro').textContent=m;return false},bt=$('#prSalvar');
@@ -928,7 +1052,7 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
   seguro(sb.from('avisos_estoque').select('produto_id',{count:'exact',head:true}).eq('empresa_id',e).is('avisado_em',null)),
   seguro(apiNf('status')),seguro(apiPag('status')),
   seguro(sb.from('nfce').select('status,criado_em').eq('empresa_id',e).in('status',['rejeitada','fila','contingencia']).limit(500)),
-  seguro(import('./contas.js?v=1').then(m=>m.avisosContas(ctxBeep())))]);
+  seguro(import('./contas.js?v=2').then(m=>m.avisosContas(ctxBeep())))]);
  if(S.tela!=='ini'||!$('#iLj'))return;
  $('#iHora').textContent='Atualizado às '+hora(new Date().toISOString());
 
@@ -998,11 +1122,13 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
 
 // ---------- tela: vendas ----------
 const hojeISO=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
-let VD={dia:null,teste:true};
+let VD={dia:null,teste:true,aba:'resumo'};
 const FORMA={pix:'Pix',credito:'Crédito',debito:'Débito',dinheiro:'Dinheiro'};
-async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();
- M.innerHTML=`<div class="head"><div><h1>Vendas</h1><p>Resumo do dia por loja e por forma de pagamento.</p></div><div class="row"><label class="chk"><input type="checkbox" id="vTeste" ${VD.teste?'checked':''}> Incluir vendas de teste</label><input type="date" id="vDia" value="${VD.dia}" style="width:170px"></div></div><div id="vCorpo"><p class="vazio">Carregando…</p></div>`;
- $('#vDia').onchange=e=>{VD.dia=e.target.value||hojeISO();telaVend()};$('#vTeste').onchange=e=>{VD.teste=e.target.checked;telaVend()};
+async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();const conf=VD.aba==='conf';
+ M.innerHTML=`<div class="head"><div><h1>Vendas</h1><p>${conf?'Confira com o vídeo da loja o que foi pago, o que foi tentado e o que ficou sem pagar.':'Resumo do dia por loja e por forma de pagamento.'}</p></div><div class="row"><div class="tabs2 vdabas" role="tablist"><button role="tab" class="${conf?'':'on'}" data-aba="resumo">Resumo do dia</button><button role="tab" class="${conf?'on':''}" data-aba="conf">Conferir com vídeo</button></div><label class="chk"><input type="checkbox" id="vTeste" ${VD.teste?'checked':''}> Incluir vendas de teste</label>${conf?'':`<input type="date" id="vDia" value="${VD.dia}" style="width:170px">`}</div></div><div id="vCorpo"><p class="vazio">Carregando…</p></div>`;
+ M.querySelectorAll('[data-aba]').forEach(b=>b.onclick=()=>{if(VD.aba===b.dataset.aba)return;VD.aba=b.dataset.aba;telaVend()});
+ if($('#vDia'))$('#vDia').onchange=e=>{VD.dia=e.target.value||hojeISO();telaVend()};$('#vTeste').onchange=e=>{VD.teste=e.target.checked;telaVend()};
+ if(conf){const t0=S.tela;try{const m=await import('./conferencia.js?v=1');if(S.tela!==t0)return;await m.telaConferencia(ctxBeep(),$('#vCorpo'),{dia:VD.dia,teste:VD.teste})}catch(e){const C=$('#vCorpo');if(C)C.innerHTML=`<p class="vazio">Não foi possível abrir a conferência: ${esc(e.message)}</p>`}return}
  const ini=new Date(VD.dia+'T00:00:00'),fim=new Date(ini.getTime()+864e5);
  let q=sb.from('vendas').select('id,local_id,total,status,teste,finalizada_em,origem,pagamentos(forma,valor,status),venda_itens(quantidade)').eq('empresa_id',S.emp.id).gte('finalizada_em',ini.toISOString()).lt('finalizada_em',fim.toISOString()).order('finalizada_em',{ascending:false}).limit(1000);
  if(!VD.teste)q=q.eq('teste',false);const {data,error}=await q;const C=$('#vCorpo');if(!C)return;if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}
@@ -1011,13 +1137,20 @@ async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();
  C.innerHTML=`<div class="grid4" style="margin-bottom:16px"><div class="kpi"><span>Faturamento</span><b class="num">${brl(tot)}</b></div><div class="kpi"><span>Vendas</span><b class="num">${pagas.length}</b></div><div class="kpi"><span>Ticket médio</span><b class="num">${brl(pagas.length?Math.round(tot/pagas.length):0)}</b></div><div class="kpi"><span>Itens vendidos</span><b class="num">${pagas.reduce((s,v)=>s+(v.venda_itens||[]).reduce((a,i)=>a+ +i.quantidade,0),0).toLocaleString('pt-BR')}</b></div></div>
   <div class="row" style="align-items:stretch;gap:14px"><div class="tblwrap" style="flex:2;min-width:320px"><table class="tbl"><thead><tr><th>Loja</th><th class="n">Vendas</th><th class="n">Faturamento</th></tr></thead><tbody>${lojas().map(l=>{const x=porLoja[l.id]||{n:0,t:0};return `<tr><td>${esc(l.nome)}</td><td class="n num">${x.n}</td><td class="n num"><b>${brl(x.t)}</b></td></tr>`}).join('')}</tbody></table></div>
   <div class="tblwrap" style="flex:1;min-width:260px"><table class="tbl"><thead><tr><th>Forma</th><th class="n">Qtd.</th><th class="n">Valor</th></tr></thead><tbody>${Object.entries(porForma).map(([f,x])=>`<tr><td>${esc(FORMA[f]||f)}</td><td class="n num">${x.n}</td><td class="n num">${brl(x.t)}</td></tr>`).join('')||'<tr><td colspan="3" class="vazio">Sem pagamentos</td></tr>'}</tbody></table></div></div>
-  <h2 style="font-size:18px;margin:24px 0 12px">Últimas vendas</h2><div class="tblwrap"><table class="tbl"><thead><tr><th>Hora</th><th>Loja</th><th class="n">Itens</th><th>Pagamento</th><th>Nota fiscal</th><th class="n">Total</th><th></th></tr></thead><tbody>${data.slice(0,50).map(v=>`<tr><td class="num">${new Date(v.finalizada_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(nome(v.local_id))}</td><td class="n num">${(v.venda_itens||[]).reduce((a,i)=>a+ +i.quantidade,0)}</td><td>${esc((v.pagamentos||[]).map(p=>FORMA[p.forma]||p.forma).join(', ')||'—')}</td><td data-nf="${esc(v.id)}" data-paga="${v.status==='paga'?1:0}"><span class="mu sm">${v.status==='paga'?'…':'—'}</span></td><td class="n num"><b>${brl(v.total)}</b></td><td>${v.teste?'<span class="pill">teste</span>':''}${v.status!=='paga'?` <span class="pill warn">${esc(v.status)}</span>`:''}${S.papel==='dono'&&v.status==='paga'&&(v.pagamentos||[]).some(p=>p.status==='aprovado'&&(p.forma==='credito'||p.forma==='debito'||(p.forma==='pix'&&!v.teste)))?` <button class="btn sm" data-estornar="${esc(v.id)}" data-total="${v.total}">Estornar</button>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="vazio">Nenhuma venda neste dia.</td></tr>'}</tbody></table></div>`;
- notasVendas(data.slice(0,50));
+  <h2 style="font-size:18px;margin:24px 0 12px">Vendas do dia</h2><div id="vLista"></div>`;
+ const linhaV=v=>`<tr><td class="num">${new Date(v.finalizada_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(nome(v.local_id))}</td><td class="n num">${(v.venda_itens||[]).reduce((a,i)=>a+ +i.quantidade,0)}</td><td>${esc((v.pagamentos||[]).map(p=>FORMA[p.forma]||p.forma).join(', ')||'—')}</td><td data-nf="${esc(v.id)}" data-paga="${v.status==='paga'?1:0}"><span class="mu sm">${v.status==='paga'?'…':'—'}</span></td><td class="n num"><b>${brl(v.total)}</b></td><td>${v.teste?'<span class="pill">teste</span>':''}${v.status!=='paga'?` <span class="pill warn">${esc(v.status)}</span>`:''}${S.papel==='dono'&&v.status==='paga'&&(v.pagamentos||[]).some(p=>p.status==='aprovado'&&(p.forma==='credito'||p.forma==='debito'||(p.forma==='pix'&&!v.teste)))?` <button class="btn sm" data-estornar="${esc(v.id)}" data-total="${v.total}">Estornar</button>`:''}</td></tr>`;
+ const itensV=v=>(v.venda_itens||[]).reduce((a,i)=>a+ +i.quantidade,0),ORIG={caixa:'Autoatendimento',app:'App do cliente',vendedor:'Vendedor'},hh=v=>new Date(v.finalizada_em).getHours();
+ lista($('#vLista'),{id:'vend',itens:data,ph:'Buscar por loja, forma de pagamento ou valor',unidade:'vendas',nome:v=>v.finalizada_em,
+  busca:v=>nome(v.local_id)+' '+(v.pagamentos||[]).map(p=>FORMA[p.forma]||p.forma).join(' ')+' '+brl(v.total)+' '+(ORIG[v.origem]||v.origem||''),
+  chips:[{v:'todos',t:'Todas'},{v:'paga',t:'Pagas',f:v=>v.status==='paga'},{v:'nao',t:'Não pagas',f:v=>v.status!=='paga',ocultarVazio:true},{v:'teste',t:'Teste',f:v=>v.teste,ocultarVazio:true}],
+  filtros:[{id:'loja',t:'Loja',todos:'todas',val:v=>v.local_id,nome:v=>nome(v)},{id:'forma',t:'Pagamento',todos:'todos',sem:'Sem pagamento',val:v=>(v.pagamentos||[]).map(p=>p.forma),nome:f=>FORMA[f]||f},{id:'orig',t:'Origem',todos:'todas',val:v=>v.origem,nome:o=>ORIG[o]||o},{id:'hora',t:'Hora',todos:'todas',ordem:'h',val:v=>String(hh(v)).padStart(2,'0'),nome:h=>h+'h'}],
+  ordens:[{v:'hora',t:'Hora',f:v=>v.finalizada_em,dir:-1},{v:'total',t:'Valor',f:v=>v.total,dir:-1},{v:'itens',t:'Itens',f:itensV,dir:-1},{v:'loja',t:'Loja',f:v=>nome(v.local_id),dir:1}],
+  desenhar:(L,el)=>{const mx=150;el.innerHTML=`<div class="tblwrap"><table class="tbl"><thead><tr><th>Hora</th><th>Loja</th><th class="n">Itens</th><th>Pagamento</th><th>Nota fiscal</th><th class="n">Total</th><th></th></tr></thead><tbody>${L.slice(0,mx).map(linhaV).join('')||'<tr><td colspan="7" class="vazio">'+(data.length?'Nenhuma venda neste filtro.':'Nenhuma venda neste dia.')+'</td></tr>'}</tbody></table></div>${L.length>mx?`<p class="mu sm" style="margin-top:10px">Mostrando ${mx} de ${L.length}. Use os filtros para achar o resto.</p>`:''}`;notasVendas(L.slice(0,mx))}});
  C.onclick=async e=>{const nr=e.target.closest('[data-nfre]'),nx=e.target.closest('[data-nfxml]');if(nr||nx)return acaoNota(nr,nx);const b=e.target.closest('[data-estornar]');if(!b)return;if(!confirmar('Estornar '+brl(+b.dataset.total)+' para o cliente (cartão ou Pix)? O dinheiro volta para ele e os produtos voltam ao estoque.'))return;b.disabled=true;b.textContent='Estornando…';
   try{const r=await apiPag('estornar',{venda_id:b.dataset.estornar});toast(r.status==='estornado'?'Estorno feito':'Estorno pedido ao Mercado Pago. Confirma em instantes.');telaVend()}catch(err){toast(err.message);b.disabled=false;b.textContent='Estornar'}}}
 
 // ---------- tela: financeiro (arquivo próprio, carregado só quando abre a tela) ----------
-async function telaCp(){const t0=S.tela;try{const m=await import('./contas.js?v=1');if(S.tela!==t0)return;await m.telaContas(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaCp(){const t0=S.tela;try{const m=await import('./contas.js?v=2');if(S.tela!==t0)return;await m.telaContas(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaInt(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaInteligencia(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaFin(){const t0=S.tela;try{const m=await import('./financeiro.js?v=4');if(S.tela!==t0)return;await m.telaFinanceiro(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 
@@ -1026,7 +1159,7 @@ let ABS_LOJA=null;
 const telaErro=e=>{$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`};
 async function telaAbsLista(){const loja=ABS_LOJA;ABS_LOJA=null;const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'abs',{loja})}catch(e){telaErro(e)}}
 async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=1');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}
-async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=3');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}
+async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=5');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}
 async function telaComp(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'compra')}catch(e){telaErro(e)}}
 
 // ---------- tela: estoque ----------
@@ -1036,16 +1169,30 @@ async function telaEst(){const M=$('#main');const locs=S.locais.filter(l=>l.ativ
  $('#eLocal').onchange=e=>{EST_LOCAL=e.target.value;telaEst()};
  const loc=S.locais.find(l=>l.id===EST_LOCAL);const {data:sal,error}=await sb.from('saldos_estoque').select('produto_id,saldo').eq('empresa_id',S.emp.id).eq('local_id',EST_LOCAL);const C=$('#eCorpo');if(!C)return;if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}
  const saldo=new Map((sal||[]).map(s=>[s.produto_id,+s.saldo])),nomeP=id=>bonito(S.produtos.find(p=>p.id===id)?.nome||'—');
- if(loc.tipo==='cd'){const linhas=S.produtos.filter(p=>p.ativo).map(p=>({p,s:saldo.get(p.id)||0})).sort((a,b)=>a.s-b.s);
-  C.innerHTML=`<div class="tblwrap"><table class="tbl"><thead><tr><th>Produto</th><th>Código</th><th class="n">Saldo no CD</th></tr></thead><tbody>${linhas.map(x=>`<tr><td>${esc(bonito(x.p.nome))}</td><td class="mu">${esc(x.p.ean||'—')}</td><td class="n num"><b style="color:${x.s<=0?'var(--badt)':'inherit'}">${x.s.toLocaleString('pt-BR')}</b></td></tr>`).join('')}</tbody></table></div>`;
- const ea=$('#eAbs');if(ea)ea.onclick=()=>{ABS_LOJA=EST_LOCAL;ir('abs')};return}
+ const D=await dadosLista();if(!$('#eCorpo'))return;const prodDe=new Map(S.produtos.map(p=>[p.id,p]));
+ const fProd=filtrosProduto(D,x=>x.id),buscaP=x=>{const p=prodDe.get(x.id);return (p?.nome||'')+' '+(p?.ean||'')+' '+S.codigos.filter(c=>c.produto_id===x.id).map(c=>c.ean).join(' ')};
+ if(loc.tipo==='cd'){const linhas=S.produtos.filter(p=>p.ativo).map(p=>({id:p.id,p,s:saldo.get(p.id)||0,nome:bonito(p.nome)}));
+  C.innerHTML=`<div id="eLista"></div>`;
+  lista($('#eLista'),{id:'estcd',itens:linhas,ph:'Buscar por nome ou código de barras',busca:buscaP,nome:x=>x.nome,unidade:'produtos',
+   chips:[{v:'todos',t:'Todos'},{v:'zer',t:'Zerados',f:x=>x.s===0},{v:'neg',t:'Negativos',f:x=>x.s<0,ocultarVazio:true},{v:'com',t:'Com saldo',f:x=>x.s>0}],
+   filtros:fProd,
+   ordens:[{v:'saldo',t:'Saldo',f:x=>x.s,dir:1},{v:'nome',t:'Nome',f:x=>x.nome,dir:1},{v:'cat',t:'Categoria',f:x=>nomeCat(D,x.id),dir:1},{v:'custo',t:'Valor em estoque',f:x=>x.s*(+x.p.custo||0),dir:-1}],
+   desenhar:(L,el)=>{el.innerHTML=`<div class="tblwrap"><table class="tbl"><thead><tr><th>Produto</th><th class="hm">Categoria</th><th>Código</th><th class="n">Saldo no CD</th></tr></thead><tbody>${L.slice(0,400).map(x=>`<tr><td>${esc(x.nome)}</td><td class="hm mu">${esc(nomeCat(D,x.id)||'—')}</td><td class="mu">${esc(x.p.ean||'—')}</td><td class="n num"><b style="color:${x.s<=0?'var(--badt)':'inherit'}">${x.s.toLocaleString('pt-BR')}</b></td></tr>`).join('')||'<tr><td colspan="4" class="vazio">Nenhum produto neste filtro.</td></tr>'}</tbody></table></div>${L.length>400?`<p class="mu sm" style="margin-top:10px">Mostrando 400 de ${L.length}. Use a busca ou os filtros para achar o resto.</p>`:''}`}});
+ return}
  const mix=S.precos.filter(x=>x.local_id===EST_LOCAL&&x.ativo_no_mix).map(x=>({id:x.produto_id,min:+x.estoque_min||0,max:+x.estoque_max||0,s:saldo.get(x.produto_id)||0}));
  const repor=mix.filter(x=>x.s<x.min).map(x=>({...x,levar:Math.max(0,x.max-x.s)})),fora=[...saldo].filter(([id,s])=>s>0&&!mix.some(x=>x.id===id));
  const pf=S.portfolios.find(p=>p.id===loc.portfolio_id);
  C.innerHTML=`<div class="grid4" style="margin-bottom:16px"><div class="kpi"><span>Portfólio</span><b style="font-size:18px">${esc(pf?.nome||'Nenhum')}</b></div><div class="kpi"><span>Produtos à venda</span><b class="num">${mix.length}</b></div><div class="kpi"><span>Abaixo do mínimo</span><b class="num" style="color:${repor.length?'var(--warnt)':'inherit'}">${repor.length}</b></div><div class="kpi"><span>Para recolher</span><b class="num">${fora.length}</b></div></div>
   ${repor.length?`<div class="faixa"><div><b>${repor.length} ${repor.length===1?'produto abaixo do mínimo':'produtos abaixo do mínimo'} na ${esc(loc.nome)}</b><p>A lista do que levar já está montada em Abastecimento, com o saldo do CD ao lado.</p></div><span class="sp"></span><button class="btn sm pri" id="eAbs">Montar abastecimento</button></div>`:''}
   ${fora.length?`<h2 style="font-size:18px;margin:24px 0 12px">Recolher: fora do portfólio</h2><div class="tblwrap"><table class="tbl"><thead><tr><th>Produto</th><th class="n">Na loja</th></tr></thead><tbody>${fora.map(([id,s])=>`<tr><td>${esc(nomeP(id))}</td><td class="n num"><b>${s}</b></td></tr>`).join('')}</tbody></table></div>`:''}
-  <h2 style="font-size:18px;margin:${repor.length||fora.length?'24px':'0'} 0 12px">Todos os produtos da loja</h2><div class="tblwrap"><table class="tbl"><thead><tr><th>Produto</th><th class="n">Saldo</th><th class="n">Mín.</th><th class="n">Máx.</th><th>Situação</th></tr></thead><tbody>${mix.map(x=>`<tr><td>${esc(nomeP(x.id))}</td><td class="n num">${x.s}</td><td class="n num mu">${x.min}</td><td class="n num mu">${x.max}</td><td>${x.s<=0?'<span class="pill bad">Zerado</span>':x.s<x.min?'<span class="pill warn">Repor</span>':'<span class="pill ok">OK</span>'}</td></tr>`).join('')||'<tr><td colspan="5" class="vazio">Esta loja não tem produtos à venda. Escolha um portfólio para ela.</td></tr>'}</tbody></table></div>`;
+  <h2 style="font-size:18px;margin:${repor.length||fora.length?'24px':'0'} 0 12px">Todos os produtos da loja</h2><div id="eLista"></div>`;
+ const sit=x=>x.s<=0?'zer':x.s<x.min?'rep':x.max>0&&x.s>x.max?'aci':'ok',URG={zer:0,rep:1,aci:3,ok:2};
+ const linhas=mix.map(x=>({...x,p:prodDe.get(x.id),nome:nomeP(x.id),sit:sit(x)}));
+ lista($('#eLista'),{id:'estloja',itens:linhas,ph:'Buscar por nome ou código de barras',busca:buscaP,nome:x=>x.nome,unidade:'produtos',
+  chips:[{v:'todos',t:'Todos'},{v:'zer',t:'Zerados',f:x=>x.sit==='zer'},{v:'rep',t:'Abaixo do mínimo',f:x=>x.sit==='zer'||x.sit==='rep'},{v:'ok',t:'OK',f:x=>x.sit==='ok'},{v:'aci',t:'Acima do máximo',f:x=>x.sit==='aci',ocultarVazio:true}],
+  filtros:fProd,
+  ordens:[{v:'urg',t:'Mais urgente',f:x=>URG[x.sit]*1e6+(x.min?x.s/x.min:x.s),dir:1},{v:'nome',t:'Nome',f:x=>x.nome,dir:1},{v:'saldo',t:'Saldo',f:x=>x.s,dir:1},{v:'falta',t:'Falta para o máximo',f:x=>Math.max(0,x.max-x.s),dir:-1},{v:'cat',t:'Categoria',f:x=>nomeCat(D,x.id),dir:1}],
+  desenhar:(L,el)=>{el.innerHTML=`<div class="tblwrap"><table class="tbl"><thead><tr><th>Produto</th><th class="hm">Categoria</th><th class="n">Saldo</th><th class="n">Mín.</th><th class="n">Máx.</th><th>Situação</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.nome)}</td><td class="hm mu">${esc(nomeCat(D,x.id)||'—')}</td><td class="n num">${x.s}</td><td class="n num mu">${x.min}</td><td class="n num mu">${x.max}</td><td>${x.sit==='zer'?'<span class="pill bad">Zerado</span>':x.sit==='rep'?'<span class="pill warn">Repor</span>':x.sit==='aci'?'<span class="pill">Acima do máximo</span>':'<span class="pill ok">OK</span>'}</td></tr>`).join('')||`<tr><td colspan="6" class="vazio">${mix.length?'Nenhum produto neste filtro.':'Esta loja não tem produtos à venda. Escolha um portfólio para ela.'}</td></tr>`}</tbody></table></div>`}});
  const ea=$('#eAbs');if(ea)ea.onclick=()=>{ABS_LOJA=EST_LOCAL;ir('abs')}}
 
 // ---------- tela: abastecimento (mínimo e máximo por loja) ----------
@@ -1060,9 +1207,6 @@ function abBase(){const loc=S.locais.find(l=>l.id===AB.loja),prod=new Map(S.prod
 // valores que a tela mostra: o que está sendo editado, ou o que está salvo
 function abAtual(r){const e=AB.ed.get(r.id);if(!e)return {min:r.min,max:r.max,aj:r.aj,mud:false};if(e.padrao)return {min:r.pfMin??r.min,max:r.pfMax??r.max,aj:false,mud:true};return {min:e.min,max:e.max,aj:true,mud:true}}
 const abErro=a=>Number.isNaN(a.min)||Number.isNaN(a.max)||a.max<a.min;
-function abFiltrar(L){const t=AB.q.trim().toLowerCase();return L.filter(r=>{const a=abAtual(r);
- if(t&&!r.nome.toLowerCase().includes(t)&&!r.ean.includes(t))return false;
- return AB.filtro==='todos'||(AB.filtro==='aj'&&a.aj)||(AB.filtro==='sem'&&!(a.max>0))||(AB.filtro==='mud'&&a.mud)})}
 function abSituacao(r){const a=abAtual(r);
  if(a.mud)return `<span class="pill new">Alterado</span>`;
  if(r.aj)return `<div class="stack" style="justify-items:start"><span class="pill warn">Ajustado na loja</span>${r.pfMin!=null?`<button class="lnk" data-pad="${r.id}">Usar o do portfólio</button>`:''}</div>`;
@@ -1083,21 +1227,23 @@ async function telaMM(){const M=$('#main'),ls=lojas();
  if(!ls.some(l=>l.id===AB.loja))AB.loja=(ls.find(l=>/lira holanda/i.test(l.nome))||ls[0]).id;
  const L=abBase(),loc=S.locais.find(l=>l.id===AB.loja),pf=S.portfolios.find(p=>p.id===loc.portfolio_id);
  const cont={todos:L.length,aj:L.filter(r=>abAtual(r).aj).length,sem:L.filter(r=>!(abAtual(r).max>0)).length,mud:AB.ed.size};
- const chip=(k,t)=>`<button class="prchip${AB.filtro===k?' on':''}" data-f="${k}">${t}<span class="num">${cont[k]}</span></button>`;
  M.innerHTML=`<div class="head"><div><h1>Mínimo e máximo</h1><p>Quanto cada produto deve ter na prateleira de cada loja. É a base da lista de abastecimento e da conferência na loja.</p></div>
   <div class="row" style="align-items:flex-end;gap:10px">${mmAbas()}<label class="f" style="width:280px">Loja<select id="abLoja">${ls.map(l=>`<option value="${l.id}" ${l.id===AB.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></label></div></div>
   <div class="grid4" style="margin-bottom:16px"><div class="kpi"><span>Portfólio da loja</span><b style="font-size:18px">${esc(pf?.nome||'Nenhum')}</b></div><div class="kpi"><span>Produtos à venda</span><b class="num">${L.length}</b></div><div class="kpi"><span>Ajustados na loja</span><b class="num">${cont.aj}</b></div><div class="kpi"><span>Sem padrão definido</span><b class="num" style="color:${cont.sem?'var(--badt)':'inherit'}">${cont.sem}</b></div></div>
-  <div class="prbar"><div class="prbusca"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="abQ" placeholder="Buscar por nome ou código de barras" value="${esc(AB.q)}" autocomplete="off"></div>
-   <div class="row">${chip('todos','Todos')}${chip('sem','Sem padrão')}${chip('aj','Ajustados na loja')}${AB.ed.size?chip('mud','Alterados'):''}</div><button class="btn sm" id="abLote">Definir para os filtrados</button></div>
-  <div class="tblwrap"><table class="tbl mmtbl"><thead><tr><th>Produto</th><th class="n hm">Portfólio</th><th class="n">Mínimo</th><th class="n">Máximo</th><th class="hm" style="width:170px">Situação</th></tr></thead><tbody id="abBody"></tbody></table></div>
+  <div id="abLista"></div>
   <p class="mu sm" style="margin-top:12px">Máximo é o que a prateleira comporta; mínimo é o menos que a loja pode ter. Exemplo: Coca-Cola, mínimo 4 e máximo 10. Tecle Enter para ir ao produto de baixo.</p>
   <div id="abBarra"></div>`;
- ligarMmVista();$('#abLoja').onchange=e=>{if(AB.ed.size&&!confirmar('Há alterações não salvas nesta loja. Descartar?')){e.target.value=AB.loja;return}AB.ed.clear();AB.loja=e.target.value;AB.filtro='todos';telaMM()};
- let t;$('#abQ').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{AB.q=e.target.value;abDesenhar(L)},160)};
- M.querySelectorAll('.prchip').forEach(b=>b.onclick=()=>{AB.filtro=b.dataset.f;telaMM()});
- $('#abLote').onclick=()=>abLote(L);
- abDesenhar(L)}
-function abDesenhar(L){const F=abFiltrar(L),B=$('#abBody');if(!B)return;
+ ligarMmVista();$('#abLoja').onchange=e=>{if(AB.ed.size&&!confirmar('Há alterações não salvas nesta loja. Descartar?')){e.target.value=AB.loja;return}AB.ed.clear();AB.loja=e.target.value;if(LST.mm)LST.mm.chip='todos';telaMM()};
+ const D=await dadosLista();if(S.tela!=='mm'||!$('#abLista'))return;
+ if(AB.filtroPend&&LST.mm){LST.mm.chip=AB.filtroPend}AB.filtroPend=null;
+ AB.ctl=lista($('#abLista'),{id:'mm',itens:L,ph:'Buscar por nome ou código de barras',busca:r=>r.nome+' '+r.ean,nome:r=>r.nome,unidade:'produtos',
+  extra:'<button class="btn sm" id="abLote">Definir para os filtrados</button>',
+  chips:[{v:'todos',t:'Todos'},{v:'sem',t:'Sem padrão',f:r=>!(abAtual(r).max>0)},{v:'aj',t:'Ajustados na loja',f:r=>abAtual(r).aj},{v:'mud',t:'Alterados',f:r=>abAtual(r).mud,ocultarVazio:true}],
+  filtros:filtrosProduto(D,r=>r.id),
+  ordens:[{v:'nome',t:'Nome',f:r=>r.nome,dir:1},{v:'min',t:'Mínimo',f:r=>abAtual(r).min,dir:-1},{v:'max',t:'Máximo',f:r=>abAtual(r).max,dir:-1},{v:'cat',t:'Categoria',f:r=>nomeCat(D,r.id),dir:1}],
+  desenhar:(F,el)=>{if(!el.querySelector('#abBody'))el.innerHTML=`<div class="tblwrap"><table class="tbl mmtbl"><thead><tr><th>Produto</th><th class="n hm">Portfólio</th><th class="n">Mínimo</th><th class="n">Máximo</th><th class="hm" style="width:170px">Situação</th></tr></thead><tbody id="abBody"></tbody></table></div>`;abDesenhar(L,F)}});
+ $('#abLote').onclick=()=>abLote(L)}
+function abDesenhar(L,F){F=F||AB.ctl?.aplicar()||L;const B=$('#abBody');if(!B)return;
  B.innerHTML=F.map(abLinha).join('')||`<tr><td colspan="5" class="vazio">${L.length?'Nenhum produto neste filtro':'Esta loja ainda não tem produtos à venda. Aplique um portfólio em Portfólios.'}</td></tr>`;
  const porId=new Map(L.map(r=>[r.id,r]));
  const muda=(id)=>{const r=porId.get(id),tr=B.querySelector(`tr[data-r="${id}"]`),mn=abNum(tr.querySelector('[data-mn]').value),mx=abNum(tr.querySelector('[data-mx]').value);
@@ -1106,7 +1252,7 @@ function abDesenhar(L){const F=abFiltrar(L),B=$('#abBody');if(!B)return;
   tr.querySelectorAll(`[data-sit="${id}"]`).forEach(c=>c.innerHTML=abSituacao(r));ligarPad();abBarra(L)};
  B.querySelectorAll('.mmin').forEach(i=>{i.onchange=()=>muda(i.dataset.mn||i.dataset.mx);i.onfocus=()=>i.select();
   i.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();i.onchange();const col=i.dataset.mn?'[data-mn]':'[data-mx]',tr=i.closest('tr').nextElementSibling;const nx=tr?.querySelector(col);if(nx)nx.focus();else i.blur()}});
- const ligarPad=()=>B.querySelectorAll('[data-pad]').forEach(b=>b.onclick=()=>{const id=b.dataset.pad;AB.ed.set(id,{padrao:true});abDesenhar(L)});
+ const ligarPad=()=>B.querySelectorAll('[data-pad]').forEach(b=>b.onclick=()=>{const id=b.dataset.pad;AB.ed.set(id,{padrao:true});AB.ctl?AB.ctl.redesenhar():abDesenhar(L)});
  ligarPad();abBarra(L)}
 function abBarra(L){const el=$('#abBarra');if(!el)return;const n=AB.ed.size;if(!n){el.innerHTML='';return}
  const porId=new Map(L.map(r=>[r.id,r])),ruins=[...AB.ed.keys()].filter(id=>abErro(abAtual(porId.get(id)))).length;
@@ -1116,9 +1262,9 @@ function abBarra(L){const el=$('#abBarra');if(!el)return;const n=AB.ed.size;if(!
   const itens=[...AB.ed].map(([produto_id,v])=>v.padrao?{produto_id,padrao:true}:{produto_id,min:v.min,max:v.max});
   const {data,error}=await sb.rpc('salvar_minmax',{p_local:AB.loja,p_itens:itens});
   if(error){toast('Não foi possível salvar: '+error.message);bt.disabled=false;bt.textContent='Salvar alterações';return}
-  AB.ed.clear();try{await carregar()}catch(_){}if(AB.filtro==='mud')AB.filtro='todos';telaMM();
+  AB.ed.clear();try{await carregar()}catch(_){}if(LST.mm?.chip==='mud')LST.mm.chip='todos';telaMM();
   const nome=S.locais.find(l=>l.id===AB.loja)?.nome||'';toast(`${nome}: ${(data?.ajustados||0)+(data?.padrao||0)} produtos salvos`)}}
-function abLote(L){const F=abFiltrar(L);if(!F.length)return toast('Nenhum produto no filtro');
+function abLote(L){const F=AB.ctl?AB.ctl.aplicar():L;if(!F.length)return toast('Nenhum produto no filtro');
  modal(`<h2>Definir para ${F.length} ${F.length===1?'produto':'produtos'}</h2><p class="mu">Vale para os produtos que aparecem no filtro atual da loja ${esc(S.locais.find(l=>l.id===AB.loja)?.nome||'')}. Deixe em branco para manter o valor de cada um.</p>
   <div class="g2"><label class="f">Mínimo<input id="lMin" inputmode="numeric" placeholder="manter"></label><label class="f">Máximo<input id="lMax" inputmode="numeric" placeholder="manter"></label></div><p class="erro" id="lErr"></p>
   <div class="row"><span class="sp"></span><button class="btn" data-close>Cancelar</button><button class="btn pri" id="lOk">Aplicar</button></div>`);
@@ -1127,7 +1273,7 @@ function abLote(L){const F=abFiltrar(L);if(!F.length)return toast('Nenhum produt
   if(mn===null&&mx===null)return $('#lErr').textContent='Informe o mínimo, o máximo ou os dois.';
   if(Number.isNaN(mn)||Number.isNaN(mx))return $('#lErr').textContent='Use números inteiros, a partir de zero.';
   let ruins=0;for(const r of F){const a=abAtual(r),nmn=mn??a.min,nmx=mx??a.max;if(nmx<nmn){ruins++;continue}AB.ed.set(r.id,{min:nmn,max:nmx})}
-  fechar();AB.filtro='mud';telaMM();toast(ruins?`${F.length-ruins} alterados. ${ruins} ficaram de fora: o máximo ficaria menor que o mínimo.`:`${F.length} produtos alterados. Confira e salve.`)}}
+  fechar();if(LST.mm)LST.mm.chip='mud';telaMM();toast(ruins?`${F.length-ruins} alterados. ${ruins} ficaram de fora: o máximo ficaria menor que o mínimo.`:`${F.length} produtos alterados. Confira e salve.`)}}
 
 // ---------- tela: caixas ----------
 async function telaCx(){const M=$('#main');
@@ -1139,13 +1285,19 @@ async function telaCx(){const M=$('#main');
  if(error)({data,error}=await lerCx('id,nome,local_id,ultimo_sinal,ativo,ativado_em,tipo'));const C=$('#cCorpo');if(!C)return;if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}
  const agora=Date.now(),nome=id=>S.locais.find(l=>l.id===id)?.nome||'—',dono=S.papel==='dono';
  const st=d=>{if(!d.ativo)return '<span class="pill">Desativado</span>';const m=d.ultimo_sinal?(agora-new Date(d.ultimo_sinal))/6e4:1e9;return m<3?'<span class="pill ok">Online</span>':m<1440?'<span class="pill warn">Sem sinal há '+(m<60?Math.round(m)+' min':Math.round(m/60)+' h')+'</span>':'<span class="pill bad">Offline</span>'};
- C.innerHTML=`<div class="tblwrap"><table class="tbl"><thead><tr><th>Aparelho</th><th>Loja</th><th>Situação</th><th>Último sinal</th><th>Quiosque</th><th>Ativado em</th><th></th></tr></thead><tbody>${data.map(d=>`<tr style="${d.ativo?'':'opacity:.55'}"><td><b>${esc(d.nome)}</b><br><span class="mu sm">${esc(d.tipo||'')}</span></td><td>${esc(nome(d.local_id))}</td><td>${st(d)}</td><td class="mu">${d.ultimo_sinal?new Date(d.ultimo_sinal).toLocaleString('pt-BR'):'—'}</td><td>${d.qlig?`<span class="pill ok">Ligado</span><br><span class="mu sm">${d.qpag==='vendedor'?'Vendedor':'Autoatendimento'}</span>`:'<span class="mu">Desligado</span>'}</td><td class="mu">${d.ativado_em?new Date(d.ativado_em).toLocaleDateString('pt-BR'):'—'}</td><td class="n"><div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:nowrap">${d.ativo&&(dono||S.papel==='gerente')?`<button class="btn sm" data-qsq="${d.id}">Quiosque</button>`:''}${d.ativo&&dono?`<button class="btn sm dang" data-off="${d.id}">Desativar</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="7" class="vazio">Nenhum caixa ativado ainda.</td></tr>'}</tbody></table></div>
+ C.innerHTML=`<div id="cxLista"></div>
   <p class="mu sm" style="margin-top:12px">Desativar corta o acesso do aparelho na hora (por exemplo, se o celular for perdido). Para voltar a usar, ative de novo com um código novo. O modo quiosque vale para tablets com o app Android do PagNow: prende o tablet no caixa, abre sozinho ao ligar e só sai com o PIN.</p>
   <div class="head" style="margin:30px 0 12px"><div><h2 style="font-size:20px">Quando o caixa ficou sem internet</h2><p>Nas lojas com "Aceita pagamento com sistema offline", o app do cliente assume a compra com Pix enquanto o caixa está fora do ar.</p></div></div><div id="cCont" class="tblwrap"><p class="vazio">Carregando…</p></div>`;
  listaContingencias();
- C.querySelectorAll('[data-off]').forEach(b=>b.onclick=()=>{const d=data.find(x=>x.id===b.dataset.off);modal(`<h2>Desativar ${esc(d.nome)}?</h2><p class="mu">O caixa da ${esc(nome(d.local_id))} para de vender na hora e precisa de um código novo para voltar.</p><div class="row"><span class="sp"></span><button class="btn" data-close>Cancelar</button><button class="btn pri" id="okOff">Desativar</button></div>`);
+ const sitCx=d=>{if(!d.ativo)return 'des';const m=d.ultimo_sinal?(agora-new Date(d.ultimo_sinal))/6e4:1e9;return m<3?'on':m<1440?'sem':'off'};
+ lista($('#cxLista'),{id:'cx',itens:data,ph:'Buscar por nome do aparelho ou loja',unidade:'caixas',nome:d=>d.nome,busca:d=>d.nome+' '+nome(d.local_id)+' '+(d.tipo||''),
+  chips:[{v:'todos',t:'Todos'},{v:'on',t:'Online',f:d=>sitCx(d)==='on'},{v:'sem',t:'Sem sinal',f:d=>sitCx(d)==='sem'||sitCx(d)==='off'},{v:'des',t:'Desativados',f:d=>!d.ativo,ocultarVazio:true}],
+  filtros:[{id:'loja',t:'Loja',todos:'todas',val:d=>d.local_id,nome:v=>nome(v)},{id:'tipo',t:'Tipo',todos:'todos',sem:'Sem tipo',val:d=>d.tipo,nome:v=>v},{id:'qsq',t:'Quiosque',todos:'todos',val:d=>d.qlig?(d.qpag==='vendedor'?'vend':'auto'):'des',nome:v=>({vend:'Ligado, vendedor',auto:'Ligado, autoatendimento',des:'Desligado'})[v]}],
+  ordens:[{v:'sinal',t:'Último sinal',f:d=>d.ultimo_sinal||'',dir:-1},{v:'nome',t:'Nome',f:d=>d.nome,dir:1},{v:'loja',t:'Loja',f:d=>nome(d.local_id),dir:1},{v:'ativ',t:'Ativado em',f:d=>d.ativado_em||'',dir:-1}],
+  desenhar:(L,box)=>{box.innerHTML=`<div class="tblwrap"><table class="tbl"><thead><tr><th>Aparelho</th><th>Loja</th><th>Situação</th><th>Último sinal</th><th>Quiosque</th><th>Ativado em</th><th></th></tr></thead><tbody>${L.map(d=>`<tr style="${d.ativo?'':'opacity:.55'}"><td><b>${esc(d.nome)}</b><br><span class="mu sm">${esc(d.tipo||'')}</span></td><td>${esc(nome(d.local_id))}</td><td>${st(d)}</td><td class="mu">${d.ultimo_sinal?new Date(d.ultimo_sinal).toLocaleString('pt-BR'):'—'}</td><td>${d.qlig?`<span class="pill ok">Ligado</span><br><span class="mu sm">${d.qpag==='vendedor'?'Vendedor':'Autoatendimento'}</span>`:'<span class="mu">Desligado</span>'}</td><td class="mu">${d.ativado_em?new Date(d.ativado_em).toLocaleDateString('pt-BR'):'—'}</td><td class="n"><div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:nowrap">${d.ativo&&(dono||S.papel==='gerente')?`<button class="btn sm" data-qsq="${d.id}">Quiosque</button>`:''}${d.ativo&&dono?`<button class="btn sm dang" data-off="${d.id}">Desativar</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="7" class="vazio">'+(data.length?'Nenhum caixa neste filtro.':'Nenhum caixa ativado ainda.')+'</td></tr>'}</tbody></table></div>`;
+ box.querySelectorAll('[data-off]').forEach(b=>b.onclick=()=>{const d=data.find(x=>x.id===b.dataset.off);modal(`<h2>Desativar ${esc(d.nome)}?</h2><p class="mu">O caixa da ${esc(nome(d.local_id))} para de vender na hora e precisa de um código novo para voltar.</p><div class="row"><span class="sp"></span><button class="btn" data-close>Cancelar</button><button class="btn pri" id="okOff">Desativar</button></div>`);
   $('#okOff').onclick=async()=>{const r=await sb.from('dispositivos').update({ativo:false}).eq('id',d.id).select('id');if(r.error||!r.data?.length)return toast('Não foi possível desativar'+(r.error?': '+r.error.message:''));fechar();toast('Caixa desativado');telaCx()}})
- C.querySelectorAll('[data-qsq]').forEach(b=>b.onclick=()=>modalQuiosque(data.find(x=>x.id===b.dataset.qsq)))}
+ box.querySelectorAll('[data-qsq]').forEach(b=>b.onclick=()=>modalQuiosque(data.find(x=>x.id===b.dataset.qsq)))}})}
 function modalQuiosque(d){const lig=!!d.qlig,temPin=!!d.qpin;
  modal(`<h2>Modo quiosque · ${esc(d.nome)}</h2><p class="mu">Prende o tablet no PagNow: ele abre sozinho quando o tablet liga e só sai com o PIN (5 toques no canto superior esquerdo da tela). Vale para o app Android do PagNow.</p>
   <label class="opt" style="margin-top:16px"><input type="checkbox" id="qLig" ${lig?'checked':''}><span><b>Quiosque ligado</b><small>Desligado, o tablet volta a ser usado normalmente.</small></span></label>
@@ -1180,14 +1332,19 @@ async function gerarCodigo(){const {data:{session}}=await sb.auth.getSession();c
 let VID={loja:'',motivo:''};
 const MOTIVO={cancelada:'Cancelada',abandonada:'Abandonada',recusada:'Pagamento recusado',paga:'Paga'};
 async function telaVid(){const M=$('#main');
- M.innerHTML=`<div class="head"><div><h1>Vídeos de segurança</h1><p>Gravações da câmera do caixa. Ficam guardadas por ${S.emp.dias_video||3} dias e depois são apagadas.</p></div><div class="row"><select id="fLoja" style="width:220px"><option value="">Todas as lojas</option>${lojas().map(l=>`<option value="${l.id}" ${VID.loja===l.id?'selected':''}>${esc(l.nome)}</option>`).join('')}</select><select id="fMot" style="width:200px"><option value="">Todos os motivos</option>${Object.entries(MOTIVO).map(([k,v])=>`<option value="${k}" ${VID.motivo===k?'selected':''}>${v}</option>`).join('')}</select></div></div><div id="vidCorpo"><p class="vazio">Carregando…</p></div>`;
- $('#fLoja').onchange=e=>{VID.loja=e.target.value;telaVid()};$('#fMot').onchange=e=>{VID.motivo=e.target.value;telaVid()};
- let q=sb.from('videos_seguranca').select('id,local_id,path,motivo,inicio,fim,bytes,venda_id').eq('empresa_id',S.emp.id).eq('enviado',true).order('inicio',{ascending:false}).limit(200);if(VID.loja)q=q.eq('local_id',VID.loja);if(VID.motivo)q=q.eq('motivo',VID.motivo);
+ M.innerHTML=`<div class="head"><div><h1>Vídeos de segurança</h1><p>Gravações da câmera do caixa. Ficam guardadas por ${S.emp.dias_video||3} dias e depois são apagadas.</p></div></div><div id="vidCorpo"><p class="vazio">Carregando…</p></div>`;
+ let q=sb.from('videos_seguranca').select('id,local_id,path,motivo,inicio,fim,bytes,venda_id').eq('empresa_id',S.emp.id).eq('enviado',true).order('inicio',{ascending:false}).limit(500);
  const {data,error}=await q;const C=$('#vidCorpo');if(!C)return;if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}
  const nome=id=>S.locais.find(l=>l.id===id)?.nome||'—',dur=v=>{const s=Math.max(0,Math.round((new Date(v.fim)-new Date(v.inicio))/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
- C.innerHTML=`<div class="tblwrap"><table class="tbl"><thead><tr><th>Quando</th><th>Loja</th><th>Motivo</th><th class="n">Duração</th><th class="n">Tamanho</th><th></th></tr></thead><tbody>${data.map(v=>`<tr><td class="num">${new Date(v.inicio).toLocaleString('pt-BR')}</td><td>${esc(nome(v.local_id))}</td><td><span class="pill ${v.motivo==='paga'?'ok':'warn'}">${esc(MOTIVO[v.motivo]||v.motivo)}</span></td><td class="n num">${dur(v)}</td><td class="n num mu">${v.bytes?(v.bytes/1048576).toFixed(1).replace('.',',')+' MB':'—'}</td><td class="n"><button class="btn sm pri" data-ver="${v.id}">Assistir</button></td></tr>`).join('')||'<tr><td colspan="6" class="vazio">Nenhum vídeo no período guardado.</td></tr>'}</tbody></table></div>`;
- C.querySelectorAll('[data-ver]').forEach(b=>b.onclick=async()=>{const v=data.find(x=>x.id===b.dataset.ver);const {data:u,error:e}=await sb.storage.from('seguranca').createSignedUrl(v.path,600);if(e)return toast('Não foi possível abrir o vídeo: '+e.message);
-  $('#modal').classList.add('wide');modal(`<h2>${esc(nome(v.local_id))} · ${new Date(v.inicio).toLocaleString('pt-BR')}</h2><video src="${esc(u.signedUrl)}" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:12px;background:#000"></video><div class="row"><span class="pill warn">${esc(MOTIVO[v.motivo]||v.motivo)}</span><span class="sp"></span><a class="btn" href="${esc(u.signedUrl)}" download>Baixar</a><button class="btn pri" data-close>Fechar</button></div>`)})}
+ C.innerHTML='<div id="vidLista"></div>';const dia=v=>v.inicio.slice(0,10);
+ lista($('#vidLista'),{id:'vid',itens:data,ph:'Buscar por loja ou motivo',unidade:'vídeos',nome:v=>v.inicio,busca:v=>nome(v.local_id)+' '+(MOTIVO[v.motivo]||v.motivo),
+  chips:[{v:'todos',t:'Todos'},{v:'ocor',t:'Intercorrências',f:v=>v.motivo!=='paga'},{v:'paga',t:'Vendas pagas',f:v=>v.motivo==='paga',ocultarVazio:true}],
+  filtros:[{id:'loja',t:'Loja',todos:'todas',val:v=>v.local_id,nome:v=>nome(v)},{id:'mot',t:'Motivo',todos:'todos',val:v=>v.motivo,nome:m=>MOTIVO[m]||m},{id:'dia',t:'Dia',todos:'todos',val:dia,nome:d=>d.slice(8,10)+'/'+d.slice(5,7)}],
+  ordens:[{v:'quando',t:'Quando',f:v=>v.inicio,dir:-1},{v:'dur',t:'Duração',f:v=>new Date(v.fim)-new Date(v.inicio),dir:-1},{v:'loja',t:'Loja',f:v=>nome(v.local_id),dir:1}],
+  desenhar:(L,box)=>{box.innerHTML=`<div class="tblwrap"><table class="tbl"><thead><tr><th>Quando</th><th>Loja</th><th>Motivo</th><th class="n">Duração</th><th class="n">Tamanho</th><th></th></tr></thead><tbody>${L.map(v=>`<tr><td class="num">${new Date(v.inicio).toLocaleString('pt-BR')}</td><td>${esc(nome(v.local_id))}</td><td><span class="pill ${v.motivo==='paga'?'ok':'warn'}">${esc(MOTIVO[v.motivo]||v.motivo)}</span></td><td class="n num">${dur(v)}</td><td class="n num mu">${v.bytes?(v.bytes/1048576).toFixed(1).replace('.',',')+' MB':'—'}</td><td class="n"><button class="btn sm pri" data-ver="${v.id}">Assistir</button></td></tr>`).join('')||(data.length?'<tr><td colspan="6" class="vazio">Nenhum vídeo neste filtro.</td></tr>':'<tr><td colspan="6" class="vazio">Nenhum vídeo no período guardado.</td></tr>')}</tbody></table></div>`;
+
+ box.querySelectorAll('[data-ver]').forEach(b=>b.onclick=async()=>{const v=data.find(x=>x.id===b.dataset.ver);const {data:u,error:e}=await sb.storage.from('seguranca').createSignedUrl(v.path,600);if(e)return toast('Não foi possível abrir o vídeo: '+e.message);
+  $('#modal').classList.add('wide');modal(`<h2>${esc(nome(v.local_id))} · ${new Date(v.inicio).toLocaleString('pt-BR')}</h2><video src="${esc(u.signedUrl)}" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:12px;background:#000"></video><div class="row"><span class="pill warn">${esc(MOTIVO[v.motivo]||v.motivo)}</span><span class="sp"></span><a class="btn" href="${esc(u.signedUrl)}" download>Baixar</a><button class="btn pri" data-close>Fechar</button></div>`)})}})}
 
 // ---------- tela: app do cliente ----------
 const LINK_CLI=id=>`${BASE}cliente/#l=${id}`;
@@ -1227,13 +1384,19 @@ async function listaAvisos(){const {data,error}=await sb.from('avisos_estoque').
 async function listaClientes(){let q=sb.from('clientes_app').select('id,local_id,nome,unidade,cpf_mascara,compra_liberada,ativo,bloqueado_ate,ultimo_acesso,criado_em').eq('empresa_id',S.emp.id).order('nome');if(APP.loja)q=q.eq('local_id',APP.loja);
  const {data,error}=await q;const C=$('#aCli');if(!C)return;if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}S.clientes=data;
  const nome=id=>S.locais.find(l=>l.id===id)?.nome||'—',bloq=c=>c.bloqueado_ate&&new Date(c.bloqueado_ate)>new Date();
- C.innerHTML=`<table class="tbl"><thead><tr><th>Cliente</th><th>Loja</th><th>Último acesso</th><th>Compra no celular</th><th></th></tr></thead><tbody>${data.map(c=>`<tr style="${c.ativo?'':'opacity:.5'}"><td><b>${esc(c.nome)}</b><br><span class="mu sm">${esc(c.unidade)} · CPF ${esc(c.cpf_mascara)}</span>${bloq(c)?'<br><span class="pill warn">Bloqueado por senha errada</span>':''}</td><td>${esc(nome(c.local_id))}</td><td class="mu">${c.ultimo_acesso?new Date(c.ultimo_acesso).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'—'}</td>
+ C.innerHTML='<div style="padding:14px 18px 4px" id="cliLista"></div>';
+ lista($('#cliLista'),{id:'cli',itens:data,ph:'Buscar por nome, unidade ou CPF',unidade:'clientes',nome:c=>c.nome,busca:c=>c.nome+' '+(c.unidade||'')+' '+(c.cpf_mascara||''),
+  chips:[{v:'todos',t:'Todos'},{v:'lib',t:'Compra liberada',f:c=>c.compra_liberada},{v:'bloq',t:'Bloqueados',f:c=>bloq(c),ocultarVazio:true},{v:'ina',t:'Desativados',f:c=>!c.ativo,ocultarVazio:true}],
+  filtros:[{id:'loja',t:'Loja',todos:'todas',val:c=>c.local_id,nome:v=>nome(v)}],
+  ordens:[{v:'nome',t:'Nome',f:c=>c.nome,dir:1},{v:'acesso',t:'Último acesso',f:c=>c.ultimo_acesso||null,dir:-1},{v:'novo',t:'Cadastro',f:c=>c.criado_em||null,dir:-1},{v:'un',t:'Unidade',f:c=>c.unidade||'',dir:1}],
+  desenhar:(L,box)=>{box.innerHTML=`<div style="margin:0 -18px"><table class="tbl"><thead><tr><th>Cliente</th><th>Loja</th><th>Último acesso</th><th>Compra no celular</th><th></th></tr></thead><tbody>${L.map(c=>`<tr style="${c.ativo?'':'opacity:.5'}"><td><b>${esc(c.nome)}</b><br><span class="mu sm">${esc(c.unidade)} · CPF ${esc(c.cpf_mascara)}</span>${bloq(c)?'<br><span class="pill warn">Bloqueado por senha errada</span>':''}</td><td>${esc(nome(c.local_id))}</td><td class="mu">${c.ultimo_acesso?new Date(c.ultimo_acesso).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'—'}</td>
   <td><label class="chk"><input type="checkbox" data-lib="${c.id}" ${c.compra_liberada?'checked':''}> Liberada para este cliente</label></td>
-  <td class="n"><div class="row" style="justify-content:flex-end">${bloq(c)?`<button class="btn sm" data-desb="${c.id}">Desbloquear</button>`:''}<button class="btn sm pri" data-trav="${c.id}">Nova venda travada</button><button class="btn sm" data-ativo="${c.id}">${c.ativo?'Desativar':'Reativar'}</button></div></td></tr>`).join('')||'<tr><td colspan="5" class="vazio">Nenhum cliente cadastrado ainda. Imprima o QR da loja e cole no balcão.</td></tr>'}</tbody></table>`;
- C.querySelectorAll('[data-lib]').forEach(x=>x.onchange=async()=>{const r=await sb.from('clientes_app').update({compra_liberada:x.checked}).eq('id',x.dataset.lib).select('id');if(r.error||!r.data?.length){x.checked=!x.checked;return toast('Não foi possível salvar')}toast(x.checked?'Compra pelo celular liberada para este cliente':'Liberação removida')});
- C.querySelectorAll('[data-desb]').forEach(x=>x.onclick=async()=>{const r=await sb.from('clientes_app').update({bloqueado_ate:null,tentativas:0}).eq('id',x.dataset.desb);if(r.error)return toast(r.error.message);toast('Cliente desbloqueado');listaClientes()});
- C.querySelectorAll('[data-ativo]').forEach(x=>x.onclick=async()=>{const c=data.find(y=>y.id===x.dataset.ativo);const r=await sb.from('clientes_app').update({ativo:!c.ativo}).eq('id',c.id);if(r.error)return toast(r.error.message);toast(c.ativo?'Cliente desativado':'Cliente reativado');listaClientes()});
- C.querySelectorAll('[data-trav]').forEach(x=>x.onclick=()=>novaTravada(x.dataset.trav))}
+  <td class="n"><div class="row" style="justify-content:flex-end">${bloq(c)?`<button class="btn sm" data-desb="${c.id}">Desbloquear</button>`:''}<button class="btn sm pri" data-trav="${c.id}">Nova venda travada</button><button class="btn sm" data-ativo="${c.id}">${c.ativo?'Desativar':'Reativar'}</button></div></td></tr>`).join('')||(data.length?'<tr><td colspan="5" class="vazio">Nenhum cliente neste filtro.</td></tr>':'<tr><td colspan="5" class="vazio">Nenhum cliente cadastrado ainda. Imprima o QR da loja e cole no balcão.</td></tr>')}</tbody></table></div>`;
+
+ box.querySelectorAll('[data-lib]').forEach(x=>x.onchange=async()=>{const r=await sb.from('clientes_app').update({compra_liberada:x.checked}).eq('id',x.dataset.lib).select('id');if(r.error||!r.data?.length){x.checked=!x.checked;return toast('Não foi possível salvar')}toast(x.checked?'Compra pelo celular liberada para este cliente':'Liberação removida')});
+ box.querySelectorAll('[data-desb]').forEach(x=>x.onclick=async()=>{const r=await sb.from('clientes_app').update({bloqueado_ate:null,tentativas:0}).eq('id',x.dataset.desb);if(r.error)return toast(r.error.message);toast('Cliente desbloqueado');listaClientes()});
+ box.querySelectorAll('[data-ativo]').forEach(x=>x.onclick=async()=>{const c=data.find(y=>y.id===x.dataset.ativo);const r=await sb.from('clientes_app').update({ativo:!c.ativo}).eq('id',c.id);if(r.error)return toast(r.error.message);toast(c.ativo?'Cliente desativado':'Cliente reativado');listaClientes()});
+ box.querySelectorAll('[data-trav]').forEach(x=>x.onclick=()=>novaTravada(x.dataset.trav))}})}
 async function listaPend(){const {data,error}=await sb.from('vendas').select('id,local_id,total,iniciada_em,cliente_app_id,venda_itens(quantidade,produto_id)').eq('empresa_id',S.emp.id).eq('origem','pendente_app').eq('status','aberta').order('iniciada_em',{ascending:false});const C=$('#aPend');if(!C)return;if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}
  if(!S.clientes){const r=await sb.from('clientes_app').select('id,nome,unidade').eq('empresa_id',S.emp.id);S.clientes=r.data||[]}
  const cli=id=>S.clientes.find(c=>c.id===id),nomeP=id=>bonito(S.produtos.find(p=>p.id===id)?.nome||'—');
@@ -1364,7 +1527,7 @@ async function apiNf(acao,corpo={}){const {data:{session}}=await sb.auth.getSess
 const NF_ST={autorizada:['ok','Autorizada'],fila:['new','Enviando'],contingencia:['warn','Contingência'],rejeitada:['bad','Rejeitada'],cancelada:['','Cancelada'],dispensada:['','Sem nota']};
 function pillNota(n){const [c,t]=NF_ST[n.status]||['',n.status];return `<span class="pill ${c}" title="${esc(n.ultimo_erro||'')}">${t}${n.numero?' · nº '+n.numero:''}${n.ambiente==='homologacao'?' · teste':''}</span>`}
 async function notasVendas(vs){const ids=vs.filter(v=>v.status==='paga').map(v=>v.id);if(!ids.length)return;let r;try{r=await apiNf('notas',{venda_ids:ids})}catch{document.querySelectorAll('[data-nf][data-paga="1"]').forEach(td=>td.innerHTML='<span class="mu sm">—</span>');return}
- const m=new Map(r.notas.map(n=>[n.venda_id,n]));document.querySelectorAll('[data-nf]').forEach(td=>{if(td.dataset.paga!=='1')return;const n=m.get(td.dataset.nf);
+ const m=new Map((r?.notas||[]).map(n=>[n.venda_id,n]));document.querySelectorAll('[data-nf]').forEach(td=>{if(td.dataset.paga!=='1')return;const n=m.get(td.dataset.nf);
   if(!n){td.innerHTML=`<span class="mu sm">Sem nota</span> <button class="btn sm" data-nfre="${esc(td.dataset.nf)}">Emitir</button>`;return}
   td.innerHTML=pillNota(n)+(n.status==='rejeitada'?` <button class="btn sm" data-nfre="${esc(n.venda_id)}">Reenviar</button><div class="mu sm" style="max-width:280px;margin-top:4px">${esc(n.ultimo_erro||'')}</div>`:'')+(n.status==='autorizada'?` <button class="btn sm" data-nfxml="${esc(n.venda_id)}">XML</button>${n.qrcode_url?` <a class="btn sm" href="${esc(n.qrcode_url)}" target="_blank" rel="noopener">Ver na SEFAZ</a>`:''}`:'')})}
 async function acaoNota(nr,nx){const b=nr||nx;b.disabled=true;const t=b.textContent;b.textContent='…';
