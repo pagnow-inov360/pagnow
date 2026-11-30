@@ -137,18 +137,21 @@ export function sugestoes(desc, produtos, n = 3, minimo = 0.5) {
 }
 
 // ---------- leitor do QR code ----------
-let detector = null;
-async function obterDetector() {
-  if (detector) return detector;
+const detectores = {};
+async function detectorDe(formatos) {
+  const k = formatos.join(',');
+  if (detectores[k]) return detectores[k];
   if ('BarcodeDetector' in window) {
-    try { const sup = await BarcodeDetector.getSupportedFormats(); if (sup.includes('qr_code')) return detector = new BarcodeDetector({ formats: ['qr_code'] }) } catch (e) { }
+    try { const sup = await BarcodeDetector.getSupportedFormats(); const f = formatos.filter(x => sup.includes(x)); if (f.length === formatos.length || (f.length && formatos[0] !== 'qr_code')) return detectores[k] = new BarcodeDetector({ formats: f }) } catch (e) { }
   }
   const base = new URL('../cliente/vendor/', location.href).href;
-  if (!window.BarcodeDetectionAPI) await new Promise((ok, er) => { const sc = document.createElement('script'); sc.src = base + 'barcode-detector.js'; sc.onload = ok; sc.onerror = () => er(new Error('Não consegui carregar o leitor de QR code')); document.head.appendChild(sc) });
+  if (!window.BarcodeDetectionAPI) await new Promise((ok, er) => { const sc = document.createElement('script'); sc.src = base + 'barcode-detector.js'; sc.onload = ok; sc.onerror = () => er(new Error('Não consegui carregar o leitor')); document.head.appendChild(sc) });
   const A = window.BarcodeDetectionAPI;
   A.prepareZXingModule({ overrides: { locateFile: (f, pre) => f.endsWith('.wasm') ? base + 'zxing_reader.wasm' : pre + f }, fireImmediately: true });
-  return detector = new A.BarcodeDetector({ formats: ['qr_code'] });
+  return detectores[k] = new A.BarcodeDetector({ formats: formatos });
 }
+const obterDetector = () => detectorDe(['qr_code']);
+const BARRAS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
 const ehCupom = v => /\|/.test(v) || /sefaz|nfce|fazenda/i.test(v);
 
 const cam = () => import('../cliente/camera.js?v=1');
@@ -162,15 +165,27 @@ export async function lerQrFoto(file) {
 }
 
 // câmera ao vivo dentro do modal do painel; chama aoLer(texto) uma vez
-export async function lerQrCamera(caixa, aoLer, aoErro) {
+export function lerQrCamera(caixa, aoLer, aoErro) {
+  return lerCamera(caixa, obterDetector, v => (ehCupom(v) ? v : null), 'Aproxime até o QR ficar nítido dentro do quadro', 'Difícil de ler? Afaste um pouco, toque na imagem para focar ou use "Ler por foto".', aoLer, aoErro);
+}
+// código de barras do produto (EAN, UPC, Code 128) pela câmera
+export function lerBarrasCamera(caixa, aoLer, aoErro) {
+  return lerCamera(caixa, () => detectorDe(BARRAS), v => (/^\d{8,14}$/.test(v) ? v : null), 'Mostre o código de barras dentro do quadro', 'Difícil de ler? Afaste um pouco ou toque na imagem para focar.', aoLer, aoErro);
+}
+export async function lerBarrasFoto(file) {
+  const [det, C] = await Promise.all([detectorDe(BARRAS), cam()]);
+  const v = await C.lerFoto(file, det, x => (/^\d{8,14}$/.test(x) ? x : null));
+  if (v) return v;
+  throw new Error('Não achei o código de barras na foto. Tire outra mais de perto, nítida e sem reflexo.');
+}
+async function lerCamera(caixa, detF, aceita, dica, dica2, aoLer, aoErro) {
   const vid = caixa.querySelector('video'), msg = caixa.querySelector('[data-msg]');
   const zb = caixa.querySelector('[data-zoom]'), lb = caixa.querySelector('[data-luz]');
   let det, C, ctl;
-  try { [det, C] = await Promise.all([obterDetector(), cam()]) } catch (e) { aoErro(e.message || 'Não consegui carregar o leitor de QR code'); return () => { } }
+  try { [det, C] = await Promise.all([detF(), cam()]) } catch (e) { aoErro(e.message || 'Não consegui carregar o leitor'); return () => { } }
   try { ctl = await C.ligarCamera(vid, { zoom: 2 }) }
   catch (e) { aoErro('Não consegui abrir a câmera. Libere a câmera para este site ou use "Ler por foto".'); return () => { } }
   let vivo = true; const parar = () => { vivo = false; ctl.parar() };
-  const dica = 'Aproxime até o QR ficar nítido dentro do quadro';
   if (msg) msg.textContent = dica;
   if (zb) { zb.hidden = false; zb.textContent = ctl.zoom + 'x'; zb.onclick = async () => { zb.textContent = (await ctl.proximoZoom()) + 'x' } }
   if (lb && ctl.temLuz) { lb.hidden = false; let on = false; lb.onclick = async () => { on = !on; if (await ctl.setLuz(on)) lb.classList.toggle('on', on) } }
@@ -184,8 +199,8 @@ export async function lerQrCamera(caixa, aoLer, aoErro) {
     if (vid.videoWidth) {
       // alterna: o centro (onde fica a mira) ampliado e a imagem visível inteira
       const fonte = n++ % 2 ? C.recortar(vid, ctl, cv, { maxLado: 1600 }) : C.recortar(vid, ctl, cv, { x: .15, y: .1, w: .7, h: .8, maxLado: 1200 });
-      try { const r = await det.detect(fonte); const v = r.map(x => x.rawValue).find(ehCupom); if (v) { parar(); aoLer(v); return } } catch (e) { }
-      if (!avisou && Date.now() - t0 > 8000 && msg) { avisou = true; msg.textContent = 'Difícil de ler? Afaste um pouco, toque na imagem para focar ou use "Ler por foto".' }
+      try { const r = await det.detect(fonte); const v = r.map(x => aceita(x.rawValue)).find(Boolean); if (v) { parar(); aoLer(v); return } } catch (e) { }
+      if (!avisou && Date.now() - t0 > 8000 && msg) { avisou = true; msg.textContent = dica2 }
     }
     setTimeout(loop, 90);
   };
