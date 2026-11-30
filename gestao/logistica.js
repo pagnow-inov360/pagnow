@@ -421,14 +421,14 @@ async function abaRota(C) {
   let nLoja = 0;
   $('#lgLista').innerHTML = seq.length ? `<div class="row" style="justify-content:space-between;margin-bottom:4px"><h2 style="font-size:16px">Ordem das paradas</h2></div>${linhas.map(({ p, chega, km: k }, i) => {
     const ehCd = p.tipo === 'cd', num = ehCd ? 'CD' : ++nLoja;
-    const det = ehCd ? (i ? 'Volta' : `Saída às ${L.ag.rota.saida}`) : p.tipo === 'forn' ? (p.sugerida ? 'Retirada prevista pela agenda' : `Retirada do pedido de ${diaTxt(dataDe(p.ped.feito), h)}`) : (itensLoja.get(p.id) ? `${itensLoja.get(p.id).n} produtos · ${nf(itensLoja.get(p.id).un)} un` : 'Lista no Abastecimento');
+    const det = ehCd ? (i ? 'Volta' : `Saída às ${L.ag.rota.saida}`) : p.tipo === 'forn' ? (p.sugerida ? 'Retirada prevista pela agenda' : `Retirada do pedido de ${diaTxt(dataDe(p.ped.feito), h)}`) : (itensLoja.get(p.id) ? `${itensLoja.get(p.id).n} ${itensLoja.get(p.id).n === 1 ? 'produto' : 'produtos'} para levar` : 'Lista no Abastecimento');
     return `<div class="lg-st"><span class="lg-bo ${ehCd ? 'cd' : p.tipo === 'forn' ? 'f' : ''}">${num}</span><div><b>${esc(p.nome)}</b><p>${esc(det)}</p></div><div class="n"><b>${hora(chega)}</b><div class="mu sm num">${k ? '+' + nf(k, 1) + ' km' : ''}</div>${!ehCd ? `<a href="${waze(p)}" target="_blank" rel="noopener">Waze</a>` : ''}</div></div>`;
   }).join('')}` : `<p class="mu">${P.length ? 'Nenhuma parada com ponto no mapa ainda.' : 'Nenhuma loja com abastecimento e nenhuma retirada neste dia.'}</p>`;
   // botões: Google Maps com todas as paradas na ordem e envio da rota por WhatsApp
   if (seq.length) {
     const ini = seq[0], fim = seq[seq.length - 1], meio = seq.slice(1, -1);
     const gm = `https://www.google.com/maps/dir/?api=1&origin=${ini.pt.lat},${ini.pt.lng}&destination=${fim.pt.lat},${fim.pt.lng}${meio.length ? '&waypoints=' + meio.map(p => `${p.pt.lat},${p.pt.lng}`).join('|') : ''}&travelmode=driving`;
-    const texto = `Rota de ${diaTxt(L.dia, h)} (saída ${L.ag.rota.saida})\n` + linhas.filter(x => x.p.tipo !== 'cd').map((x, i) => `${i + 1}. ${x.p.nome} ~${hora(x.chega)}${itensLoja.get(x.p.id) ? ` (${itensLoja.get(x.p.id).n} produtos)` : ''}\n${link(x.p)}`).join('\n') + `\n\nRota completa: ${gm}`;
+    const texto = `Rota de ${diaTxt(L.dia, h)} (saída ${L.ag.rota.saida})\n` + linhas.filter(x => x.p.tipo !== 'cd').map((x, i) => `${i + 1}. ${x.p.nome} ~${hora(x.chega)}${itensLoja.get(x.p.id) ? ` (${itensLoja.get(x.p.id).n} ${itensLoja.get(x.p.id).n === 1 ? 'produto' : 'produtos'})` : ''}\n${link(x.p)}`).join('\n') + `\n\nRota completa: ${gm}`;
     $('#lgRotaBt').innerHTML = `<button class="btn sm" id="lgZap">${svg('zap', 16)}Enviar pelo WhatsApp</button><a class="btn sm pri" href="${gm}" target="_blank" rel="noopener">${svg('maps', 16)}Abrir no Google Maps</a>`;
     $('#lgZap').onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
   }
@@ -454,8 +454,8 @@ const temDias = () => Object.keys(L.ag.lojas).length > 0;
 // quantos produtos levar para cada loja (mesma conta do Abastecimento)
 async function itensAbastecimento(C) {
   try {
-    const m = await import('./inteligencia.js?v=15'), { A } = await m.analiseParaAvisos(C), out = new Map();
-    for (const x of A.itensLoja) if (x.levar > 0 && x.status !== 'parado') { const o = out.get(x.loja.id) || { n: 0, un: 0 }; o.n++; o.un += x.levar; out.set(x.loja.id, o); }
+    const m = await import('./inteligencia.js?v=16'), { A } = await m.analiseParaAvisos(C), out = new Map();
+    for (const x of A.itensLoja) if (x.levar > 0 && x.status !== 'parado') { const o = out.get(x.loja.id) || { n: 0 }; o.n++; out.set(x.loja.id, o); }
     return out;
   } catch (e) { return new Map(); }
 }

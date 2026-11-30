@@ -1,8 +1,8 @@
 // Tela "Inteligência" do Painel: o cérebro do negócio.
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
-import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=6';
-import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=7';
+import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=7';
+import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=8';
 import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor } from './logistica-agenda.js?v=2';
 import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=1';
 
@@ -554,7 +554,7 @@ function desenhar(C) {
       <button class="kpi ig-kl" data-kl="falta"><span>Em falta agora</span><b class="num" style="color:${R.falta ? 'var(--badt)' : 'inherit'}">${nf(R.falta)}</b><small>${R.falta ? `${R.sumiu ? `${nf(R.sumiu)} pararam de vender · ` : ''}~${brl(Math.round(R.perdaDia))} por dia` : 'nenhum produto que vende está zerado'}</small><em>Ver produtos</em></button>
       <button class="kpi ig-kl" data-kl="abs"><span>Acabam até o abastecimento</span><b class="num" style="color:${R.acaba ? 'var(--warnt)' : 'inherit'}">${nf(R.acaba)}</b><small>${R.acabaEssencial ? `${R.acabaEssencial} são "não pode faltar"` : `nos próximos ${A.cfg.ciclo_abastecimento} dias`}</small><em>Montar abastecimento</em></button>
       <button class="kpi ig-kl" data-kl="comp"><span>Pedido de compra sugerido</span><b class="num">${brl(Math.round(R.compraValor))}</b><small>${R.compraItens ? `${R.compraItens} produtos, ${R.compraUrgente} urgentes` : 'o CD está coberto'}</small><em>Ver pedido</em></button>
-      <button class="kpi ig-kl" data-kl="parado"><span>Dinheiro parado</span><b class="num">${brl(Math.round(R.parado))}</b><small>${R.paradoItens ? `${R.paradoItens} itens sem venda há ${A.cfg.parado_dias}+ dias` : 'nenhum item parado'}</small><em>Ver parados</em></button>
+      <button class="kpi ig-kl" data-kl="parado"><span>Dinheiro parado</span><b class="num">${brl(Math.round(R.parado))}</b><small>${R.paradoItens ? `${R.paradoItens} produtos sem venda há ${A.cfg.parado_dias}+ dias` : 'nenhum produto parado'}</small><em>Ver parados</em></button>
     </div>
     <p class="mu sm ig-cmdlink">As ordens do dia ficam na <button class="lnk" id="igIni">Central de ações, no Início</button>. As listas para executar ficam em Mercadoria: <button class="lnk" data-kl="abs">Abastecimento</button>, <button class="lnk" data-kl="comp">Compras</button> e <button class="lnk" data-kl="mm">Mínimo e máximo</button>.</p>
     <div class="ig-tab"><div class="fnseg" id="igAbas">${ABAS.map(([k, t]) => `<button data-a="${k}" class="${G.aba === k ? 'on' : ''}">${t}</button>`).join('')}</div><span class="sp"></span><div id="igCtl" class="row"></div></div>
@@ -838,10 +838,9 @@ function abaAbs(C) {
   const faltaCD = L.map(x => ({ x, cd: cdDe(A, x.p.id) })).filter(o => o.cd.q != null && o.cd.q < o.x.q);
   const semCD = L.filter(x => cdDe(A, x.p.id).q == null).length;
   const incerta = conf?.ok === false;
-  const unid = L.reduce((s, x) => s + x.q, 0);
   $('#igAba').innerHTML = `${incerta ? `<div class="ig-aviso">${svg('bad', 18)}<div>O estoque da ${esc(loja.nome)} ainda não está organizado no PagNow, então esta lista repõe o que a loja vende até o próximo abastecimento. Quando o estoque da loja estiver certo, ela passa a completar cada produto até o ideal.</div></div>` : ''}
     <div class="grid4 ig-kpi">
-      <div class="kpi"><span>Produtos para levar</span><b class="num">${nf(L.length)}</b><small>${nf(unid)} unidades no total</small></div>
+      <div class="kpi"><span>Produtos para levar</span><b class="num">${nf(L.length)}</b><small>a quantidade de cada um está na lista</small></div>
       <div class="kpi"><span>Urgentes</span><b class="num" style="color:${L.some(x => x.status === 'falta' || x.status === 'sumiu') ? 'var(--badt)' : 'inherit'}">${nf(L.filter(x => x.status === 'falta' || x.status === 'sumiu').length)}</b><small>em falta ou pararam de vender</small></div>
       <div class="kpi"><span>O CD não cobre</span><b class="num" style="color:${faltaCD.length ? 'var(--warnt)' : 'inherit'}">${nf(faltaCD.length)}</b><small>${faltaCD.length ? 'veja a compra abaixo' : semCD ? `${nf(semCD)} sem saldo confiável no CD` : 'o CD tem tudo'}</small></div>
       ${(() => { const j = janelaLoja(G.ag, loja.id, hojeD()); return j ? `<div class="kpi"><span>Carro passa na loja</span><b class="num" style="font-size:20px">${diaTxt(j.v1, hojeD())}</b><small>lista dura até ${diaTxt(j.v2, hojeD())} (agenda da Logística)</small></div>` : `<div class="kpi"><span>Próximo abastecimento</span><b class="num" style="font-size:20px">em ${A.cfg.ciclo_abastecimento} dias</b><small>cadastre os dias na Logística</small></div>`; })()}
@@ -859,7 +858,7 @@ function abaAbs(C) {
       return `<tr><td>${nomeP(C, x.p, x.essencial)}${c?.fornecedor ? `<div class="ig-why">${esc(c.fornecedor)}</div>` : ''}</td><td class="n num">${nf(x.q)}</td><td class="n num">${nf(cd.q)}</td><td class="n num"><b>${nf(q)}</b>${c && c.fator > 1 ? ` <span class="mu">(${nf(c.caixas)} cx)</span>` : ''}</td><td class="n num ig-hm">${c ? brl(Math.round(c.valor)) : x.custo ? brl(Math.round(q * x.custo)) : '<span class="mu">sem custo</span>'}</td></tr>`; }).join('')}
     </tbody></table></div>` : ''}`;
   $('#igAba').querySelectorAll('[data-absq]').forEach(i => i.onchange = () => { const v = Math.max(0, Math.round(+String(i.value).replace(',', '.') || 0)); i.value = v; G.absQ.set(G.loja + '|' + i.dataset.absq, v); });
-  const texto = () => { const l = listaAbs(A, G.loja).filter(x => x.q > 0); return `Abastecimento ${loja.nome} (${new Date().toLocaleDateString('pt-BR')})\n` + l.map(x => `${C.bonito(x.p.nome)}: ${x.q}`).join('\n') + `\nTotal: ${l.length} produtos, ${l.reduce((s, x) => s + x.q, 0)} unidades`; };
+  const texto = () => { const l = listaAbs(A, G.loja).filter(x => x.q > 0); return `Abastecimento ${loja.nome} (${new Date().toLocaleDateString('pt-BR')})\n` + l.map(x => `${C.bonito(x.p.nome)}: ${x.q}`).join('\n') + `\nTotal: ${l.length} ${l.length === 1 ? 'produto' : 'produtos'}`; };
   $('#igAbsCop').onclick = async () => { try { await navigator.clipboard.writeText(texto()); C.toast('Lista copiada'); } catch (e) { C.toast('Não foi possível copiar'); } };
   $('#igAbsImp').onclick = () => window.print();
   $('#igAbsReg').onclick = () => registrarAbs(C, loja);
@@ -870,7 +869,7 @@ function registrarAbs(C, loja) {
   const l = listaAbs(A, loja.id).filter(x => x.q > 0);
   if (!l.length) { toast('Nada para levar nesta lista'); return; }
   const curtos = l.filter(x => { const c = cdDe(A, x.p.id); return c.q != null && c.q < x.q; }).length;
-  modal(`<h2>Registrar abastecimento</h2><p class="mu">Tira ${l.reduce((s, x) => s + x.q, 0)} unidades de ${l.length} produtos do ${esc(A.cd.nome)} e coloca na ${esc(loja.nome)}.</p>
+  modal(`<h2>Registrar abastecimento</h2><p class="mu">Tira ${l.length} ${l.length === 1 ? 'produto' : 'produtos'} do ${esc(A.cd.nome)} e coloca na ${esc(loja.nome)}, na quantidade de cada um da lista.</p>
     ${curtos ? `<div class="ig-aviso" style="margin-top:12px">${svg('bad', 18)}<div>${curtos} ${curtos === 1 ? 'produto fica' : 'produtos ficam'} negativo no CD (falta lançar a nota de compra ou ajustar o estoque).</div></div>` : ''}
     <p class="mu sm" style="margin-top:10px">Confira o que realmente saiu antes de confirmar. Se errar, dá para corrigir depois com um ajuste de estoque.</p>
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" id="igRegN">Cancelar</button><button class="btn pri" id="igRegS">Confirmar</button></div>`);

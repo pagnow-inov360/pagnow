@@ -5,6 +5,12 @@
 const DIA = 864e5;
 const n = v => (v == null || v === '' ? 0 : +v);
 const nf = (v, c = 0) => (+v || 0).toLocaleString('pt-BR', { maximumFractionDigits: c, minimumFractionDigits: 0 });
+// regra do dono: recomendação conta PRODUTOS; a quantidade aparece no detalhe de cada um (nunca soma de unidades)
+const urgente_ = x => x.status === 'falta' || x.status === 'sumiu' || (x.dias != null && x.dias <= 2);
+export function qtdPorProduto(L, bonito, n = 3, q = x => x.levar) {
+  const o = [...L].sort((a, b) => urgente_(b) - urgente_(a) || q(b) - q(a));
+  return o.slice(0, n).map(x => `${bonito(x.p.nome)} ${nf(q(x))} un`).join(', ') + (o.length > n ? ` e mais ${o.length - n}` : '');
+}
 // Fortaleza não tem horário de verão: UTC−3 o ano todo
 const TZ = 3 * 36e5;
 export const diaDe = t => new Date(new Date(t).getTime() - TZ).toISOString().slice(0, 10);
@@ -130,7 +136,7 @@ export function plano(A, X, M, V, brl, bonito) {
     if (!L.length) continue;
     const urg = L.filter(x => x.status === 'falta' || x.status === 'sumiu' || (x.status === 'acaba' && x.dias <= 1)).length;
     if (!urg && L.length < 5) continue;
-    add({ id: 'abs:' + l.id, area: 'abs', nivel: urg ? 'warn' : 'info', quem: 'CD', titulo: `Separar e levar ${L.length} produtos para a ${l.nome}`, texto: `${nf(L.reduce((s, x) => s + x.levar, 0))} unidades${urg ? `, ${urg} urgentes` : ''}. A lista já está pronta para imprimir.`, ir: { aba: 'abs', loja: l.id } });
+    add({ id: 'abs:' + l.id, area: 'abs', nivel: urg ? 'warn' : 'info', quem: 'CD', titulo: `Separar e levar ${L.length} produtos para a ${l.nome}`, texto: `${urg ? `${urg} ${urg === 1 ? 'urgente' : 'urgentes'}. ` : ''}${qtdPorProduto(L, bonito)}. A lista com a quantidade de cada um já está pronta para imprimir.`, ir: { aba: 'abs', loja: l.id } });
   }
   // compras
   if (A.compra.length) {
@@ -151,7 +157,7 @@ export function plano(A, X, M, V, brl, bonito) {
   if (A.custoSubiu.length) add({ id: 'custo', area: 'cad', nivel: 'warn', quem: 'Dono', titulo: `Rever preço de ${A.custoSubiu.length} ${A.custoSubiu.length === 1 ? 'produto que ficou' : 'produtos que ficaram'} mais caro na nota`, texto: A.custoSubiu.slice(0, 2).map(x => `${bonito(x.p.nome)} +${nf(x.alta * 100)}%`).join(', ') + '. O preço pode ter sido feito com o custo antigo.', ir: { aba: 'margem' } });
   const sub = A.ajustes.filter(x => x.ajuste.tipo === 'subir' || x.ajuste.tipo === 'definir');
   if (sub.length >= 3) add({ id: 'minmax', area: 'cad', nivel: 'info', quem: 'Dono', titulo: `Aplicar ${sub.length} ajustes de mínimo e máximo`, texto: 'Produtos que faltam antes do próximo abastecimento ou vendem sem padrão definido.', ir: { aba: 'minmax' } });
-  if (R.parado > 0 && R.paradoItens >= 3) add({ id: 'parado', area: 'cad', nivel: 'info', quem: 'Dono', titulo: `Fazer promoção ou trocar de loja: ${brl(Math.round(R.parado))} parados`, texto: `${R.paradoItens} itens sem venda há ${A.cfg.parado_dias}+ dias.`, ir: { aba: 'parado' } });
+  if (R.parado > 0 && R.paradoItens >= 3) add({ id: 'parado', area: 'cad', nivel: 'info', quem: 'Dono', titulo: `Fazer promoção ou trocar de loja: ${brl(Math.round(R.parado))} parados`, texto: `${R.paradoItens} produtos sem venda há ${A.cfg.parado_dias}+ dias.`, ir: { aba: 'parado' } });
   const ord = { bad: 0, warn: 1, info: 2 };
   T.sort((a, b) => (ord[a.nivel] - ord[b.nivel]) || ((b.valor || 0) - (a.valor || 0)));
   return T;
@@ -405,8 +411,8 @@ export function responder(pergunta, A, X, M, V, brl, bonito) {
     const it = A.itensLoja.filter(x => x.loja.id === l.id && x.levar > 0 && x.status !== 'parado').sort((a, b) => b.levar - a.levar);
     const an = [];
     if (it.length) {
-      const un = it.reduce((s, x) => s + x.levar, 0), val = it.reduce((s, x) => s + x.levar * (x.custo || 0), 0), urg = it.filter(x => x.status === 'falta' || x.status === 'sumiu' || (x.dias != null && x.dias <= 2));
-      an.push(`São ${nf(un)} unidades de ${it.length} produtos${val ? `, cerca de ${brl(Math.round(val))} a preço de custo` : ''}.`);
+      const val = it.reduce((s, x) => s + x.levar * (x.custo || 0), 0), urg = it.filter(x => x.status === 'falta' || x.status === 'sumiu' || (x.dias != null && x.dias <= 2));
+      an.push(`São ${it.length} ${it.length === 1 ? 'produto' : 'produtos'}${val ? `, cerca de ${brl(Math.round(val))} a preço de custo` : ''}: ${qtdPorProduto(it, bonito)}.`);
       if (urg.length) an.push(`Priorize ${urg.length} que já faltam ou acabam em até 2 dias: ${urg.slice(0, 3).map(x => bonito(x.p.nome)).join(', ')}${urg.length > 3 ? ' e outros' : ''}.`);
     }
     return { tipo: 'levar', titulo: `Levar para a ${l.nome}`, analise: an, linhas: it.length ? it.slice(0, 15).map(x => [bonito(x.p.nome), nf(x.levar)]) : [['Nada para levar agora', '—']], nota: it.length > 15 ? `E mais ${it.length - 15}. A lista completa está em Abastecimento.` : '', ir: { aba: 'abs', loja: l.id } };
@@ -431,7 +437,7 @@ export function responder(pergunta, A, X, M, V, brl, bonito) {
   if (/parad|encalh|nao vende|sem venda|tirar do/.test(q)) {
     const p = A.parados.filter(x => !loja || x.loja.id === loja.id).sort((a, b) => b.preso - a.preso);
     const an = [];
-    if (p.length) { const preso = p.reduce((s, x) => s + x.preso, 0); an.push(`${brl(Math.round(preso))} de dinheiro parado na prateleira em ${p.length} itens.`); an.push(`Comece por ${bonito(p[0].p.nome)} (${brl(Math.round(p[0].preso))}): leve para uma loja onde ele vende ou faça uma promoção.`); }
+    if (p.length) { const preso = p.reduce((s, x) => s + x.preso, 0); an.push(`${brl(Math.round(preso))} de dinheiro parado na prateleira em ${p.length} ${p.length === 1 ? 'produto' : 'produtos'}.`); an.push(`Comece por ${bonito(p[0].p.nome)} (${brl(Math.round(p[0].preso))}): leve para uma loja onde ele vende ou faça uma promoção.`); }
     return { tipo: 'parados', titulo: `Parados ${onde}`, analise: an, linhas: p.length ? p.slice(0, 12).map(x => [`${bonito(x.p.nome)}${loja ? '' : ' · ' + x.loja.nome}`, `${nf(x.saldo)} un · ${brl(Math.round(x.preso))}`]) : [['Nenhum produto parado', '—']], ir: { aba: 'parado' } };
   }
   // mais vendidos
