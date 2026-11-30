@@ -11,6 +11,8 @@ export const CFG_PADRAO = {
   margem_alvo: 35,          // % de margem que o dono considera saudável
 };
 
+import { janelaCompra, janelaLoja, agendaDoProduto, aCaminho, embDoCodigo, embPadrao } from './logistica-agenda.js?v=2';
+
 const DIA = 864e5;
 const n = v => (v == null || v === '' ? 0 : +v);
 const dt = s => new Date(s + 'T12:00:00');
@@ -135,8 +137,12 @@ export function analisar(base, cad, cfgIn = {}) {
 
   // ---- previsão por loja
   const itensLoja = [];
+  const ag = cfg.agenda || null; // agenda da Central de Logística (dias de pedido, entrega e abastecimento)
   for (const l of lojas) {
     const i = infoLoja.get(l.id);
+    // dias até o carro passar de novo depois da próxima visita: o que se leva agora precisa durar até lá
+    const jl = janelaLoja(ag, l.id, hoje);
+    const ciclo = jl ? Math.max(1, jl.ateV2) : cfg.ciclo_abastecimento;
     const mix = cad.precos.filter(p => p.local_id === l.id && p.ativo_no_mix);
     for (const pl of mix) {
       const p = prod.get(pl.produto_id);
@@ -152,14 +158,14 @@ export function analisar(base, cad, cfgIn = {}) {
       if (sumiu) status = 'sumiu';
       else if (s.q == null) status = 'sem_saldo';
       else if (r > 0 && s.q <= 0) status = 'falta';
-      else if (r > 0 && dias <= cfg.ciclo_abastecimento) status = 'acaba';
+      else if (r > 0 && dias <= ciclo) status = 'acaba';
       else if (r === 0 && i && i.dias >= cfg.parado_dias && s.q > 0) status = 'parado';
-      const alvo = Math.max(max, Math.ceil(r * (cfg.ciclo_abastecimento + cfg.seguranca)));
+      const alvo = Math.max(max, Math.ceil(r * (ciclo + cfg.seguranca)));
       // sem saldo confiável: repõe o que foi vendido no ciclo (modo "pelo que foi vendido")
-      const levar = s.q == null ? Math.ceil((sumiu ? rPrev : r) * cfg.ciclo_abastecimento) : Math.max(0, Math.ceil(alvo - s.q));
+      const levar = s.q == null ? Math.ceil((sumiu ? rPrev : r) * ciclo) : Math.max(0, Math.ceil(alvo - s.q));
       // aprende o mín/máx: falta antes do próximo abastecimento => sobe; sobra para mais de um mês => desce
       let ajuste = null;
-      const ideal = Math.ceil(r * (cfg.ciclo_abastecimento + cfg.seguranca));
+      const ideal = Math.ceil(r * (ciclo + cfg.seguranca));
       if (r > 0 && max > 0 && ideal > max) ajuste = { tipo: 'subir', de: max, para: ideal };
       else if (r > 0 && max > 0 && i && i.dias >= 28 && max > r * 30 && max - Math.max(ideal, min) >= 3) ajuste = { tipo: 'descer', de: max, para: Math.max(ideal, min, 1) };
       else if (r > 0 && !max) ajuste = { tipo: 'definir', de: 0, para: Math.max(ideal, 1) };
@@ -167,7 +173,7 @@ export function analisar(base, cad, cfgIn = {}) {
         loja: l, p, r, rPrev, saldo: s.q, fonte: s.fonte, negativo: !!s.negativo, dias, status, min, max, levar, ajuste,
         quando: Number.isFinite(dias) && dias != null ? new Date(hoje.getTime() + dias * DIA) : null,
         preco: n(pl.preco), custo: custo(p.id), q90: n(v?.q90), ultima: v?.ultima || null,
-        essencial: essencial.get(p.id) || null, abc: abc.get(p.id) || null,
+        essencial: essencial.get(p.id) || null, abc: abc.get(p.id) || null, ciclo, visita: jl,
       });
     }
   }
@@ -175,6 +181,7 @@ export function analisar(base, cad, cfgIn = {}) {
   // ---- CD: consumo da rede, cobertura e compra sugerida
   const compra = [];
   if (cd) {
+    const cam = aCaminho(ag, hoje), amanha = new Date(hoje.getTime() + DIA);
     const consumo = new Map(), saldoLojas = new Map();
     for (const it of itensLoja) {
       consumo.set(it.p.id, (consumo.get(it.p.id) || 0) + it.r);
@@ -186,16 +193,23 @@ export function analisar(base, cad, cfgIn = {}) {
       if (s.fonte === 'incerto' || s.q == null) continue; // sem estoque confiável no CD não dá para sugerir compra
       const saldoCD = s.q;
       const cobre = diasAte(saldoCD, r, null);
-      const alvo = r * (cfg.prazo_fornecedor + cfg.ciclo_compra + cfg.seguranca);
-      const falta = alvo - saldoCD;
+      // com agenda: a compra de agora dura até a entrega da próxima compra daquele fornecedor; sem agenda: prazos fixos dos Ajustes
+      const fNota = custoNF.get(pid)?.fornecedor || null;
+      const quem = agendaDoProduto(ag, p, fNota), jan = quem ? janelaCompra(quem, hoje, cam.feitoHoje.has(quem.id) ? amanha : hoje) : null;
+      const caminho = cam.porProd.get(pid) || 0; // já pedido e ainda não recebido
+      const diasCobrir = jan ? jan.ateA2 : cfg.prazo_fornecedor + cfg.ciclo_compra;
+      const alvo = r * (diasCobrir + cfg.seguranca);
+      const falta = alvo - saldoCD - caminho;
       const fator = Math.max(1, n(p.fator_embalagem) || 1);
-      const urgente = cobre <= cfg.prazo_fornecedor + cfg.seguranca;
+      const urgente = !caminho && cobre <= (jan ? jan.ateA1 : cfg.prazo_fornecedor) + cfg.seguranca;
       if (falta <= 0 && !urgente) continue;
       const qtd = Math.max(fator, Math.ceil(Math.max(falta, 0) / fator) * fator);
       compra.push({
         p, r, saldoCD, saldoLojas: saldoLojas.get(pid) || 0, cobre, qtd, caixas: qtd / fator, fator,
         custo: custo(pid), valor: qtd * custo(pid), urgente, fonte: s.fonte,
-        fornecedor: custoNF.get(pid)?.fornecedor || null, essencial: essencial.get(pid) || null,
+        fornecedor: fNota, essencial: essencial.get(pid) || null,
+        agenda: jan ? { ...jan, id: quem.id, nome: quem.nome, minimo: quem.minimo || 0, zap: quem.zap || '' } : null, diasCobrir, alvo, caminho, precisa: Math.max(0, falta),
+        emb: fator > 1 ? ((ag && ag.emb[pid]) || embDoCodigo(p.unidade_compra) || embPadrao(p.nome)) : 'un',
       });
     }
     compra.sort((a, b) => (b.urgente - a.urgente) || (a.cobre - b.cobre) || (b.valor - a.valor));

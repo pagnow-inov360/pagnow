@@ -48,6 +48,7 @@ const TELAS = [
   [/venda|faturamento|faturei|vendi|estorn/, 'vend', 'Vendas'],
   [/repor|reposicao|abastec|levar para/, 'abs', 'Abastecimento'],
   [/minimo|maximo|min e max|minmax/, 'mm', 'Mínimo e máximo'],
+  [/logistic|rota|agenda|entrega|retirada|dia de pedido|pedidos? a caminho|endereco/, 'log', 'Logística'],
   [/pedido de compra|comprar|compras/, 'comp', 'Compras'],
   [/estoque|saldo/, 'est', 'Estoque'],
   [/nota|nf-?e|xml de compra|lancar|entrada|fornecedor/, 'nf', 'Entrada de notas'],
