@@ -5,6 +5,7 @@ import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligen
 import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=12';
 import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor, fatorDaNota, raizCnpj } from './logistica-agenda.js?v=5';
 import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=1';
+import { montarLista, lojasDeHoje } from './lista-abs.js?v=1';
 
 const ABAS = [['loja', 'Lojas'], ['meta', 'Metas do dia'], ['margem', 'Margem'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['seg', 'Caixas e segurança']];
 // listas para executar moram em telas próprias do menu Mercadoria (abrem pela mesma análise)
@@ -127,6 +128,11 @@ html[data-tema=claro] .ig-halo,html[data-tema=claro] .ig-ring,html[data-tema=cla
 .ig-st.off{color:var(--mu3)}
 .ig-st button{display:inline-flex;color:inherit}
 .ig-why{font-size:12px;color:var(--mu)}.ig-orc{color:var(--warnt);font-weight:600}
+.ig-envl{display:grid;gap:6px;max-height:300px;overflow:auto}
+.ig-envi{display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.ig-envi.off{opacity:.5;cursor:default}.ig-envi small{color:var(--mu);font-size:12.5px;white-space:nowrap}.ig-envi input{margin:0}
+.ig-envj{display:grid;gap:6px;margin-top:14px;padding:12px;border-radius:10px;background:var(--p2,rgba(127,127,127,.08));font-size:13.5px}
+.ig-envj>div{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center}.ig-envj small{color:var(--mu)}
 .ig-frase{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:14px;margin-bottom:14px;background:color-mix(in srgb,var(--y) 8%,var(--p1));border:1px solid color-mix(in srgb,var(--y) 35%,var(--line))}
 .ig-frase p{font-size:15px;line-height:1.5;max-width:90ch}.ig-fi{color:var(--yt,var(--y));flex:none;margin-top:1px}
 .ig-grp{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin:6px 0 10px}.ig-grp h3{font-size:16px}.ig-grpi{flex:1 1 300px;min-width:0}.ig-grpb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}.ig-grpb b{margin:0 4px}
@@ -393,7 +399,7 @@ async function carregarOperacao(C, hoje) {
     seguro(sb.from('contingencias').select('id,local_id,inicio,fim').eq('empresa_id', e).is('fim', null).then(r => r.data || [])),
     seguro(import('./contas.js?v=2').then(m => m.avisosContas(C))),
     seguro(sb.from('nfe_recebidas').select('id', { count: 'exact', head: true }).eq('empresa_id', e).eq('status', 'xml').then(r => r.count || 0)),
-    seguro(import('./movimentos.js?v=1').then(m => Promise.all([m.resumoMovimentos(C, 30), m.resumoMovimentos(C, 90)]))),
+    seguro(import('./movimentos.js?v=3').then(m => Promise.all([m.resumoMovimentos(C, 30), m.resumoMovimentos(C, 90)]))),
   ]);
   return { hoje, hist: hist || [], pdv: pdv || [], diario: montarDiario(hist, pdv), disp: disp || [], ev: ev || [], cont: cont || [], contas, notas: notas || 0, mov: mov?.[0] || null, mov90: mov?.[1] || null, taxasSalvas: G.taxasSalvas, base: G.base };
 }
@@ -836,7 +842,7 @@ function abaAbs(C) {
   if (!A.lojas.some(l => l.id === G.loja)) G.loja = (A.lojas.find(l => A.infoLoja.has(l.id)) || A.lojas[0])?.id || '';
   const conta = new Map(A.lojas.map(l => [l.id, A.itensLoja.filter(x => x.loja.id === l.id && x.levar > 0 && x.status !== 'parado').length]));
   $('#igCtl').innerHTML = `<select id="igLojaA" style="width:240px">${A.lojas.map(l => `<option value="${l.id}" ${l.id === G.loja ? 'selected' : ''}>${esc(l.nome)} (${conta.get(l.id)})</option>`).join('')}</select>
-    <button class="btn sm" id="igAbsCop">Copiar lista</button><button class="btn sm" id="igAbsImp">Imprimir</button><button class="btn sm pri" id="igAbsReg">Registrar abastecimento</button>`;
+    <button class="btn sm" id="igAbsCop">Copiar lista</button><button class="btn sm" id="igAbsImp">Imprimir</button><button class="btn sm" id="igAbsReg">Registrar abastecimento</button><button class="btn sm pri" id="igAbsEnv">Enviar para o abastecedor</button>`;
   $('#igLojaA').onchange = e => { G.loja = e.target.value; aba(C); };
   const loja = A.lojas.find(l => l.id === G.loja), L = listaAbs(A, G.loja), conf = A.confianca.get(G.loja);
   // o que o CD não cobre (desta lista) e o pedido sugerido para esses produtos
@@ -868,6 +874,47 @@ function abaAbs(C) {
   $('#igAbsCop').onclick = async () => { try { await navigator.clipboard.writeText(texto()); C.toast('Lista copiada'); } catch (e) { C.toast('Não foi possível copiar'); } };
   $('#igAbsImp').onclick = () => window.print();
   $('#igAbsReg').onclick = () => registrarAbs(C, loja);
+  $('#igAbsEnv').onclick = () => enviarAbastecedor(C);
+}
+
+// ---------------- lista do abastecedor ----------------
+// Monta a lista do dia (lojas marcadas, na ordem da rota, com as quantidades desta tela) e grava em
+// listas_abastecimento. O app do abastecedor mostra em "Abastecer loja › Lista do dia".
+async function enviarAbastecedor(C) {
+  const { esc, modal, fechar, toast, sb, S } = C, A = G.A, ag = G.ag, hoje = hojeD();
+  if (!A.cd) { toast('Cadastre um CD para enviar a lista'); return; }
+  const qtd = (lid, x) => G.absQ.get(lid + '|' + x.p.id) ?? x.levar;
+  const contar = lid => A.itensLoja.filter(x => x.loja.id === lid && x.levar > 0 && x.status !== 'parado' && qtd(lid, x) > 0).length;
+  const lojas = A.lojas.filter(l => !ag?.sem_rota?.[l.id]), deHoje = new Set(lojasDeHoje(A, ag, hoje).map(l => l.id));
+  const marc = new Set(lojas.filter(l => deHoje.has(l.id) && contar(l.id)).map(l => l.id));
+  modal(`<h2>Enviar para o abastecedor</h2><p class="mu">A lista vai para o app do abastecedor, em Abastecer loja › Lista do dia, separada por loja e na ordem da rota saindo do ${esc(A.cd.nome)}. As quantidades são as desta tela.</p>
+    <div id="igEnvAb"></div>
+    <label class="f" style="margin-top:12px">Para quem<select id="igEnvPara"><option value="">Todos os abastecedores</option></select></label>
+    <p class="mu sm" style="margin:14px 0 6px">Lojas${deHoje.size ? ' (marcadas: dia de abastecimento hoje pela agenda da Logística)' : ' (nenhuma loja tem abastecimento hoje na agenda)'}</p>
+    <div class="ig-envl">${lojas.map(l => { const n = contar(l.id); return `<label class="ig-envi ${n ? '' : 'off'}"><input type="checkbox" value="${l.id}" ${marc.has(l.id) ? 'checked' : ''} ${n ? '' : 'disabled'}><span>${esc(l.nome)}</span><small>${n ? `${n} ${n === 1 ? 'produto' : 'produtos'}` : 'nada para levar'}${deHoje.has(l.id) ? ' · hoje' : ''}</small></label>`; }).join('')}</div>
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" id="igEnvN">Cancelar</button><button class="btn pri" id="igEnvS">Enviar lista</button></div>`);
+  document.getElementById('igEnvN').onclick = fechar;
+  // abastecedores e listas já enviadas hoje
+  (async () => {
+    const [ab, ls] = await Promise.all([sb.rpc('listar_abastecedores'), sb.from('listas_abastecimento').select('id,origem,para_user,criado_por_email,lojas,feito,status,criado_em').eq('empresa_id', S.emp.id).eq('dia', G.base.hoje).neq('status', 'cancelada').order('criado_em', { ascending: false })]);
+    const sel = document.getElementById('igEnvPara'); if (!sel) return;
+    const quem = new Map((ab.data || []).map(a => [a.user_id, a.email.split('@')[0]]));
+    sel.insertAdjacentHTML('beforeend', (ab.data || []).filter(a => a.ativo).map(a => `<option value="${a.user_id}">${esc(a.email.split('@')[0])}</option>`).join(''));
+    const el = document.getElementById('igEnvAb'); if (!el || !ls.data?.length) return;
+    el.innerHTML = `<div class="ig-envj"><b>Já ${ls.data.length === 1 ? 'existe 1 lista' : `existem ${ls.data.length} listas`} para hoje</b>${ls.data.map(x => { const n = x.lojas.length, f = Object.keys(x.feito || {}).length; return `<div><span>${x.origem === 'app' ? 'Gerada no celular' : 'Enviada pelo Painel'}${x.para_user ? ' para ' + esc(quem.get(x.para_user) || 'abastecedor') : ' para todos'} às ${new Date(x.criado_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span><small>${f} de ${n} ${n === 1 ? 'loja feita' : 'lojas feitas'}${x.status === 'concluida' ? ' · concluída' : ''}</small>${x.status === 'aberta' ? `<button class="lnk sm" data-envc="${x.id}">Cancelar</button>` : ''}</div>`; }).join('')}</div>`;
+    el.querySelectorAll('[data-envc]').forEach(b => b.onclick = async () => { const r = await sb.from('listas_abastecimento').update({ status: 'cancelada' }).eq('id', b.dataset.envc).select('id'); if (r.error || !r.data?.length) { toast('Não foi possível cancelar'); return; } b.closest('div').querySelector('small').textContent = 'cancelada'; b.remove(); });
+  })().catch(() => {});
+  document.getElementById('igEnvS').onclick = async e => {
+    const ids = [...document.querySelectorAll('.ig-envl input:checked')].map(i => i.value);
+    if (!ids.length) { toast('Marque pelo menos uma loja'); return; }
+    e.target.disabled = true; e.target.textContent = 'Montando a rota…';
+    const lista = await montarLista(A, ag, lojas.filter(l => ids.includes(l.id)), qtd);
+    const para = document.getElementById('igEnvPara').value || null;
+    const r = await sb.from('listas_abastecimento').insert({ empresa_id: S.emp.id, dia: G.base.hoje, origem: 'painel', para_user: para, criado_por: S.user.id, criado_por_email: S.user.email || null, lojas: lista }).select('id').single();
+    if (r.error) { e.target.disabled = false; e.target.textContent = 'Enviar lista'; toast('Não foi possível enviar: ' + r.error.message); return; }
+    const n = lista.reduce((s, l) => s + l.itens.length, 0);
+    fechar(); toast(`Lista enviada: ${lista.length} ${lista.length === 1 ? 'loja' : 'lojas'}, ${n} ${n === 1 ? 'produto' : 'produtos'}`);
+  };
 }
 function registrarAbs(C, loja) {
   const { esc, modal, fechar, toast, sb, S } = C, A = G.A;
@@ -1274,7 +1321,7 @@ async function abaCompraForn(C) {
   };
   $('#igGerar').onclick = gerar;
   const cf = $('#igCadForn');
-  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=10'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
+  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=11'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
   // orçamento: produtos com mais de um fornecedor nas notas e sem escolha; uma cotação por fornecedor
   const orc = $('#igOrc');
   if (orc) orc.onclick = () => {

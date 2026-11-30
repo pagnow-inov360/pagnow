@@ -54,6 +54,8 @@ svg{flex:none}
 .card .ct{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:rgba(245,158,11,.15);color:var(--warn);font:600 11px Inter;vertical-align:2px}
 .secao{margin:22px 2px 10px;font-size:12px;font-weight:700;color:var(--mu2);text-transform:uppercase;letter-spacing:.08em}
 
+.card.lj .ic{font:800 20px Manrope,Inter,sans-serif;color:var(--c)}.card.lj.ok{opacity:.62}.card small em{font-style:normal;color:var(--warn)}
+.it.fal{width:100%;text-align:left;border-style:dashed}.it.fal .qtl{min-width:44px;height:40px;padding:0 10px;border-radius:12px;background:var(--p3);display:grid;place-items:center;font:800 17px Manrope,Inter,sans-serif}
 /* formulário */
 .campo{display:grid;gap:6px;margin-bottom:14px}
 .campo>span{font-size:13px;font-weight:600;color:var(--mu)}
@@ -191,6 +193,7 @@ const I={
  prateleira:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18M3 12h18M3 20h18M5 4v16M19 4v16"/><rect x="8" y="6.5" width="4" height="5.5" rx="1"/><rect x="13" y="14.5" width="4" height="5.5" rx="1"/></svg>',
  ok:'<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
  nuvem:'<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19z"/><path d="M12 12v4M12 18.5v.01"/></svg>',
+ lista:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>',
  i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>',
 };
 
@@ -206,7 +209,7 @@ const TIPOS={
 const ORDEM_MOV=['retorno','vencido','avariado','consumo','transferencia'];
 
 // ---------- estado ----------
-const D={user:null,emp:null,papel:null,locais:[],prod:[],porCod:new Map(),preco:new Map(),mm:new Map(),colab:[],saldo:new Map()};
+const D={user:null,emp:null,papel:null,gera:false,listas:null,locais:[],prod:[],porCod:new Map(),preco:new Map(),mm:new Map(),colab:[],saldo:new Map()};
 let tela='ini',F=null; // F = formulário aberto
 const FILA_K='pn-abs-fila', CACHE_K='pn-abs-cache';
 const fila=()=>ls(()=>JSON.parse(localStorage.getItem(FILA_K)||'[]'),[])||[];
@@ -270,11 +273,11 @@ async function iniciar(){
  if(!session){telaLogin();return}
  D.user=session.user;
  let m=null;
- try{const r=await sb.from('membros').select('empresa_id,papel').eq('user_id',D.user.id).eq('ativo',true).in('papel',['dono','gerente','repositor']).limit(1);if(r.error)throw r.error;m=r.data?.[0];
+ try{const r=await sb.from('membros').select('empresa_id,papel,gera_lista').eq('user_id',D.user.id).eq('ativo',true).in('papel',['dono','gerente','repositor']).limit(1);if(r.error)throw r.error;m=r.data?.[0];
   if(m)ls(()=>localStorage.setItem('pn-abs-membro',JSON.stringify(m)))}
  catch(e){m=ls(()=>JSON.parse(localStorage.getItem('pn-abs-membro')||'null'))}
  if(!m){await sb.auth.signOut();telaLogin('entrar','Este login não tem acesso ao app do abastecedor. Peça um convite ao gerente.');return}
- D.papel=m.papel;
+ D.papel=m.papel;D.gera=m.papel==='dono'||m.papel==='gerente'||!!m.gera_lista;
  try{const r=await sb.from('empresas').select('id,nome_exibicao,razao_social').eq('id',m.empresa_id).single();if(r.error)throw r.error;D.emp=r.data;ls(()=>localStorage.setItem('pn-abs-emp',JSON.stringify(r.data)))}
  catch(e){D.emp=ls(()=>JSON.parse(localStorage.getItem('pn-abs-emp')||'null'))||{id:m.empresa_id,nome_exibicao:''}}
  const cache=ls(()=>JSON.parse(localStorage.getItem(CACHE_K+':'+D.emp.id)||'null'));
@@ -282,22 +285,22 @@ async function iniciar(){
  else{$('#app').innerHTML='<div class="login"><p class="mu">Carregando produtos…</p></div>';
   try{await carregar()}catch(e){$('#app').innerHTML=`<div class="login"><div class="box"><h2>Sem conexão</h2><p class="mu">Na primeira vez o app precisa de internet para baixar os produtos.</p><button class="btn pri" onclick="location.reload()">Tentar de novo</button></div></div>`;return}
   ir('ini')}
- enviarFila();
+ enviarFila();enviarMarcas();carregarListas().then(()=>{if(tela==='abs')telaAbs()}).catch(()=>{});
 }
 
 // ---------- navegação ----------
 function ir(t,arg){tela=t;window.scrollTo(0,0);
- ({ini:telaIni,abs:telaAbs,mov:telaMov,form:telaForm,hist:telaHist,cons:telaCons,feito:()=>telaFeito(arg)})[t]();
+ ({ini:telaIni,abs:telaAbs,lista:telaLista,mov:telaMov,form:telaForm,hist:telaHist,cons:telaCons,feito:()=>telaFeito(arg)})[t]();
  if(t!=='ini')history.pushState({t},'')}
 // botão Voltar do celular: volta um nível (form → card do assunto → início)
 addEventListener('popstate',()=>{if(camAberta){fecharCam();history.pushState({t:tela},'');return}
  if(tela==='form'&&F?.itens.length&&!confirm('Sair sem registrar? Os produtos bipados se perdem.')){history.pushState({t:tela},'');return}
- const pai={form:F?.tipo==='abastecimento'?'abs':'mov',cons:'abs'}[tela]||'ini';F=null;tela=pai;window.scrollTo(0,0);({ini:telaIni,abs:telaAbs,mov:telaMov})[pai]()});
+ const pai={form:F?.lista?'lista':F?.tipo==='abastecimento'?'abs':'mov',cons:'abs',lista:'abs'}[tela]||'ini';F=null;tela=pai;window.scrollTo(0,0);({ini:telaIni,abs:telaAbs,mov:telaMov,lista:telaLista})[pai]()});
 const topo=(t,s,bv=true)=>`<div class="top">${bv?`<button class="voltar" data-voltar aria-label="Voltar">${I.voltar}</button>`:''}<div class="tit"><h1>${t}</h1>${s?`<p>${s}</p>`:''}</div>${pillSync()}</div>`;
 function pillSync(){const n=fila().length,off=!navigator.onLine;return `<span class="sync ${off?'off':n?'fila':''}" id="sync"><i></i>${off?'Sem internet':n?`${n} para enviar`:'Em dia'}</span>`}
 function ligarVoltar(){document.querySelectorAll('[data-voltar]').forEach(b=>b.onclick=()=>history.back())}
 const atualizarSync=()=>{const s=$('#sync');if(s)s.outerHTML=pillSync()};
-addEventListener('online',()=>{atualizarSync();enviarFila()});addEventListener('offline',atualizarSync);
+addEventListener('online',()=>{atualizarSync();enviarFila();enviarMarcas()});addEventListener('offline',atualizarSync);
 
 // ---------- tela inicial: só os cards ----------
 function telaIni(){
@@ -321,11 +324,86 @@ function ligarCards(){document.querySelectorAll('[data-ir]').forEach(b=>b.onclic
 function telaAbs(){
  $('#app').innerHTML=`<div class="wrap">${topo('Abastecer loja','Escolha o que vai fazer')}
   <div class="cards">
+   ${card('lista','Lista do dia'+(nLista()?`<span class="ct">${nLista()} ${nLista()===1?'loja':'lojas'}</span>`:''),D.gera?'O que tirar do CD para cada loja, na ordem da rota. Toque para ver ou gerar a sua':'O que tirar do CD para cada loja, na ordem da rota',I.lista,'var(--ok)')}
    ${card('abastecimento','Levar do CD para a loja','Bipe o que está levando: sai do CD e entra na loja',I.caminhao,'var(--y)')}
    ${card('cons','Ver produto na prateleira','Bipe e veja quanto deveria ter na loja, o mínimo, o máximo e o saldo do CD',I.prateleira,'var(--blue)')}
   </div></div>`;
  ligarVoltar();ligarCards();
 }
+// ---------- lista do dia: enviada pelo Painel ou gerada aqui (quando o gerente libera) ----------
+// Cada loja da lista abre o "Levar do CD para a loja" já com o destino e o que falta pegar;
+// o que é bipado sai do "Falta pegar". Ao registrar, a loja fica feita na lista (também sem internet).
+const LIST_K='pn-abs-listas',MARC_K='pn-abs-marcas';
+const hojeISO=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Fortaleza'});
+const marcas=()=>ls(()=>JSON.parse(localStorage.getItem(MARC_K)||'{}'),{})||{};
+const gravarMarcas=m=>ls(()=>localStorage.setItem(MARC_K,JSON.stringify(m)));
+function listasHoje(){if(!D.listas){const c=ls(()=>JSON.parse(localStorage.getItem(LIST_K+':'+D.emp.id)||'null'));D.listas=c&&c.dia===hojeISO()?c.L:[]}return D.listas}
+const feitaLoja=(x,lid)=>!!(x.feito||{})[lid]||!!marcas()[x.id]?.[lid];
+const nLista=()=>listasHoje().reduce((s,x)=>s+x.lojas.filter(l=>!feitaLoja(x,l.local_id)).length,0);
+async function carregarListas(){
+ const r=await sb.from('listas_abastecimento').select('id,dia,origem,para_user,criado_por,criado_por_email,lojas,feito,status,criado_em').eq('empresa_id',D.emp.id).eq('dia',hojeISO()).neq('status','cancelada').order('criado_em',{ascending:false}).limit(20);
+ if(r.error)throw r.error;D.listas=r.data;ls(()=>localStorage.setItem(LIST_K+':'+D.emp.id,JSON.stringify({dia:hojeISO(),L:r.data})));return r.data}
+function telaLista(){
+ const L=listasHoje();
+ $('#app').innerHTML=`<div class="wrap">${topo('Lista do dia',new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'}))}
+  ${D.gera?`<button class="btn pri" id="lGerar" style="margin-bottom:8px">${I.lista.replace('<svg','<svg width="22" height="22"')}Gerar minha lista</button><p class="mu sm" style="margin:0 2px 6px">A Inteligência monta agora, neste celular, o que tirar do CD para cada loja de hoje, na ordem da rota.</p>`:''}
+  <div id="lCorpo">${L.length?'':'<p class="mu sm" style="padding:8px 2px">Buscando listas…</p>'}</div></div>`;
+ ligarVoltar();
+ if($('#lGerar'))$('#lGerar').onclick=gerarMinha;
+ desenharListas();
+ carregarListas().then(()=>{if(tela==='lista')desenharListas()}).catch(e=>{if(tela!=='lista')return;if(!listasHoje().length)$('#lCorpo').innerHTML=`<div class="vazio">${erroDeRede(e)?'Sem internet para buscar a lista. Quando a conexão voltar, abra de novo.':esc(e.message)}</div>`});
+}
+function desenharListas(){const el=$('#lCorpo');if(!el)return;const L=listasHoje();
+ if(!L.length){el.innerHTML=`<div class="vazio" style="margin-top:10px">Nenhuma lista para hoje ainda.<br>${D.gera?'Toque em "Gerar minha lista" ou espere o gerente enviar pelo Painel.':'O gerente envia pelo Painel, em Abastecimento › Enviar para o abastecedor.'}</div>`;return}
+ el.innerHTML=L.map(x=>{const feitas=x.lojas.filter(l=>feitaLoja(x,l.local_id)).length,n=x.lojas.length;
+  const quem=x.origem==='app'?(x.criado_por===D.user.id?'Gerada por você':'Gerada no celular'):'Enviada pelo Painel';
+  return `<div class="secao" style="display:flex;justify-content:space-between;gap:10px"><span>${quem}${x.criado_em?' · '+new Date(x.criado_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}</span><span>${feitas} de ${n} ${n===1?'loja':'lojas'}</span></div>
+  <div class="cards">${x.lojas.slice().sort((a,b)=>a.ordem-b.ordem).map(l=>{const ok=feitaLoja(x,l.local_id),u=l.itens.filter(i=>i.urgente).length;
+   return `<button class="card lj${ok?' ok':''}" data-l="${x.id}|${l.local_id}" style="--c:${ok?'var(--ok)':'var(--y)'}"><span class="ic num">${ok?I.ok.replace(/width="44" height="44"/,'width="24" height="24"'):l.ordem}</span><span><b>${esc(l.nome)}</b><small>${l.itens.length} ${l.itens.length===1?'produto':'produtos'}${u?` · <em>${u} ${u===1?'urgente':'urgentes'}</em>`:''}${ok?' · feito':''}</small></span><span class="seta">${I.seta}</span></button>`}).join('')}</div>`}).join('');
+ el.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const [lid,loc]=b.dataset.l.split('|');abrirLista(L.find(x=>x.id===lid),loc)});
+}
+function abrirLista(x,localId){const l=x.lojas.find(y=>y.local_id===localId);if(!l)return;
+ if(feitaLoja(x,localId)&&!confirm(`${l.nome} já foi feita nesta lista. Abrir de novo para levar mais?`))return;
+ if(!D.locais.some(y=>y.id===localId)){toast('Esta loja não está liberada para você');return}
+ const T=TIPOS.abastecimento;F={tipo:'abastecimento',id:uuid(),origem:origemPadrao('abastecimento'),destino:localId,colab:'',itens:[],obs:'',busca:'',
+  lista:{id:x.id,local_id:localId,nome:l.nome,itens:l.itens.map(i=>({...i,p:D.porId.get(i.produto_id)}))}};
+ ir('form');
+}
+// o que falta pegar desta loja: some quando a quantidade bipada chega na da lista
+function desenharFalta(){const el=$('#fLista');if(!el||!F?.lista)return;
+ const tem=new Map(F.itens.map(x=>[x.p.id,x.q]));
+ const falta=F.lista.itens.map(i=>({...i,f:Math.max(0,i.qtd-(tem.get(i.produto_id)||0))})).filter(i=>i.f>0);
+ const tot=F.lista.itens.length,ok=tot-falta.length;
+ el.innerHTML=`<div class="secao" style="display:flex;justify-content:space-between;margin-top:6px"><span>Falta pegar${falta.length?` (${falta.length})`:''}</span><span>${ok} de ${tot} ${tot===1?'produto':'produtos'}</span></div>
+  ${falta.length?`<div class="itens">${falta.map(i=>`<button class="it fal" data-f="${i.produto_id}"><div><b>${esc(bonito(i.p?.nome||i.nome))}</b><small>${i.urgente?'<em>Urgente</em> · ':''}${i.f<i.qtd?`faltam ${nf(i.f)} de ${nf(i.qtd)}`:'bipe ou toque para pegar tudo'}</small></div><span class="qtl num">${nf(i.f)}</span></button>`).join('')}</div>`
+   :'<div class="info" style="--c:var(--ok)">'+I.ok.replace(/width="44" height="44"/,'width="18" height="18"')+'<div><b>Tudo da lista pego.</b> Confira e toque em Registrar.</div></div>'}
+  ${F.itens.length?'<div class="secao" style="margin-top:18px">Já pegou</div>':''}`;
+ el.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const i=F.lista.itens.find(y=>y.produto_id===b.dataset.f);if(!i?.p){toast('Produto fora do cadastro deste aparelho');return}
+  const it=F.itens.find(y=>y.p.id===i.p.id),f=Math.max(0,i.qtd-(it?.q||0));if(it)it.q+=f;else F.itens.unshift({p:i.p,q:f});F.ultimo=i.p.id;vibra(35);desenharItens()});
+}
+// loja feita: guarda no aparelho e manda para o sistema (tenta de novo com a fila)
+function marcarLoja(lst,movId){const m=marcas();m[lst.id]={...(m[lst.id]||{}),[lst.local_id]:{em:new Date().toISOString(),por:(D.user.email||'').split('@')[0],mov:movId}};gravarMarcas(m);enviarMarcas()}
+let marcando=false;
+async function enviarMarcas(){if(marcando||!navigator.onLine)return;const m=marcas(),ids=Object.keys(m);if(!ids.length)return;marcando=true;
+ try{for(const id of ids){const r=await sb.from('listas_abastecimento').select('id,lojas,feito').eq('id',id).maybeSingle();if(r.error)break;
+   if(!r.data){const g=marcas();delete g[id];gravarMarcas(g);continue}
+   const feito={...(r.data.feito||{}),...m[id]},tudo=r.data.lojas.every(l=>feito[l.local_id]);
+   const u=await sb.from('listas_abastecimento').update({feito,...(tudo?{status:'concluida'}:{})}).eq('id',id).select('id');
+   if(u.error)break;const g=marcas();delete g[id];gravarMarcas(g);const x=(D.listas||[]).find(y=>y.id===id);if(x){x.feito=feito;if(tudo)x.status='concluida'}}}
+ catch(e){}finally{marcando=false}}
+async function gerarMinha(){const b=$('#lGerar');if(!navigator.onLine){toast('Precisa de internet para gerar a lista');return}
+ b.disabled=true;b.innerHTML='Calculando com a Inteligência…';
+ try{const {gerarNoAparelho}=await import('../gestao/lista-abs.js?v=1');
+  const g=await gerarNoAparelho(sb,D.emp.id);
+  if(!g.lojas.length){toast('Nada para levar agora: as lojas estão abastecidas');b.disabled=false;b.innerHTML=I.lista.replace('<svg','<svg width="22" height="22"')+'Gerar minha lista';return}
+  const r=await sb.from('listas_abastecimento').insert({empresa_id:D.emp.id,dia:g.dia,origem:'app',para_user:D.user.id,criado_por:D.user.id,criado_por_email:D.user.email||null,lojas:g.lojas}).select('id,dia,origem,para_user,criado_por,criado_por_email,lojas,feito,status,criado_em').single();
+  if(r.error)throw r.error;
+  D.listas=[r.data,...listasHoje().filter(x=>x.id!==r.data.id)];ls(()=>localStorage.setItem(LIST_K+':'+D.emp.id,JSON.stringify({dia:hojeISO(),L:D.listas})));
+  const n=g.lojas.reduce((s,l)=>s+l.itens.length,0);
+  toast(`${g.todas&&!g.deHoje?'Hoje não é dia de nenhuma loja na agenda: lista com todas. ':''}${g.lojas.length} ${g.lojas.length===1?'loja':'lojas'}, ${n} ${n===1?'produto':'produtos'}`);
+  telaLista()}
+ catch(e){toast(e.message||'Não foi possível gerar a lista');b.disabled=false;b.innerHTML=I.lista.replace('<svg','<svg width="22" height="22"')+'Gerar minha lista'}}
+
 // ---------- card: movimentação de produto ----------
 function telaMov(){
  $('#app').innerHTML=`<div class="wrap">${topo('Movimentação de produto','Escolha o tipo')}
@@ -352,7 +430,7 @@ function telaForm(){
  let aviso='';
  if(T.de==='cd'&&!cds().length)aviso='Nenhum CD cadastrado. Peça ao gerente para cadastrar o CD no Painel.';
  if(F.tipo==='transferencia'&&lojas().length<2)aviso='É preciso ter acesso a duas lojas para trocar produto de loja.';
- $('#app').innerHTML=`<div class="wrap">${topo(T.nome,T.txt)}
+ $('#app').innerHTML=`<div class="wrap">${topo(T.nome,F.lista?'Lista do dia · '+esc(F.lista.nome):T.txt)}
   ${aviso?`<div class="info bad">${I.i}<div>${aviso}</div></div>`:''}
   ${T.para?`<div class="rota"><label class="campo"><span>De</span><select id="fOri">${opcoes(deLista,F.origem)}</select></label><span class="fl">${I.dir}</span><label class="campo"><span>Para</span><select id="fDes">${opcoes(paraLista,F.destino,paraLista.length?'':'Nenhum')}</select></label></div>`
    :`<label class="campo"><span>${F.tipo==='consumo'?'Saiu de':'Onde está o produto'}</span><select id="fOri">${opcoes(deLista,F.origem)}</select></label>`}
@@ -360,6 +438,7 @@ function telaForm(){
    ${D.colab.length?(col?`<div class="info" style="--c:var(--vi)">${I.pessoa.replace('<svg','<svg width="18" height="18"')}<div><b>${esc(col.nome)}</b> tem <b>${nf(col.desconto_pct)}% de desconto</b>. O valor já sai calculado para descontar dele.</div></div>`:''):`<div class="info warn">${I.i}<div>Cadastre os colaboradores no Painel, em Movimentações › Colaboradores, com o desconto de cada um.</div></div>`}`:''}
   <div class="bip"><div class="in">${I.lupa}<input type="search" id="fBusca" placeholder="Bipe ou digite o nome" autocomplete="off" enterkeyhint="search" value="${esc(F.busca)}"></div><button class="cam" id="fCam" aria-label="Ler com a câmera">${I.cam}</button></div>
   <div class="sug" id="fSug"></div>
+  ${F.lista?'<div id="fLista"></div>':''}
   <div class="itens" id="fItens"></div>
   <label class="campo" style="margin-top:16px"><span>Observação (opcional)</span><textarea id="fObs" maxlength="300" placeholder="${F.tipo==='avariado'?'Ex.: caixa amassada na entrega':F.tipo==='vencido'?'Ex.: lote venceu dia 28':'Ex.: pedido do gerente'}">${esc(F.obs)}</textarea></label>
   </div>
@@ -401,8 +480,8 @@ function linhaInfo(x){const T=TIPOS[F.tipo],o=D.saldo.get(F.origem)?.get(x.p.id)
 function desenharItens(){const el=$('#fItens');if(!el)return;
  el.innerHTML=F.itens.length?F.itens.map(x=>`<div class="it${x.p.id===F.ultimo?' novo':''}" data-i="${x.p.id}"><div><b>${esc(bonito(x.p.nome))}</b><small>${linhaInfo(x)}</small><button class="tira" data-tira>Tirar</button></div>
   <div class="qt"><button data-m="-1" aria-label="Menos">−</button><input inputmode="decimal" value="${nf(x.q)}" aria-label="Quantidade"><button data-m="1" aria-label="Mais">+</button></div></div>`).join('')
-  :`<div class="vazio">Bipe o código de barras com o leitor ou a câmera,<br>ou digite o nome do produto.</div>`;
- F.ultimo=null;
+  :F.lista?'':`<div class="vazio">Bipe o código de barras com o leitor ou a câmera,<br>ou digite o nome do produto.</div>`;
+ F.ultimo=null;desenharFalta();
  el.querySelectorAll('.it').forEach(r=>{const x=F.itens.find(i=>i.p.id===r.dataset.i),inp=r.querySelector('input');
   r.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const n=Math.max(0,x.q+ +b.dataset.m);if(n===0){if(!confirm('Tirar '+bonito(x.p.nome)+'?'))return;F.itens=F.itens.filter(i=>i!==x)}else x.q=n;desenharItens()});
   inp.onchange=()=>{const n=Math.round(parseFloat(String(inp.value).replace(',','.'))*1000)/1000;if(!(n>0)){inp.value=nf(x.q);return}x.q=Math.min(n,100000);desenharItens()};
@@ -427,15 +506,17 @@ const erroDeRede=e=>!navigator.onLine||/fetch|network|Failed|Load failed|timeout
 async function confirmar(){const b=$('#fOk');if(b.disabled)return;b.disabled=true;b.textContent='Registrando…';
  const p=montarP(),v=valores(),info={p,v,origem:nomeLocal(F.origem),destino:F.destino?nomeLocal(F.destino):null,colab:D.colab.find(c=>c.id===F.colab)?.nome||null,n:F.itens.length,itens:F.itens.map(x=>({nome:x.p.nome,q:x.q}))};
  ls(()=>localStorage.setItem('pn-abs-loja',TIPOS[F.tipo].para==='loja'?F.destino:F.origem));
- try{const r=await enviar(p);info.r=r;F=null;ir('feito',info)}
- catch(e){if(erroDeRede(e)){const f=fila();f.push({...info,em:Date.now()});gravarFila(f);F=null;info.fila=true;ir('feito',info)}
+ const lst=F.lista;if(lst)info.lista=lst;
+ try{const r=await enviar(p);info.r=r;F=null;if(lst)marcarLoja(lst,p.id);ir('feito',info)}
+ catch(e){if(erroDeRede(e)){const f=fila();f.push({...info,em:Date.now()});gravarFila(f);F=null;if(lst)marcarLoja(lst,p.id);info.fila=true;ir('feito',info)}
   else{b.disabled=false;resumo();toast(e.message||'Não foi possível registrar')}}}
 async function enviar(p){const {data,error}=await sb.rpc('registrar_movimentacao',{p});if(error)throw new Error(error.message);return data}
 let enviando=false;
 async function enviarFila(){if(enviando||!navigator.onLine)return;const f=fila();if(!f.length)return;enviando=true;
  try{for(const it of f){if(it.erro)continue;try{await enviar(it.p);gravarFila(fila().filter(x=>x.p.id!==it.p.id))}catch(e){if(erroDeRede(e))break;const g=fila();const k=g.find(x=>x.p.id===it.p.id);if(k)k.erro=e.message;gravarFila(g)}}}
- finally{enviando=false;atualizarSync();if(tela==='hist')telaHist()}}
-setInterval(enviarFila,30000);
+ finally{enviando=false;atualizarSync();if(tela==='hist')telaHist()}
+ enviarMarcas()}
+setInterval(()=>{enviarFila();enviarMarcas()},30000);
 
 function telaFeito(info){const T=TIPOS[info.p.tipo],v=info.r||{};
  const linhas=[['Tipo',T.curto],[info.destino?'De':'Local',info.origem]];
@@ -448,8 +529,8 @@ function telaFeito(info){const T=TIPOS[info.p.tipo],v=info.r||{};
   <h2>${info.fila?'Guardado no aparelho':'Registrado'}</h2><p>${info.fila?'Sem internet agora. Vai sozinho para o sistema quando a conexão voltar.':'O estoque já foi atualizado no sistema.'}</p></div>
   <div class="quadro">${linhas.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
   <p class="mu sm" style="padding:0 4px">${info.itens.slice(0,6).map(x=>`${esc(bonito(x.nome))}: ${nf(x.q)}`).join(' · ')}${info.itens.length>6?' e outros':''}</p></div>
-  <div class="barra"><div class="in"><button class="btn pri" id="fNova">Nova movimentação deste tipo</button><button class="btn" id="fIni">Voltar ao início</button></div></div>`;
- $('#fNova').onclick=()=>abrirForm(info.p.tipo);$('#fIni').onclick=()=>{tela='ini';telaIni();history.replaceState({t:'ini'},'')};
+  <div class="barra"><div class="in">${info.lista?'<button class="btn pri" id="fLst">Voltar para a lista do dia</button>':'<button class="btn pri" id="fNova">Nova movimentação deste tipo</button>'}<button class="btn" id="fIni">Voltar ao início</button></div></div>`;
+ if(info.lista)$('#fLst').onclick=()=>{tela='lista';telaLista();history.replaceState({t:'lista'},'')};else $('#fNova').onclick=()=>abrirForm(info.p.tipo);$('#fIni').onclick=()=>{tela='ini';telaIni();history.replaceState({t:'ini'},'')};
 }
 
 // ---------- histórico (filtros e ordenação) ----------

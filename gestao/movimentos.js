@@ -274,9 +274,12 @@ async function abaAbs(C) {
     <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div id="abQr" style="width:160px;height:160px;background:#fff;border-radius:12px;padding:6px"></div>
     <div style="display:grid;gap:8px;flex:1;min-width:160px"><code style="font-size:12.5px;word-break:break-all;color:var(--mu)">${esc(link)}</code><button class="btn sm" id="abCop">Copiar link</button><a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">Abrir</a></div></div></div>
    <div class="card"><h3 style="font-size:18px">Convidar abastecedor</h3><p class="mu sm" style="margin:4px 0 14px">Gera um código de uso único, válido por 7 dias. No app, a pessoa toca em "Tenho um convite", digita o código, o e-mail e cria a senha. Ela só vê estoque e movimentação, sem financeiro nem cadastros.</p>
-    ${pode ? '<button class="btn pri" id="abConv">Gerar convite</button>' : '<p class="mu sm">Só dono ou gerente gera convite.</p>'}<div id="abCod" style="margin-top:14px"></div></div></div>`;
+    ${pode ? '<button class="btn pri" id="abConv">Gerar convite</button>' : '<p class="mu sm">Só dono ou gerente gera convite.</p>'}<div id="abCod" style="margin-top:14px"></div></div></div>
+   <div class="card" style="margin-top:16px"><h3 style="font-size:18px">Quem abastece</h3><p class="mu sm" style="margin:4px 0 14px">A lista do dia sai pelo Painel, em Abastecimento › Enviar para o abastecedor. Ligue "Gera a lista no celular" para a pessoa montar a lista sozinha no app, no CD, com um toque, pela mesma Inteligência (ela vê só quantidades, sem faturamento nem custo).</p>
+    <div id="abLista"><p class="mu sm">Carregando…</p></div></div>`;
   qr(link).then(s => { const q = $('#abQr'); if (q) q.innerHTML = s; });
   $('#abCop').onclick = async () => { try { await navigator.clipboard.writeText(link); toast('Link copiado'); } catch (e) { toast('Não foi possível copiar'); } };
+  listaAbastecedores(C, pode);
   if ($('#abConv')) $('#abConv').onclick = async e => {
     e.target.disabled = true; const r = await sb.rpc('criar_convite_abastecedor'); e.target.disabled = false;
     if (r.error) { toast(r.error.message); return; }
@@ -284,4 +287,23 @@ async function abaAbs(C) {
     $('#abCod').innerHTML = `<div class="faixa" style="margin:0"><div><b style="font-size:24px;letter-spacing:.12em" class="num">${esc(r.data.codigo)}</b><p>Vale até ${ate}. Envie junto com o link do app.</p></div><span class="sp"></span><button class="btn sm" id="abCopC">Copiar mensagem</button></div>`;
     $('#abCopC').onclick = async () => { try { await navigator.clipboard.writeText(`App do abastecedor: ${link}\nToque em "Tenho um convite" e use o código ${r.data.codigo} (vale até ${ate}).`); toast('Mensagem copiada'); } catch (er) { toast('Não foi possível copiar'); } };
   };
+}
+
+// abastecedores (membros repositor) com a permissão de gerar a lista no celular
+async function listaAbastecedores(C, pode) {
+  const { $, esc, toast, sb } = C, el = $('#abLista'); if (!el) return;
+  const r = await sb.rpc('listar_abastecedores');
+  if (!$('#abLista')) return;
+  if (r.error) { el.innerHTML = `<p class="mu sm">Não foi possível carregar: ${esc(r.error.message)}</p>`; return; }
+  const L = r.data || [];
+  el.innerHTML = L.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Abastecedor</th><th>Situação</th><th>Desde</th><th class="n">Gera a lista no celular</th></tr></thead><tbody>
+    ${L.map(a => `<tr><td><b>${esc(a.email.split('@')[0])}</b><div class="mu sm">${esc(a.email)}</div></td><td>${a.ativo ? '<span class="pill ok">Ativo</span>' : '<span class="pill">Inativo</span>'}</td><td class="num">${new Date(a.criado_em).toLocaleDateString('pt-BR')}</td>
+      <td class="n"><label class="chk"><input type="checkbox" data-gl="${a.user_id}" ${a.gera_lista ? 'checked' : ''} ${pode && a.ativo ? '' : 'disabled'}> ${a.gera_lista ? 'Liberado' : 'Não'}</label></td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="vazio">Nenhum abastecedor ainda. Gere um convite acima e envie com o link do app.</p>';
+  el.querySelectorAll('[data-gl]').forEach(c => c.onchange = async () => {
+    c.disabled = true; const x = await sb.rpc('definir_gera_lista', { p_user: c.dataset.gl, p_on: c.checked }); c.disabled = false;
+    if (x.error || !x.data) { c.checked = !c.checked; toast('Não foi possível salvar' + (x.error ? ': ' + x.error.message : '')); return; }
+    c.parentElement.lastChild.textContent = c.checked ? ' Liberado' : ' Não';
+    toast(c.checked ? 'Liberado: no app, Abastecer loja › Lista do dia › Gerar minha lista' : 'Desligado. A pessoa só vê as listas enviadas pelo Painel.');
+  });
 }
