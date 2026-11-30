@@ -70,7 +70,7 @@ async function avisosDaEmpresa(emp: { id: string; inteligencia: Record<string, u
       const t = [];
       if (r.abs > 0) t.push(`${r.abs} produtos para levar às lojas`);
       if (r.compraItens > 0) t.push(`pedido de compra sugerido de ${brl(Math.round(r.compraValor || 0))}${r.compraUrgente ? ` (${r.compraUrgente} urgentes)` : ""}`);
-      out.push({ chave: "abastecimento", tipo: "abastecimento", titulo: "Abastecimento e compras", texto: t.join(" e ") + ".", tela: "int" });
+      out.push({ chave: "abastecimento", tipo: "abastecimento", titulo: "Abastecimento e compras", texto: t.join(" e ") + ".", tela: "ini" });
     }
   }
   return out;

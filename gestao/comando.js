@@ -46,8 +46,11 @@ const TELAS = [
   [/configurar (minha )?loja|importar|planilha|xml|dicionario|organizar categorias|classificar|kit/, 'ag', 'Configurar minha loja'],
   [/financeiro|lucro|margem|taxa|fechamento|líquido|liquido/, 'fin', 'Financeiro'],
   [/venda|faturamento|faturei|vendi|estorn/, 'vend', 'Vendas'],
-  [/estoque|repor|reposicao|abastec|saldo/, 'est', 'Estoque e reposição'],
-  [/nota|nf-?e|xml de compra|lancar|entrada|fornecedor/, 'nf', 'Entrada de NF-e'],
+  [/repor|reposicao|abastec|levar para/, 'abs', 'Abastecimento'],
+  [/minimo|maximo|min e max|minmax/, 'mm', 'Mínimo e máximo'],
+  [/pedido de compra|comprar|compras/, 'comp', 'Compras'],
+  [/estoque|saldo/, 'est', 'Estoque'],
+  [/nota|nf-?e|xml de compra|lancar|entrada|fornecedor/, 'nf', 'Entrada de notas'],
   [/portfolio|mix/, 'pf', 'Portfólios'],
   [/caixa|tablet|aparelho|maquininha vinculada|ativacao/, 'cx', 'Caixas'],
   [/app|cliente|morador|qr da loja/, 'app', 'App do cliente'],
@@ -176,7 +179,7 @@ const ACOES = {
   filtroProd(it) { C.setFiltroProd(it.filtro); ir('prod'); },
   novoProduto(it) { ir('prod', () => { C.novoProduto(); if (it.nome) { const f = document.querySelector('#prF [name=nome]'); if (f) f.value = C.bonito(it.nome); } }); },
   novoCaixa() { ir('cx', () => C.gerarCodigo()); },
-  repor(it) { if (it.loja) C.setLocalEstoque(it.loja.id); ir('est'); },
+  repor(it) { if (it.loja) C.setLojaAbs(it.loja.id); ir('abs'); },
 
   async vendas(it, R) {
     const { sb, S, esc, brl } = C, ini = new Date(it.ini + 'T00:00:00'), fim = new Date(new Date(it.fim + 'T00:00:00').getTime() + 864e5);

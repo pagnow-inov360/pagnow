@@ -80,6 +80,8 @@ main{padding:28px 32px 80px;min-width:0}
 .inp-s{min-height:34px!important;padding:0 8px!important;width:92px!important;text-align:right}
 .stack{display:grid;gap:4px}
 .aviso{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);color:var(--avisot);font-size:14px}
+.faixa{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-radius:14px;margin-bottom:16px;background:rgba(255,214,10,.06);border:1px solid rgba(255,214,10,.3)}.faixa b{display:block;font-size:14.5px}.faixa p{color:var(--mu);font-size:13px;margin-top:2px}
+html[data-tema=claro] .faixa{background:rgba(212,166,0,.07);border-color:rgba(184,134,0,.35)}
 .aviso.info{background:rgba(56,189,248,.07);border-color:rgba(56,189,248,.25);color:var(--infot)}
 .barra{position:sticky;bottom:0;margin-top:18px;background:rgba(11,12,14,.92);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:16px;padding:14px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .chk{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:var(--p2);border:1px solid var(--line);font-size:13px;cursor:pointer}.chk input{accent-color:var(--y)}
@@ -125,6 +127,7 @@ input[type=file]{font-size:13px;color:var(--mu)}input[type=file]::file-selector-
 .g3{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:12px}
 @media(max-width:900px){.prform,.g3{grid-template-columns:1fr}.prfoto{position:static}}
 /* início */
+.nav .navct{margin-left:auto;font-style:normal;font-size:11.5px;font-weight:700;line-height:1;padding:4px 7px;border-radius:99px;background:var(--y);color:#111}
 .navsec{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu2);padding:14px 12px 4px}
 .ini{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
 .ini h2{font-size:17px;margin-bottom:4px}
@@ -303,7 +306,8 @@ const ICON={qr:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
  up:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'};
 
 // ---------- estado ----------
-const TELAS=['ini','ag','int','vend','fin','cp','prod','est','abs','nf','pf','cx','app','ads','vid','cfg'];
+const TELAS=['ini','ag','int','comp','nf','abs','est','mm','vend','fin','cp','prod','pf','cx','app','ads','vid','cfg'];
+const INT_V='14'; // mesma versão em todos os import da inteligência (index e avisos), senão o estado se duplica
 // troca de tela pelo menu ou pelos atalhos do Início; o endereço (#vend…) deixa o botão Voltar funcionar
 function ir(t){if(!TELAS.includes(t))t='ini';if(S.tela===t&&location.hash==='#'+t){render();return}S.tela=t;history.pushState(null,'','#'+t);render();window.scrollTo(0,0)}
 addEventListener('popstate',()=>{const t=location.hash.slice(1);S.tela=TELAS.includes(t)?t:'ini';if($('#main'))render()});
@@ -377,16 +381,18 @@ async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)|
  shell()}
 function shell(){$('#raiz').innerHTML=`<div class="app"><aside class="side"><img class="logo pnlogo" src="${logoPN()}" alt="PagNow">
   <button class="navcmd" id="navCmd" title="O que você quer fazer? (Ctrl K)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
-  <button class="nav" data-t="ini"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início</button>
-  <button class="nav" data-t="ag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>Configurar minha loja</button>
-  <div class="navsec">Dia a dia</div>
+  <button class="nav" data-t="ini"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início<em class="navct" id="navAcoes" hidden></em></button>
   <button class="nav" data-t="int"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="5" r="1.6"/><circle cx="20" cy="5" r="1.6"/><circle cx="4" cy="19" r="1.6"/><circle cx="20" cy="19" r="1.6"/><path d="M5.3 6.1l4.4 3.7M18.7 6.1l-4.4 3.7M5.3 17.9l4.4-3.7M18.7 17.9l-4.4-3.7"/></svg>Inteligência</button>
+  <div class="navsec">Mercadoria</div>
+  <button class="nav" data-t="comp"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>Compras</button>
+  <button class="nav" data-t="nf">${ICON.nf}Entrada de notas</button>
+  <button class="nav" data-t="abs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7h13v10H1zM14 10h4l3 3v4h-7"/><circle cx="5" cy="18.5" r="1.8"/><circle cx="17" cy="18.5" r="1.8"/></svg>Abastecimento</button>
+  <button class="nav" data-t="est"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>Estoque</button>
+  <button class="nav" data-t="mm"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Mínimo e máximo</button>
+  <div class="navsec">Vendas e dinheiro</div>
   <button class="nav" data-t="vend"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>Vendas</button>
   <button class="nav" data-t="fin"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Financeiro</button>
   <button class="nav" data-t="cp"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14h3M8 17h6"/></svg>Contas a pagar</button>
-  <button class="nav" data-t="est"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>Estoque e reposição</button>
-  <button class="nav" data-t="abs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Abastecimento</button>
-  <button class="nav" data-t="nf">${ICON.nf}Entrada de NF-e</button>
   <div class="navsec">Cadastros</div>
   <button class="nav" data-t="prod"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Produtos</button>
   <button class="nav" data-t="pf">${ICON.pf}Portfólios</button>
@@ -396,18 +402,19 @@ function shell(){$('#raiz').innerHTML=`<div class="app"><aside class="side"><img
   <button class="nav" data-t="ads"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>Anúncios</button>
   <button class="nav" data-t="vid"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/></svg>Vídeos</button>
   <div class="navsec">Ajustes</div>
+  <button class="nav" data-t="ag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>Configurar minha loja</button>
   <button class="nav" data-t="cfg">${ICON.cfg}Configurações</button>
   <div class="quem"><b style="color:var(--ink)">${esc(S.emp.nome_exibicao||S.emp.razao_social)}</b><br>${esc(S.user.email)} · ${S.papel==='dono'?'Dono':'Gerente'}<br>${seletorTema()}<button class="btn sm" id="sair" style="margin-top:10px">Sair</button></div></aside><main id="main"></main></div>`;
- document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>{if(S.tela==='abs'&&b.dataset.t!=='abs'&&AB.ed.size){if(!confirmar('Há alterações de mínimo e máximo não salvas. Descartar?'))return;AB.ed.clear()}ir(b.dataset.t)});$('#navCmd').onclick=()=>abrirCmd();talvezAssistente();avisosPainel();$('#sair').onclick=async()=>{await sb.auth.signOut();location.reload()};render()}
-function render(){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tela));({ini:telaIni,ag:telaAg,int:telaInt,vend:telaVend,fin:telaFin,cp:telaCp,prod:telaProd,est:telaEst,abs:telaAbs,nf:telaNF,pf:telaPF,cx:telaCx,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
+ document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>{if(S.tela==='mm'&&b.dataset.t!=='mm'&&AB.ed.size){if(!confirmar('Há alterações de mínimo e máximo não salvas. Descartar?'))return;AB.ed.clear()}ir(b.dataset.t)});$('#navCmd').onclick=()=>abrirCmd();talvezAssistente();avisosPainel();$('#sair').onclick=async()=>{await sb.auth.signOut();location.reload()};render()}
+function render(){document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tela));({ini:telaIni,ag:telaAg,int:telaInt,comp:telaComp,abs:telaAbsLista,mm:telaMM,vend:telaVend,fin:telaFin,cp:telaCp,prod:telaProd,est:telaEst,nf:telaNF,pf:telaPF,cx:telaCx,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
 
 // ---------- agente "Configurar minha loja" (arquivo próprio, carregado só quando abre a tela) ----------
 const ctxBeep=()=>({sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,precoSugerido,regra,lojas,carregar,render,
- ir:t=>ir(t),setFiltroProd:k=>{PR.filtro=k;PR.pag=0},setDiaVendas:d=>{VD.dia=d},setLocalEstoque:id=>{EST_LOCAL=id},novoProduto:()=>prEditar(null),editarProduto:id=>prEditar(id),gerarCodigo,apiPag,apiNf,cartaoMp,cartaoNf,
+ ir:t=>ir(t),setFiltroProd:k=>{PR.filtro=k;PR.pag=0},setDiaVendas:d=>{VD.dia=d},setLocalEstoque:id=>{EST_LOCAL=id},setLojaAbs:id=>{ABS_LOJA=id},verSugestoesMM:()=>{AB.vista='sug'},contarAcoes:n=>{const e=$('#navAcoes');if(e){e.hidden=!n;e.textContent=n>99?'99+':n}},novoProduto:()=>prEditar(null),editarProduto:id=>prEditar(id),gerarCodigo,apiPag,apiNf,cartaoMp,cartaoNf,
  abrirAssistente:async e=>{const m=await import('./assistente.js?v=4');m.abrirAssistente(ctxBeep(),e)},resumoAssistente:async()=>{const m=await import('./assistente.js?v=3');return m.resumoAssistente(ctxBeep())}});
 // conta nova (sem produtos): abre os primeiros passos sozinho
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
-async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=8');m.iniciarAvisos(ctxBeep())}catch(e){}}
+async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=9');m.iniciarAvisos(ctxBeep())}catch(e){}}
 async function talvezAssistente(){if(S.papel!=='dono'||S.produtos.length)return;try{const c=ctxBeep(),r=await c.resumoAssistente();if(!r.concluido)c.abrirAssistente()}catch(e){}}
 async function telaAg(){try{const m=await import('./agente.js?v=6');await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
@@ -893,7 +900,7 @@ const vez=(n,um,varios)=>n===1?um:varios.replace('#',n.toLocaleString('pt-BR'));
 async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
  M.innerHTML=`<div class="head"><div><h1>${saud}</h1><p>${esc(S.emp.nome_exibicao||S.emp.razao_social)} · como estão as lojas agora e o que precisa de você.</p></div><div class="row"><span class="mu sm" id="iHora"></span><button class="btn" id="iAtualizar">Atualizar</button></div></div>
   <div id="iDash" class="fndash"></div>
-  <div class="ini"><section class="card"><h2>Precisa da sua atenção</h2><p class="mu sm">Em ordem de importância. Cada item tem o botão que resolve.</p><div id="iAt" style="margin-top:8px"><div class="at"><span class="dot"></span><div class="tx"><i class="sk" style="width:70%"></i><i class="sk" style="width:45%;margin-top:8px"></i></div></div></div></section>
+  <div class="ini"><section class="card" id="iCentral"><h2>Central de ações</h2><p class="mu sm">Avisos do sistema e ordens da Inteligência num lugar só, da mais urgente para a menos. O botão de cada uma já resolve.</p><div id="iAt" style="margin-top:8px"><div class="at"><span class="dot"></span><div class="tx"><i class="sk" style="width:70%"></i><i class="sk" style="width:45%;margin-top:8px"></i></div></div></div></section>
   <section class="card" style="padding:0;overflow:hidden"><div style="padding:20px 20px 10px"><h2>Lojas hoje</h2><p class="mu sm">Toque numa loja para ver o estoque dela.</p></div><div id="iLj"><p class="vazio">Carregando…</p></div></section></div>
   <div id="iPassos"></div>
   <h2 style="font-size:17px;margin:28px 0 12px">Atalhos</h2>
@@ -932,7 +939,7 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
  const disp=dp.data||[],min=d=>d.ultimo_sinal?(agora-new Date(d.ultimo_sinal))/6e4:1e9,online=disp.filter(d=>min(d)<15);
 
  // o que precisa de ação, do mais grave para o menos grave
- const at=[],add=(nivel,icone,titulo,texto,botao,acao)=>at.push({nivel,icone,titulo,texto,botao,acao});
+ const at=[],add=(nivel,icone,titulo,texto,botao,acao,chave)=>at.push({nivel,icone,titulo,texto,botao,acao,chave});
  const mp=stMp.erro?null:stMp;
  if(mp&&!mp.configurado)add('bad',IC.cartao,'Maquininha de cartão não conectada','Sem a conta do Mercado Pago cadastrada, os caixas não cobram no cartão.','Conectar','cfg');
  else if(mp&&!mp.webhook)add('warn',IC.cartao,'Falta a assinatura do aviso automático do Mercado Pago','Sem ela, um pagamento aprovado pode demorar a aparecer como pago.','Resolver','cfg');
@@ -949,19 +956,19 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
  pfs.forEach(x=>add('bad',IC.alerta,`Portfólio "${x.p.nome}" tem só ${x.n} ${x.n===1?'produto':'produtos'}, mas as lojas vendem ${x.mixMax}`,`Se ele for salvo ou reaplicado assim, ${x.us.length===1?'a loja deixa':'as lojas deixam'} de vender o resto. O sistema agora pede confirmação antes, mas o certo é completar o portfólio.`,'Ver portfólios','pf'));
  const semSinal=disp.filter(d=>min(d)>=1440),lojasCaixa=new Set(disp.map(d=>d.local_id)),semCaixa=lojas().filter(l=>!lojasCaixa.has(l.id));
  const lojaComOnline=new Set(online.map(d=>d.local_id)),lojasParadas=lojas().filter(l=>lojasCaixa.has(l.id)&&!lojaComOnline.has(l.id)&&disp.some(d=>d.local_id===l.id&&min(d)<1440));
- if(lojasParadas.length)add('bad',IC.caixa,vez(lojasParadas.length,'1 loja com o caixa sem sinal agora','# lojas com o caixa sem sinal agora'),lojasParadas.map(l=>l.nome).join(', ')+'. Confira se o tablet está ligado e com internet. As vendas sem internet ficam guardadas e sobem quando a conexão volta.','Ver caixas','cx');
+ if(lojasParadas.length)add('bad',IC.caixa,vez(lojasParadas.length,'1 loja com o caixa sem sinal agora','# lojas com o caixa sem sinal agora'),lojasParadas.map(l=>l.nome).join(', ')+'. Confira se o tablet está ligado e com internet. As vendas sem internet ficam guardadas e sobem quando a conexão volta.','Ver caixas','cx','cxoff');
  if(semSinal.length)add('warn',IC.caixa,vez(semSinal.length,'1 caixa sem sinal há mais de um dia','# caixas sem sinal há mais de um dia'),'Se o aparelho não é mais usado, desative. Assim ninguém vende com ele.','Ver caixas','cx');
  const cpa=cpg&&!cpg.erro?cpg:null;
- if(cpa?.vencidas)add('bad',IC.alerta,vez(cpa.vencidas,'1 conta a pagar vencida','# contas a pagar vencidas'),`${brl(cpa.vencidasValor)} em atraso. Pague ou marque como paga em Contas a pagar.`,'Ver contas','cp');
- if(cpa?.proximas)add('warn',IC.alerta,cpa.hoje?vez(cpa.hoje,'1 conta vence hoje','# contas vencem hoje')+(cpa.proximas>cpa.hoje?` e ${cpa.proximas-cpa.hoje} nos próximos 3 dias`:''):vez(cpa.proximas,'1 conta vence nos próximos 3 dias','# contas vencem nos próximos 3 dias'),`${brl(cpa.proximasValor)} a pagar até ${new Date(Date.now()+3*864e5).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}.`,'Ver contas','cp');
- if(nf.count)add('warn',ICON.nf,vez(nf.count,'1 nota de compra esperando conferência','# notas de compra esperando conferência'),'Confira e lance no estoque. Se a mercadoria já foi contada, marque "Ignorar".','Conferir notas','nf');
+ if(cpa?.vencidas)add('bad',IC.alerta,vez(cpa.vencidas,'1 conta a pagar vencida','# contas a pagar vencidas'),`${brl(cpa.vencidasValor)} em atraso. Pague ou marque como paga em Contas a pagar.`,'Ver contas','cp','cp');
+ if(cpa?.proximas)add('warn',IC.alerta,cpa.hoje?vez(cpa.hoje,'1 conta vence hoje','# contas vencem hoje')+(cpa.proximas>cpa.hoje?` e ${cpa.proximas-cpa.hoje} nos próximos 3 dias`:''):vez(cpa.proximas,'1 conta vence nos próximos 3 dias','# contas vencem nos próximos 3 dias'),`${brl(cpa.proximasValor)} a pagar até ${new Date(Date.now()+3*864e5).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}.`,'Ver contas','cp','cp');
+ if(nf.count)add('warn',ICON.nf,vez(nf.count,'1 nota de compra esperando conferência','# notas de compra esperando conferência'),'Confira e lance no estoque. Se a mercadoria já foi contada, marque "Ignorar".','Conferir notas','nf','nf');
  if(vi.count)add('warn',IC.video,vez(vi.count,'1 ocorrência gravada hoje','# ocorrências gravadas hoje'),'Compras canceladas, abandonadas ou com pagamento recusado. Vale dar uma olhada.','Assistir','vid');
  const saldos=sl.data||[],porLoja=new Map();saldos.forEach(r=>{(porLoja.get(r.local_id)||porLoja.set(r.local_id,new Map()).get(r.local_id)).set(r.produto_id,+r.saldo)});
  const semEstoque=[],repor=[];let negativos=0;
  lojas().forEach(l=>{const sal=porLoja.get(l.id),mix=S.precos.filter(x=>x.local_id===l.id&&x.ativo_no_mix);if(!mix.length)return;
   if(!sal||![...sal.values()].some(v=>v>0)){semEstoque.push(l);return}
   negativos+=[...sal.values()].filter(v=>v<0).length;const n=mix.filter(x=>(sal.get(x.produto_id)||0)<(+x.estoque_min||0)).length;if(n)repor.push({l,n})});
- if(repor.length){const tot=repor.reduce((s,x)=>s+x.n,0);add('warn',IC.caixaP,vez(tot,'1 produto abaixo do mínimo','# produtos abaixo do mínimo')+` em ${vez(repor.length,'1 loja','# lojas')}`,repor.sort((a,b)=>b.n-a.n).slice(0,3).map(x=>`${x.l.nome} (${x.n})`).join(', ')+(repor.length>3?'…':''),'Ver reposição','est')}
+ if(repor.length){const tot=repor.reduce((s,x)=>s+x.n,0);add('warn',IC.caixaP,vez(tot,'1 produto abaixo do mínimo','# produtos abaixo do mínimo')+` em ${vez(repor.length,'1 loja','# lojas')}`,repor.sort((a,b)=>b.n-a.n).slice(0,3).map(x=>`${x.l.nome} (${x.n})`).join(', ')+(repor.length>3?'…':''),'Montar abastecimento','abs','repor')}
  if(negativos)add('warn',IC.caixaP,vez(negativos,'1 produto com estoque negativo','# produtos com estoque negativo'),'Vendeu mais do que entrou no sistema. Normalmente falta lançar uma nota ou um abastecimento.','Ver estoque','est');
  if(semEstoque.length)add('info',IC.caixaP,vez(semEstoque.length,'1 loja ainda sem estoque no sistema','# lojas ainda sem estoque no sistema'),'A reposição só fica certa depois da primeira entrada: lance as notas de compra no CD e registre o que foi para cada loja.','Ver estoque','est');
  if(semCaixa.length)add('info',IC.caixa,vez(semCaixa.length,'1 loja sem caixa ativado','# lojas sem caixa ativado'),semCaixa.map(l=>l.nome).join(', '),'Ativar caixa','cx');
@@ -975,6 +982,10 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
  $('#iPassos').innerHTML=faltam&&!vd.erro?`<section class="card" style="margin-top:16px"><div class="row"><h2 style="font-size:17px">Primeiros passos</h2><span class="sp"></span><span class="mu sm">Faltam ${faltam} de ${passos.length}</span></div><div style="margin-top:6px">${passos.map(([ok,t,go])=>`<div class="at ${ok?'':'info'}"><span class="dot" style="${ok?'background:rgba(34,197,94,.14);color:var(--okt)':''}">${ok?IC.ok:''}</span><div class="tx"><b style="${ok?'color:var(--mu);text-decoration:line-through':''}">${esc(t)}</b></div>${ok?'':`<button class="btn sm" data-ir2="${go}">Fazer agora</button>`}</div>`).join('')}</div></section>`:'';
  $('#iPassos').querySelectorAll('[data-ir2]').forEach(b=>b.onclick=()=>ir(b.dataset.ir2));
  $('#iAt').querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>ir(at[+b.dataset.at].acao));
+ // Central de ações: junta estes avisos com as ordens da Inteligência (as repetidas ficam só uma vez). Se a análise falhar, fica a lista acima.
+ const AREA={cfg:'sis',vend:'sis',pf:'cad',cx:'cx',vid:'cx',est:'abs',abs:'abs',cp:'fin',nf:'compra',app:'loja'};
+ const extras=at.filter(x=>!['cp','nf','cxoff','repor'].includes(x.chave)).map(x=>({id:'sis:'+x.acao+':'+x.titulo.replace(/\d+/g,'#'),area:AREA[x.acao]||'sis',nivel:x.nivel,quem:x.acao==='cp'?'Financeiro':x.acao==='nf'?'CD':x.acao==='cx'?'Responsável da loja':'Dono',titulo:x.titulo,texto:x.texto,botao:x.botao,ir:{tela:x.acao}}));
+ import('./inteligencia.js?v='+INT_V).then(m=>m.centralAcoes(ctxBeep(),$('#iCentral'),extras)).catch(()=>{});
 
  // lojas hoje: vendas e situação do caixa
  const st=l=>{const ds=disp.filter(d=>d.local_id===l.id);if(!ds.length)return '<span class="pill">Sem caixa</span>';const m=Math.min(...ds.map(min));return m<15?'<span class="pill ok">Online</span>':m<1440?`<span class="pill warn">Sem sinal há ${m<60?Math.round(m)+' min':Math.round(m/60)+' h'}</span>`:'<span class="pill bad">Offline</span>'};
@@ -1005,30 +1016,38 @@ async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();
 
 // ---------- tela: financeiro (arquivo próprio, carregado só quando abre a tela) ----------
 async function telaCp(){try{const m=await import('./contas.js?v=1');await m.telaContas(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
-async function telaInt(){try{const m=await import('./inteligencia.js?v=13');await m.telaInteligencia(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaInt(){try{const m=await import('./inteligencia.js?v='+INT_V);await m.telaInteligencia(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaFin(){try{const m=await import('./financeiro.js?v=3');await m.telaFinanceiro(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 
-// ---------- tela: estoque e reposição ----------
+// ---------- telas de mercadoria que usam as contas da inteligência ----------
+let ABS_LOJA=null;
+const telaErro=e=>{$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`};
+async function telaAbsLista(){const loja=ABS_LOJA;ABS_LOJA=null;try{const m=await import('./inteligencia.js?v='+INT_V);await m.telaOperacao(ctxBeep(),'abs',{loja})}catch(e){telaErro(e)}}
+async function telaComp(){try{const m=await import('./inteligencia.js?v='+INT_V);await m.telaOperacao(ctxBeep(),'compra')}catch(e){telaErro(e)}}
+
+// ---------- tela: estoque ----------
 let EST_LOCAL=null;
 async function telaEst(){const M=$('#main');const locs=S.locais.filter(l=>l.ativo);EST_LOCAL=EST_LOCAL||lojas()[0]?.id||locs[0]?.id;
- M.innerHTML=`<div class="head"><div><h1>Estoque e reposição</h1><p>Saldo de cada produto e o que levar para a loja, pelo portfólio dela.</p></div><div class="row"><select id="eLocal" style="width:260px">${locs.map(l=>`<option value="${l.id}" ${l.id===EST_LOCAL?'selected':''}>${esc(l.nome)}${l.tipo==='cd'?' (CD)':''}</option>`).join('')}</select><button class="btn" onclick="window.print()">Imprimir</button></div></div><div id="eCorpo"><p class="vazio">Carregando…</p></div>`;
+ M.innerHTML=`<div class="head"><div><h1>Estoque</h1><p>Saldo de cada produto em cada local. O que levar para a loja fica em Abastecimento.</p></div><div class="row"><select id="eLocal" style="width:260px">${locs.map(l=>`<option value="${l.id}" ${l.id===EST_LOCAL?'selected':''}>${esc(l.nome)}${l.tipo==='cd'?' (CD)':''}</option>`).join('')}</select><button class="btn" onclick="window.print()">Imprimir</button></div></div><div id="eCorpo"><p class="vazio">Carregando…</p></div>`;
  $('#eLocal').onchange=e=>{EST_LOCAL=e.target.value;telaEst()};
  const loc=S.locais.find(l=>l.id===EST_LOCAL);const {data:sal,error}=await sb.from('saldos_estoque').select('produto_id,saldo').eq('empresa_id',S.emp.id).eq('local_id',EST_LOCAL);const C=$('#eCorpo');if(!C)return;if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}
  const saldo=new Map((sal||[]).map(s=>[s.produto_id,+s.saldo])),nomeP=id=>bonito(S.produtos.find(p=>p.id===id)?.nome||'—');
  if(loc.tipo==='cd'){const linhas=S.produtos.filter(p=>p.ativo).map(p=>({p,s:saldo.get(p.id)||0})).sort((a,b)=>a.s-b.s);
-  C.innerHTML=`<div class="tblwrap"><table class="tbl"><thead><tr><th>Produto</th><th>Código</th><th class="n">Saldo no CD</th></tr></thead><tbody>${linhas.map(x=>`<tr><td>${esc(bonito(x.p.nome))}</td><td class="mu">${esc(x.p.ean||'—')}</td><td class="n num"><b style="color:${x.s<=0?'var(--badt)':'inherit'}">${x.s.toLocaleString('pt-BR')}</b></td></tr>`).join('')}</tbody></table></div>`;return}
+  C.innerHTML=`<div class="tblwrap"><table class="tbl"><thead><tr><th>Produto</th><th>Código</th><th class="n">Saldo no CD</th></tr></thead><tbody>${linhas.map(x=>`<tr><td>${esc(bonito(x.p.nome))}</td><td class="mu">${esc(x.p.ean||'—')}</td><td class="n num"><b style="color:${x.s<=0?'var(--badt)':'inherit'}">${x.s.toLocaleString('pt-BR')}</b></td></tr>`).join('')}</tbody></table></div>`;
+ const ea=$('#eAbs');if(ea)ea.onclick=()=>{ABS_LOJA=EST_LOCAL;ir('abs')};return}
  const mix=S.precos.filter(x=>x.local_id===EST_LOCAL&&x.ativo_no_mix).map(x=>({id:x.produto_id,min:+x.estoque_min||0,max:+x.estoque_max||0,s:saldo.get(x.produto_id)||0}));
  const repor=mix.filter(x=>x.s<x.min).map(x=>({...x,levar:Math.max(0,x.max-x.s)})),fora=[...saldo].filter(([id,s])=>s>0&&!mix.some(x=>x.id===id));
  const pf=S.portfolios.find(p=>p.id===loc.portfolio_id);
  C.innerHTML=`<div class="grid4" style="margin-bottom:16px"><div class="kpi"><span>Portfólio</span><b style="font-size:18px">${esc(pf?.nome||'Nenhum')}</b></div><div class="kpi"><span>Produtos à venda</span><b class="num">${mix.length}</b></div><div class="kpi"><span>Abaixo do mínimo</span><b class="num" style="color:${repor.length?'var(--warnt)':'inherit'}">${repor.length}</b></div><div class="kpi"><span>Para recolher</span><b class="num">${fora.length}</b></div></div>
-  <h2 style="font-size:18px;margin:0 0 12px">Levar para a loja</h2><div class="tblwrap"><table class="tbl"><thead><tr><th>Produto</th><th class="n">Na loja</th><th class="n">Mínimo</th><th class="n">Máximo</th><th class="n">Levar</th></tr></thead><tbody>${repor.sort((a,b)=>b.levar-a.levar).map(x=>`<tr><td>${esc(nomeP(x.id))}</td><td class="n num">${x.s}</td><td class="n num mu">${x.min}</td><td class="n num mu">${x.max}</td><td class="n num"><b style="color:var(--yt)">${x.levar}</b></td></tr>`).join('')||'<tr><td colspan="5" class="vazio">Nada abaixo do mínimo nesta loja.</td></tr>'}</tbody></table></div>
+  ${repor.length?`<div class="faixa"><div><b>${repor.length} ${repor.length===1?'produto abaixo do mínimo':'produtos abaixo do mínimo'} na ${esc(loc.nome)}</b><p>A lista do que levar já está montada em Abastecimento, com o saldo do CD ao lado.</p></div><span class="sp"></span><button class="btn sm pri" id="eAbs">Montar abastecimento</button></div>`:''}
   ${fora.length?`<h2 style="font-size:18px;margin:24px 0 12px">Recolher: fora do portfólio</h2><div class="tblwrap"><table class="tbl"><thead><tr><th>Produto</th><th class="n">Na loja</th></tr></thead><tbody>${fora.map(([id,s])=>`<tr><td>${esc(nomeP(id))}</td><td class="n num"><b>${s}</b></td></tr>`).join('')}</tbody></table></div>`:''}
-  <h2 style="font-size:18px;margin:24px 0 12px">Todos os produtos da loja</h2><div class="tblwrap"><table class="tbl"><thead><tr><th>Produto</th><th class="n">Saldo</th><th class="n">Mín.</th><th class="n">Máx.</th><th>Situação</th></tr></thead><tbody>${mix.map(x=>`<tr><td>${esc(nomeP(x.id))}</td><td class="n num">${x.s}</td><td class="n num mu">${x.min}</td><td class="n num mu">${x.max}</td><td>${x.s<=0?'<span class="pill bad">Zerado</span>':x.s<x.min?'<span class="pill warn">Repor</span>':'<span class="pill ok">OK</span>'}</td></tr>`).join('')||'<tr><td colspan="5" class="vazio">Esta loja não tem produtos à venda. Escolha um portfólio para ela.</td></tr>'}</tbody></table></div>`}
+  <h2 style="font-size:18px;margin:${repor.length||fora.length?'24px':'0'} 0 12px">Todos os produtos da loja</h2><div class="tblwrap"><table class="tbl"><thead><tr><th>Produto</th><th class="n">Saldo</th><th class="n">Mín.</th><th class="n">Máx.</th><th>Situação</th></tr></thead><tbody>${mix.map(x=>`<tr><td>${esc(nomeP(x.id))}</td><td class="n num">${x.s}</td><td class="n num mu">${x.min}</td><td class="n num mu">${x.max}</td><td>${x.s<=0?'<span class="pill bad">Zerado</span>':x.s<x.min?'<span class="pill warn">Repor</span>':'<span class="pill ok">OK</span>'}</td></tr>`).join('')||'<tr><td colspan="5" class="vazio">Esta loja não tem produtos à venda. Escolha um portfólio para ela.</td></tr>'}</tbody></table></div>`;
+ const ea=$('#eAbs');if(ea)ea.onclick=()=>{ABS_LOJA=EST_LOCAL;ir('abs')}}
 
 // ---------- tela: abastecimento (mínimo e máximo por loja) ----------
 // Mínimo e máximo de cada produto em cada loja. O portfólio dá o valor inicial; o que for ajustado aqui
 // fica marcado como "ajustado na loja" e não é sobrescrito quando o portfólio é reaplicado.
-const AB={loja:null,q:'',filtro:'todos',ed:new Map()};
+const AB={loja:null,q:'',filtro:'todos',ed:new Map(),vista:'loja'};
 const abNum=v=>{const t=String(v??'').trim().replace(',','.');if(t==='')return NaN;const n=Number(t);return Number.isInteger(n)&&n>=0&&n<=100000?n:NaN};
 function abBase(){const loc=S.locais.find(l=>l.id===AB.loja),prod=new Map(S.produtos.map(p=>[p.id,p]));
  const pf=new Map(S.pitens.filter(i=>i.portfolio_id===loc?.portfolio_id).map(i=>[i.produto_id,i]));
@@ -1051,23 +1070,27 @@ function abLinha(r){const a=abAtual(r),er=abErro(a);
   <td class="n"><input class="mmin${er?' err':''}" inputmode="numeric" data-mn="${r.id}" value="${Number.isNaN(a.min)?'':a.min}" aria-label="Mínimo de ${esc(r.nome)}"></td>
   <td class="n"><input class="mmin${er?' err':''}" inputmode="numeric" data-mx="${r.id}" value="${Number.isNaN(a.max)?'':a.max}" aria-label="Máximo de ${esc(r.nome)}"></td>
   <td class="hm" data-sit="${r.id}">${abSituacao(r)}</td></tr>`}
-async function telaAbs(){const M=$('#main'),ls=lojas();
- if(!ls.length){M.innerHTML='<div class="head"><div><h1>Abastecimento</h1></div></div><p class="vazio">Nenhuma loja ativa.</p>';return}
+const mmAbas=()=>`<div class="fnseg" id="mmVista"><button data-v="loja" class="${AB.vista!=='sug'?'on':''}">Por loja</button><button data-v="sug" class="${AB.vista==='sug'?'on':''}">Sugestões da Inteligência</button></div>`;
+function ligarMmVista(){$('#mmVista').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.v===AB.vista)return;if(AB.ed.size&&!confirmar('Há alterações de mínimo e máximo não salvas. Descartar?'))return;AB.ed.clear();AB.vista=b.dataset.v;telaMM()})}
+async function telaMM(){const M=$('#main'),ls=lojas();
+ if(AB.vista==='sug'){M.innerHTML=`<div class="head"><div><h1>Mínimo e máximo</h1><p>A Inteligência compara o máximo de cada loja com o ritmo real de venda e sugere ajustes.</p></div><div class="row">${mmAbas()}</div></div><div id="mmSug"></div>`;ligarMmVista();
+  try{const m=await import('./inteligencia.js?v='+INT_V);await m.telaOperacao(ctxBeep(),'minmax',{el:$('#mmSug')})}catch(e){$('#mmSug').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}return}
+ if(!ls.length){M.innerHTML='<div class="head"><div><h1>Mínimo e máximo</h1></div></div><p class="vazio">Nenhuma loja ativa.</p>';return}
  if(!ls.some(l=>l.id===AB.loja))AB.loja=(ls.find(l=>/lira holanda/i.test(l.nome))||ls[0]).id;
  const L=abBase(),loc=S.locais.find(l=>l.id===AB.loja),pf=S.portfolios.find(p=>p.id===loc.portfolio_id);
  const cont={todos:L.length,aj:L.filter(r=>abAtual(r).aj).length,sem:L.filter(r=>!(abAtual(r).max>0)).length,mud:AB.ed.size};
  const chip=(k,t)=>`<button class="prchip${AB.filtro===k?' on':''}" data-f="${k}">${t}<span class="num">${cont[k]}</span></button>`;
  M.innerHTML=`<div class="head"><div><h1>Mínimo e máximo</h1><p>Quanto cada produto deve ter na prateleira de cada loja. É a base da lista de abastecimento e da conferência na loja.</p></div>
-  <div class="row" style="align-items:flex-end;gap:10px"><button class="btn pri" id="abIA">Abastecimento pela inteligência</button><label class="f" style="width:280px">Loja<select id="abLoja">${ls.map(l=>`<option value="${l.id}" ${l.id===AB.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></label></div></div>
+  <div class="row" style="align-items:flex-end;gap:10px">${mmAbas()}<label class="f" style="width:280px">Loja<select id="abLoja">${ls.map(l=>`<option value="${l.id}" ${l.id===AB.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></label></div></div>
   <div class="grid4" style="margin-bottom:16px"><div class="kpi"><span>Portfólio da loja</span><b style="font-size:18px">${esc(pf?.nome||'Nenhum')}</b></div><div class="kpi"><span>Produtos à venda</span><b class="num">${L.length}</b></div><div class="kpi"><span>Ajustados na loja</span><b class="num">${cont.aj}</b></div><div class="kpi"><span>Sem padrão definido</span><b class="num" style="color:${cont.sem?'var(--badt)':'inherit'}">${cont.sem}</b></div></div>
   <div class="prbar"><div class="prbusca"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="abQ" placeholder="Buscar por nome ou código de barras" value="${esc(AB.q)}" autocomplete="off"></div>
    <div class="row">${chip('todos','Todos')}${chip('sem','Sem padrão')}${chip('aj','Ajustados na loja')}${AB.ed.size?chip('mud','Alterados'):''}</div><button class="btn sm" id="abLote">Definir para os filtrados</button></div>
   <div class="tblwrap"><table class="tbl mmtbl"><thead><tr><th>Produto</th><th class="n hm">Portfólio</th><th class="n">Mínimo</th><th class="n">Máximo</th><th class="hm" style="width:170px">Situação</th></tr></thead><tbody id="abBody"></tbody></table></div>
   <p class="mu sm" style="margin-top:12px">Máximo é o que a prateleira comporta; mínimo é o menos que a loja pode ter. Exemplo: Coca-Cola, mínimo 4 e máximo 10. Tecle Enter para ir ao produto de baixo.</p>
   <div id="abBarra"></div>`;
- $('#abIA').onclick=()=>{if(AB.ed.size&&!confirmar('Há alterações de mínimo e máximo não salvas. Descartar?'))return;AB.ed.clear();try{sessionStorage.setItem('igAba','abs')}catch(e){}ir('int')};$('#abLoja').onchange=e=>{if(AB.ed.size&&!confirmar('Há alterações não salvas nesta loja. Descartar?')){e.target.value=AB.loja;return}AB.ed.clear();AB.loja=e.target.value;AB.filtro='todos';telaAbs()};
+ ligarMmVista();$('#abLoja').onchange=e=>{if(AB.ed.size&&!confirmar('Há alterações não salvas nesta loja. Descartar?')){e.target.value=AB.loja;return}AB.ed.clear();AB.loja=e.target.value;AB.filtro='todos';telaMM()};
  let t;$('#abQ').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{AB.q=e.target.value;abDesenhar(L)},160)};
- M.querySelectorAll('.prchip').forEach(b=>b.onclick=()=>{AB.filtro=b.dataset.f;telaAbs()});
+ M.querySelectorAll('.prchip').forEach(b=>b.onclick=()=>{AB.filtro=b.dataset.f;telaMM()});
  $('#abLote').onclick=()=>abLote(L);
  abDesenhar(L)}
 function abDesenhar(L){const F=abFiltrar(L),B=$('#abBody');if(!B)return;
@@ -1084,12 +1107,12 @@ function abDesenhar(L){const F=abFiltrar(L),B=$('#abBody');if(!B)return;
 function abBarra(L){const el=$('#abBarra');if(!el)return;const n=AB.ed.size;if(!n){el.innerHTML='';return}
  const porId=new Map(L.map(r=>[r.id,r])),ruins=[...AB.ed.keys()].filter(id=>abErro(abAtual(porId.get(id)))).length;
  el.innerHTML=`<div class="barra"><div><b class="num">${n}</b> ${n===1?'alteração não salva':'alterações não salvas'}${ruins?`<br><span class="erro">${ruins===1?'1 produto está':ruins+' produtos estão'} com o máximo menor que o mínimo ou sem número</span>`:''}</div><span class="sp"></span><button class="btn" id="abDesc">Descartar</button><button class="btn pri" id="abSalvar" ${ruins?'disabled':''}>Salvar alterações</button></div>`;
- $('#abDesc').onclick=()=>{AB.ed.clear();telaAbs()};
+ $('#abDesc').onclick=()=>{AB.ed.clear();telaMM()};
  $('#abSalvar').onclick=async e=>{const bt=e.currentTarget;bt.disabled=true;bt.textContent='Salvando…';
   const itens=[...AB.ed].map(([produto_id,v])=>v.padrao?{produto_id,padrao:true}:{produto_id,min:v.min,max:v.max});
   const {data,error}=await sb.rpc('salvar_minmax',{p_local:AB.loja,p_itens:itens});
   if(error){toast('Não foi possível salvar: '+error.message);bt.disabled=false;bt.textContent='Salvar alterações';return}
-  AB.ed.clear();try{await carregar()}catch(_){}if(AB.filtro==='mud')AB.filtro='todos';telaAbs();
+  AB.ed.clear();try{await carregar()}catch(_){}if(AB.filtro==='mud')AB.filtro='todos';telaMM();
   const nome=S.locais.find(l=>l.id===AB.loja)?.nome||'';toast(`${nome}: ${(data?.ajustados||0)+(data?.padrao||0)} produtos salvos`)}}
 function abLote(L){const F=abFiltrar(L);if(!F.length)return toast('Nenhum produto no filtro');
  modal(`<h2>Definir para ${F.length} ${F.length===1?'produto':'produtos'}</h2><p class="mu">Vale para os produtos que aparecem no filtro atual da loja ${esc(S.locais.find(l=>l.id===AB.loja)?.nome||'')}. Deixe em branco para manter o valor de cada um.</p>
@@ -1100,7 +1123,7 @@ function abLote(L){const F=abFiltrar(L);if(!F.length)return toast('Nenhum produt
   if(mn===null&&mx===null)return $('#lErr').textContent='Informe o mínimo, o máximo ou os dois.';
   if(Number.isNaN(mn)||Number.isNaN(mx))return $('#lErr').textContent='Use números inteiros, a partir de zero.';
   let ruins=0;for(const r of F){const a=abAtual(r),nmn=mn??a.min,nmx=mx??a.max;if(nmx<nmn){ruins++;continue}AB.ed.set(r.id,{min:nmn,max:nmx})}
-  fechar();AB.filtro='mud';telaAbs();toast(ruins?`${F.length-ruins} alterados. ${ruins} ficaram de fora: o máximo ficaria menor que o mínimo.`:`${F.length} produtos alterados. Confira e salve.`)}}
+  fechar();AB.filtro='mud';telaMM();toast(ruins?`${F.length-ruins} alterados. ${ruins} ficaram de fora: o máximo ficaria menor que o mínimo.`:`${F.length} produtos alterados. Confira e salve.`)}}
 
 // ---------- tela: caixas ----------
 async function telaCx(){const M=$('#main');
@@ -1393,7 +1416,7 @@ function telaCfg(){const M=$('#main'),g=S.emp.gravacao||'intercorrencias',d=S.em
   <div class="card" id="mpCard" style="max-width:760px;margin-top:16px;display:grid;gap:12px"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:18px">Maquininha de cartão · Mercado Pago</h2><p class="mu sm" style="margin-top:4px">Credencial da conta que recebe as vendas no cartão dos caixas. Fica guardada só no servidor, nunca no tablet.</p></div><span class="pill" id="mpEstado">Verificando…</span></div><div id="mpCorpo"></div></div>
   <div class="card" id="nfCard" style="max-width:760px;margin-top:16px;display:grid;gap:12px"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:18px">Nota fiscal do consumidor · NFC-e</h2><p class="mu sm" style="margin-top:4px">O servidor emite a nota de cada venda paga, com o certificado A1 da empresa, direto na SEFAZ.</p></div><span class="pill" id="nfEstado">Verificando…</span></div><div id="nfCorpo"></div></div>
   <div class="card" style="max-width:760px;margin-top:16px"><h2 style="font-size:18px">Regra de preço para produtos novos</h2><p class="mu sm" style="margin-top:4px">Custo ÷ ${String(regra().divisor).replace('.',',')}, arredondado para cima terminando em ,${String(regra().terminacaoCentavos).padStart(2,'0')}. Exemplo: custo ${brl(204)} → ${brl(precoSugerido(204))}.</p></div><div id="cfgAvisos"></div>`;
- import('./avisos.js?v=8').then(m=>{const el=$('#cfgAvisos');if(el)m.cfgAvisos(ctxBeep(),el)}).catch(()=>{});
+ import('./avisos.js?v=9').then(m=>{const el=$('#cfgAvisos');if(el)m.cfgAvisos(ctxBeep(),el)}).catch(()=>{});
  $('#cartazCam').onclick=async()=>{const dias=S.emp.dias_video||3,g=S.emp.gravacao||'intercorrencias';$('#modal').classList.add('wide');
   modal(`<div id="cartaz" style="display:grid;gap:16px;justify-items:center;text-align:center;padding:10px">${await logoCartaz(52)}<div style="width:110px;height:110px;border-radius:30px;background:var(--y);display:grid;place-items:center"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><rect x="2" y="7" width="14" height="10" rx="2"/><path d="M16 11l6-3v8l-6-3"/><circle cx="9" cy="12" r="2.2"/></svg></div>
    <h2 style="font-size:34px;line-height:1.1">Ambiente monitorado<br>por câmera</h2><p style="max-width:520px;font-size:18px" class="mu">O caixa de autoatendimento grava vídeo ${g==='tudo'?'durante as compras':'em ocorrências (compras canceladas, abandonadas ou recusadas)'} para a segurança de todos. As imagens ficam guardadas por até ${dias} ${dias===1?'dia':'dias'}, só a loja tem acesso, e depois são apagadas.</p>
