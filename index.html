@@ -114,12 +114,20 @@ img.marca-propria{width:auto;object-fit:contain;border-radius:0}
 .cart-ad .cp{flex:none;border:2px dashed rgba(255,255,255,.7);background:rgba(255,255,255,.12);color:#fff;font:800 15px Inter;letter-spacing:.08em;padding:6px 12px;border-radius:10px;white-space:nowrap}
 /* pagamento */
 .formas{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
-.forma{min-height:96px;border-radius:18px;background:var(--k2);border:2px solid var(--line);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:14px;gap:4px;text-align:left}
-.forma b{font-size:18px}.forma small{color:var(--mu)}
+.forma{min-height:125px;border-radius:20px;background:var(--k2);border:2px solid var(--line);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:18px 20px;gap:6px;text-align:left}
+.forma b{font-size:23px}.forma small{color:var(--mu);font-size:17px}
+/* resumo dos produtos na escolha do pagamento (o mesmo que a voz lê) */
+.resumo{width:100%;background:var(--k2);border-radius:var(--r);padding:6px 18px;text-align:left}
+.resumo h3{display:flex;justify-content:space-between;align-items:baseline;font:700 15px Inter;color:var(--mu);padding:10px 0 8px;border-bottom:1px solid var(--line);margin:0}
+.resumo ul{list-style:none;margin:0;padding:0;max-height:min(34vh,330px);overflow-y:auto}
+.cobranca:has(>.resumo){justify-content:flex-start}
+.resumo li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line);font-size:16px}.resumo li:last-child{border-bottom:0}
+.resumo li .q{font-weight:800;color:var(--y);font-family:Manrope,Inter,sans-serif}.resumo li .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.resumo li .v{font-weight:700;white-space:nowrap}
+.escolha-pag{font-size:15px;margin:2px 0 0}
 .forma.on{border-color:var(--y);background:#1d1a05}
 .cobranca{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
 #pagamento{overflow-y:auto;-webkit-overflow-scrolling:touch}#pagamento>*{flex-shrink:0}#pagamento .cobranca{flex:1 0 auto;padding-bottom:6px}.qr svg{width:100%;height:100%}
-@media (max-height:900px){#pagamento h1{font-size:28px}#pagamento .total{padding:2px 4px 6px}#pagamento .total .num{font-size:34px}#pagamento .formas{margin:8px 0;gap:8px}#pagamento .forma{min-height:64px;padding:10px 14px;gap:2px}#pagamento .forma b{font-size:17px}#pagamento .cobranca{gap:10px}#pagamento .cobranca p{margin:0}.qr{width:min(200px,24vh);height:min(200px,24vh);padding:10px}}
+@media (max-height:900px){#pagamento h1{font-size:28px}#pagamento .total{padding:2px 4px 6px}#pagamento .total .num{font-size:34px}#pagamento .formas{margin:8px 0;gap:8px}#pagamento .forma{min-height:84px;padding:12px 18px;gap:3px}#pagamento .forma b{font-size:22px}#pagamento .forma small{font-size:16px}.resumo li{padding:7px 0;font-size:15px}.resumo ul{max-height:min(30vh,260px)}#pagamento .cobranca{gap:10px}#pagamento .cobranca p{margin:0}.qr{width:min(200px,24vh);height:min(200px,24vh);padding:10px}}
 .qr{width:200px;height:200px;border-radius:16px;background:#fff;display:grid;place-items:center;padding:14px}
 .selo-sim{font:700 12px Inter;color:var(--yt);background:var(--y);padding:6px 12px;border-radius:999px}
 /* resultado */
@@ -648,6 +656,7 @@ const unidFalada=t=>String(t||'')
  .replace(/(\d+(?:[.,]\d+)?)\s*(?:grs?|gramas?|g)\b/gi,(m,n)=>String(n).replace(',',' vírgula ')+' gramas')
  .replace(/(\d+)\s*(?:unds?|unid|unidades?|un)\b/gi,(m,n)=>n+(n==='1'?' unidade':' unidades'))
  .replace(/\bLN\b/gi,'long neck').replace(/\bLT\b/gi,'lata').replace(/\bS\//gi,'sem ').replace(/\bC\//gi,'com ');
+function resumoPag(){const n=carrinho.reduce((a,i)=>a+i.q,0);return `<div class="resumo"><h3><span>Seus produtos</span><span>${n} ${n===1?'item':'itens'}</span></h3><ul>${carrinho.map(i=>`<li><span class="q">${i.q}×</span><span class="n">${esc(i.nome)}</span><span class="v">${brl(i.preco*i.q)}</span></li>`).join('')}</ul></div><p class="mu escolha-pag">Escolha a forma de pagamento</p>`}
 function resumoFalado(){const it=carrinho.map(i=>{const ws=i.nome.trim().split(/\s+/).slice(0,4);if(i.q>1)ws[0]=plural(ws[0]);return i.q+' '+unidFalada(ws.join(' '))});if(!it.length)return '';const lista=it.length>1?it.slice(0,-1).join(', ')+' e '+it.at(-1):it[0];return 'Confira seus produtos: '+lista+'.'}
 function adicionar(p,ficar){if(!p)return;if(p.maior18&&!maior18Em){pedirIdade(p,ficar);return}vitrine(p);iniciarGravacao();if(!vendaId){vendaId=uuid();iniciada=new Date().toISOString()}const x=carrinho.find(i=>i.id===p.id);navigator.vibrate?.(40);if(x){x.q++;avisarQtd(x.id,x.nome,x.q)}else{carrinho.push({id:p.id,nome:p.nome,preco:p.preco,q:1});vozPend.delete(p.id);falar(unidFalada(curto(p.nome))+', '+valorFalado(p.preco))}if(!ficar&&!document.querySelector('#carrinho.on'))mostrar('carrinho');desenhar()}
 function totalC(){return carrinho.reduce((s,i)=>s+i.preco*i.q,0)}
@@ -701,7 +710,7 @@ function fecharIdade(ok){const pend=idadePend;idadePend=null;$('#idade').classLi
 $('#idadeSim').onclick=()=>fecharIdade(true);$('#idadeNao').onclick=()=>fecharIdade(false);
 
 // ---------- pagamento (simulado) ----------
-$('#btnPagar').onclick=()=>{clearTimeout(vozT);ajustarFormas();vozPend.clear();forma=null;document.querySelectorAll('.forma').forEach(f=>f.classList.remove('on'));$('#cobranca').innerHTML='<p class="mu">Escolha a forma de pagamento</p>';$('#totalPag').textContent=brl(totalC());mostrar('pagamento');falar(resumoFalado()+' Total: '+valorFalado(totalC())+'. Escolha como quer pagar.')};
+$('#btnPagar').onclick=()=>{clearTimeout(vozT);ajustarFormas();vozPend.clear();forma=null;document.querySelectorAll('.forma').forEach(f=>f.classList.remove('on'));$('#cobranca').innerHTML=resumoPag();$('#totalPag').textContent=brl(totalC());mostrar('pagamento');falar(resumoFalado()+' Total: '+valorFalado(totalC())+'. Escolha como quer pagar.')};
 $('#voltarCarrinho').onclick=()=>{if(pagReal){toast('Aguarde: pagamento em andamento na maquininha');return}mostrar('carrinho')};
 $('#formas').onclick=e=>{const b=e.target.closest('.forma');if(!b||pagReal)return;forma=b.dataset.f;if(forma==='pix'&&pixReal()){document.querySelectorAll('.forma').forEach(f=>f.classList.toggle('on',f===b));cobrarMP('pix');return}if(cartaoReal()&&(forma==='credito'||forma==='debito')){document.querySelectorAll('.forma').forEach(f=>f.classList.toggle('on',f===b));cobrarCartao(forma);return}document.querySelectorAll('.forma').forEach(f=>f.classList.toggle('on',f===b));const txt={pix:'Abra o app do seu banco e leia o QR',debito:'Insira ou aproxime o cartão na maquininha',credito:'Insira ou aproxime o cartão na maquininha',tapon:'Encoste o cartão na parte de trás do aparelho'}[forma];
  $('#cobranca').innerHTML=(forma==='pix'?`<div class="qr" aria-label="QR do Pix (simulado)">${qrFake()}</div>`:'')+`<p style="font-size:18px">${txt}</p><p class="mu" style="font-size:13px">Teste: nada será cobrado. Escolha o resultado:</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%"><button class="btn bad" id="simNeg">Recusado</button><button class="btn ok" id="simOk">Aprovado</button></div>`;falar(txt);
@@ -788,7 +797,7 @@ async function cobrarCartao(f){if(mpCfg&&mpCfg.pronto)return cobrarMP(f);if(pagR
 window.beepPagEvento=(id,m)=>{if(!pagReal||id!==pagReal.id)return;const e=$('#pagMsg');if(e&&m)e.textContent=m;if(/senha/i.test(m||''))falar('Digite a senha na maquininha.')};
 window.beepPagResultado=(id,r)=>pagResultado(id,r);
 function btnsFalha(){return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:12px"><button class="btn" id="pagOutra">Outra forma</button><button class="btn ok" id="pagDeNovo">Tentar de novo</button></div>`}
-function ligarFalha(f){const a=$('#pagDeNovo'),b=$('#pagOutra');if(a)a.onclick=()=>{const x=f||forma;if(x==='pix'&&pixReal())cobrarMP('pix');else cobrarCartao(x)};if(b)b.onclick=()=>{forma=null;document.querySelectorAll('.forma').forEach(x=>x.classList.remove('on'));$('#cobranca').innerHTML='<p class="mu">Escolha a forma de pagamento</p>'};armarInatividade('pagamento')}
+function ligarFalha(f){const a=$('#pagDeNovo'),b=$('#pagOutra');if(a)a.onclick=()=>{const x=f||forma;if(x==='pix'&&pixReal())cobrarMP('pix');else cobrarCartao(x)};if(b)b.onclick=()=>{forma=null;document.querySelectorAll('.forma').forEach(x=>x.classList.remove('on'));$('#cobranca').innerHTML=resumoPag()};armarInatividade('pagamento')}
 async function pagResultado(id,r){if(!pagReal||id!==pagReal.id)return;const p=pagReal;pagReal=null;
  if(r&&r.ok){await registrarCartao(p,r);return}
  const msg=p.cancelado?'Pagamento cancelado':(r&&r.mensagem)||'Pagamento não aprovado';
