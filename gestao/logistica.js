@@ -3,7 +3,7 @@
 // Mapa: OpenStreetMap (grátis). Ordem das paradas: tempos de rua do OSRM público; se ele não responder, distância em linha reta.
 // O trânsito do momento fica com o Google Maps ou o Waze no celular do motorista.
 
-import { lerAgenda, salvarLogistica, novoId, DIAS_SEM, janelaLoja, diaTxt, isoDe, dataDe, isoDow, proximo, chegada, conciliarPedidos, situacaoPedido, diasEntre, sugerirAgendaFornecedores, sugerirDiasLojas } from './logistica-agenda.js?v=3';
+import { lerAgenda, salvarLogistica, novoId, DIAS_SEM, janelaLoja, diaTxt, isoDe, dataDe, isoDow, proximo, chegada, conciliarPedidos, situacaoPedido, diasEntre, sugerirAgendaFornecedores, sugerirDiasLojas } from './logistica-agenda.js?v=4';
 import { buscarCep, buscarCnpj, enderecoTexto, cnpjOk, fmtCnpj, fmtTel, cepOk } from './consulta-br.js?v=1';
 
 const L = { aba: 'agenda', ag: null, locais: [], forn: [], notas: [], dia: null, edit: null, mapa: null, rota: null };
@@ -72,6 +72,7 @@ const CSS = `
 .lg-iar{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--p2);cursor:pointer}
 .lg-iar input{margin-top:3px;width:18px;height:18px;accent-color:var(--y)}.lg-iar b{font-size:14px}.lg-iar p{font-size:12.5px;color:var(--mu);margin-top:2px}.lg-iar p em{font-style:normal;color:var(--ink);font-weight:600}
 .lg-iah{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mu);margin-top:8px}
+.lg-fora{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:14px;padding:12px 14px;border:1px dashed var(--line);border-radius:12px}.lg-fora-i{display:inline-flex;gap:8px;align-items:center;font-weight:600}
 .lg-cep{display:grid;grid-template-columns:140px 100px max-content;gap:10px;align-items:end;margin-top:10px}.lg-cep .btn{height:40px}
 .lg-fo td{vertical-align:middle}.lg-fo small{display:block;color:var(--mu);font-size:12px}
 .lg-cnpj{display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--p1);margin-bottom:14px}.lg-cnpj label{width:240px}
@@ -107,7 +108,8 @@ async function carregar(C) {
   L.sujo = false;
 }
 const nomeForn = f => f ? (f.nome_fantasia || f.razao_social || 'Fornecedor') : '';
-const lojasAt = () => L.locais.filter(l => l.tipo === 'loja');
+const lojasAt = () => L.locais.filter(l => l.tipo === 'loja' && !L.ag?.sem_rota?.[l.id]);
+const lojasFora = () => L.locais.filter(l => l.tipo === 'loja' && L.ag?.sem_rota?.[l.id]);
 const cdDe = () => L.locais.find(l => l.tipo === 'cd');
 
 // ---------------- tela ----------------
@@ -459,7 +461,7 @@ const temDias = () => Object.keys(L.ag.lojas).length > 0;
 // quantos produtos levar para cada loja (mesma conta do Abastecimento)
 async function itensAbastecimento(C) {
   try {
-    const m = await import('./inteligencia.js?v=18'), { A } = await m.analiseParaAvisos(C), out = new Map();
+    const m = await import('./inteligencia.js?v=19'), { A } = await m.analiseParaAvisos(C), out = new Map();
     for (const x of A.itensLoja) if (x.levar > 0 && x.status !== 'parado') { const o = out.get(x.loja.id) || { n: 0 }; o.n++; out.set(x.loja.id, o); }
     return out;
   } catch (e) { return new Map(); }
@@ -485,8 +487,17 @@ function abaEnderecos(C) {
       <div class="lg-cep"><label class="f">CEP<input data-cep inputmode="numeric" maxlength="9" placeholder="00000-000"></label><label class="f">Número<input data-num placeholder="Nº"></label><button class="btn" data-bcep>Buscar CEP</button></div>
       <label class="f" style="margin-top:10px">Endereço<div class="row" style="flex-wrap:nowrap"><input data-end value="${esc(i.end)}" placeholder="Rua, número, bairro, cidade"><button class="btn" data-buscar>Buscar</button></div></label>
       <div class="lg-sug" data-sug></div>
-      <div class="row" style="margin-top:10px"><span class="mu sm" data-coord>${ag.pontos[i.k] ? `Ponto: ${ag.pontos[i.k].lat.toFixed(5)}, ${ag.pontos[i.k].lng.toFixed(5)}` : 'Sem ponto ainda'}</span><span class="sp"></span><button class="btn sm pri" data-salvar>Salvar</button></div></div>
-      <div class="lg-map sm" data-mapa></div></div>`).join('')}`;
+      <div class="row" style="margin-top:10px"><span class="mu sm" data-coord>${ag.pontos[i.k] ? `Ponto: ${ag.pontos[i.k].lat.toFixed(5)}, ${ag.pontos[i.k].lng.toFixed(5)}` : 'Sem ponto ainda'}</span><span class="sp"></span>${i.tipo === 'loja' ? `<button class="btn sm" data-semrota="${esc(i.k)}" title="A loja sai da agenda, da rota e dos avisos de endereço">Fora da logística</button>` : ''}<button class="btn sm pri" data-salvar>Salvar</button></div></div>
+      <div class="lg-map sm" data-mapa></div></div>`).join('')}
+    ${lojasFora().length ? `<div class="lg-fora"><span class="mu sm">Fora da logística (sem endereço e fora da rota):</span>${lojasFora().map(l => `<span class="lg-fora-i">${esc(l.nome)}<button class="lnk" data-volta-rota="${esc(l.id)}">Voltar</button></span>`).join('')}</div>` : ''}`;
+  const semRota = async (id, fora) => {
+    try {
+      L.ag = await salvarLogistica(C, log => { const m = { ...(log.sem_rota || {}) }; if (fora) m[id] = true; else delete m[id]; log.sem_rota = m; return log; });
+      C.toast(fora ? 'Loja fora da logística' : 'Loja de volta à logística'); abaEnderecos(C);
+    } catch (e) { C.toast('Não foi possível salvar: ' + e.message); }
+  };
+  document.querySelectorAll('[data-semrota]').forEach(b => b.onclick = () => { b.disabled = true; semRota(b.dataset.semrota, true); });
+  document.querySelectorAll('[data-volta-rota]').forEach(b => b.onclick = () => { b.disabled = true; semRota(b.dataset.voltaRota, false); });
   leaflet().then(Lf => {
     if (L.aba !== 'enderecos') return;
     document.querySelectorAll('.lg-end').forEach(box => {
