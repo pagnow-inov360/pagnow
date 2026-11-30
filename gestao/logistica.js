@@ -4,6 +4,7 @@
 // O trânsito do momento fica com o Google Maps ou o Waze no celular do motorista.
 
 import { lerAgenda, salvarLogistica, novoId, DIAS_SEM, raizCnpj, janelaLoja, diaTxt, isoDe, dataDe, isoDow, proximo, chegada, conciliarPedidos, situacaoPedido, diasEntre, sugerirAgendaFornecedores, sugerirDiasLojas } from './logistica-agenda.js?v=5';
+import { matriz, melhorOrdem } from './rota.js?v=1';
 import { buscarCep, buscarCnpj, enderecoTexto, cnpjOk, fmtCnpj, fmtTel, cepOk } from './consulta-br.js?v=1';
 
 const L = { aba: 'agenda', ag: null, locais: [], forn: [], notas: [], dia: null, edit: null, mapa: null, rota: null };
@@ -328,35 +329,6 @@ function novoMapa(Lf, el, centro) {
 const icone = (Lf, txt, tipo) => Lf.divIcon({ className: '', html: `<span class="lg-num ${tipo || ''}">${txt}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] });
 
 // ---------------- rota ----------------
-const hav = (a, b) => { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng); const s = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(s)); };
-// matriz de tempo (s) e distância (m): OSRM público; sem resposta, linha reta × 1,35 a 28 km/h
-async function matriz(pts) {
-  try {
-    const coords = pts.map(p => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 7000);
-    const r = await fetch(`https://router.project-osrm.org/table/v1/driving/${coords}?annotations=duration,distance`, { signal: ctl.signal });
-    clearTimeout(t);
-    const j = await r.json();
-    if (j.code === 'Ok' && j.durations && j.distances) return { dur: j.durations, dist: j.distances, fonte: 'ruas' };
-  } catch (e) { /* cai para a linha reta */ }
-  const dist = pts.map(a => pts.map(b => hav(a, b) * 1350));
-  return { dur: dist.map(l => l.map(d => d / (28000 / 3600))), dist, fonte: 'reta' };
-}
-// melhor ordem saindo e voltando ao CD (índice 0): testa todas as ordens até 8 paradas, senão vizinho mais próximo + 2-opt
-function melhorOrdem(M, n, volta) {
-  const custo = o => { let c = 0, a = 0; for (const b of o) { c += M.dur[a][b] ?? 1e9; a = b; } if (volta) c += M.dur[a][0] ?? 1e9; return c; };
-  const idx = Array.from({ length: n - 1 }, (_, i) => i + 1);
-  if (idx.length <= 8) {
-    let best = idx.slice(), bc = custo(best);
-    const perm = (arr, k) => { if (k === arr.length) { const c = custo(arr); if (c < bc) { bc = c; best = arr.slice(); } return; } for (let i = k; i < arr.length; i++) { [arr[k], arr[i]] = [arr[i], arr[k]]; perm(arr, k + 1); [arr[k], arr[i]] = [arr[i], arr[k]]; } };
-    perm(idx.slice(), 0); return best;
-  }
-  const o = [], resto = new Set(idx); let a = 0;
-  while (resto.size) { let m = null, mc = Infinity; for (const b of resto) if (M.dur[a][b] < mc) { mc = M.dur[a][b]; m = b; } o.push(m); resto.delete(m); a = m; }
-  let melhorou = true;
-  while (melhorou) { melhorou = false; for (let i = 0; i < o.length - 1; i++) for (let k = i + 1; k < o.length; k++) { const t = [...o.slice(0, i), ...o.slice(i, k + 1).reverse(), ...o.slice(k + 1)]; if (custo(t) < custo(o) - 1) { o.splice(0, o.length, ...t); melhorou = true; } } }
-  return o;
-}
 // paradas do dia: lojas com abastecimento marcado + fornecedores com retirada prevista (pedidos em aberto)
 function paradasDoDia(dia) {
   const ag = L.ag, iso = isoDe(dia), P = [];
@@ -463,7 +435,7 @@ const temDias = () => Object.keys(L.ag.lojas).length > 0;
 // quantos produtos levar para cada loja (mesma conta do Abastecimento)
 async function itensAbastecimento(C) {
   try {
-    const m = await import('./inteligencia.js?v=22'), { A } = await m.analiseParaAvisos(C), out = new Map();
+    const m = await import('./inteligencia.js?v=24'), { A } = await m.analiseParaAvisos(C), out = new Map();
     for (const x of A.itensLoja) if (x.levar > 0 && x.status !== 'parado') { const o = out.get(x.loja.id) || { n: 0 }; o.n++; out.set(x.loja.id, o); }
     return out;
   } catch (e) { return new Map(); }
