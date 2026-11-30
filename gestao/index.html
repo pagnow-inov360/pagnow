@@ -838,7 +838,7 @@ const prCent=v=>{const s=String(v??'').trim().replace(/\s|R\$/g,'');if(!s)return
 async function prCarregarExtras(force){
  const e=S.emp.id;
  const pag=async(t,sel,f)=>{const out=[];for(let de=0;;de+=1000){let c=sb.from(t).select(sel).eq('empresa_id',e);if(f)c=f(c);const r=await c.order('id').range(de,de+999);if(r.error)throw r.error;out.push(...r.data);if(r.data.length<1000)return out}};
- if(force||!PR.det){const data=await pag('produtos','id,ncm,cest,cfop_saida,origem,grupo_fiscal_id,custo,unidade,ativo,idade_minima,sem_nfce');PR.det=new Map(data.map(x=>[x.id,x]))}
+ if(force||!PR.det){const data=await pag('produtos','id,ncm,cest,cfop_saida,origem,grupo_fiscal_id,custo,unidade,ativo,idade_minima,sem_nfce,esconder_lista');PR.det=new Map(data.map(x=>[x.id,x]))}
  if(force||!PR.fotos){const data=await pag('produto_fotos','produto_id,path',c=>c.eq('principal',true));PR.fotos=new Map(data.map(x=>[x.produto_id,x.path]))}
  if(force||!PR.grupos){const {data}=await sb.from('grupos_fiscais').select('id,nome,cfop_saida,csosn,cst_pis_cofins').eq('empresa_id',e).order('nome');PR.grupos=data||[]}}
 async function prUrls(paths){const falta=paths.filter(p=>p&&!PR.urls[p]);if(!falta.length)return;const {data}=await sb.storage.from('produtos').createSignedUrls(falta,3600);(data||[]).forEach(u=>{if(u.signedUrl)PR.urls[u.path]=u.signedUrl})}
@@ -858,7 +858,7 @@ async function telaProd(){const M=$('#main');
  const ini=PR.filtroPend;PR.filtroPend=null;if(ini)PR.pag=0;
  lista($('#prLista'),{id:'prod',itens:()=>S.produtos,ph:'Buscar por nome, código de barras ou NCM',unidade:'produtos',chipInicial:ini||null,nome:p=>p.nome,
   busca:p=>{const d=PR.det?.get(p.id)||{};return p.nome+' '+(p.ean||'')+' '+(d.ncm||'')+' '+S.codigos.filter(c=>c.produto_id===p.id).map(c=>c.ean).join(' ')},
-  chips:[{v:'todos',t:'Ativos',f:prAtivo},{v:'semfoto',t:'Sem foto',f:p=>prAtivo(p)&&!PR.fotos?.has(p.id)},{v:'sempreco',t:'Sem preço',f:p=>prAtivo(p)&&prPrecoMin(p)==null},{v:'semncm',t:'Sem NCM',f:p=>prAtivo(p)&&prSemNcm(p)},{v:'semnota',t:'Fora da nota',f:p=>prAtivo(p)&&!!PR.det?.get(p.id)?.sem_nfce},{v:'inativos',t:'Inativos',f:p=>!prAtivo(p)}],
+  chips:[{v:'todos',t:'Ativos',f:prAtivo},{v:'semfoto',t:'Sem foto',f:p=>prAtivo(p)&&!PR.fotos?.has(p.id)},{v:'sempreco',t:'Sem preço',f:p=>prAtivo(p)&&prPrecoMin(p)==null},{v:'semncm',t:'Sem NCM',f:p=>prAtivo(p)&&prSemNcm(p)},{v:'semnota',t:'Fora da nota',f:p=>prAtivo(p)&&!!PR.det?.get(p.id)?.sem_nfce},{v:'escondidos',t:'Só pelo bip',f:p=>prAtivo(p)&&!!PR.det?.get(p.id)?.esconder_lista},{v:'inativos',t:'Inativos',f:p=>!prAtivo(p)}],
   filtros:[...filtrosProduto(D,p=>p.id),
    {id:'loja',t:'À venda na loja',todos:'todas',sem:'Em nenhuma loja',val:prNoMix,nome:v=>S.locais.find(l=>l.id===v)?.nome||'—'},
    {id:'gf',t:'Grupo fiscal',todos:'todos',sem:'Sem grupo fiscal',val:p=>PR.det?.get(p.id)?.grupo_fiscal_id??p.grupo_fiscal_id,nome:v=>(PR.grupos||[]).find(g=>g.id===v)?.nome||'—'}],
@@ -873,7 +873,7 @@ async function prDesenhar(){
   const preco=vs.length?(Math.min(...vs)===Math.max(...vs)?brl(vs[0]):`${brl(Math.min(...vs))} – ${brl(Math.max(...vs))}`):'<span class="pill warn">Sem preço</span>';
   const ft=PR.fotos.get(p.id);
   return `<tr data-id="${p.id}"><td><div class="prthumb">${ft?`<img data-path="${esc(ft)}" alt="">`:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>`}</div></td>
-  <td><div class="stack"><b>${esc(p.nome)}</b><span class="mu sm num">${esc(p.ean||'sem código de barras')}${(d.ativo??p.ativo)?'':' · <span class="pill bad">Inativo</span>'}</span></div></td>
+  <td><div class="stack"><b>${esc(p.nome)}</b><span class="mu sm num">${esc(p.ean||'sem código de barras')}${(d.ativo??p.ativo)?'':' · <span class="pill bad">Inativo</span>'}${d.esconder_lista?' · <span class="pill">Só pelo bip</span>':''}</span></div></td>
   <td class="hm num">${d.sem_nfce?'<span class="pill">Fora da nota</span>':/^\d{8}$/.test(d.ncm||'')?esc(d.ncm.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1.$2.$3')):'<span class="pill warn">Falta</span>'}</td>
   <td class="n num">${preco}</td><td class="hm"><span class="mu sm">${mix} de ${nLojas}</span></td>
   <td class="n"><button class="btn sm" data-ed="${p.id}">Editar</button></td></tr>`}).join(''):`<tr><td colspan="6"><div class="vazio">Nenhum produto encontrado.</div></td></tr>`;
@@ -904,7 +904,8 @@ function prEditar(pid){
     <div id="prCamBox" hidden><div class="camqr barra"><video playsinline muted></video><span class="mira"></span><div class="camqr-bt"><button type="button" data-luz hidden aria-label="Lanterna">Lanterna</button><button type="button" data-zoom hidden aria-label="Zoom">2x</button></div><p data-msg>Abrindo a câmera…</p></div><div class="row" style="margin-top:8px"><label class="btn sm" for="prCamFoto">Ler por foto<input type="file" accept="image/*" id="prCamFoto" hidden></label><span class="sp"></span><button type="button" class="btn sm" id="prCamX">Fechar câmera</button></div></div>
     <div id="prBarras"></div>
     <label class="f">Outros códigos de barras <span class="mu" style="font-weight:400">(caixa, embalagem antiga; separe por vírgula)</span><input name="extras" value="${esc(extras.join(', '))}" inputmode="numeric"></label>
-    <label class="chk" style="justify-self:start"><input type="checkbox" name="maior18" ${(d.idade_minima??0)>=18?'checked':''}> Proibido para menores de 18 anos <span class="mu">· o caixa mostra o aviso e pede confirmação de idade</span></label></section>
+    <label class="chk" style="justify-self:start"><input type="checkbox" name="maior18" ${(d.idade_minima??0)>=18?'checked':''}> Proibido para menores de 18 anos <span class="mu">· o caixa mostra o aviso e pede confirmação de idade</span></label>
+    <label class="chk" style="justify-self:start"><input type="checkbox" name="esconder" ${d.esconder_lista?'checked':''}> Esconder da lista do caixa <span class="mu">· some da lista e das categorias, mas vende pelo bip ou quando o cliente digita o nome</span></label></section>
    <section class="prsec"><h3>Fiscal</h3>
     <div class="g3"><label class="f">NCM<input name="ncm" inputmode="numeric" maxlength="10" value="${esc(d.ncm||'')}" placeholder="8 dígitos"></label>
     <label class="f">CEST<input name="cest" inputmode="numeric" maxlength="9" value="${esc(d.cest||'')}" placeholder="opcional"></label>
@@ -971,7 +972,7 @@ async function prSalvar(pid,arquivo){
  if(dono)return err(`Esse código de barras já está em "${dono.nome}".`);
  const precos=[];for(const i of document.querySelectorAll('[data-pl]')){const v=prCent(i.value);if(Number.isNaN(v))return err('Preço inválido em uma das lojas. Use o formato 12,90.');if(v===0)return err('Preço zero não vale. Deixe em branco a loja que não vende o produto.');if(v!=null)precos.push({local_id:i.dataset.pl,preco:v,ativo_no_mix:document.querySelector(`[data-mx="${i.dataset.pl}"]`).checked})}
  const g=(PR.grupos||[]).find(x=>x.id===F.grupo.value);
- const dados={nome,ean:ean||null,unidade:F.unidade.value,custo,idade_minima:F.maior18.checked?18:null,sem_nfce:F.semnfce.checked,ncm:ncm||null,cest:cest||null,origem:+F.origem.value,grupo_fiscal_id:g?.id||null,cfop_saida:g?.cfop_saida||null,atualizado_em:new Date().toISOString()};
+ const dados={nome,ean:ean||null,unidade:F.unidade.value,custo,idade_minima:F.maior18.checked?18:null,sem_nfce:F.semnfce.checked,esconder_lista:F.esconder.checked,ncm:ncm||null,cest:cest||null,origem:+F.origem.value,grupo_fiscal_id:g?.id||null,cfop_saida:g?.cfop_saida||null,atualizado_em:new Date().toISOString()};
  if(ncm&&ncm!==(PR.det?.get(pid)?.ncm||'')){dados.ncm_sugerido=ncm;dados.ncm_fonte='Painel de gestão'}
  bt.disabled=true;bt.textContent='Salvando…';
  try{const e=S.emp.id;let id=pid;

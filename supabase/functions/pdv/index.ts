@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
 
   if (acao === "catalogo") {
     const [{ data: precos }, { data: emp }, { data: loja }] = await Promise.all([
-      db.from("precos_local").select("preco, ativo_no_mix, produtos!inner(id, nome, ean, unidade, ativo, idade_minima, categoria_id, produto_codigos(ean, quantidade))").eq("local_id", d.local_id).eq("ativo_no_mix", true),
+      db.from("precos_local").select("preco, ativo_no_mix, produtos!inner(id, nome, ean, unidade, ativo, idade_minima, categoria_id, esconder_lista, produto_codigos(ean, quantidade))").eq("local_id", d.local_id).eq("ativo_no_mix", true),
       db.from("empresas").select("nome_exibicao, cores, gravacao, dias_video, logo_path").eq("id", d.empresa_id).single(),
       db.from("locais").select("nome, teste").eq("id", d.local_id).single(),
     ]);
@@ -143,6 +143,8 @@ Deno.serve(async (req) => {
       id: p.produtos.id, nome: p.produtos.nome, preco: p.preco, unidade: p.produtos.unidade, maior18: p.produtos.idade_minima === 18, foto: fotos.get(p.produtos.id) ?? null,
       codigos: [...new Set([p.produtos.ean, ...(p.produtos.produto_codigos ?? []).map((c: any) => c.ean)].filter(Boolean))],
       categoria: p.produtos.categoria_id ?? null,
+      // "esconder da lista": fora da lista e dos cards, mas vende pelo bip e aparece quando o cliente digita na busca
+      oculto: !!p.produtos.esconder_lista,
     }));
     // categorias principais da empresa (cards da tela "Escolha os produtos"); se a leitura falhar, o caixa só não mostra os cards
     const { data: cats, error: eCats } = await db.from("categorias").select("id, nome, ordem").eq("empresa_id", d.empresa_id).is("pai_id", null).order("ordem", { ascending: true, nullsFirst: false }).order("nome");

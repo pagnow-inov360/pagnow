@@ -675,8 +675,8 @@ $('#gradeIr').onclick=()=>{mostrar('carrinho');desenhar()};
 $('#qBusca').oninput=e=>{$('#gBusca').classList.toggle('tem',!!e.target.value);if(e.target.value&&gCat!=='todos'&&gCat!=='inicio'){gCat='todos';desenharCats()}buscar(e.target.value);armarInatividade('buscaT')};
 $('#qBusca').onkeydown=e=>{const v=e.target.value.trim();if(e.key==='Enter'&&/^\d{6,}$/.test(v)){e.preventDefault();lido(v);e.target.value='';$('#gBusca').classList.remove('tem');buscar('')}};
 $('#gLimpa').onclick=()=>{$('#qBusca').value='';$('#gBusca').classList.remove('tem');buscar('')};
-// categorias com produto à venda nesta loja; "Outros" junta o que está sem categoria e "18+" junta as bebidas alcoólicas
-function listaCats(){const ps=cat?.produtos||[];const cs=(cat?.categorias||[]).map(c=>({id:c.id,nome:c.nome,ps:ps.filter(p=>p.categoria===c.id)})).filter(c=>c.ps.length);const semCat=cs.length?ps.filter(p=>!p.categoria):[];const m18=ps.filter(p=>p.maior18);return{ps,cs,semCat,m18}}
+// categorias com produto à venda nesta loja (sem os escondidos da lista, que só vendem pelo bip ou pela busca digitada); "Outros" junta o que está sem categoria e "18+" junta as bebidas alcoólicas
+function listaCats(){const ps=(cat?.produtos||[]).filter(p=>!p.oculto);const cs=(cat?.categorias||[]).map(c=>({id:c.id,nome:c.nome,ps:ps.filter(p=>p.categoria===c.id)})).filter(c=>c.ps.length);const semCat=cs.length?ps.filter(p=>!p.categoria):[];const m18=ps.filter(p=>p.maior18);return{ps,cs,semCat,m18}}
 const IC_GRADE='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
 function desenharCats(){const{ps,cs,semCat,m18}=listaCats();const cards=cs.length>=2;
  $('#cats').style.display=gCat==='inicio'?'none':'';$('#gTit').textContent=gCat==='inicio'?'Escolha a categoria do seu produto':'Escolha o produto';
@@ -691,7 +691,7 @@ function cardCat(c){const fs=c.ps.filter(p=>p.foto).sort((x,y)=>c.m18?0:(x.maior
 function desenharCards(){const{ps,cs,semCat,m18}=listaCats();
  const it=[{id:'todos',nome:'Todos os produtos',ps,todos:1},...cs,...(semCat.length?[{id:'outros',nome:'Outros',ps:semCat}]:[]),...(m18.length?[{id:'m18',nome:'Bebidas alcoólicas',ps:m18,m18:1}]:[])];
  $('#resBusca').classList.add('com-cats');$('#resBusca').innerHTML=it.map(cardCat).join('');rodapeGrade()}
-function buscar(q){const t=semAc(q).trim().split(/\s+/).filter(Boolean);if(gCat==='inicio'&&!t.length)return desenharCards();$('#resBusca').classList.remove('com-cats');let r=cat?.produtos||[];
+function buscar(q){const t=semAc(q).trim().split(/\s+/).filter(Boolean);if(gCat==='inicio'&&!t.length)return desenharCards();$('#resBusca').classList.remove('com-cats');let r=(cat?.produtos||[]).filter(p=>t.length||!p.oculto);
  if(gCat==='m18')r=r.filter(p=>p.maior18);else if(gCat==='outros')r=r.filter(p=>!p.categoria);else if(gCat!=='todos')r=r.filter(p=>p.categoria===gCat);
  if(t.length)r=r.filter(p=>{const n=semAc(p.nome);return t.every(w=>n.includes(w))||p.codigos?.some(c=>String(c).includes(q.trim()))});
  r=[...r].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).slice(0,300);
