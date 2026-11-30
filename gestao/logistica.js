@@ -72,6 +72,7 @@ const CSS = `
 .lg-iar{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--p2);cursor:pointer}
 .lg-iar input{margin-top:3px;width:18px;height:18px;accent-color:var(--y)}.lg-iar b{font-size:14px}.lg-iar p{font-size:12.5px;color:var(--mu);margin-top:2px}.lg-iar p em{font-style:normal;color:var(--ink);font-weight:600}
 .lg-iah{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mu);margin-top:8px}
+.lg-fnl{display:grid;gap:8px;max-height:52vh;overflow:auto;margin:12px 0}.lg-fnr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}.lg-fnr small{display:block;color:var(--mu);font-size:12px;margin-top:2px}.lg-fnr input{margin-top:3px}
 .lg-inat td{opacity:.62}.lg-inat td:last-child{opacity:1}
 .lg-fora{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:14px;padding:12px 14px;border:1px dashed var(--line);border-radius:12px}.lg-fora-i{display:inline-flex;gap:8px;align-items:center;font-weight:600}
 .lg-cep{display:grid;grid-template-columns:140px 100px max-content;gap:10px;align-items:end;margin-top:10px}.lg-cep .btn{height:40px}
@@ -462,7 +463,7 @@ const temDias = () => Object.keys(L.ag.lojas).length > 0;
 // quantos produtos levar para cada loja (mesma conta do Abastecimento)
 async function itensAbastecimento(C) {
   try {
-    const m = await import('./inteligencia.js?v=21'), { A } = await m.analiseParaAvisos(C), out = new Map();
+    const m = await import('./inteligencia.js?v=22'), { A } = await m.analiseParaAvisos(C), out = new Map();
     for (const x of A.itensLoja) if (x.levar > 0 && x.status !== 'parado') { const o = out.get(x.loja.id) || { n: 0 }; o.n++; out.set(x.loja.id, o); }
     return out;
   } catch (e) { return new Map(); }
@@ -579,7 +580,8 @@ function abaFornecedores(C) {
   // inativos que não estão no cadastro (vieram só das notas)
   const soNotas = Object.entries(inat).filter(([k]) => !L.forn.some(f => raizCnpj(f.cnpj) === k));
   $('#lgCorpo').innerHTML = `<div class="lg-sec"><div><h2>Fornecedores</h2><p>Digite o CNPJ e o PagNow busca os dados públicos na Receita: razão social, nome fantasia, telefone e endereço. Confira e cadastre. Os fornecedores também entram sozinhos quando uma nota de compra é lançada.</p></div>
-      ${semEnd ? `<button class="btn sm" id="lgFoTodos" title="Consulta o CNPJ de cada fornecedor sem endereço e completa o que faltar, sem trocar o que você já escreveu">${svg('ia', 16)}Completar ${semEnd} pelo CNPJ</button>` : ''}</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm" id="lgFoNotas" title="Procura nas notas de compra quem ainda não está cadastrado e cadastra com os dados da nota e da Receita">${svg('ia', 16)}Cadastrar fornecedores das notas</button>
+      ${semEnd ? `<button class="btn sm" id="lgFoTodos" title="Consulta o CNPJ de cada fornecedor sem endereço e completa o que faltar, sem trocar o que você já escreveu">${svg('ia', 16)}Completar ${semEnd} pelo CNPJ</button>` : ''}</div></div>
     <div class="lg-cnpj"><label class="f">CNPJ do fornecedor<input id="lgCnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00"></label><button class="btn pri" id="lgCnpjB">Buscar na Receita</button><span class="mu sm" id="lgCnpjM"></span></div>
     <div id="lgCnpjP"></div>
     <div class="tblwrap"><table class="tbl lg-fo"><thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Telefone</th><th>Endereço</th><th></th></tr></thead><tbody>
@@ -635,6 +637,7 @@ function abaFornecedores(C) {
     try { const d = await buscarCnpj(f.cnpj); await gravar(d, f); if (d.endereco) L.ag = await salvarLogistica(C, log => { log.forn_end = { ...(log.forn_end || {}), [f.id]: d.endereco.slice(0, 200) }; return log; }); C.toast(`${nomeForn(f)} atualizado pela Receita`); abaFornecedores(C); }
     catch (er) { b.disabled = false; b.textContent = 'Atualizar'; C.toast(er.message); }
   });
+  $('#lgFoNotas').onclick = () => cadastrarFornecedoresDasNotas(C, async () => { const r = await C.sb.from('fornecedores').select('id,cnpj,razao_social,nome_fantasia,telefone,email').eq('empresa_id', C.S.emp.id).order('nome_fantasia'); if (!r.error) L.forn = r.data || []; L.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); abaFornecedores(C); });
   const tb = $('#lgFoTodos');
   if (tb) tb.onclick = async () => {
     tb.disabled = true; const alvo = lista.filter(f => cnpjOk(f.cnpj) && !L.ag.forn_end[f.id]); const ends = {}; let ok = 0, falha = 0;
@@ -645,5 +648,60 @@ function abaFornecedores(C) {
     }
     try { if (Object.keys(ends).length) L.ag = await salvarLogistica(C, log => { log.forn_end = { ...(log.forn_end || {}) }; for (const [k, v] of Object.entries(ends)) if (!log.forn_end[k]) log.forn_end[k] = v; return log; }); } catch (e) { C.toast('Não foi possível salvar os endereços: ' + e.message); }
     C.toast(`${ok} ${ok === 1 ? 'fornecedor completado' : 'fornecedores completados'}${falha ? `, ${falha} sem resposta (tente de novo)` : ''}`); abaFornecedores(C);
+  };
+}
+
+// ---------------- fornecedores das notas (Preencher com a Inteligência) ----------------
+// Quem emitiu nota de compra para a empresa e ainda não está no cadastro. Cadastra com os dados da Receita
+// (pelo CNPJ da nota) e, se a consulta falhar, com o nome da nota. Usado em Logística › Fornecedores e em Compras.
+export async function fornecedoresDasNotas(C) {
+  const { sb, S } = C, e = S.emp.id, so = v => String(v || '').replace(/\D/g, '');
+  const [n1, n2, fs, emp] = await Promise.all([
+    sb.from('nfe_recebidas').select('emitente_cnpj,emitente_nome,emissao').eq('empresa_id', e).in('status', ['xml', 'resumo', 'ciencia']).limit(2000),
+    sb.from('notas_entrada').select('fornecedor_cnpj,fornecedor_nome,emissao').eq('empresa_id', e).limit(2000),
+    sb.from('fornecedores').select('cnpj').eq('empresa_id', e),
+    sb.from('empresas').select('cnpj,inteligencia').eq('id', e).maybeSingle(),
+  ]);
+  const tem = new Set((fs.data || []).map(f => so(f.cnpj))), propria = so(emp.data?.cnpj), inat = emp.data?.inteligencia?.logistica?.forn_inativo || {};
+  const m = new Map();
+  const add = (c, nome, d) => { c = so(c); if (c.length !== 14 || tem.has(c) || c === propria) return; const a = m.get(c) || { cnpj: c, nome: '', notas: 0, ultima: '' }; a.notas++; if (nome && !a.nome) a.nome = String(nome).trim(); if (d && String(d) > a.ultima) a.ultima = String(d).slice(0, 10); m.set(c, a); };
+  for (const x of n1.data || []) add(x.emitente_cnpj, x.emitente_nome, x.emissao);
+  for (const x of n2.data || []) add(x.fornecedor_cnpj, x.fornecedor_nome, x.emissao);
+  return [...m.values()].map(a => ({ ...a, inativo: !!inat[a.cnpj.slice(0, 8)] })).sort((a, b) => (a.inativo - b.inativo) || b.notas - a.notas);
+}
+export async function cadastrarFornecedoresDasNotas(C, depois) {
+  const { esc } = C;
+  C.modal('<h2>Cadastrar fornecedores das notas</h2><p class="mu">Procurando nas notas de compra…</p>');
+  let L2;
+  try { L2 = await fornecedoresDasNotas(C); } catch (e) { C.modal(`<h2>Cadastrar fornecedores das notas</h2><p class="mu">Não foi possível ler as notas: ${esc(e.message)}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Fechar</button></div>`); return; }
+  if (!L2.length) { C.modal('<h2>Cadastrar fornecedores das notas</h2><p class="mu">Todos os fornecedores das notas de compra já estão cadastrados.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Fechar</button></div>'); return; }
+  const dBr = d => (d ? d.split('-').reverse().join('/') : '');
+  C.modal(`<h2>Cadastrar fornecedores das notas</h2><p class="mu">Estes CNPJs emitiram notas de compra para você e ainda não estão no cadastro. O PagNow busca razão social, nome fantasia, telefone e endereço na Receita. Desmarque o que não é fornecedor.</p>
+    <div class="lg-fnl">${L2.map((f, i) => `<label class="lg-fnr"><input type="checkbox" data-fn="${i}" ${f.inativo ? '' : 'checked'}><span><b>${esc(f.nome || 'Sem nome na nota')}</b>${f.inativo ? ' <span class="lg-pill w">não compro mais</span>' : ''}<small>${esc(fmtCnpj(f.cnpj))} · ${f.notas} ${f.notas === 1 ? 'nota' : 'notas'}${f.ultima ? ', última em ' + dBr(f.ultima) : ''}</small></span></label>`).join('')}</div>
+    <p class="mu sm" id="lgFnMsg"></p>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="lgFnOk">Cadastrar marcados</button></div>`);
+  C.$('#lgFnOk').onclick = async ev => {
+    const bt = ev.currentTarget, marc = L2.filter((f, i) => document.querySelector(`[data-fn="${i}"]`)?.checked);
+    if (!marc.length) { C.toast('Marque pelo menos um'); return; }
+    bt.disabled = true; let ok = 0; const ends = {}, novos = {};
+    for (const [i, f] of marc.entries()) {
+      bt.textContent = `Cadastrando ${i + 1} de ${marc.length}…`;
+      let d = null; try { d = await buscarCnpj(f.cnpj); } catch (e) { /* fica com o nome da nota */ }
+      const r = await C.sb.from('fornecedores').insert({ empresa_id: C.S.emp.id, cnpj: f.cnpj, razao_social: ((d && d.razao_social) || f.nome || 'Fornecedor').slice(0, 200), nome_fantasia: ((d && d.nome_fantasia) || '').slice(0, 120) || null, telefone: (d && d.telefone) || null, email: (d && d.email) || null }).select('id').single();
+      if (!r.error && r.data) { ok++; novos[f.cnpj] = r.data.id; if (d && d.endereco) ends[r.data.id] = d.endereco.slice(0, 200); }
+      if (i < marc.length - 1) await new Promise(res => setTimeout(res, 700)); // a consulta grátis limita pedidos seguidos
+    }
+    // endereços na agenda e escolhas feitas com o fornecedor "das notas" passam para o cadastro novo
+    try {
+      await salvarLogistica(C, log => {
+        log.forn_end = { ...(log.forn_end || {}), ...ends };
+        const troca = id => (String(id).startsWith('cnpj:') && novos[String(id).slice(5)]) || id;
+        if (log.escolha) log.escolha = Object.fromEntries(Object.entries(log.escolha).map(([k, v]) => [k, troca(v)]));
+        for (const chave of ['prod_forn', 'regra_pf']) if (log[chave]) log[chave] = Object.fromEntries(Object.entries(log[chave]).map(([pid, m]) => [pid, Object.fromEntries(Object.entries(m || {}).map(([fid, v]) => [troca(fid), v]))]));
+        return log;
+      });
+    } catch (e) { /* endereços podem ser completados depois pelo CNPJ */ }
+    C.fechar(); C.toast(`${ok} ${ok === 1 ? 'fornecedor cadastrado' : 'fornecedores cadastrados'}${ok < marc.length ? `, ${marc.length - ok} não (tente de novo)` : ''}`);
+    if (depois) await depois(ok);
   };
 }
