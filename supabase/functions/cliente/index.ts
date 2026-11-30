@@ -184,7 +184,7 @@ Deno.serve(async (req) => {
 
   if (acao === "catalogo") {
     const [{ data: precos }, { data: mov }] = await Promise.all([
-      db.from("precos_local").select("preco, produtos!inner(id, nome, ean, ativo, idade_minima, categoria_id, produto_codigos(ean))").eq("local_id", s.l.id).eq("ativo_no_mix", true),
+      db.from("precos_local").select("preco, produtos!inner(id, nome, ean, ativo, idade_minima, categoria_id, produto_codigos(ean, quantidade))").eq("local_id", s.l.id).eq("ativo_no_mix", true),
       db.from("saldos_estoque").select("produto_id, saldo").eq("local_id", s.l.id),
     ]);
     const saldo = new Map<string, number>();
@@ -207,7 +207,8 @@ Deno.serve(async (req) => {
     const produtos = ativos.map((p: any) => {
       const q = saldo.get(p.produtos.id) ?? 0;
       return { id: p.produtos.id, nome: p.produtos.nome, preco: p.preco, foto: fotos.get(p.produtos.id) ?? null, maior18: (p.produtos.idade_minima ?? 0) >= 18,
-        codigos: [...new Set([p.produtos.ean, ...(p.produtos.produto_codigos ?? []).map((c: any) => c.ean)].filter(Boolean))],
+        // código de caixa/pack (quantidade > 1) é só de compra: não vende 1 unidade no bip
+        codigos: [...new Set([p.produtos.ean, ...(p.produtos.produto_codigos ?? []).filter((c: any) => !(Number(c.quantidade) > 1)).map((c: any) => c.ean)].filter(Boolean))],
         estoque: !controla ? null : q <= 0 ? "esgotado" : q <= 3 ? "poucos" : "tem" };
     }).sort((a: any, b: any) => a.nome.localeCompare(b.nome, "pt-BR"));
     // avise-me: o que o cliente pediu e o que já voltou ao estoque (avisa uma vez só)

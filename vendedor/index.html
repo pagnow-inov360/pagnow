@@ -400,7 +400,7 @@ function pintarTopo(){pintarMarca();$('#lojaNome').textContent=cat?.loja||loja?.
 
 // filtros: mais vendidos neste aparelho, todos, 18+
 function maisVendidos(){return Object.entries(freq).sort((a,b)=>b[1]-a[1]).map(([id])=>porId(id)).filter(Boolean).slice(0,48)}
-function desenharChips(){const ps=cat?.produtos||[],mv=maisVendidos().length,m18=ps.filter(p=>p.maior18).length;
+function desenharChips(){const ps=(cat?.produtos||[]).filter(p=>!p.oculto),mv=maisVendidos().length,m18=ps.filter(p=>p.maior18).length;
  if(!filtro)filtro=mv>=6?'mv':'todos';if(filtro==='mv'&&!mv)filtro='todos';
  const it=[...(mv?[{id:'mv',nome:'Mais vendidos',n:mv}]:[]),{id:'todos',nome:'Todos',n:ps.length},...(m18?[{id:'m18',nome:'18+',n:m18,m18:1}]:[])];
  $('#chips').innerHTML=it.map(c=>`<button class="chip${c.id===filtro?' on':''}${c.m18?' m18':''}" role="tab" aria-selected="${c.id===filtro}" data-c="${c.id}">${esc(c.nome)}<span class="n">${c.n}</span></button>`).join('')}
@@ -412,7 +412,7 @@ function resultado(q){const t=semAc(q).trim().split(/\s+/).filter(Boolean),dig=q
   // quem o vendedor mais vende aparece primeiro
   r.sort((a,b)=>(freq[b.id]||0)-(freq[a.id]||0)||a.nome.localeCompare(b.nome,'pt-BR'));return r.slice(0,200)}
  if(filtro==='mv')return maisVendidos();
- r=(cat?.produtos||[]).filter(p=>filtro!=='m18'||p.maior18);return [...r].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).slice(0,400)}
+ r=(cat?.produtos||[]).filter(p=>!p.oculto&&(filtro!=='m18'||p.maior18));return [...r].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).slice(0,400)}
 function buscar(){const q=$('#q').value;qAtual=q;$('#busca').classList.toggle('tem',!!q);const r=resultado(q);
  $('#chips').style.visibility=q?'hidden':'';
  $('#grade').innerHTML=r.map(card).join('')||(cat?`<div class="vazio"><b>Nenhum produto encontrado</b>${q?'para “'+esc(q)+'”. Confira o nome ou passe o código no leitor.':'Cadastre produtos no Painel e toque em ≡ › Atualizar.'}</div>`:'<div class="vazio"><b>Carregando produtos…</b></div>');

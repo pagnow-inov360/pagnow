@@ -102,7 +102,7 @@ export function analisar(base, cad, cfgIn = {}) {
 
   const vendeEm = new Map();
   for (const v of base.produtos || []) if (n(v.q90) > 0) (vendeEm.get(v.local_id) ?? vendeEm.set(v.local_id, new Set()).get(v.local_id)).add(v.produto_id);
-  const todosVendidos = new Set((base.produtos || []).filter(v => n(v.q90) > 0).map(v => v.produto_id));
+  const todosVendidos = new Set((base.produtos || []).filter(v => n(v.q90) > 0 && prod.get(v.produto_id)?.ativo !== false).map(v => v.produto_id));
   for (const l of cad.locais) {
     const alvo = l.tipo === 'cd' ? todosVendidos : (vendeEm.get(l.id) || new Set());
     let com = 0, tot = 0;
@@ -113,6 +113,7 @@ export function analisar(base, cad, cfgIn = {}) {
   // ---- curva ABC e frequência (rede toda) => "não pode faltar"
   const porProd = new Map();
   for (const v of base.produtos || []) {
+    if (prod.get(v.produto_id)?.ativo === false) continue; // inativo não é avaliado pela inteligência
     const a = (porProd.get(v.produto_id) ?? { bruto: 0, q90: 0, dias: 0, lojas: new Set(), ultima: null });
     a.bruto += n(v.bruto90); a.q90 += n(v.q90); a.dias = Math.max(a.dias, n(v.dias_com_venda)); a.lojas.add(v.local_id);
     if (!a.ultima || v.ultima > a.ultima) a.ultima = v.ultima;
@@ -278,7 +279,7 @@ export function analisar(base, cad, cfgIn = {}) {
   const custoSubiu = [];
   for (const [id, c] of custoNF) {
     const p = prod.get(id), novo = n(c.custo), velho = n(p?.custo);
-    if (!p || !novo || !velho || novo <= velho * 1.05) continue;
+    if (!p || p.ativo === false || !novo || !velho || novo <= velho * 1.05) continue;
     custoSubiu.push({ p, novo, velho, alta: novo / velho - 1, fornecedor: c.fornecedor || null, dia: c.dia || null });
   }
   custoSubiu.sort((a, b) => b.alta - a.alta);
