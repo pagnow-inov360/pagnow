@@ -149,7 +149,7 @@ export function dataOk(s: unknown, agoraMs = Date.now()): string | null {
 // Nome da loja que aparece no app do Mercado Pago (no lugar do e-mail fixo do pagador, que virava "Clientecaixa").
 // Só letras sem acento, números e espaços, com tamanho curto, para o Mercado Pago nunca recusar o pedido por causa do nome.
 export function textoMp(s: unknown, max: number): string {
-  return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max).trim();
+  return String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max).trim();
 }
 export function pagadorLoja(loja: unknown): { first_name: string; last_name: string } | null {
   const t = textoMp(loja, 60);
