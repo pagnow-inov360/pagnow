@@ -126,7 +126,7 @@ function verMov(C, m) {
 function desfazer(C, m) {
   const { esc, modal, fechar, toast, sb, S } = C, t = TIPOS[m.tipo];
   if (!['dono', 'gerente'].includes(S.papel)) { toast('Só dono ou gerente desfaz'); return; }
-  modal(`<h2>Desfazer ${t.n.toLowerCase()}?</h2><p class="mu">O estoque volta como estava antes (${m.qtd_produtos} ${m.qtd_produtos === 1 ? 'produto' : 'produtos'}${m.destino_id ? `, ${esc(nomeLocal(S, m.destino_id))} devolve para ${esc(nomeLocal(S, m.origem_id))}` : ` voltam para ${esc(nomeLocal(S, m.origem_id))}`}). Nada é apagado: o registro fica marcado como desfeito.</p>
+  modal(`<h2>Desfazer: ${t.n}?</h2><p class="mu">O estoque volta como estava antes (${m.qtd_produtos} ${m.qtd_produtos === 1 ? 'produto' : 'produtos'}${m.destino_id ? `, ${esc(nomeLocal(S, m.destino_id))} devolve para ${esc(nomeLocal(S, m.origem_id))}` : ` voltam para ${esc(nomeLocal(S, m.origem_id))}`}). Nada é apagado: o registro fica marcado como desfeito.</p>
     <label class="f" style="margin-top:12px">Motivo (opcional)<input id="dfMot" maxlength="200" placeholder="Ex.: quantidade errada"></label>
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="dfOk">Desfazer</button></div>`);
   document.getElementById('dfOk').onclick = async e => {
