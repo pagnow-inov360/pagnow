@@ -244,6 +244,14 @@ input[type=file]{font-size:13px;color:var(--mu)}input[type=file]::file-selector-
 .cupom-ac .btn svg{margin-right:2px}
 .cupom-ac label.btn{cursor:pointer;justify-content:center}
 .cupom-in{grid-column:1/-1;flex-wrap:nowrap}.cupom-in input{flex:1;min-width:0}
+.eanin{display:flex;gap:8px}.eanin input{flex:1;min-width:0}
+.eanbt{width:42px;height:42px;flex:none;display:inline-grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:var(--p2);color:var(--ink)}
+.eanbt:hover{border-color:var(--y)}
+.eanac{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:-6px}
+.camqr.barra .mira{width:min(78%,420px);aspect-ratio:2.6/1}
+.prbar13{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:var(--p2);border:1px solid var(--line);border-radius:14px;padding:12px}
+.prbar13 .img{background:#fff;border-radius:10px;padding:6px 8px;line-height:0}.prbar13 .img svg{height:84px;width:auto}
+.prbar13 .stack{gap:8px;flex:1;min-width:200px}
 .camqr{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:58vh}
 .camqr video{width:100%;height:100%;object-fit:cover;display:block}
 .camqr .mira{position:absolute;inset:50% auto auto 50%;width:min(56%,260px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);outline:2px solid var(--y);outline-offset:-2px}
@@ -668,7 +676,7 @@ async function abrirNota(n){try{
   const cd=S.locais.find(l=>l.tipo==='cd'&&l.ativo),antes=ult?.[0]?.local_destino_id&&S.locais.find(l=>l.id===ult[0].local_destino_id&&l.ativo);
   S.destino=antes?.id||cd?.id||null;n.destinoLembrado=antes&&antes.tipo!=='cd'?antes.nome:null;render();scrollTo(0,0)}catch(e){toast(e.message)}}
 // ---------- cupom fiscal (NFC-e) de compra ----------
-let CUPOM=null;const modCupom=async()=>CUPOM||(CUPOM=await import('./cupom.js?v=2'));
+let CUPOM=null;const modCupom=async()=>CUPOM||(CUPOM=await import('./cupom.js?v=3'));
 async function buscarCupom(txt,b){txt=String(txt||'').trim();if(!txt){toast('Leia o QR code do cupom ou digite a chave');return}
  const rot=b?.textContent;if(b){b.disabled=true;b.textContent='Buscando na SEFAZ…'}
  try{const m=await modCupom(),r=await apiEnt('cupom',{qr:txt});await abrirNota(m.lerDanfe(r.html,r.chave))}catch(e){toast(e.message)}
@@ -863,8 +871,11 @@ function prEditar(pid){
   <div class="stack" style="gap:18px">
    <section class="prsec"><h3>Identificação</h3>
     <label class="f">Nome do produto<input name="nome" required maxlength="120" value="${esc(p?.nome||'')}" placeholder="Ex.: Coca-Cola Lata 350ml"></label>
-    <div class="g2"><label class="f">Código de barras principal<input name="ean" inputmode="numeric" maxlength="14" value="${esc(p?.ean||'')}" placeholder="789..."></label>
+    <div class="g2"><label class="f">Código de barras principal<span class="eanin"><input name="ean" inputmode="numeric" maxlength="14" value="${esc(p?.ean||'')}" placeholder="Bipe com o leitor ou digite" autocomplete="off"><button type="button" class="eanbt" id="prCam" title="Ler com a câmera" aria-label="Ler o código com a câmera"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg></button></span></label>
     <label class="f">Unidade<select name="unidade">${['UN','KG','CX','PCT'].map(u=>`<option ${(d.unidade||p?.unidade||'UN')===u?'selected':''}>${u}</option>`).join('')}</select></label></div>
+    <div class="eanac"><button type="button" class="btn sm" id="prGerar">Gerar código de barras</button><span class="mu sm">Para produto sem código de fábrica, como pão artesanal.</span></div>
+    <div id="prCamBox" hidden><div class="camqr barra"><video playsinline muted></video><span class="mira"></span><div class="camqr-bt"><button type="button" data-luz hidden aria-label="Lanterna">Lanterna</button><button type="button" data-zoom hidden aria-label="Zoom">2x</button></div><p data-msg>Abrindo a câmera…</p></div><div class="row" style="margin-top:8px"><label class="btn sm" for="prCamFoto">Ler por foto<input type="file" accept="image/*" id="prCamFoto" hidden></label><span class="sp"></span><button type="button" class="btn sm" id="prCamX">Fechar câmera</button></div></div>
+    <div id="prBarras"></div>
     <label class="f">Outros códigos de barras <span class="mu" style="font-weight:400">(caixa, embalagem antiga; separe por vírgula)</span><input name="extras" value="${esc(extras.join(', '))}" inputmode="numeric"></label>
     <label class="chk" style="justify-self:start"><input type="checkbox" name="maior18" ${(d.idade_minima??0)>=18?'checked':''}> Proibido para menores de 18 anos <span class="mu">· o caixa mostra o aviso e pede confirmação de idade</span></label></section>
    <section class="prsec"><h3>Fiscal</h3>
@@ -888,7 +899,35 @@ function prEditar(pid){
  $('#prAplicar').onclick=()=>{const v=$('#prTodos').value.trim();if(Number.isNaN(prCent(v))||!v)return toast('Digite um preço, ex.: 12,90');document.querySelectorAll('[data-pl]').forEach(i=>i.value=v)};
  if(!novo)$('#prAtv').onclick=async()=>{const at=!(d.ativo??p.ativo);const r=await sb.from('produtos').update({ativo:at,atualizado_em:new Date().toISOString()}).eq('id',pid).eq('empresa_id',S.emp.id);if(r.error)return toast('Erro: '+r.error.message);toast(at?'Produto reativado':'Produto inativado. Sai dos caixas em até 10 minutos.');fechar();await carregar();await prCarregarExtras(true);telaProd()};
  $('#prSalvar').onclick=()=>prSalvar(pid,arquivo);
- $('#prF').onsubmit=e=>{e.preventDefault();prSalvar(pid,arquivo)}}
+ $('#prF').onsubmit=e=>{e.preventDefault();prSalvar(pid,arquivo)};
+ prLigarBarras(p)}
+// código de barras no cadastro: leitor USB/Bluetooth (digita e dá Enter), câmera, gerar código interno e baixar a imagem
+let BARRAS=null;const modBarras=async()=>BARRAS||(BARRAS=await import('./barras.js?v=1'));
+function prLigarBarras(p){const F=$('#prF');if(!F)return;const ie=F.ean,ix=F.extras;let pararCam=null;
+ const desenhar=async()=>{const el=$('#prBarras');if(!el)return;const c=soDig(ie.value);
+  if(c.length!==13){el.innerHTML='';return}let m;try{m=await modBarras()}catch(_){return}
+  if(soDig(ie.value)!==c||!$('#prBarras'))return;
+  if(!m.eanValido(c)){el.innerHTML=`<p class="erro" style="margin:0">O último dígito não confere com os outros 12. Confira o código ou bipe de novo.</p>`;return}
+  const nome=F.nome.value.trim()||p?.nome||'';
+  el.innerHTML=`<div class="prbar13"><div class="img">${m.svgEan13(c,{m:2})}</div><div class="stack"><b style="font-size:14px">${m.ehInterno(c)?'Código interno da sua empresa':'Código de barras do produto'}</b><span class="mu sm">${m.ehInterno(c)?'Imprima a etiqueta e cole na embalagem. Na nota fiscal sai como "sem GTIN", como manda a regra.':'Baixe a imagem se precisar refazer a etiqueta.'}</span><div class="row" style="gap:8px"><button type="button" class="btn sm" data-bx="png">Baixar PNG</button><button type="button" class="btn sm" data-bx="svg">Baixar SVG</button><button type="button" class="btn sm" data-bx="et">Imprimir etiquetas</button></div></div></div>`;
+  el.querySelectorAll('[data-bx]').forEach(b=>b.onclick=async()=>{const nm=F.nome.value.trim()||p?.nome||'produto';try{
+   if(b.dataset.bx==='png')await m.baixarPng(c,nm);else if(b.dataset.bx==='svg')m.baixarSvg(c,nm);
+   else{const q=parseInt(window.prompt('Quantas etiquetas?','12')||'0',10);if(!(q>0))return;const pr=[...document.querySelectorAll('[data-pl]')].map(i=>prCent(i.value)).filter(v=>v>0);m.imprimirEtiquetas(c,{nome:nm,preco:pr.length?brl(Math.min(...pr)):'',qtd:q})}}catch(e){toast(e.message)}})};
+ let t;ie.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(desenhar,150)});
+ // leitor de código de barras termina com Enter: não salva o formulário, só confirma o código
+ ie.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();ie.value=soDig(ie.value);desenhar();if(ie.value)toast('Código '+ie.value+' lido')});
+ ix.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();const v=ix.value.replace(/[,\s]+$/,'');ix.value=v?v+', ':''});
+ const fecharCam=()=>{if(pararCam){pararCam();pararCam=null}const b=$('#prCamBox');if(b)b.hidden=true};
+ const lido=v=>{fecharCam();ie.value=soDig(v);ie.dispatchEvent(new Event('input'));desenhar();toast('Código '+ie.value+' lido pela câmera')};
+ $('#prCam').onclick=async()=>{const box=$('#prCamBox');if(!box.hidden){fecharCam();return}box.hidden=false;const cx=box.querySelector('.camqr');cx.classList.remove('erro');
+  try{const m=await modCupom();pararCam=await m.lerBarrasCamera(cx,lido,msg=>{const q=cx.querySelector('[data-msg]');if(q)q.textContent=msg;cx.classList.add('erro')})}catch(e){toast(e.message)}};
+ $('#prCamX').onclick=fecharCam;
+ $('#prCamFoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const m=await modCupom();lido(await m.lerBarrasFoto(f))}catch(err){toast(err.message)}};
+ $('#prGerar').onclick=async()=>{const atual=soDig(ie.value);if(atual&&!window.confirm('Este produto já tem o código '+atual+'. Trocar por um código interno novo? O código atual vai para "Outros códigos", para continuar valendo.'))return;
+  try{const m=await modBarras();const usados=new Set([...S.produtos.map(x=>soDig(x.ean)),...S.codigos.map(c=>soDig(c.ean)),...ix.value.split(/[,;\s]+/).map(soDig)].filter(Boolean));
+   const c=m.gerarInterno(usados);if(atual&&!ix.value.split(/[,;\s]+/).map(soDig).includes(atual))ix.value=[ix.value.replace(/[,\s]+$/,''),atual].filter(Boolean).join(', ');
+   ie.value=c;desenhar();toast('Código '+c+' gerado. Salve o produto para valer no caixa.')}catch(e){toast(e.message)}};
+ desenhar()}
 
 async function prSalvar(pid,arquivo){
  const F=$('#prF'),err=m=>{$('#prErro').textContent=m;return false},bt=$('#prSalvar');
