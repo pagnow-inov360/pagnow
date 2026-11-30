@@ -14,6 +14,7 @@
 //   regra_pf: { [produto_id]: { [fornecedor_id]: { tipo, fator, min } } }  como cada fornecedor vende o produto e o mínimo (em embalagens)
 //   fora_compra: { [produto_id]: 'AAAA-MM-DD' }        produtos que não entram mais nas listas de compra do CD (até voltar a contar)
 //   lojas: { [local_id]: { dias } }                   dias em que o carro passa na loja
+//   forn_inativo: { [8 primeiros dígitos do CNPJ]: { nome, desde } }   fornecedor de quem não compra mais (todas as filiais)
 //   sem_rota: { [local_id]: true }   loja fora da logística (sem endereço, sem rota, sem pendência)
 //   pontos: { [local_id | 'f:'+id da agenda]: { lat, lng } }   ponto no mapa (o texto da loja fica em locais.endereco)
 //   rota: { saida: '09:00', parada: 12 }
@@ -42,6 +43,7 @@ export function fatorDaNota(it) {
   const t = COD[letras] || (emb ? 'caixa' : null);
   return { fator: f > 1 ? f : 1, tipo: f > 1 ? (t && t !== 'un' ? t : null) : null, de };
 }
+export const raizCnpj = c => String(c || '').replace(/\D/g, '').slice(0, 8);
 export const embNome = (t, n) => { const e = EMB[t] || EMB.caixa; return n === 1 ? e[0] : e[1]; };
 export const DIAS_SEM = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 export const isoDow = d => ((d.getDay() + 6) % 7) + 1;
@@ -85,6 +87,7 @@ export function lerAgenda(intel) {
     regra_pf[pid] = o;
   }
   const fora_compra = {}; for (const [pid, v] of Object.entries(g.fora_compra || {})) if (v) fora_compra[pid] = dataOk(v) || '2026-01-01';
+  const forn_inativo = {}; for (const [k, v] of Object.entries(g.forn_inativo || {})) if (/^\d{8}$/.test(k) && v) forn_inativo[k] = { nome: String(v.nome || '').slice(0, 120), desde: dataOk(v.desde) || '2026-01-01' };
   const sem_rota = {}; for (const [id, v] of Object.entries(g.sem_rota || {})) if (v) sem_rota[id] = true;
   const forn_end = {};
   for (const [k, v] of Object.entries(g.forn_end || {})) if (typeof v === 'string' && v.trim()) forn_end[k] = v.trim().slice(0, 200);
@@ -95,7 +98,7 @@ export function lerAgenda(intel) {
   const r = g.rota || {};
   return {
     compra_geral: { dias: limpaDias(cg.dias), prazo: inteiro(cg.prazo, 0, 30, 2) },
-    fornecedores: forn, lojas, pontos, pedidos, forn_end, prod_forn, escolha, emb, emb_ok, regra_pf, fora_compra, sem_rota,
+    fornecedores: forn, lojas, pontos, pedidos, forn_end, prod_forn, escolha, emb, emb_ok, regra_pf, fora_compra, sem_rota, forn_inativo,
     rota: { saida: /^\d{2}:\d{2}$/.test(r.saida || '') ? r.saida : '09:00', parada: inteiro(r.parada, 0, 120, 12) },
   };
 }

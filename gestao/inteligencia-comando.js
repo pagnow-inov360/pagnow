@@ -19,7 +19,7 @@ const somaDia = (iso, k) => new Date(new Date(iso + 'T12:00:00Z').getTime() + k 
 const dow = iso => new Date(iso + 'T12:00:00Z').getUTCDay();
 const SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const dataBr = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
-import { diaTxt, embNome } from './logistica-agenda.js?v=4';
+import { diaTxt, embNome } from './logistica-agenda.js?v=5';
 
 // quantidade em fardos quando o produto tem embalagem cadastrada ("10 fardos (120 un)"), senão em unidades
 export const qtdCompra = x => (x.fator > 1 ? `${nf(x.caixas)} ${embNome(x.emb || 'fardo', x.caixas)} de ${nf(x.fator)} (${nf(x.qtd)} un)` : `${nf(x.qtd)} un`);
