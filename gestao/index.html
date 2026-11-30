@@ -397,7 +397,7 @@ function telaNovaSenha(){
 async function carregar(){const e=S.emp.id;
  // o servidor devolve no máximo 1.000 linhas por consulta: busca em páginas até trazer tudo
  const q=async(t,sel='*',ord)=>{const out=[];for(let de=0;;de+=1000){let c=sb.from(t).select(sel).eq('empresa_id',e);c=ord?c.order(ord).order('id',{ascending:true}):c;const r=await c.range(de,de+999);if(r.error)return r;out.push(...r.data);if(r.data.length<1000)return {data:out,error:null}}};
- const [lc,pr,cd,cf,pc,pf,pi,gf]=await Promise.all([q('locais','id,nome,tipo,ativo,portfolio_id,app_consulta,app_compra,app_pendente,app_selecionados,contingencia_auto'),q('produtos','id,ean,nome,ncm,cest,unidade,custo,ativo,grupo_fiscal_id,fator_embalagem,unidade_compra','nome'),q('produto_codigos','produto_id,ean'),q('produto_codigos_fornecedor','produto_id,fornecedor_cnpj,codigo,fator'),q('precos_local','produto_id,local_id,preco,ativo_no_mix,estoque_min,estoque_max,minmax_ajustado'),q('portfolios','id,nome,descricao,cor','criado_em'),q('portfolio_itens','portfolio_id,produto_id,estoque_min,estoque_max'),q('grupos_fiscais','id,nome,csosn,cfop_saida,cst_pis_cofins','nome')]);
+ const [lc,pr,cd,cf,pc,pf,pi,gf]=await Promise.all([q('locais','id,nome,tipo,ativo,portfolio_id,app_consulta,app_compra,app_pendente,app_selecionados,contingencia_auto'),q('produtos','id,ean,nome,ncm,cest,unidade,custo,ativo,grupo_fiscal_id,fator_embalagem,unidade_compra','nome'),q('produto_codigos','produto_id,ean,quantidade'),q('produto_codigos_fornecedor','produto_id,fornecedor_cnpj,codigo,fator'),q('precos_local','produto_id,local_id,preco,ativo_no_mix,estoque_min,estoque_max,minmax_ajustado'),q('portfolios','id,nome,descricao,cor','criado_em'),q('portfolio_itens','portfolio_id,produto_id,estoque_min,estoque_max'),q('grupos_fiscais','id,nome,csosn,cfop_saida,cst_pis_cofins','nome')]);
  for(const r of [lc,pr,cd,cf,pc,pf,pi,gf])if(r.error)throw r.error;
  S.locais=lc.data;S.produtos=pr.data;S.codigos=cd.data;S.codForn=cf.data;S.precos=pc.data;S.portfolios=pf.data;S.pitens=pi.data;S.grupos=gf.data}
 async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)||[])[1];if(kit){try{const m=await import('./kit.js?v=4');return m.telaKit({sb,$,esc,bonito,SB_URL,iniciar},kit)}catch(e){}}
@@ -884,7 +884,9 @@ async function prDesenhar(){
 
 function prEditar(pid){
  const p=pid?S.produtos.find(x=>x.id===pid):null,d=(pid&&PR.det?.get(pid))||{},novo=!p;
- const extras=pid?S.codigos.filter(c=>c.produto_id===pid).map(c=>c.ean).filter(e=>e!==p.ean):[];
+ const extras=pid?S.codigos.filter(c=>c.produto_id===pid&&!(+c.quantidade>1)).map(c=>c.ean).filter(e=>e!==p.ean):[];
+ // código de caixa/pack (quantidade > 1): só de compra, a nota fiscal converte em unidades e o caixa não vende pelo bip dele
+ const deCompra=pid?S.codigos.filter(c=>c.produto_id===pid&&+c.quantidade>1):[];
  const locs=[...lojas(),...S.locais.filter(l=>l.ativo&&l.tipo!=='loja')];
  const ps=pid?prPrecos(pid):[];const pl=lid=>ps.find(x=>x.local_id===lid);
  const sugerido=d.custo>0?precoSugerido(d.custo):null;
@@ -903,9 +905,9 @@ function prEditar(pid){
     <div class="eanac"><button type="button" class="btn sm" id="prGerar">Gerar código de barras</button><span class="mu sm">Para produto sem código de fábrica, como pão artesanal.</span></div>
     <div id="prCamBox" hidden><div class="camqr barra"><video playsinline muted></video><span class="mira"></span><div class="camqr-bt"><button type="button" data-luz hidden aria-label="Lanterna">Lanterna</button><button type="button" data-zoom hidden aria-label="Zoom">2x</button></div><p data-msg>Abrindo a câmera…</p></div><div class="row" style="margin-top:8px"><label class="btn sm" for="prCamFoto">Ler por foto<input type="file" accept="image/*" id="prCamFoto" hidden></label><span class="sp"></span><button type="button" class="btn sm" id="prCamX">Fechar câmera</button></div></div>
     <div id="prBarras"></div>
-    <label class="f">Outros códigos de barras <span class="mu" style="font-weight:400">(caixa, embalagem antiga; separe por vírgula)</span><input name="extras" value="${esc(extras.join(', '))}" inputmode="numeric"></label>
+    <label class="f">Outros códigos de barras <span class="mu" style="font-weight:400">(caixa, embalagem antiga; separe por vírgula)</span><input name="extras" value="${esc(extras.join(', '))}" inputmode="numeric">${deCompra.length?`<span class="mu sm">${deCompra.map(c=>`Caixa com ${+c.quantidade}: <span class="num">${esc(c.ean)}</span>`).join(' · ')} · código só de compra, não vende no caixa</span>`:''}</label>
     <label class="chk" style="justify-self:start"><input type="checkbox" name="maior18" ${(d.idade_minima??0)>=18?'checked':''}> Proibido para menores de 18 anos <span class="mu">· o caixa mostra o aviso e pede confirmação de idade</span></label>
-    <label class="chk" style="justify-self:start"><input type="checkbox" name="esconder" ${d.esconder_lista?'checked':''}> Esconder da lista do caixa <span class="mu">· some da lista e das categorias, mas vende pelo bip ou quando o cliente digita o nome</span></label></section>
+    <label class="chk" style="justify-self:start"><input type="checkbox" name="esconder" ${d.esconder_lista?'checked':''}> Esconder da lista <span class="mu">· vende só pelo bip ou pela busca digitada</span></label></section>
    <section class="prsec"><h3>Fiscal</h3>
     <div class="g3"><label class="f">NCM<input name="ncm" inputmode="numeric" maxlength="10" value="${esc(d.ncm||'')}" placeholder="8 dígitos"></label>
     <label class="f">CEST<input name="cest" inputmode="numeric" maxlength="9" value="${esc(d.cest||'')}" placeholder="opcional"></label>
@@ -978,7 +980,7 @@ async function prSalvar(pid,arquivo){
  try{const e=S.emp.id;let id=pid;
   if(pid){const r=await sb.from('produtos').update(dados).eq('id',pid).eq('empresa_id',e);if(r.error)throw r.error}
   else{const r=await sb.from('produtos').insert({...dados,empresa_id:e,ativo:true}).select('id').single();if(r.error)throw r.error;id=r.data.id}
-  const antes=S.codigos.filter(c=>c.produto_id===id).map(c=>c.ean),sai=antes.filter(c=>!extras.includes(c)),entra=extras.filter(c=>!antes.includes(c));
+  const antes=S.codigos.filter(c=>c.produto_id===id&&!(+c.quantidade>1)).map(c=>c.ean),sai=antes.filter(c=>!extras.includes(c)),entra=extras.filter(c=>!antes.includes(c));
   if(sai.length){const r=await sb.from('produto_codigos').delete().eq('produto_id',id).eq('empresa_id',e).in('ean',sai);if(r.error)throw r.error}
   if(entra.length){const r=await sb.from('produto_codigos').insert(entra.map(c=>({empresa_id:e,produto_id:id,ean:c})));if(r.error)throw r.error}
   if(precos.length){const r=await sb.from('precos_local').upsert(precos.map(x=>({...x,empresa_id:e,produto_id:id,atualizado_em:new Date().toISOString()})),{onConflict:'produto_id,local_id'});if(r.error)throw r.error}
