@@ -145,6 +145,11 @@ export function plano(A, X, M, V, brl, bonito) {
   }
   if (X.notas) add({ id: 'nfe', area: 'compra', nivel: 'warn', quem: 'CD', titulo: `Dar entrada em ${X.notas} ${X.notas === 1 ? 'nota de compra' : 'notas de compra'}`, texto: 'Sem a entrada, o estoque do CD e o custo dos produtos ficam desatualizados e a compra sugerida erra.', ir: { tela: 'nf' } });
   // financeiro
+  // perdas e consumo registrados no app do abastecedor (últimos 30 dias)
+  const mv = X.mov;
+  if (mv?.perdaValor > 0) { const top = mv.produtos.slice(0, 3);
+    add({ id: 'perdas:' + Math.round(mv.perdaValor), area: 'fin', nivel: mv.perdaValor > 20000 ? 'warn' : 'info', quem: 'Dono', titulo: `Rever ${mv.produtos.length} ${mv.produtos.length === 1 ? 'produto' : 'produtos'} com perda: ${brl(mv.perdaValor)} em 30 dias`, texto: `${mv.vencidoValor ? `Vencido ${brl(mv.vencidoValor)}` : ''}${mv.vencidoValor && mv.avariadoValor ? ', ' : ''}${mv.avariadoValor ? `avariado ${brl(mv.avariadoValor)}` : ''}. ${top.map(x => `${bonito(x.nome)} ${x.q.toLocaleString('pt-BR')} un`).join(', ')}${mv.produtos.length > 3 ? ' e outros' : ''}. Produto que vence muito pede máximo menor na loja.`, ir: { tela: 'mov' }, valor: mv.perdaValor }); }
+  if (mv?.pendenteCobrar > 0) add({ id: 'consumo:' + Math.round(mv.pendenteCobrar), area: 'fin', nivel: 'info', quem: 'Financeiro', titulo: `Descontar consumo de ${mv.pendentePessoas} ${mv.pendentePessoas === 1 ? 'colaborador' : 'colaboradores'}: ${brl(mv.pendenteCobrar)}`, texto: 'Já com o desconto de cada um. Depois de descontar na folha ou receber, marque como descontado em Movimentações.', ir: { tela: 'mov' } });
   const cp = X.contas;
   if (cp?.vencidas) add({ id: 'cp-venc', area: 'fin', nivel: 'bad', quem: 'Financeiro', titulo: `Pagar ${cp.vencidas} ${cp.vencidas === 1 ? 'conta vencida' : 'contas vencidas'}`, texto: `${brl(cp.vencidasValor)} em atraso. Juros e multa correm todo dia.`, ir: { tela: 'cp' } });
   if (cp?.hoje) add({ id: 'cp-hoje', area: 'fin', nivel: 'warn', quem: 'Financeiro', titulo: `Pagar ${cp.hoje} ${cp.hoje === 1 ? 'conta que vence' : 'contas que vencem'} hoje`, texto: `${brl(cp.proximasValor)} até os próximos 3 dias.`, ir: { tela: 'cp' } });
