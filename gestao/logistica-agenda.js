@@ -12,6 +12,7 @@
 //   emb: { [produto_id]: 'fardo' | 'caixa' | … }      embalagem de compra do produto (as unidades por embalagem ficam em produtos.fator_embalagem)
 //   emb_ok: { [produto_id]: true }                     embalagem conferida pelo dono (a da nota só vale depois do clique)
 //   regra_pf: { [produto_id]: { [fornecedor_id]: { tipo, fator, min } } }  como cada fornecedor vende o produto e o mínimo (em embalagens)
+//   fora_compra: { [produto_id]: 'AAAA-MM-DD' }        produtos que não entram mais nas listas de compra do CD (até voltar a contar)
 //   lojas: { [local_id]: { dias } }                   dias em que o carro passa na loja
 //   pontos: { [local_id | 'f:'+id da agenda]: { lat, lng } }   ponto no mapa (o texto da loja fica em locais.endereco)
 //   rota: { saida: '09:00', parada: 12 }
@@ -66,6 +67,7 @@ export function lerAgenda(intel) {
     for (const [fid, v] of Object.entries(m)) o[fid] = { tipo: EMB[v?.tipo] ? v.tipo : null, fator: Math.max(0, Math.min(10000, Math.round(+v?.fator || 0))), min: Math.max(0, Math.min(10000, Math.round(+v?.min || 0))) };
     regra_pf[pid] = o;
   }
+  const fora_compra = {}; for (const [pid, v] of Object.entries(g.fora_compra || {})) if (v) fora_compra[pid] = dataOk(v) || '2026-01-01';
   const forn_end = {};
   for (const [k, v] of Object.entries(g.forn_end || {})) if (typeof v === 'string' && v.trim()) forn_end[k] = v.trim().slice(0, 200);
   const lojas = {};
@@ -75,7 +77,7 @@ export function lerAgenda(intel) {
   const r = g.rota || {};
   return {
     compra_geral: { dias: limpaDias(cg.dias), prazo: inteiro(cg.prazo, 0, 30, 2) },
-    fornecedores: forn, lojas, pontos, pedidos, forn_end, prod_forn, escolha, emb, emb_ok, regra_pf,
+    fornecedores: forn, lojas, pontos, pedidos, forn_end, prod_forn, escolha, emb, emb_ok, regra_pf, fora_compra,
     rota: { saida: /^\d{2}:\d{2}$/.test(r.saida || '') ? r.saida : '09:00', parada: inteiro(r.parada, 0, 120, 12) },
   };
 }

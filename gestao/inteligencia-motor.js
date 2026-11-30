@@ -11,7 +11,7 @@ export const CFG_PADRAO = {
   margem_alvo: 35,          // % de margem que o dono considera saudável
 };
 
-import { janelaCompra, janelaLoja, agendaDoProduto, aCaminho, embDoCodigo, embPadrao } from './logistica-agenda.js?v=2';
+import { janelaCompra, janelaLoja, agendaDoProduto, aCaminho, embDoCodigo, embPadrao } from './logistica-agenda.js?v=3';
 
 const DIA = 864e5;
 const n = v => (v == null || v === '' ? 0 : +v);
@@ -189,6 +189,7 @@ export function analisar(base, cad, cfgIn = {}) {
     }
     for (const [pid, r] of consumo) {
       if (r <= 0) continue;
+      if (ag && ag.fora_compra && ag.fora_compra[pid]) continue; // o dono tirou das listas de compra
       const p = prod.get(pid), s = saldoDe(cd.id, pid);
       if (s.fonte === 'incerto' || s.q == null) continue; // sem estoque confiável no CD não dá para sugerir compra
       const saldoCD = s.q;

@@ -3,7 +3,7 @@
 // Mapa: OpenStreetMap (grátis). Ordem das paradas: tempos de rua do OSRM público; se ele não responder, distância em linha reta.
 // O trânsito do momento fica com o Google Maps ou o Waze no celular do motorista.
 
-import { lerAgenda, salvarLogistica, novoId, DIAS_SEM, janelaLoja, diaTxt, isoDe, dataDe, isoDow, proximo, chegada, conciliarPedidos, situacaoPedido, diasEntre, sugerirAgendaFornecedores, sugerirDiasLojas } from './logistica-agenda.js?v=2';
+import { lerAgenda, salvarLogistica, novoId, DIAS_SEM, janelaLoja, diaTxt, isoDe, dataDe, isoDow, proximo, chegada, conciliarPedidos, situacaoPedido, diasEntre, sugerirAgendaFornecedores, sugerirDiasLojas } from './logistica-agenda.js?v=3';
 import { buscarCep, buscarCnpj, enderecoTexto, cnpjOk, fmtCnpj, fmtTel, cepOk } from './consulta-br.js?v=1';
 
 const L = { aba: 'agenda', ag: null, locais: [], forn: [], notas: [], dia: null, edit: null, mapa: null, rota: null };
@@ -459,7 +459,7 @@ const temDias = () => Object.keys(L.ag.lojas).length > 0;
 // quantos produtos levar para cada loja (mesma conta do Abastecimento)
 async function itensAbastecimento(C) {
   try {
-    const m = await import('./inteligencia.js?v=16'), { A } = await m.analiseParaAvisos(C), out = new Map();
+    const m = await import('./inteligencia.js?v=17'), { A } = await m.analiseParaAvisos(C), out = new Map();
     for (const x of A.itensLoja) if (x.levar > 0 && x.status !== 'parado') { const o = out.get(x.loja.id) || { n: 0 }; o.n++; out.set(x.loja.id, o); }
     return out;
   } catch (e) { return new Map(); }
