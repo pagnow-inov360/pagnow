@@ -6,7 +6,7 @@
 // - Toda chamada que cria ou muda algo no Mercado Pago leva uma chave de idempotência fixa por cobrança:
 //   repetir a chamada (rede caiu, toque duplo) nunca cria uma segunda cobrança na maquininha.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { ABERTOS, FINAIS, assinaturaValida, cobrancaDaReferencia, dataOk, lerOrdem, lerPix, motivo, reais, referencia } from "../_shared/mp.ts";
+import { ABERTOS, FINAIS, assinaturaValida, cobrancaDaReferencia, dataOk, descricaoLoja, lerOrdem, lerPix, motivo, pagadorLoja, reais, referencia } from "../_shared/mp.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const MP = "https://api.mercadopago.com";
@@ -147,31 +147,54 @@ async function atualizar(c: any, tk: string, forcar = false) {
   return c;
 }
 
+// nome da loja (para aparecer no app do Mercado Pago de quem recebe), guardado por 5 minutos
+const lojaCache = new Map<string, { nome: string; t: number }>();
+async function nomeLoja(localId: string | null) {
+  if (!localId) return "";
+  const c = lojaCache.get(localId);
+  if (c && Date.now() - c.t < 300_000) return c.nome;
+  const { data } = await db.from("locais").select("nome").eq("id", localId).maybeSingle();
+  const nome = String(data?.nome ?? "");
+  lojaCache.set(localId, { nome, t: Date.now() });
+  return nome;
+}
+
 // cria (ou reencontra) o pedido na maquininha. Mesmo corpo + mesma chave = mesmo pedido.
-function corpoOrdem(c: any) {
+// "loja" = nome da loja: vai na descrição e, no Pix, como nome do pagador (é o que o app do Mercado Pago mostra na lista).
+function corpoOrdem(c: any, loja = "") {
+  const descricao = loja ? descricaoLoja(loja) : "Compra Beep";
   if (c.forma === "pix") {
+    const nome = loja ? pagadorLoja(loja) : null;
     return JSON.stringify({
       type: "online",
       processing_mode: "automatic",
       external_reference: referencia(c.id),
-      description: "Compra Beep",
+      description: descricao,
       total_amount: reais(c.valor),
-      payer: { email: EMAIL_PIX() },
+      payer: { email: EMAIL_PIX(), ...(nome ?? {}) },
       transactions: { payments: [{ amount: reais(c.valor), payment_method: { id: "pix", type: "bank_transfer" }, expiration_time: EXPIRA_PIX }] },
     });
   }
   return JSON.stringify({
     type: "point",
     external_reference: referencia(c.id),
-    description: "Compra Beep",
+    description: descricao,
     expiration_time: EXPIRA,
     transactions: { payments: [{ amount: reais(c.valor) }] },
     config: { point: { terminal_id: c.terminal_id, print_on_terminal: "no_ticket" }, payment_method: c.forma === "debito" ? { default_type: "debit_card" } : { default_type: "credit_card", default_installments: 1, installments_cost: "seller" } }, // crédito sempre à vista (1x); installments_cost fixo evita a tela "tipo de parcelamento" na Point
   });
 }
+async function criarOrdem(c: any, tk: string, loja: string, chave: string) {
+  let r = await mp(tk, "/v1/orders", { method: "POST", body: corpoOrdem(c, loja) }, chave);
+  if (r.status === 0 || r.status >= 500) r = await mp(tk, "/v1/orders", { method: "POST", body: corpoOrdem(c, loja) }, chave); // repetir é seguro
+  return r;
+}
 async function enviarOrdem(c: any, tk: string) {
-  let r = await mp(tk, "/v1/orders", { method: "POST", body: corpoOrdem(c) }, `beep-criar-${c.id}`);
-  if (r.status === 0 || r.status >= 500) r = await mp(tk, "/v1/orders", { method: "POST", body: corpoOrdem(c) }, `beep-criar-${c.id}`); // repetir é seguro
+  const loja = await nomeLoja(c.local_id).catch(() => "");
+  const r = await criarOrdem(c, tk, loja, `beep-criar-${c.id}`);
+  // segurança: se o Mercado Pago recusar o pedido com o nome da loja (400 = nada foi criado), cobra do jeito antigo,
+  // com outra chave fixa (o corpo mudou). Assim o nome nunca impede uma venda.
+  if (loja && r.status === 400) return await criarOrdem(c, tk, "", `beep-criar-${c.id}-sn`);
   return r;
 }
 
