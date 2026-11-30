@@ -189,11 +189,15 @@ img.marca-propria{width:auto;object-fit:contain;border-radius:0}
 .ccat.m18 .cc-ir{background:var(--bad);color:#fff}
 @media (max-width:520px){.grade.com-cats{grid-template-columns:1fr 1fr;gap:10px}.cc-nome{font-size:16px}.cc-mos .ini{font-size:48px}}
 .grade{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start;grid-auto-rows:max-content;padding:2px 0 16px;margin:0 -4px;padding-left:4px;padding-right:4px}
-.card{position:relative;display:flex;flex-direction:column;text-align:left;border-radius:18px;background:var(--k2);border:1.5px solid var(--line);overflow:hidden;transition:transform .12s ease,border-color .15s}
+.card{position:relative;padding:0;display:flex;flex-direction:column;text-align:left;border-radius:18px;background:var(--k2);border:1.5px solid var(--line);overflow:hidden;transition:transform .12s ease,border-color .15s}
 .card:active{transform:scale(.97)}
 .card.no{border-color:var(--y)}
-.c-foto{aspect-ratio:1;background:#fff;display:grid;place-items:center;padding:12px}
-.c-foto img{max-width:100%;max-height:100%;object-fit:contain}
+.c-foto{position:relative;aspect-ratio:1;background:#fff;display:grid;place-items:center;overflow:hidden;flex:none}
+/* foto sempre dentro do quadrado: produto alto (garrafa) não estica o card */
+.c-foto img{position:absolute;inset:12px;width:calc(100% - 24px);height:calc(100% - 24px);object-fit:contain}
+/* produto sem foto: marcador neutro (caixa de produto), sem letra gigante */
+.c-foto .ini,.vit-foto .ini{font-size:0!important;width:44px;height:44px;background:var(--mu);opacity:.45;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M4 7.5l8 4.5 8-4.5M12 12v9'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M4 7.5l8 4.5 8-4.5M12 12v9'/%3E%3C/svg%3E") center/contain no-repeat}
+.vit-foto.sem .ini{width:72px;height:72px}
 .c-foto.sem{background:linear-gradient(145deg,#1f1f1f,#141414)}
 .c-foto .ini{font:800 44px Manrope,Inter,sans-serif;color:var(--y);letter-spacing:-.04em}
 .c-txt{padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px;flex:1}
