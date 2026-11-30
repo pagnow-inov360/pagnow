@@ -55,7 +55,9 @@ Deno.serve(async (req) => {
   const { data: chave } = await db.rpc("ia_conexao_chave", { p_empresa: empresa });
   if (!chave) return json({ erro: "chave da IA não encontrada", codigo: "sem_ia" }, 400);
 
-  const modelo = (ia.modelo || "").trim() || MODELO_PADRAO;
+  const mod = (ia.modelo || "").trim();
+  // ignora lixo no campo (ex.: e-mail preenchido pelo navegador)
+  const modelo = /^[a-z0-9][a-z0-9.\-]{2,79}$/i.test(mod) ? mod : MODELO_PADRAO;
   const hist = (Array.isArray(corpo.historico) ? corpo.historico : []).slice(-6);
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     // os dados vêm primeiro e ficam guardados em cache: as próximas perguntas da conversa saem mais baratas
