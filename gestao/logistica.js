@@ -4,6 +4,7 @@
 // O trânsito do momento fica com o Google Maps ou o Waze no celular do motorista.
 
 import { lerAgenda, salvarLogistica, novoId, DIAS_SEM, janelaLoja, diaTxt, isoDe, dataDe, isoDow, proximo, chegada, conciliarPedidos, situacaoPedido, diasEntre, sugerirAgendaFornecedores, sugerirDiasLojas } from './logistica-agenda.js?v=2';
+import { buscarCep, buscarCnpj, enderecoTexto, cnpjOk, fmtCnpj, fmtTel, cepOk } from './consulta-br.js?v=1';
 
 const L = { aba: 'agenda', ag: null, locais: [], forn: [], notas: [], dia: null, edit: null, mapa: null, rota: null };
 const DIA = 864e5;
@@ -71,9 +72,13 @@ const CSS = `
 .lg-iar{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--p2);cursor:pointer}
 .lg-iar input{margin-top:3px;width:18px;height:18px;accent-color:var(--y)}.lg-iar b{font-size:14px}.lg-iar p{font-size:12.5px;color:var(--mu);margin-top:2px}.lg-iar p em{font-style:normal;color:var(--ink);font-weight:600}
 .lg-iah{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mu);margin-top:8px}
+.lg-cep{display:grid;grid-template-columns:140px 100px auto;gap:10px;align-items:end;margin-top:10px}.lg-cep .btn{height:40px}
+.lg-fo td{vertical-align:middle}.lg-fo small{display:block;color:var(--mu);font-size:12px}
+.lg-cnpj{display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--p1);margin-bottom:14px}.lg-cnpj label{width:240px}
+.lg-prevf{display:grid;gap:4px;padding:12px 14px;border-radius:12px;background:var(--p2);border:1px solid var(--line);font-size:13.5px}.lg-prevf b{font-size:15px}
 .leaflet-container{font:inherit}
 @media(max-width:1100px){.lg-r2,.lg-end{grid-template-columns:minmax(0,1fr)}.lg-fc{grid-template-columns:minmax(0,1fr)}.lg-fc .lg-x{position:absolute;right:10px;top:10px}.lg-fc{position:relative}}
-@media(max-width:640px){.lg-campos{grid-template-columns:minmax(0,1fr)}.lg-map{height:340px}.lg-lojas th:nth-child(n+2),.lg-lojas td:nth-child(n+2){padding-left:4px;padding-right:4px}.lg-d{min-width:34px;padding:0 4px}}
+@media(max-width:640px){.lg-cep{grid-template-columns:1fr 90px}.lg-cep .btn{grid-column:1/-1}.lg-cnpj label{width:100%}.lg-campos{grid-template-columns:minmax(0,1fr)}.lg-map{height:340px}.lg-lojas th:nth-child(n+2),.lg-lojas td:nth-child(n+2){padding-left:4px;padding-right:4px}.lg-d{min-width:34px;padding:0 4px}}
 `;
 function estilo() { if (document.getElementById('lgcss')) return; const s = document.createElement('style'); s.id = 'lgcss'; s.textContent = CSS; document.head.appendChild(s); }
 
@@ -83,7 +88,7 @@ async function carregar(C) {
   const [emp, loc, forn] = await Promise.all([
     sb.from('empresas').select('inteligencia').eq('id', e).maybeSingle(),
     sb.from('locais').select('id,nome,tipo,ativo,endereco').eq('empresa_id', e).order('tipo').order('nome'),
-    sb.from('fornecedores').select('id,cnpj,razao_social,nome_fantasia,telefone').eq('empresa_id', e).order('nome_fantasia'),
+    sb.from('fornecedores').select('id,cnpj,razao_social,nome_fantasia,telefone,email').eq('empresa_id', e).order('nome_fantasia'),
   ]);
   if (emp.error) throw emp.error;
   if (loc.error) throw loc.error;
@@ -112,7 +117,7 @@ export async function telaLogistica(C) {
   try { const a = sessionStorage.getItem('logAba'); if (a) { L.aba = a; sessionStorage.removeItem('logAba'); } } catch (e) { /* sem sessionStorage */ }
   M.innerHTML = `<div class="head"><div><h1>Logística</h1><p>Agenda de compras, entregas e abastecimento, pedidos a caminho e a rota do carro. A Inteligência usa essas datas para calcular o que comprar e o que levar.</p></div>
     <div class="row"><button class="btn sm" id="lgComp">${svg('cx', 16)}Lista de compras do CD</button></div></div>
-    <div class="fnseg lg-tabs" id="lgAbas">${[['agenda', 'Agenda'], ['pedidos', 'Pedidos'], ['rota', 'Rota'], ['enderecos', 'Endereços']].map(([k, t]) => `<button data-a="${k}" class="${L.aba === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <div class="fnseg lg-tabs" id="lgAbas">${[['agenda', 'Agenda'], ['pedidos', 'Pedidos'], ['rota', 'Rota'], ['enderecos', 'Endereços'], ['fornecedores', 'Fornecedores']].map(([k, t]) => `<button data-a="${k}" class="${L.aba === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div id="lgCorpo"><p class="vazio">Carregando…</p></div>`;
   $('#lgComp').onclick = () => C.ir('comp');
   $('#lgAbas').querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -127,7 +132,7 @@ export async function telaLogistica(C) {
 }
 function desenhar(C) {
   if (L.mapa) { try { L.mapa.remove(); } catch (e) { /* já removido */ } L.mapa = null; }
-  ({ agenda: abaAgenda, pedidos: abaPedidos, rota: abaRota, enderecos: abaEnderecos })[L.aba]?.(C);
+  ({ agenda: abaAgenda, pedidos: abaPedidos, rota: abaRota, enderecos: abaEnderecos, fornecedores: abaFornecedores })[L.aba]?.(C);
 }
 
 // ---------------- agenda ----------------
@@ -477,6 +482,7 @@ function abaEnderecos(C) {
   const nCom = itens.filter(i => ag.pontos[i.k]).length;
   $('#lgCorpo').innerHTML = `<div class="lg-sec"><div><h2>Endereços e pontos no mapa</h2><p>${nCom} de ${itens.length} com ponto no mapa. Digite o endereço e escolha o resultado certo, ou clique no mapa para marcar o lugar exato (portaria, doca).${ag.fornecedores.some(f => f.modo === 'retirada') ? '' : ' Fornecedores com retirada aparecem aqui também.'}</p></div></div>
     ${itens.map(i => `<div class="lg-end" data-k="${esc(i.k)}"><div><h3>${svg(i.tipo === 'cd' ? 'cx' : 'pin', 16)}${esc(i.nome)} ${ag.pontos[i.k] ? '<span class="lg-pill ok">no mapa</span>' : '<span class="lg-pill w">sem ponto</span>'}</h3>
+      <div class="lg-cep"><label class="f">CEP<input data-cep inputmode="numeric" maxlength="9" placeholder="00000-000"></label><label class="f">Número<input data-num placeholder="Nº"></label><button class="btn" data-bcep>Buscar CEP</button></div>
       <label class="f" style="margin-top:10px">Endereço<div class="row" style="flex-wrap:nowrap"><input data-end value="${esc(i.end)}" placeholder="Rua, número, bairro, cidade"><button class="btn" data-buscar>Buscar</button></div></label>
       <div class="lg-sug" data-sug></div>
       <div class="row" style="margin-top:10px"><span class="mu sm" data-coord>${ag.pontos[i.k] ? `Ponto: ${ag.pontos[i.k].lat.toFixed(5)}, ${ag.pontos[i.k].lng.toFixed(5)}` : 'Sem ponto ainda'}</span><span class="sp"></span><button class="btn sm pri" data-salvar>Salvar</button></div></div>
@@ -508,6 +514,22 @@ function abaEnderecos(C) {
       } catch (e) { sug.innerHTML = '<span class="mu sm">Busca indisponível agora. Clique no mapa para marcar.</span>'; }
       ev.target.disabled = false;
     };
+    // CEP: preenche rua, bairro e cidade; o ponto vem do próprio CEP ou da busca do endereço no mapa
+    const bc = box.querySelector('[data-bcep]'), ic = box.querySelector('[data-cep]');
+    ic.oninput = () => { const d = ic.value.replace(/\D/g, '').slice(0, 8); ic.value = d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; };
+    ic.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); bc.click(); } };
+    bc.onclick = async () => {
+      if (!cepOk(ic.value)) { C.toast('Digite o CEP com 8 números'); ic.focus(); return; }
+      bc.disabled = true; bc.textContent = 'Buscando…';
+      try {
+        const e = await buscarCep(ic.value), num = box.querySelector('[data-num]').value.trim(); box._cepE = e;
+        box.querySelector('[data-end]').value = enderecoTexto(e, num);
+        if (e.lat && e.lng) { if (box._por) box._por(e.lat, e.lng); else { box._pt = { lat: e.lat, lng: e.lng }; box.querySelector('[data-coord]').textContent = `Ponto: ${e.lat.toFixed(5)}, ${e.lng.toFixed(5)} (falta salvar)`; } } else box.querySelector('[data-buscar]').click();
+        if (!num) { C.toast(`${e.rua || e.cidade}: falta o número`); box.querySelector('[data-num]').focus(); }
+      } catch (er) { C.toast(er.message); }
+      bc.disabled = false; bc.textContent = 'Buscar CEP';
+    };
+    box.querySelector('[data-num]').onchange = () => { if (box._cepE) box.querySelector('[data-end]').value = enderecoTexto(box._cepE, box.querySelector('[data-num]').value.trim()); };
     box.querySelector('[data-end]').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); box.querySelector('[data-buscar]').click(); } };
     box.querySelector('[data-salvar]').onclick = async ev => {
       const end = box.querySelector('[data-end]').value.trim().slice(0, 200);
@@ -532,4 +554,74 @@ function abaEnderecos(C) {
       ev.target.disabled = false;
     };
   });
+}
+
+// ---------------- fornecedores ----------------
+// Cadastro por CNPJ: a consulta pública da Receita (BrasilAPI) traz razão social, fantasia, telefone e endereço.
+// O endereço fica na agenda (forn_end), que a rota usa para quem retira.
+function abaFornecedores(C) {
+  const { $, esc } = C, ag = L.ag;
+  const lista = [...L.forn].sort((a, b) => nomeForn(a).localeCompare(nomeForn(b)));
+  const semEnd = lista.filter(f => f.cnpj && !ag.forn_end[f.id]).length;
+  $('#lgCorpo').innerHTML = `<div class="lg-sec"><div><h2>Fornecedores</h2><p>Digite o CNPJ e o PagNow busca os dados públicos na Receita: razão social, nome fantasia, telefone e endereço. Confira e cadastre. Os fornecedores também entram sozinhos quando uma nota de compra é lançada.</p></div>
+      ${semEnd ? `<button class="btn sm" id="lgFoTodos" title="Consulta o CNPJ de cada fornecedor sem endereço e completa o que faltar, sem trocar o que você já escreveu">${svg('ia', 16)}Completar ${semEnd} pelo CNPJ</button>` : ''}</div>
+    <div class="lg-cnpj"><label class="f">CNPJ do fornecedor<input id="lgCnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00"></label><button class="btn pri" id="lgCnpjB">Buscar na Receita</button><span class="mu sm" id="lgCnpjM"></span></div>
+    <div id="lgCnpjP"></div>
+    <div class="tblwrap"><table class="tbl lg-fo"><thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Telefone</th><th>Endereço</th><th></th></tr></thead><tbody>
+      ${lista.map(f => `<tr><td><b>${esc(nomeForn(f))}</b>${f.nome_fantasia && f.razao_social && f.nome_fantasia !== f.razao_social ? `<small>${esc(f.razao_social)}</small>` : ''}</td><td class="num" style="white-space:nowrap">${esc(fmtCnpj(f.cnpj) || '—')}</td><td class="num" style="white-space:nowrap">${f.telefone ? esc(fmtTel(f.telefone)) : '<span class="mu">—</span>'}</td>
+        <td>${ag.forn_end[f.id] ? esc(ag.forn_end[f.id]) : '<span class="mu">sem endereço</span>'}</td><td class="n">${cnpjOk(f.cnpj) ? `<button class="btn sm" data-atu="${f.id}">Atualizar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="vazio">Nenhum fornecedor ainda.</td></tr>'}
+    </tbody></table></div>`;
+  const ic = $('#lgCnpj');
+  ic.oninput = () => { const d = ic.value.replace(/\D/g, '').slice(0, 14); ic.value = fmtCnpj(d) || d; };
+  ic.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#lgCnpjB').click(); } };
+  // grava: só preenche o que está vazio no cadastro (nome que você deu não é trocado); endereço vai para a agenda
+  const gravar = async (d, f) => {
+    let id = f?.id;
+    if (f) {
+      const v = {}; if (!f.razao_social && d.razao_social) v.razao_social = d.razao_social.slice(0, 200); if (!f.nome_fantasia && d.nome_fantasia) v.nome_fantasia = d.nome_fantasia.slice(0, 120); if (!f.telefone && d.telefone) v.telefone = d.telefone; if (!f.email && d.email) v.email = d.email.slice(0, 120);
+      if (Object.keys(v).length) { const r = await C.sb.from('fornecedores').update(v).eq('id', f.id).eq('empresa_id', C.S.emp.id).select('id'); if (r.error || !r.data?.length) throw new Error(r.error?.message || 'sem permissão'); Object.assign(f, v); }
+    } else {
+      const r = await C.sb.from('fornecedores').insert({ empresa_id: C.S.emp.id, cnpj: d.cnpj, razao_social: d.razao_social.slice(0, 200) || 'Fornecedor', nome_fantasia: (d.nome_fantasia || '').slice(0, 120) || null, telefone: d.telefone || null, email: d.email || null }).select('id,cnpj,razao_social,nome_fantasia,telefone').single();
+      if (r.error) throw new Error(r.error.message); id = r.data.id; L.forn.push(r.data);
+    }
+    return id;
+  };
+  $('#lgCnpjB').onclick = async () => {
+    const c = ic.value.replace(/\D/g, ''), M = $('#lgCnpjM'), P = $('#lgCnpjP');
+    if (!cnpjOk(c)) { M.textContent = 'CNPJ inválido: confira os 14 números.'; return; }
+    const ja = L.forn.find(f => String(f.cnpj || '').replace(/\D/g, '') === c);
+    $('#lgCnpjB').disabled = true; M.textContent = 'Consultando a Receita…'; P.innerHTML = '';
+    try {
+      const d = await buscarCnpj(c);
+      M.textContent = ja ? `Já cadastrado como ${nomeForn(ja)}. Dá para completar o que falta.` : '';
+      P.innerHTML = `<div class="lg-prevf" style="margin-bottom:14px"><b>${esc(d.nome_fantasia || d.razao_social)}</b>${d.nome_fantasia ? `<span class="mu">${esc(d.razao_social)}</span>` : ''}<span>${esc(fmtCnpj(d.cnpj))}${d.situacao ? ` · situação ${esc(d.situacao)}` : ''}</span><span>${esc(d.endereco || 'Sem endereço na Receita')}</span>${d.telefone ? `<span>Telefone ${esc(fmtTel(d.telefone))}</span>` : ''}
+        <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn" id="lgCnpjX">Cancelar</button><button class="btn pri" id="lgCnpjOk">${ja ? 'Completar cadastro' : 'Cadastrar fornecedor'}</button></div></div>`;
+      $('#lgCnpjX').onclick = () => { P.innerHTML = ''; M.textContent = ''; };
+      $('#lgCnpjOk').onclick = async ev => {
+        ev.target.disabled = true;
+        try {
+          const id = await gravar(d, ja);
+          if (d.endereco) L.ag = await salvarLogistica(C, log => { log.forn_end = { ...(log.forn_end || {}) }; if (!log.forn_end[id]) log.forn_end[id] = d.endereco.slice(0, 200); return log; });
+          C.toast(ja ? 'Cadastro completado' : `${d.nome_fantasia || d.razao_social} cadastrado`); abaFornecedores(C);
+        } catch (er) { ev.target.disabled = false; C.toast('Não foi possível salvar: ' + er.message); }
+      };
+    } catch (er) { M.textContent = er.message; }
+    $('#lgCnpjB').disabled = false;
+  };
+  $('#lgCorpo').querySelectorAll('[data-atu]').forEach(b => b.onclick = async () => {
+    const f = L.forn.find(x => x.id === b.dataset.atu); b.disabled = true; b.textContent = 'Buscando…';
+    try { const d = await buscarCnpj(f.cnpj); await gravar(d, f); if (d.endereco) L.ag = await salvarLogistica(C, log => { log.forn_end = { ...(log.forn_end || {}), [f.id]: d.endereco.slice(0, 200) }; return log; }); C.toast(`${nomeForn(f)} atualizado pela Receita`); abaFornecedores(C); }
+    catch (er) { b.disabled = false; b.textContent = 'Atualizar'; C.toast(er.message); }
+  });
+  const tb = $('#lgFoTodos');
+  if (tb) tb.onclick = async () => {
+    tb.disabled = true; const alvo = lista.filter(f => cnpjOk(f.cnpj) && !L.ag.forn_end[f.id]); const ends = {}; let ok = 0, falha = 0;
+    for (const [i, f] of alvo.entries()) {
+      tb.textContent = `Consultando ${i + 1} de ${alvo.length}…`;
+      try { const d = await buscarCnpj(f.cnpj); await gravar(d, f); if (d.endereco) ends[f.id] = d.endereco.slice(0, 200); ok++; } catch (e) { falha++; }
+      await new Promise(r => setTimeout(r, 700)); // a consulta grátis limita pedidos seguidos
+    }
+    try { if (Object.keys(ends).length) L.ag = await salvarLogistica(C, log => { log.forn_end = { ...(log.forn_end || {}) }; for (const [k, v] of Object.entries(ends)) if (!log.forn_end[k]) log.forn_end[k] = v; return log; }); } catch (e) { C.toast('Não foi possível salvar os endereços: ' + e.message); }
+    C.toast(`${ok} ${ok === 1 ? 'fornecedor completado' : 'fornecedores completados'}${falha ? `, ${falha} sem resposta (tente de novo)` : ''}`); abaFornecedores(C);
+  };
 }
