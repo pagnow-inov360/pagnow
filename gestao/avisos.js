@@ -2,6 +2,8 @@
 // notificação no celular (Painel instalado) e a conexão opcional com IA.
 // O dono decide em Configurações se a empresa recebe avisos, quem recebe (dono, gerente) e quais tipos.
 
+// o Chrome às vezes preenche o e-mail no campo Modelo (acha que é o usuário da senha): só aceita nome de modelo
+const modeloIA = v => { v = String(v || '').trim(); return /^[a-z0-9][a-z0-9.\-]{2,79}$/i.test(v) ? v : ''; };
 const PUBLICA = 'BLzX5j5PkB1yyecilY6cujpbCFVzKLFvM2Cmqo96UZYwktpE8ZwpuImyMeLmdGS81hu8k6iBHDCJJ6p3Cd51vmg';
 export const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true } };
 const TIPOS = [['estrategico', 'Estratégicos', 'Produtos em falta ou que pararam de vender, margem, parados e portfólio.'],
@@ -194,8 +196,8 @@ export async function cfgAvisos(C, el) {
   ${dono ? `<div class="card" style="display:grid;gap:12px;max-width:760px;margin-top:16px"><div><h2 style="font-size:18px">Conexão com IA <span class="pill" style="margin-left:6px">opcional</span></h2><p class="mu sm">A inteligência funciona sem IA. Se você quiser recursos extras, como perguntar em texto livre, conecte a sua própria conta de IA. A chave fica guardada só no servidor, nunca aparece no Painel de novo, e o uso é cobrado pela empresa de IA direto na sua conta. O Pergunte com IA (botão IA ao lado do microfone, na Inteligência) funciona com a Anthropic (Claude).</p></div>
     ${ia?.ativo ? `<div class="row" style="gap:10px"><span class="pill ok">Conectado</span><span>${esc((IA.find(x => x[0] === ia.provedor) || [0, ia.provedor])[1])}${ia.modelo ? ' · ' + esc(ia.modelo) : ''} · chave terminada em ${esc(ia.fim)}</span></div>` : '<div class="mu sm">Nenhuma conexão cadastrada.</div>'}
     <div class="grid2" style="gap:12px"><label class="f">Provedor<select id="iaProv">${IA.map(([k, t]) => `<option value="${k}" ${ia?.provedor === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label class="f">Modelo (opcional)<input id="iaMod" value="${esc(ia?.modelo || '')}" placeholder="claude-opus-5-5 (mais barato: claude-haiku-5-5)" maxlength="80"></label></div>
-    <label class="f">Chave de acesso (API key)<input id="iaChave" type="password" autocomplete="off" placeholder="${ia?.ativo ? 'deixe em branco para manter a atual' : 'cole a chave aqui'}"></label>
+      <label class="f">Modelo (opcional)<input id="iaMod" autocomplete="off" data-lpignore="true" spellcheck="false" value="${esc(ia?.modelo || '')}" placeholder="claude-opus-5-5 (mais barato: claude-haiku-5-5)" maxlength="80"></label></div>
+    <label class="f">Chave de acesso (API key)<input id="iaChave" type="password" autocomplete="new-password" placeholder="${ia?.ativo ? 'deixe em branco para manter a atual' : 'cole a chave aqui'}"></label>
     <div class="row" style="justify-content:flex-end;gap:10px">${ia?.ativo ? '<button class="btn dang" id="iaOff">Desconectar</button>' : ''}<button class="btn pri" id="iaSalvar">${ia?.ativo ? 'Salvar' : 'Conectar'}</button></div>
   </div>` : ''}`;
   const q = s => el.querySelector(s);
@@ -210,13 +212,13 @@ export async function cfgAvisos(C, el) {
   acao('#avOff', () => desativarAqui(C), 'Avisos desativados neste aparelho');
   acao('#avTeste', async () => { const r = await testar(C); if (!r.enviados) throw new Error('Não chegou em nenhum aparelho. Desative e ative de novo.'); }, 'Teste enviado');
   const salvarIA = async chave => {
-    const { error } = await C.sb.rpc('ia_conexao_salvar', { p_empresa: S.emp.id, p_provedor: q('#iaProv').value, p_modelo: q('#iaMod').value.trim(), p_chave: chave });
+    const { error } = await C.sb.rpc('ia_conexao_salvar', { p_empresa: S.emp.id, p_provedor: q('#iaProv').value, p_modelo: modeloIA(q('#iaMod').value), p_chave: chave });
     if (error) throw new Error(error.message);
   };
   acao('#iaSalvar', async () => {
     const ch = q('#iaChave').value.trim();
     if (!ch && !ia?.ativo) throw new Error('Cole a chave de acesso');
-    if (!ch) { await salvarIntel(C, { ia: { ...ia, provedor: q('#iaProv').value, modelo: q('#iaMod').value.trim() } }); return; }
+    if (!ch) { await salvarIntel(C, { ia: { ...ia, provedor: q('#iaProv').value, modelo: modeloIA(q('#iaMod').value) } }); return; }
     await salvarIA(ch);
   }, 'Conexão com IA salva');
   acao('#iaOff', () => salvarIA(''), 'IA desconectada');
