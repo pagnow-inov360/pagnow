@@ -4,7 +4,8 @@
 import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=12';
 import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=12';
 import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor, fatorDaNota, raizCnpj } from './logistica-agenda.js?v=5';
-import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=1';
+import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=2';
+import { pacoteDados } from './inteligencia-ia.js?v=2';
 import { montarLista, lojasDeHoje } from './lista-abs.js?v=3';
 
 const ABAS = [['loja', 'Lojas'], ['meta', 'Metas do dia'], ['margem', 'Margem'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['seg', 'Caixas e segurança']];
@@ -231,6 +232,7 @@ input.inp-s.ig-min{width:64px;min-width:0;text-align:right;height:32px}
 .ig-resp ul.ig-an li{position:relative;padding-left:16px;font-size:13.5px;line-height:1.45}
 .ig-resp ul.ig-an li::before{content:'';position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--y)}
 .ig-resp .ig-ctx{font-size:11px;font-weight:600;color:var(--mu2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.ig-iae{position:relative}.ig-iae-d{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--ok)}
 .ig-ia-b{height:36px;min-width:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mu);font:800 12px Manrope,Inter,sans-serif;letter-spacing:.06em;cursor:pointer}
 .ig-ia-b.on{border-color:var(--y);color:var(--yt);background:rgba(255,214,10,.08)}
 .ig-ia-r{margin:2px 0 10px;font-size:14px;line-height:1.55}.ig-ia-r p{color:var(--ink);font-size:14px;margin:0 0 6px}
@@ -427,16 +429,25 @@ export async function telaInteligencia(C) {
   if (TELA_DE[G.aba]) { const t = TELA_DE[G.aba]; G.aba = 'loja'; C.ir(t); return; }
   G.modo = null;
   M.innerHTML = `<div class="head"><div><h1>Inteligência</h1><p>O cérebro do negócio: cruza vendas, estoque, compras e margem de todas as lojas e diz o que fazer.</p></div>
-    <div class="row"><button class="btn sm" id="igCfg">${svg('cfg', 16)}Ajustes</button></div></div>
+    <div class="row"><button class="btn sm ig-iae" id="igIAE" title="Configurar inteligência artificial externa (ChatGPT ou Claude)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>IA externa<i class="ig-iae-d" id="igIAEd" hidden></i></button><button class="btn sm" id="igCfg">${svg('cfg', 16)}Ajustes</button></div></div>
     <section class="ig-hero"><div class="ig-net" id="igNet"></div><div class="ig-feed"><div class="ig-feed-h"><b>Pensando agora</b><span class="ig-live"><i></i>ao vivo</span></div><div class="ig-pens"><i></i><i></i><i></i>Lendo vendas, estoque e notas…</div></div></section>
     <div id="igCorpo"></div>`;
   pintarRede(C, { lojas: '…', cd: '…', fin: '…', sefaz: '…', forn: '…' });
   $('#igCfg').onclick = () => ajustes(C);
+  $('#igIAE').onclick = () => C.ir('iae');
   try { await carregarJa(C); }
   catch (e) { $('#igCorpo').innerHTML = `<p class="vazio">Não foi possível montar a inteligência: ${esc(e.message)}</p>`; return; }
   if (C.S.tela !== 'int') return;
+  { const d = $('#igIAEd'); if (d && G.intel?.ia?.ativo) { d.hidden = false; d.title = 'Conectada'; } }
   desenhar(C);
   if (G.rolar) { G.rolar = false; C.$('#igAbas')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+}
+
+// números já calculados pela inteligência, no formato que a IA externa lê (Inteligência › IA externa)
+export async function pacoteIA(C) {
+  await garantir(C, 10 * 60e3);
+  if (!G.M || !G.V) calcularPlano(C);
+  return pacoteDados(G);
 }
 
 // carrega a análise uma vez só, mesmo com Início, avisos e telas pedindo ao mesmo tempo

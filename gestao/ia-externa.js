@@ -1,0 +1,378 @@
+// Inteligência › IA externa: conecta o ChatGPT (OpenAI) ou o Claude (Anthropic) da própria empresa e usa essa conta
+// para perguntas e tarefas de cadastro. A Inteligência do sistema continua igual; a IA só lê os números que ela já
+// calculou. A chave vai direto para o cofre do banco (rpc ia_conexao_salvar) e nunca volta para o Painel.
+// Tarefas (NCM, categorias, fotos) chegam como PROPOSTA: o Painel mostra antes e depois, o dono ou gerente marca o que
+// aceita e só então grava (rpc ia_aplicar_cadastro / ia_aplicar_fotos). Tudo fica no Histórico com Desfazer.
+const SB_URL = 'https://gdnvjpmpfgautrmtkjmx.supabase.co';
+const PROV = {
+  openai: { nome: 'ChatGPT', emp: 'OpenAI', cor: '#10a37f', letra: 'G', pre: 'sk-', site: 'https://platform.openai.com/api-keys', passos: 'Entre em platform.openai.com, abra API keys, clique em "Create new secret key" e copie. Coloque crédito em Billing.' },
+  anthropic: { nome: 'Claude', emp: 'Anthropic', cor: '#d97757', letra: 'C', pre: 'sk-ant-', site: 'https://console.anthropic.com/settings/keys', passos: 'Entre em console.anthropic.com, abra API keys, clique em "Create key" e copie. Coloque crédito em Billing.' },
+};
+const TAREFAS = [
+  ['ncm', 'Preencher NCM que falta', 'Pelas notas de compra e, se não houver, pela descrição'],
+  ['categoria', 'Organizar categorias', 'Coloca cada produto sem categoria na categoria certa'],
+  ['fotos', 'Colocar fotos nos produtos', 'Envie fotos e a IA reconhece de qual produto é cada uma'],
+];
+const SUG = ['Quais lojas tiveram mais vendas canceladas esta semana e o que isso pode indicar?', 'Compare as lojas: qual vende mais por dia e por quê?', 'Quais produtos dão mais lucro e quais estão abaixo do custo?', 'O que eu preciso comprar esta semana para não faltar nada?'];
+const H = { aba: null, chat: [], prop: null, ocupado: false };
+
+const estilo = () => {
+  if (document.getElementById('iaeCss')) return;
+  const s = document.createElement('style'); s.id = 'iaeCss';
+  s.textContent = `
+.iae-back{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mu);font-weight:600;margin-bottom:6px}.iae-back:hover{color:var(--ink)}
+.iae-st{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.iae-dot{width:9px;height:9px;border-radius:50%;background:var(--mu3);flex:none}.iae-dot.ok{background:var(--ok);box-shadow:0 0 0 4px rgba(34,197,94,.15)}
+.iae-prov{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.iae-pv{text-align:left;display:grid;gap:8px;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--p2);cursor:pointer}
+.iae-pv:hover{border-color:var(--hl)}.iae-pv.on{border-color:var(--y);box-shadow:inset 0 0 0 1px var(--y)}.iae-pv:disabled{cursor:default}
+.iae-pv .r{display:flex;align-items:center;gap:12px}.iae-pv b{font-size:16px}.iae-pv small{color:var(--mu);font-size:12.5px;line-height:1.4}
+.iae-mk{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font:800 16px Manrope,Inter,sans-serif;color:#fff;flex:none}
+.iae-in{width:100%;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--p2);color:var(--ink);font-size:15px}
+.iae-meter{height:8px;border-radius:99px;background:var(--p3);overflow:hidden;margin-top:10px}.iae-meter span{display:block;height:100%;background:var(--y);border-radius:99px}
+.iae-sw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.iae-sw b{font-size:14px}.iae-sw small{display:block;color:var(--mu);font-size:12.5px}
+.iae-sw input{width:42px;height:24px;accent-color:var(--y)}
+.iae-2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+.iae-tk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.iae-t{display:grid;gap:4px;text-align:left;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--p1);cursor:pointer}
+.iae-t:hover{border-color:var(--y)}.iae-t b{font-size:14px}.iae-t small{color:var(--mu);font-size:12.5px;line-height:1.4}.iae-t:disabled{opacity:.5;cursor:wait}
+.iae-ask{display:flex;gap:8px;align-items:center;background:var(--p1);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px}
+.iae-ask input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font-size:15px;min-height:40px;outline:0}
+.iae-chips{display:flex;gap:8px;flex-wrap:wrap}.iae-chips button{font-size:12.5px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--p2);color:var(--mu)}.iae-chips button:hover{color:var(--ink);border-color:var(--hl)}
+.iae-chat{display:grid;gap:12px}
+.iae-m{max-width:min(760px,92%);padding:12px 15px;border-radius:14px;font-size:14.5px;line-height:1.55}
+.iae-me{justify-self:end;background:var(--p3)}
+.iae-ai{background:var(--p1);border:1px solid var(--line)}.iae-ai p{margin:0 0 6px}.iae-ai ul{margin:4px 0 0;padding-left:18px;display:grid;gap:4px}
+.iae-who{font-size:11.5px;color:var(--mu);font-weight:700;margin-bottom:4px}
+.iae-err{border-color:rgba(239,68,68,.4);color:var(--badt)}
+.iae-bars{display:grid;gap:6px;margin-top:10px}.iae-bars h4{font-size:13px;margin:0 0 2px}
+.iae-bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:12.5px}
+.iae-bar i{display:block;height:10px;border-radius:5px;background:var(--y)}.iae-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mu)}.iae-bar b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.iae-prop{border:1px solid rgba(255,214,10,.45);border-radius:14px;overflow:hidden;background:var(--p1)}
+.iae-prop .hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;background:rgba(255,214,10,.07);border-bottom:1px solid var(--line)}
+.iae-prop .ft{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 16px}
+.iae-prop td,.iae-prop th{vertical-align:top}.iae-prop input[type=checkbox]{width:18px;height:18px;accent-color:var(--y)}
+.iae-old{color:var(--mu);text-decoration:line-through}.iae-new{color:var(--okt);font-weight:700}
+.iae-ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:14px 16px}
+.iae-pc{display:grid;gap:6px;font-size:12.5px}.iae-pc img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:10px;border:1px solid var(--line)}
+.iae-pc label{display:flex;gap:8px;align-items:flex-start}
+.iae-pen{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:13.5px}.iae-pen i{width:6px;height:6px;border-radius:50%;background:var(--y);animation:iaeP 1s infinite alternate}.iae-pen i:nth-child(2){animation-delay:.2s}.iae-pen i:nth-child(3){animation-delay:.4s}
+@keyframes iaeP{from{opacity:.25}to{opacity:1}}
+.iae-hist td{font-size:13.5px}
+@media(max-width:900px){.iae-2,.iae-prov,.iae-tk{grid-template-columns:minmax(0,1fr)}}
+`;
+  document.head.appendChild(s);
+};
+
+async function chamar(C, corpo) {
+  const { data: { session } } = await C.sb.auth.getSession();
+  if (!session) throw new Error('Entre no Painel de novo');
+  const r = await fetch(SB_URL + '/functions/v1/pergunte', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ empresa: C.S.emp.id, ...corpo }) });
+  const j = await r.json().catch(() => ({ erro: 'Resposta inválida do servidor' }));
+  if (!r.ok || j.erro) throw new Error(j.erro || 'Não foi possível falar com a IA');
+  return j;
+}
+async function lerIntel(C) {
+  const { data } = await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle();
+  return data?.inteligencia || {};
+}
+async function salvarCfg(C, cfg) {
+  const intel = await lerIntel(C);
+  const r = await C.sb.from('empresas').update({ inteligencia: { ...intel, ia_cfg: { ...(intel.ia_cfg || {}), ...cfg } } }).eq('id', C.S.emp.id).select('id');
+  if (r.error || !r.data?.length) throw new Error(r.error?.message || 'sem permissão');
+}
+const dataHora = iso => { const d = new Date(iso); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+
+// ---------------- tela ----------------
+export async function telaIAExterna(C) {
+  estilo();
+  const { $, S } = C;
+  $('#main').innerHTML = `<button class="iae-back" id="iaeVolta"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>Inteligência</button>
+  <div class="head"><div><h1>Inteligência artificial externa</h1><p>Conecte o ChatGPT ou o Claude da sua empresa para perguntar qualquer coisa sobre as lojas e pedir tarefas de cadastro. A Inteligência do sistema continua funcionando igual, com ou sem IA.</p></div></div>
+  <div class="fnseg" id="iaeAbas" style="margin-bottom:16px"></div><div id="iaeCorpo"><p class="vazio">Carregando…</p></div>`;
+  $('#iaeVolta').onclick = () => C.ir('int');
+  const intel = await lerIntel(C);
+  if (S.tela !== 'iae') return;
+  H.intel = intel;
+  const ativo = !!intel.ia?.ativo && ['openai', 'anthropic'].includes(intel.ia.provedor);
+  if (!H.aba) H.aba = ativo ? 'ass' : 'cfg';
+  abas(C);
+}
+function abas(C) {
+  const { $ } = C;
+  $('#iaeAbas').innerHTML = [['ass', 'Assistente'], ['cfg', 'Configurar'], ['hist', 'Histórico e gasto']].map(([k, t]) => `<button data-a="${k}" class="${H.aba === k ? 'on' : ''}">${t}</button>`).join('');
+  $('#iaeAbas').querySelectorAll('button').forEach(b => b.onclick = () => { H.aba = b.dataset.a; abas(C); });
+  ({ ass: abaAssistente, cfg: abaConfig, hist: abaHist })[H.aba](C);
+}
+
+// ---------------- Configurar ----------------
+async function abaConfig(C) {
+  const { $, esc, S, brl, toast } = C, el = $('#iaeCorpo'), dono = S.papel === 'dono';
+  const ia = H.intel.ia || {}, cfg = H.intel.ia_cfg || {}, ativo = !!ia.ativo && !!PROV[ia.provedor];
+  let prov = H.provSel || (PROV[ia.provedor] ? ia.provedor : 'anthropic');
+  const { data: gasto } = await C.sb.rpc('ia_gasto_mes', { p_empresa: S.emp.id });
+  const lim = +cfg.limite_mes || 0, g = (gasto || 0) / 100, usos = cfg.usos || {};
+  const P = PROV[prov];
+  el.innerHTML = `<div class="iae-2">
+  <div class="card" style="display:grid;gap:16px">
+    <div class="iae-st"><span class="iae-dot${ativo && ia.ok !== false ? ' ok' : ''}"></span><h2 style="font-size:18px">${ativo ? `Conectado ao ${PROV[ia.provedor].nome}` : 'Nenhuma IA conectada'}</h2>
+      ${ativo ? `<span class="pill">${esc(ia.modelo || 'modelo padrão')}</span><span class="pill">chave …${esc(ia.fim || '')}</span>${ia.testado_em ? `<span class="pill ok">testado ${dataHora(ia.testado_em)}</span>` : ''}` : ''}</div>
+    ${dono ? '' : '<p class="mu sm">Só o dono muda a conexão. Você pode usar o Assistente normalmente.</p>'}
+    <div class="iae-prov">${Object.entries(PROV).map(([k, p]) => `<button type="button" class="iae-pv${k === prov ? ' on' : ''}" data-p="${k}" ${dono ? '' : 'disabled'}><span class="r"><span class="iae-mk" style="background:${p.cor}">${p.letra}</span><span><b>${p.nome}</b><br><small>${p.emp} · a chave começa com ${p.pre}</small></span></span></button>`).join('')}</div>
+    ${dono ? `<label class="f">Chave da API do ${P.nome}<input class="iae-in" id="iaeChave" type="password" autocomplete="new-password" data-lpignore="true" spellcheck="false" placeholder="${ativo && ia.provedor === prov ? 'deixe em branco para manter a chave atual' : 'cole a chave aqui'}"></label>
+    <p class="mu sm" style="margin-top:-8px">${esc(P.passos)} <a href="${P.site}" target="_blank" rel="noopener" style="color:var(--yt);font-weight:600">Abrir ${P.emp}</a></p>
+    <label class="f">Modelo<select class="iae-in" id="iaeNivel"><option value="melhor" ${cfg.nivel !== 'rapido' ? 'selected' : ''}>Mais inteligente (recomendado)</option><option value="rapido" ${cfg.nivel === 'rapido' ? 'selected' : ''}>Mais rápido e mais barato</option></select></label>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn pri" id="iaeSalvar">Testar e salvar</button>${ativo ? '<button class="btn dang" id="iaeOff">Desconectar</button>' : ''}<span class="sm" id="iaeMsg"></span></div>` : ''}
+    <p class="mu sm">A chave fica guardada só no servidor, num cofre, e nunca mais aparece na tela. O uso é cobrado pela ${P.emp} direto na conta da sua empresa.</p>
+  </div>
+  <div style="display:grid;gap:16px">
+    <div class="card"><h3 style="font-size:15px">Gasto estimado deste mês</h3>
+      <p style="font:800 26px Manrope,Inter,sans-serif;margin-top:8px">${brl(gasto || 0)} <span class="mu" style="font:500 14px Inter,sans-serif">${lim ? 'de ' + brl(lim * 100) : 'sem limite'}</span></p>
+      ${lim ? `<div class="iae-meter"><span style="width:${Math.min(100, Math.round(g / lim * 100))}%"></span></div>` : ''}
+      ${dono ? `<label class="f" style="margin-top:14px">Limite por mês (R$)<input class="iae-in" id="iaeLim" inputmode="decimal" value="${lim ? String(lim).replace('.', ',') : ''}" placeholder="ex.: 50"></label>` : ''}
+      <p class="mu sm" style="margin-top:8px">Ao chegar no limite, a IA pausa até o mês seguinte e o sistema segue normal. É uma estimativa: o valor exato fica na conta da ${P.emp}.</p></div>
+    <div class="card"><h3 style="font-size:15px">Onde a IA pode atuar</h3>
+      <label class="iae-sw"><span><b>Perguntas e análises</b><small>Assistente e botão IA do Pergunte</small></span><input type="checkbox" data-u="perguntas" ${usos.perguntas !== false ? 'checked' : ''} ${dono ? '' : 'disabled'}></label>
+      <label class="iae-sw"><span><b>Tarefas de cadastro</b><small>NCM, categorias e fotos, sempre com confirmação</small></span><input type="checkbox" data-u="tarefas" ${usos.tarefas !== false ? 'checked' : ''} ${dono ? '' : 'disabled'}></label>
+      <p class="mu sm" style="margin-top:10px">A IA nunca mexe em vendas, pagamentos, estornos ou notas fiscais emitidas, e só vê os dados da sua empresa.</p>
+      ${dono ? '<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn sm" id="iaeCfgS">Salvar limite e opções</button></div>' : ''}</div>
+  </div></div>`;
+  if (!dono) return;
+  el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { H.provSel = b.dataset.p; abaConfig(C); });
+  const msg = (t, cor) => { const m = $('#iaeMsg'); m.textContent = t; m.style.color = cor || 'var(--mu)'; };
+  $('#iaeSalvar').onclick = async e => {
+    const ch = $('#iaeChave').value.trim(), nivel = $('#iaeNivel').value, mesmo = ativo && ia.provedor === prov;
+    if (!ch && !mesmo) { msg('Cole a chave da API.', 'var(--badt)'); return; }
+    if (ch && !ch.startsWith(P.pre)) { msg(`Esta chave não parece do ${P.nome}: ela começa com ${P.pre}`, 'var(--badt)'); return; }
+    e.target.disabled = true; msg('Testando a conexão…');
+    try {
+      await salvarCfg(C, { nivel });
+      if (ch) { const { error } = await C.sb.rpc('ia_conexao_salvar', { p_empresa: S.emp.id, p_provedor: prov, p_modelo: '', p_chave: ch }); if (error) throw new Error(error.message); }
+      const r = await chamar(C, { acao: 'testar' });
+      H.intel = await lerIntel(C); H.provSel = null;
+      toast(`Conectado: ${P.nome} respondeu em ${(r.ms / 1000).toFixed(1).replace('.', ',')} s`);
+      abaConfig(C);
+    } catch (er) { msg(er.message, 'var(--badt)'); e.target.disabled = false; H.intel = await lerIntel(C); }
+  };
+  if ($('#iaeOff')) $('#iaeOff').onclick = async () => {
+    if (!confirm('Desconectar a IA? A chave é apagada do cofre. A Inteligência continua funcionando normalmente.')) return;
+    const { error } = await C.sb.rpc('ia_conexao_salvar', { p_empresa: S.emp.id, p_provedor: ia.provedor, p_modelo: '', p_chave: '' });
+    if (error) { toast(error.message); return; }
+    H.intel = await lerIntel(C); toast('IA desconectada'); abaConfig(C);
+  };
+  $('#iaeCfgS').onclick = async () => {
+    const v = parseFloat(($('#iaeLim').value || '0').replace(/\./g, '').replace(',', '.')) || 0;
+    const u = {}; el.querySelectorAll('[data-u]').forEach(i => { u[i.dataset.u] = i.checked; });
+    try { await salvarCfg(C, { limite_mes: Math.max(0, Math.round(v * 100) / 100), usos: u }); H.intel = await lerIntel(C); toast('Limite e opções salvos'); abaConfig(C); } catch (er) { toast('Não foi possível salvar: ' + er.message); }
+  };
+}
+
+// ---------------- Assistente ----------------
+function abaAssistente(C) {
+  const { $, esc } = C, el = $('#iaeCorpo'), ia = H.intel.ia || {};
+  if (!ia.ativo || !PROV[ia.provedor]) {
+    el.innerHTML = `<div class="card" style="display:grid;gap:12px;max-width:640px"><h2 style="font-size:18px">Conecte uma IA para usar o Assistente</h2><p class="mu">Com o ChatGPT ou o Claude conectado, você pergunta qualquer coisa sobre vendas, faltas, margem e furtos, e pede tarefas como preencher NCM, organizar categorias e colocar fotos nos produtos.</p><div><button class="btn pri" id="iaeIrCfg">Conectar agora</button></div></div>`;
+    $('#iaeIrCfg').onclick = () => { H.aba = 'cfg'; abas(C); };
+    return;
+  }
+  const P = PROV[ia.provedor];
+  el.innerHTML = `<div style="display:grid;gap:16px">
+    <div class="iae-tk">${TAREFAS.map(([k, t, d]) => `<button class="iae-t" data-t="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>
+    <input type="file" id="iaeFotos" accept="image/jpeg,image/png,image/webp" multiple hidden>
+    <div class="iae-chat" id="iaeChat"></div>
+    <div id="iaeProp"></div>
+    <form class="iae-ask" id="iaeAsk" autocomplete="off"><input id="iaeQ" placeholder="Pergunte ao ${P.nome} sobre as suas lojas" enterkeyhint="send" maxlength="800"><button class="btn pri sm" type="submit">Perguntar</button></form>
+    <div class="iae-chips">${SUG.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div>
+  </div>`;
+  pintarChat(C); pintarProp(C);
+  $('#iaeAsk').onsubmit = ev => { ev.preventDefault(); const q = $('#iaeQ').value.trim(); if (q) { $('#iaeQ').value = ''; rotear(C, q); } };
+  el.querySelectorAll('.iae-chips button').forEach(b => b.onclick = () => rotear(C, b.textContent));
+  el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => tarefa(C, b.dataset.t));
+  $('#iaeFotos').onchange = e => { const fs = [...e.target.files].slice(0, 8); e.target.value = ''; if (fs.length) tarefaFotos(C, fs); };
+}
+// pedidos de tarefa escritos na pergunta vão direto para a tarefa certa
+function rotear(C, q) {
+  const t = q.toLowerCase();
+  if (/\bncm\b/.test(t) && /(preench|complet|coloc|sugir|falt|sem)/.test(t)) return tarefa(C, 'ncm');
+  if (/categori/.test(t) && /(organiz|preench|coloc|sem|arrum)/.test(t)) return tarefa(C, 'categoria');
+  if (/foto/.test(t) && /(coloc|subi|envi|carreg|produto)/.test(t)) return tarefa(C, 'fotos');
+  return perguntar(C, q);
+}
+function pintarChat(C) {
+  const el = C.$('#iaeChat'); if (!el) return;
+  const { esc } = C, P = PROV[H.intel.ia?.provedor] || { nome: 'IA' };
+  el.innerHTML = H.chat.map(m => m.eu ? `<div class="iae-m iae-me">${esc(m.t)}</div>`
+    : m.pensando ? `<div class="iae-m iae-ai"><div class="iae-pen"><i></i><i></i><i></i>${esc(m.t || 'Pensando…')}</div></div>`
+    : `<div class="iae-m iae-ai${m.erro ? ' iae-err' : ''}"><div class="iae-who">${m.erro ? 'Não deu certo' : esc(P.nome)}</div>${m.erro ? esc(m.t) : formatar(C, m.t)}${m.desfazer ? `<div style="margin-top:8px"><button class="btn sm" data-undo="${esc(m.desfazer)}">Desfazer</button></div>` : ''}</div>`).join('');
+  el.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => desfazer(C, b.dataset.undo, b));
+}
+function formatar(C, t) {
+  const { esc, brl } = C;
+  let graf = null;
+  const linhas = String(t || '').split('\n').filter(l => { const m = l.match(/^\s*GRAFICO:\s*(\{.*\})\s*$/); if (m) { try { graf = JSON.parse(m[1]); } catch (e) { /* ignora */ } return false; } return true; });
+  let h = '', lista = false;
+  for (const l of linhas) {
+    const x = l.trim(); if (!x) continue;
+    const neg = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    if (/^[-•]\s+/.test(x)) { if (!lista) { h += '<ul>'; lista = true; } h += `<li>${neg(x.replace(/^[-•]\s+/, ''))}</li>`; }
+    else { if (lista) { h += '</ul>'; lista = false; } h += `<p>${neg(x)}</p>`; }
+  }
+  if (lista) h += '</ul>';
+  const it = Array.isArray(graf?.itens) ? graf.itens.filter(i => Array.isArray(i) && isFinite(+i[1])).slice(0, 12) : [];
+  if (it.length) {
+    const max = Math.max(...it.map(i => Math.abs(+i[1]))) || 1;
+    const fmt = v => Math.abs(v) >= 1000 || String(graf.titulo || '').match(/R\$|venda|lucro|valor|fatur/i) ? brl(Math.round(v * 100)) : String(Math.round(v * 10) / 10).replace('.', ',');
+    h += `<div class="iae-bars">${graf.titulo ? `<h4>${esc(graf.titulo)}</h4>` : ''}${it.map(i => `<div class="iae-bar"><span title="${esc(i[0])}">${esc(i[0])}</span><i style="width:${Math.max(2, Math.round(Math.abs(+i[1]) / max * 100))}%"></i><b>${fmt(+i[1])}</b></div>`).join('')}</div>`;
+  }
+  return h;
+}
+async function perguntar(C, q) {
+  if (H.ocupado) return;
+  H.ocupado = true;
+  const hist = H.chat.filter(m => m.par).slice(-6).map(m => m.par);
+  H.chat.push({ eu: true, t: q }, { pensando: true, t: 'Lendo os números da Inteligência…' }); pintarChat(C);
+  try {
+    const m = await import('./inteligencia.js?v=28');
+    const dados = await m.pacoteIA(C);
+    H.chat[H.chat.length - 1].t = 'Pensando…'; pintarChat(C);
+    const r = await chamar(C, { acao: 'perguntar', pergunta: q, historico: hist, dados });
+    H.chat[H.chat.length - 1] = { t: r.texto, par: { q, r: r.texto.slice(0, 3000) } };
+  } catch (e) { H.chat[H.chat.length - 1] = { erro: true, t: e.message }; }
+  H.ocupado = false; pintarChat(C);
+  C.$('#iaeChat')?.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ---------------- tarefas ----------------
+const NOME_T = { ncm: 'Preencher NCM que falta', categoria: 'Organizar categorias', fotos: 'Colocar fotos nos produtos' };
+async function tarefa(C, tipo) {
+  if (tipo === 'fotos') { C.$('#iaeFotos').click(); return; }
+  if (H.ocupado) return;
+  H.ocupado = true; botoes(C, true);
+  H.chat.push({ eu: true, t: NOME_T[tipo] }, { pensando: true, t: tipo === 'ncm' ? 'Procurando NCM nas notas de compra e classificando o resto…' : 'Lendo as categorias e os produtos…' }); pintarChat(C);
+  try {
+    const r = await chamar(C, { acao: tipo });
+    if (!r.itens?.length) H.chat[H.chat.length - 1] = { t: r.vazio || 'Nada a fazer.' };
+    else {
+      H.chat[H.chat.length - 1] = { t: `Preparei ${r.itens.length} ${r.itens.length === 1 ? 'mudança' : 'mudanças'}. Confira abaixo: nada foi gravado ainda.${r.restantes ? ' ' + r.restantes : ''}` };
+      H.prop = { tipo, itens: r.itens.map(x => ({ ...x, marcado: x.certeza !== 'baixa' })) };
+    }
+  } catch (e) { H.chat[H.chat.length - 1] = { erro: true, t: e.message }; }
+  H.ocupado = false; botoes(C, false); pintarChat(C); pintarProp(C);
+}
+const botoes = (C, d) => document.querySelectorAll('.iae-t').forEach(b => { b.disabled = d; });
+const CERT = { alta: ['ok', 'certeza alta'], media: ['warn', 'conferir'], baixa: ['bad', 'incerto'] };
+
+function pintarProp(C) {
+  const el = C.$('#iaeProp'); if (!el) return;
+  const { esc } = C, P = H.prop;
+  if (!P) { el.innerHTML = ''; return; }
+  const n = P.itens.filter(x => x.marcado && (P.tipo !== 'fotos' || x.produto_id)).length;
+  const pill = c => c ? `<span class="pill ${CERT[c][0]}">${CERT[c][1]}</span>` : '';
+  let corpo;
+  if (P.tipo === 'fotos') {
+    corpo = `<div class="iae-ph">${P.itens.map((x, i) => `<div class="iae-pc"><img src="${x.url}" alt=""><label><input type="checkbox" data-i="${i}" ${x.marcado && x.produto_id ? 'checked' : ''} ${x.produto_id ? '' : 'disabled'}><span>${x.produto_id ? `<b>${esc(x.nome)}</b> ${pill(x.certeza)}` : '<span class="mu">Não reconheci este produto</span>'}${x.motivo ? `<br><span class="mu">${esc(x.motivo)}</span>` : ''}</span></label></div>`).join('')}</div>`;
+  } else {
+    const cab = P.tipo === 'ncm' ? '<th>NCM</th><th>CEST</th><th>De onde veio</th>' : '<th>Categoria</th><th>Subcategoria</th><th></th>';
+    corpo = `<div class="tblwrap"><table class="tbl"><thead><tr><th style="width:36px"><input type="checkbox" id="iaeTodos" ${P.itens.every(x => x.marcado) ? 'checked' : ''}></th><th>Produto</th>${cab}</tr></thead><tbody>${P.itens.map((x, i) => {
+      const mud = (a, d) => d && d !== a ? `${a ? `<span class="iae-old">${esc(a)}</span> → ` : ''}<span class="iae-new">${esc(d)}</span>` : `<span class="mu">${esc(a || '—')}</span>`;
+      const cols = P.tipo === 'ncm' ? `<td>${mud(x.antes.ncm, x.depois.ncm)}</td><td>${mud(x.antes.cest, x.depois.cest)}</td><td>${pill(x.certeza)} <span class="mu sm">${esc(x.fonte)}${x.motivo ? ': ' + esc(x.motivo) : ''}</span></td>`
+        : `<td>${mud(x.antes.categoria, x.depois.categoria)}</td><td>${mud(x.antes.subcategoria, x.depois.subcategoria)}</td><td>${pill(x.certeza)}</td>`;
+      return `<tr><td><input type="checkbox" data-i="${i}" ${x.marcado ? 'checked' : ''}></td><td>${esc(x.nome)}</td>${cols}</tr>`;
+    }).join('')}</tbody></table></div>`;
+  }
+  el.innerHTML = `<div class="iae-prop"><div class="hd"><b>${NOME_T[P.tipo]} · ${P.itens.length} ${P.tipo === 'fotos' ? 'fotos' : 'produtos'}</b><span class="pill warn">Nada foi gravado ainda</span>${P.tipo === 'ncm' ? '<span class="mu sm">Os marcados "conferir" e "incerto" valem uma olhada do contador.</span>' : ''}</div>${corpo}
+    <div class="ft"><button class="btn pri" id="iaeOk" ${n ? '' : 'disabled'}>Gravar ${n} ${n === 1 ? 'marcado' : 'marcados'}</button><button class="btn" id="iaeNo">Cancelar</button><span class="mu sm">Depois de gravar, dá para desfazer.</span></div></div>`;
+  el.querySelectorAll('[data-i]').forEach(c => c.onchange = () => { P.itens[+c.dataset.i].marcado = c.checked; pintarProp(C); });
+  if (C.$('#iaeTodos')) C.$('#iaeTodos').onchange = e => { P.itens.forEach(x => { x.marcado = e.target.checked; }); pintarProp(C); };
+  C.$('#iaeNo').onclick = () => { H.prop = null; H.chat.push({ t: 'Cancelado. Nada foi gravado.' }); pintarProp(C); pintarChat(C); };
+  C.$('#iaeOk').onclick = e => gravar(C, e.target);
+}
+
+async function gravar(C, btn) {
+  const P = H.prop, { sb, S, toast } = C, emp = S.emp.id;
+  btn.disabled = true; btn.textContent = 'Gravando…';
+  try {
+    let r;
+    if (P.tipo === 'fotos') {
+      const itens = [];
+      for (const [i, x] of P.itens.entries()) {
+        if (!x.marcado || !x.produto_id) continue;
+        const path = `${emp}/${x.produto_id}/ia-${Date.now()}-${i}.jpg`;
+        const up = await sb.storage.from('produtos').upload(path, x.blob, { contentType: 'image/jpeg' });
+        if (up.error) throw new Error('Uma foto não subiu: ' + up.error.message);
+        itens.push({ produto_id: x.produto_id, path });
+      }
+      r = await sb.rpc('ia_aplicar_fotos', { p_empresa: emp, p_itens: itens });
+    } else {
+      const itens = P.itens.filter(x => x.marcado).map(x => P.tipo === 'ncm' ? { produto_id: x.produto_id, ncm: x.depois.ncm, cest: x.depois.cest } : { produto_id: x.produto_id, categoria_id: x.categoria_id, subcategoria_id: x.subcategoria_id });
+      r = await sb.rpc('ia_aplicar_cadastro', { p_empresa: emp, p_tipo: P.tipo, p_itens: itens });
+    }
+    if (r.error) throw new Error(r.error.message);
+    const g = r.data?.gravados || 0;
+    P.itens.forEach(x => x.url && URL.revokeObjectURL(x.url));
+    H.prop = null;
+    H.chat.push({ t: `Pronto: ${g} ${g === 1 ? 'produto atualizado' : 'produtos atualizados'} no cadastro.`, desfazer: r.data?.acao || null });
+    toast('Cadastro atualizado');
+  } catch (e) { toast(e.message); btn.disabled = false; btn.textContent = 'Tentar de novo'; return; }
+  pintarProp(C); pintarChat(C);
+}
+async function desfazer(C, id, btn) {
+  btn.disabled = true;
+  const { data, error } = await C.sb.rpc('ia_desfazer', { p_acao: id });
+  if (error) { C.toast(error.message); btn.disabled = false; return; }
+  H.chat.forEach(m => { if (m.desfazer === id) m.desfazer = null; });
+  H.chat.push({ t: `Desfeito: ${data?.desfeitos || 0} ${data?.desfeitos === 1 ? 'produto voltou' : 'produtos voltaram'} como estavam.` });
+  C.toast('Mudança desfeita'); pintarChat(C);
+  if (H.aba === 'hist') abaHist(C);
+}
+
+// fotos: reduz no aparelho (lado maior 1024 px, JPEG) antes de mandar
+function reduzir(f) {
+  return new Promise((ok, no) => {
+    const img = new Image(), u = URL.createObjectURL(f);
+    img.onload = () => {
+      const k = Math.min(1, 1024 / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(u);
+      c.toBlob(b => b ? ok(b) : no(new Error('Não consegui ler a foto')), 'image/jpeg', 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); no(new Error('Não consegui ler a foto ' + f.name)); };
+    img.src = u;
+  });
+}
+const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+async function tarefaFotos(C, files) {
+  if (H.ocupado) return;
+  H.ocupado = true; botoes(C, true);
+  H.chat.push({ eu: true, t: `${NOME_T.fotos} (${files.length} ${files.length === 1 ? 'foto' : 'fotos'})` }, { pensando: true, t: 'Olhando as fotos e procurando no cadastro…' }); pintarChat(C);
+  try {
+    const blobs = await Promise.all(files.map(reduzir));
+    const fotos = await Promise.all(blobs.map(async (b, i) => ({ mime: 'image/jpeg', b64: await b64(b), nome: files[i].name })));
+    const r = await chamar(C, { acao: 'fotos', fotos });
+    const achou = r.itens.filter(x => x.produto_id).length;
+    H.chat[H.chat.length - 1] = { t: `Reconheci ${achou} de ${files.length} ${files.length === 1 ? 'foto' : 'fotos'}. Confira abaixo: nada foi gravado ainda.` };
+    H.prop = { tipo: 'fotos', itens: r.itens.map(x => ({ ...x, blob: blobs[x.foto], url: URL.createObjectURL(blobs[x.foto]), marcado: !!x.produto_id && x.certeza !== 'baixa' })) };
+  } catch (e) { H.chat[H.chat.length - 1] = { erro: true, t: e.message }; }
+  H.ocupado = false; botoes(C, false); pintarChat(C); pintarProp(C);
+}
+
+// ---------------- Histórico e gasto ----------------
+async function abaHist(C) {
+  const { $, esc, brl, S } = C, el = $('#iaeCorpo');
+  el.innerHTML = '<p class="vazio">Carregando…</p>';
+  const ini = new Date(); ini.setDate(1); ini.setHours(0, 0, 0, 0);
+  const [a, u, g] = await Promise.all([
+    C.sb.from('ia_acoes').select('id,tipo,itens,criado_em,desfeito_em').eq('empresa_id', S.emp.id).order('criado_em', { ascending: false }).limit(30),
+    C.sb.from('ia_uso').select('acao,custo_centavos').eq('empresa_id', S.emp.id).gte('criado_em', ini.toISOString()).limit(5000),
+    C.sb.rpc('ia_gasto_mes', { p_empresa: S.emp.id }),
+  ]);
+  if (S.tela !== 'iae' || H.aba !== 'hist') return;
+  const por = {}; for (const x of u.data || []) { const k = x.acao; por[k] = por[k] || { n: 0, c: 0 }; por[k].n++; por[k].c += x.custo_centavos; }
+  const NOME = { perguntar: 'Perguntas', ncm: 'NCM', categoria: 'Categorias', fotos: 'Fotos', testar: 'Testes de conexão' };
+  el.innerHTML = `<div class="grid4" style="margin-bottom:16px"><div class="kpi"><span>Gasto estimado no mês</span><b class="num">${brl(g.data || 0)}</b><small>na conta da sua IA</small></div>${Object.entries(por).sort((x, y) => y[1].c - x[1].c).slice(0, 3).map(([k, v]) => `<div class="kpi"><span>${esc(NOME[k] || k)}</span><b class="num">${v.n}</b><small>${brl(v.c)} no mês</small></div>`).join('')}</div>
+  <div class="card"><h2 style="font-size:17px;margin-bottom:10px">Mudanças feitas pelo Assistente</h2>
+  ${(a.data || []).length ? `<div class="tblwrap"><table class="tbl iae-hist"><thead><tr><th>Quando</th><th>Tarefa</th><th>Produtos</th><th></th></tr></thead><tbody>${a.data.map(x => `<tr><td style="white-space:nowrap">${dataHora(x.criado_em)}</td><td>${esc(NOME_T[x.tipo] || x.tipo)}</td><td>${(x.itens || []).length}</td><td style="text-align:right">${x.desfeito_em ? `<span class="pill">desfeito ${dataHora(x.desfeito_em)}</span>` : `<button class="btn sm" data-undo="${x.id}">Desfazer</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma mudança ainda. As tarefas do Assistente aparecem aqui, com o botão Desfazer.</p>'}</div>`;
+  el.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => { if (confirm('Desfazer esta mudança? Os produtos voltam como estavam antes.')) desfazer(C, b.dataset.undo, b); });
+}
