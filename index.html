@@ -728,6 +728,13 @@ async function aprovar(){const v={id:vendaId,iniciada_em:iniciada,itens:carrinho
 const API_CARTAO=API.replace(/\/pdv$/,'/cartao');
 let mpCfg=null;
 async function apiCartao(acao,corpo={}){const r=await fetch(API_CARTAO,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({acao,...corpo})});const j=await r.json().catch(()=>({erro:'Resposta inválida'}));if(r.status===401){desativar(true);throw new Error(j.erro)}if(!r.ok){const e=new Error(j.erro||'Erro');e.status=r.status;throw e}return j}
+// mantém a maquininha acordada: com o caixa parado (tela inicial, carrinho vazio, ninguém mexendo há 2 min),
+// a cada 15 min o servidor manda um "teste de conexão" para a Point e cancela na hora (nunca vira venda)
+let ultToque=Date.now(),ultSinalPoint=0;
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{ultToque=Date.now()},true));
+setInterval(async()=>{if(!(mpCfg&&mpCfg.pronto)||mpCfg.teste||pagReal||carrinho.length||!navigator.onLine)return;
+ if(document.querySelector('.tela.on')?.id!=='espera'||Date.now()-ultToque<120000||Date.now()-ultSinalPoint<15*60000)return;
+ ultSinalPoint=Date.now();try{await apiCartao('acordar')}catch(e){}},60000);
 async function carregarMp(){if(!token)return;try{mpCfg=await apiCartao('config');ls.set('bp-mp',mpCfg)}catch(e){mpCfg=ls.get('bp-mp',null)}ajustarFormas()}
 async function abrirMaq(){mostrar('maqT');$('#maqLista').innerHTML='';maqAvisar('');$('#maqStatus').textContent='Verificando…';await carregarMp();
  const c=mpCfg;$('#maqStatus').textContent=!c?'Sem conexão com o servidor':!c.credencial?'Falta cadastrar a credencial do Mercado Pago no servidor':c.terminal?('Ligada: '+c.terminal+(c.teste?' (modo teste)':'')):'Nenhuma maquininha ligada a este caixa'}
@@ -758,7 +765,7 @@ function telaPix(r){const img=typeof r.pix_qr_img==='string'&&/^[A-Za-z0-9+/=]+$
  $('#pagCancelar').onclick=async()=>{if(!pagReal||pagReal.cancelando)return;pagReal.cancelando=true;$('#pagMsg').textContent='Cancelando…';$('#pagCancelar').disabled=true;try{const c=await apiCartao('cancelar',{cobranca:pagReal.cobranca});if(!mpTratar(c)&&c.pedido==='nao_cancelou')cancelVolta('Não consegui cancelar. Tente de novo.')}catch(e){cancelVolta(navigator.onLine?'Não consegui cancelar agora. Tente de novo.':'Sem internet no caixa.')}}}
 async function mpAcompanhar(){const p=pagReal;if(!p||!p.mp)return;let falhasRede=0;
  while(pagReal===p){await new Promise(z=>setTimeout(z,2000));if(pagReal!==p)return;
-  try{const c=await apiCartao('status',{cobranca:p.cobranca});falhasRede=0;if(mpTratar(c))return}
+  try{const c=await apiCartao('status',{cobranca:p.cobranca});falhasRede=0;if(mpTratar(c))return;mpSemResposta(p,c.status)}
   catch(e){falhasRede++;const m=$('#pagSub');if(m&&falhasRede>2)m.textContent=p.forma==='pix'?'Sem internet no caixa. Se o Pix for pago, a venda é registrada mesmo assim.':'Sem internet no caixa. Se o cartão for aprovado, a venda é registrada mesmo assim.'}
   if(Date.now()-p.inicio>(p.forma==='pix'?5:4)*60*1000){await mpDesistir(p);return}}}
 // passou do tempo (a maquininha desiste em 3 min): cancela no servidor antes de liberar outra forma,
@@ -768,12 +775,23 @@ async function mpDesistir(p){let c=null;try{c=await apiCartao('cancelar',{cobran
  pagReal={...p,parado:true};
  telaCobranca('Não deu para confirmar o pagamento',p.forma==='pix'?'Se você já pagou o Pix, a venda é registrada sozinha. Chame o responsável se precisar.':'Confira a tela da maquininha. Se aprovou, a venda é registrada sozinha. Chame o responsável se precisar.',`<button class="btn ok" id="pagDeNovo" style="margin-top:12px">Consultar de novo</button>`);
  $('#pagDeNovo').onclick=()=>{pagReal={...p,inicio:Date.now()};$('#pagMsg').textContent='Consultando…';mpAcompanhar()};armarInatividade('pagamento')}
+// maquininha não pegou a cobrança em 20 s (tela apagada/suspensa, desligada ou sem internet): avisa e oferece Pix
+function mpSemResposta(p,st){if(p.forma==='pix')return;if(st&&st!=='aguardando'&&st!=='criando'){p.viu=true;if(!p.paraPix)$('#pagParaPix')?.remove();return}
+ if(p.viu||p.avisouSem||p.cancelando||Date.now()-p.inicio<20000)return;p.avisouSem=true;
+ const m=$('#pagMsg'),sb=$('#pagSub');if(m)m.textContent='A maquininha não respondeu';if(sb)sb.textContent='Aperte o botão do lado da maquininha para acender a tela'+(pixReal()?', ou pague com Pix.':'. Se não acender, chame o responsável.');
+ falar('A maquininha não respondeu. Aperte o botão do lado dela para acender a tela'+(pixReal()?', ou pague com Pix.':'.'));
+ const b=$('#pagCancelar');if(pixReal()&&b&&!$('#pagParaPix')){b.insertAdjacentHTML('beforebegin','<button class="btn ok" id="pagParaPix" style="margin-top:12px">Pagar com Pix</button>');
+  $('#pagParaPix').onclick=async()=>{if(pagReal!==p||p.cancelando)return;p.cancelando=true;p.paraPix=true;$('#pagMsg').textContent='Trocando para Pix…';$('#pagParaPix').disabled=true;$('#pagCancelar').disabled=true;
+   try{const c=await apiCartao('cancelar',{cobranca:p.cobranca});if(!mpTratar(c)&&c.pedido==='nao_cancelou'){p.paraPix=false;cancelVolta('Não consegui cancelar. Confira a maquininha.');$('#pagParaPix').disabled=false}}
+   catch(e){p.paraPix=false;cancelVolta(navigator.onLine?'Não consegui trocar agora. Tente de novo.':'Sem internet no caixa.');$('#pagParaPix').disabled=false}}}
+}
 function cancelVolta(msg){const p=pagReal;if(!p)return;p.cancelando=false;const m=$('#pagMsg'),b=$('#pagCancelar');if(m)m.textContent=msg;if(b)b.disabled=false}
 function mpTratar(c){const p=pagReal;if(!p)return true;const st=c.status;
  if(st==='aprovado'&&c.venda_gravada){pagReal=null;const tot=c.total;$('#okTxt').textContent=brl(tot)+' · '+(c.bandeira?c.bandeira.toUpperCase()+' · ':'')+'obrigado!';mostrar('ok');falar('Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!');navigator.vibrate?.([60,40,60]);pararGravacao('paga');limpar();setTimeout(()=>mostrar('espera'),5000);return true}
  if(st==='aprovado'){const m=$('#pagMsg');if(m)m.textContent='Aprovado! Registrando a venda…';return false}
  if(['recusado','cancelado','expirado','falhou','estornado'].includes(st)){pagReal=null;
   if(st==='recusado')api('evento',{tipo:'pagamento_negado',venda_id:vendaId,itens:carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}))}).catch(()=>{});
+  if(st==='cancelado'&&p.paraPix&&pixReal()){forma='pix';document.querySelectorAll('.forma').forEach(f=>f.classList.toggle('on',f.dataset.f==='pix'));cobrarMP('pix');return true}
   const tit=st==='recusado'?'Pagamento não aprovado':st==='expirado'?'Tempo esgotado':'Pagamento cancelado';
   telaCobranca(tit,c.mensagem||'Tente de novo ou escolha outra forma.',btnsFalha());ligarFalha(p.forma);
   falar(tit+'. Tente de novo ou escolha outra forma.');navigator.vibrate?.([200,80,200]);return true}
