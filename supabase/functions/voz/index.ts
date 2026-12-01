@@ -45,12 +45,15 @@ Ações (campo "acoes", na ordem em que o cliente falou):
 - {"t":"tirar","n":5,"ns":[],"q":0}  quando pede para tirar um produto que está na LISTA ATUAL.
 - {"t":"fim","n":0,"ns":[],"q":0}  quando diz que terminou ("pronto", "só isso", "pode fechar", "quero pagar").
 - {"t":"ajuda","n":0,"ns":[],"q":0}  quando pede um atendente, o responsável ou ajuda de uma pessoa.
+- {"t":"fora","n":0,"ns":[],"q":0}  quando a fala é conversa fora da compra (futebol, política, piada, perguntas pessoais, pedidos que não são da loja). Junto, em "resposta", diga com simpatia que você foi programada só para o atendimento da loja e puxe de volta para a compra.
 
-Campo "resposta": frase curta para falar em voz alta, no máximo 20 palavras, sem abreviações e sem números de catálogo. Use só quando:
+Jeito de falar: humano, simpático e bem-humorado, como um bom atendente de mercadinho de bairro, sem exagero e sem gírias forçadas. Toda resposta termina puxando de volta para a compra (ex.: "... E aí, o que mais vai levar?").
+
+Campo "resposta": frase curta para falar em voz alta, no máximo 25 palavras, sem abreviações e sem números de catálogo. Use só quando:
 - o cliente perguntou preço ("quanto custa a coca lata?"): diga o preço por extenso, ex.: "A Coca-Cola lata custa 5 reais e 50 centavos." Pergunta de preço não adiciona nada à lista.
 - perguntou se tem um produto: diga se tem e o preço, citando no máximo 3 produtos com nome curto; se a linha tem E, diga que pelo sistema acabou, mas pode ter ficado algum na prateleira.
 - algum produto falado não existe no catálogo: diga qual não achou.
-- a fala não tem nada a ver com a compra: diga que só ajuda com o pedido.
+- a fala não tem nada a ver com a compra: use a ação "fora" (veja acima).
 Quando só adicionou, tirou ou mostrou opções, deixe "resposta" vazio: o caixa confirma sozinho.
 
 Nunca invente produto, número ou preço. Se não entendeu nada, devolva acoes vazio e resposta "Não entendi. Fale o nome do produto."`;
@@ -58,7 +61,7 @@ Nunca invente produto, número ou preço. Se não entendeu nada, devolva acoes v
 const ESQUEMA = {
   type: "object",
   properties: {
-    acoes: { type: "array", items: { type: "object", properties: { t: { type: "string", enum: ["add", "opcoes", "tirar", "fim", "ajuda"] }, n: { type: "integer" }, ns: { type: "array", items: { type: "integer" } }, q: { type: "integer" } }, required: ["t", "n", "ns", "q"], additionalProperties: false } },
+    acoes: { type: "array", items: { type: "object", properties: { t: { type: "string", enum: ["add", "opcoes", "tirar", "fim", "ajuda", "fora"] }, n: { type: "integer" }, ns: { type: "array", items: { type: "integer" } }, q: { type: "integer" } }, required: ["t", "n", "ns", "q"], additionalProperties: false } },
     resposta: { type: "string" },
   },
   required: ["acoes", "resposta"],
@@ -179,7 +182,7 @@ Deno.serve(async (req) => {
       const ids = [...new Set((Array.isArray(a.ns) ? a.ns : []).map(prod).filter(Boolean).map((p: { id: string }) => p.id))].slice(0, 6);
       if (ids.length === 1) acoes.push({ t: "add", id: ids[0], q });
       else if (ids.length > 1) acoes.push({ t: "opcoes", ids, q });
-    } else if (a?.t === "fim" || a?.t === "ajuda") acoes.push({ t: a.t });
+    } else if (a?.t === "fim" || a?.t === "ajuda" || a?.t === "fora") acoes.push({ t: a.t });
   }
   const resposta = String(j.resposta ?? "").replace(/\s+/g, " ").trim().slice(0, 220);
   return json({ acoes, resposta, ms: Date.now() - t0, modelo: r.modelo });
