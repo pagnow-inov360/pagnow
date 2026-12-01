@@ -8,6 +8,8 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -53,6 +55,10 @@ class MainActivity : AppCompatActivity() {
     /** Reconhecimento de voz do próprio Android: o do WebView falha ou corta a fala dentro do app. */
     private var reconhecedor: SpeechRecognizer? = null
     private var ultimoNivel = 0L
+    private var escutando = false
+    private var escutaPronta = false
+    private var tentativaEscuta = 0
+    private val mao = Handler(Looper.getMainLooper())
     /** Página que está aberta (autoatendimento ou vendedor), para recarregar se o quiosque trocar. */
     private var paginaAberta = ""
     // 5 toques seguidos no canto superior esquerdo abrem a área do responsável (PIN do quiosque)
@@ -127,6 +133,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         pedirPermissoesIniciais()
+        prepararEscuta()
         paginaAberta = Quiosque.pagina
         if (savedInstanceState == null) web.loadUrl(Quiosque.url) else web.restoreState(savedInstanceState)
 
@@ -209,7 +216,7 @@ class MainActivity : AppCompatActivity() {
     private fun voz(tipo: String, dado: String = "null") = js("window.beepVoz&&window.beepVoz(${q(tipo)},$dado)")
 
     private val ouvinte = object : RecognitionListener {
-        override fun onReadyForSpeech(p: Bundle?) = voz("pronto")
+        override fun onReadyForSpeech(p: Bundle?) { escutaPronta = true; voz("pronto") }
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(rms: Float) {
             val agora = SystemClock.elapsedRealtime()
@@ -217,8 +224,15 @@ class MainActivity : AppCompatActivity() {
         }
         override fun onBufferReceived(b: ByteArray?) {}
         override fun onEndOfSpeech() {}
-        override fun onError(codigo: Int) = voz("erro", codigo.toString())
+        override fun onError(codigo: Int) {
+            // ocupado, cliente ou serviço caiu: o reconhecedor fica ruim; recria na próxima escuta
+            if (codigo == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || codigo == SpeechRecognizer.ERROR_CLIENT || codigo == 11) descartarReconhecedor()
+            // o 1º start de um reconhecedor recém-criado às vezes falha calado ou com erro: tenta de novo sozinho, uma vez
+            if (!escutaPronta && tentativaEscuta == 1 && (codigo == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || codigo == SpeechRecognizer.ERROR_CLIENT || codigo == 11)) { mao.postDelayed({ iniciarEscuta(2) }, 250); return }
+            escutando = false; voz("erro", codigo.toString())
+        }
         override fun onResults(r: Bundle?) {
+            escutando = false
             val l = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: arrayListOf()
             voz("final", JSONArray(l).toString())
         }
@@ -229,12 +243,25 @@ class MainActivity : AppCompatActivity() {
         override fun onEvent(t: Int, p: Bundle?) {}
     }
 
-    private fun iniciarEscuta() {
+    private fun novoReconhecedor(): SpeechRecognizer =
+        reconhecedor ?: SpeechRecognizer.createSpeechRecognizer(this).also { reconhecedor = it; it.setRecognitionListener(ouvinte) }
+
+    private fun descartarReconhecedor() { try { reconhecedor?.destroy() } catch (e: Exception) {}; reconhecedor = null }
+
+    /** Cria o reconhecedor antes da primeira escuta (o 1º uso era o que travava). */
+    private fun prepararEscuta() {
+        if (reconhecedor == null && tem(Manifest.permission.RECORD_AUDIO) && SpeechRecognizer.isRecognitionAvailable(this)) novoReconhecedor()
+    }
+
+    private fun iniciarEscuta(tentativa: Int = 1) {
         if (!tem(Manifest.permission.RECORD_AUDIO)) { voz("erro", SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS.toString()); return }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { voz("erro", "-1"); return }
         tts?.stop()
-        val r = reconhecedor ?: SpeechRecognizer.createSpeechRecognizer(this).also { reconhecedor = it; it.setRecognitionListener(ouvinte) }
-        r.cancel()
+        mao.removeCallbacksAndMessages(null)
+        if (escutando) reconhecedor?.cancel()
+        if (tentativa > 1) descartarReconhecedor()
+        tentativaEscuta = tentativa; escutaPronta = false; escutando = true
+        val r = novoReconhecedor()
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
@@ -246,7 +273,9 @@ class MainActivity : AppCompatActivity() {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
         }
-        try { r.startListening(i) } catch (e: Exception) { voz("erro", "-1") }
+        try { r.startListening(i) } catch (e: Exception) { escutando = false; descartarReconhecedor(); voz("erro", "-1"); return }
+        // se em 3 s o microfone não abriu, recria o reconhecedor e tenta de novo (uma vez)
+        if (tentativa == 1) mao.postDelayed({ if (escutando && !escutaPronta) iniciarEscuta(2) }, 3000)
     }
 
     private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
@@ -296,8 +325,11 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun falarId(texto: String, id: String) {
             if (ttsPronto) tts?.speak(texto.take(400), TextToSpeech.QUEUE_FLUSH, null, id) else fimFala(id)
         }
-        @JavascriptInterface fun ouvirDisponivel(): Boolean = SpeechRecognizer.isRecognitionAvailable(this@MainActivity)
+        @JavascriptInterface fun ouvirDisponivel(): Boolean {
+            runOnUiThread { prepararEscuta() }
+            return SpeechRecognizer.isRecognitionAvailable(this@MainActivity)
+        }
         @JavascriptInterface fun ouvir() { runOnUiThread { iniciarEscuta() } }
-        @JavascriptInterface fun pararOuvir() { runOnUiThread { reconhecedor?.cancel() } }
+        @JavascriptInterface fun pararOuvir() { runOnUiThread { mao.removeCallbacksAndMessages(null); if (escutando) reconhecedor?.cancel(); escutando = false } }
     }
 }

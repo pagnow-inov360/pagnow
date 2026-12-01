@@ -968,10 +968,12 @@ function ouvir(){return new Promise(res=>{
  const ouvido=t=>{mostrarOuvido(t);armarInatividade('vozT');armarVozInativo()};
  $('#vozFala').classList.toggle('sem-nivel',!VOZ_NATIVA);
  if(VOZ_NATIVA){
-  escuta=(tipo,d)=>{if(tipo==='pronto')vozEstado('ouvindo');else if(tipo==='nivel')nivel(Math.max(0,Math.min(1,(+d+1)/9)));else if(tipo==='parcial')ouvido(d);
+  // microfone demorando a abrir: o app recria em 3 s; aqui, depois de 8 s, desiste desta vez e tenta de novo no laço
+  let pronto=false;const lento=setTimeout(()=>{if(!pronto&&!feito){$('#vozEstado').textContent='Um instante…'}},800),desiste=setTimeout(()=>{if(!pronto)vozRec?.parar()},8000);
+  escuta=(tipo,d)=>{if(tipo!=='nivel'&&tipo!=='parcial'&&tipo!=='pronto'){clearTimeout(lento);clearTimeout(desiste)}if(tipo==='pronto'){pronto=true;clearTimeout(lento);clearTimeout(desiste);vozEstado('ouvindo')}else if(tipo==='nivel')nivel(Math.max(0,Math.min(1,(+d+1)/9)));else if(tipo==='parcial')ouvido(d);
    else if(tipo==='final'){alt=(d||[]).filter(Boolean);final=alt[0]||null;if(final)ouvido(final);acabar()}
    else if(tipo==='erro'){erro(+d===9?'bloq':(+d===2||+d===1||+d===4)?'rede':'')}};
-  vozRec={parar:()=>{try{NATIVO.pararOuvir()}catch(e){}acabar()}};
+  vozRec={parar:()=>{clearTimeout(lento);clearTimeout(desiste);try{NATIVO.pararOuvir()}catch(e){}acabar()}};
   guarda=setTimeout(()=>vozRec?.parar(),25000);
   try{NATIVO.ouvir()}catch(e){acabar()}return}
  if(!SR){acabar();return}
@@ -999,16 +1001,28 @@ const nomeCurto=p=>curto(p.nome);
 $('#vozLista').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const it=vozItens[+b.dataset.k];it.q+= +b.dataset.d;if(it.q<=0)vozItens.splice(+b.dataset.k,1);desenharVoz();armarVozInativo()};
 $('#vozOpcoes').onclick=e=>{const b=e.target.closest('button[data-o]');if(!b)return;escolherOpcao(+b.dataset.o)};
 let escolhaRes=null;function escolherOpcao(k){const o=vozOpc[k];if(!o||!escolhaRes)return;const r=escolhaRes;escolhaRes=null;cortarFala();pararEscuta();r(o.p)}
-function qualOpcao(f){const t=semAc(f);const ord={primeiro:0,primeira:0,um:0,uma:0,'1':0,segundo:1,segunda:1,dois:1,duas:1,'2':1,terceiro:2,terceira:2,tres:2,'3':2,quarto:3,quarta:3,quatro:3,'4':3};for(const w of t.split(/\s+/))if(w in ord&&vozOpc[ord[w]])return ord[w];const m=procurar(f,vozOpc.map(o=>o.p));return m.length?vozOpc.findIndex(o=>o.p.id===m[0].p.id):-1}
+// escolha entre opções parecidas: aceita número ("dois", "o segundo", "número 3", "2."), ou a marca/sabor ("pilão", "integral")
+const ORD={primeiro:0,primeira:0,um:0,uma:0,'1':0,segundo:1,segunda:1,dois:1,duas:1,'2':1,terceiro:2,terceira:2,tres:2,'3':2,quarto:3,quarta:3,quatro:3,'4':3,quinto:4,quinta:4,cinco:4,'5':4,sexto:5,sexta:5,seis:5,'6':5};
+function qualOpcao(f){const ws=semAc(f).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
+ // primeiro tenta pelo nome: só vale se uma opção ficar claramente na frente
+ const m=procurar(f,vozOpc.map(o=>o.p));if(m.length&&(m.length===1||m[0].s-m[1].s>=.1)){const k=vozOpc.findIndex(o=>o.p.id===m[0].p.id);if(k>=0)return k}
+ for(const w of ws)if(w in ORD&&vozOpc[ORD[w]])return ORD[w];
+ return -1}
+// o que diferencia cada opção, para falar curto: "Pilão, União ou Santa Clara?"
+function rotulosOpc(ps){const tk=ps.map(p=>curto(p.nome).split(/\s+/));const comum=new Set(tk[0].filter(w=>tk.every(t=>t.includes(w))));
+ return tk.map(t=>t.filter(w=>!comum.has(w)&&!/^\d/.test(w)).slice(0,2).join(' ')||t.filter(w=>!comum.has(w)).slice(0,3).join(' '))}
 // resolve um pedaço do pedido: produto certo, null (não achou) ou undefined (a pessoa desistiu)
 async function resolver(txt,vivo){const m=procurar(txt);if(!m.length)return null;if(m.length===1||m[0].s-m[1].s>=.15||m[0].s>=.99&&m[1].s<.99)return m[0].p;
- vozOpc=m.slice(0,4);desenharVoz();pergunta('Qual destes?');
+ const perto=m.filter(x=>m[0].s-x.s<.15);vozOpc=perto.slice(0,6);desenharVoz();pergunta('Qual destes? Toque ou diga o número');
+ const rot=rotulosOpc(vozOpc.map(o=>o.p));const lista=rot.every(Boolean)&&vozOpc.length<=4?unidFalada(listaFrase(rot).replace(/ e ([^,]*)$/,' ou $1'))+'?':'Qual deles? Toque na foto, ou diga a marca ou o número.';
  const escolha=new Promise(r=>escolhaRes=r);
- const porVoz=(async()=>{await falarE('Qual destes? Toque na foto ou diga o número.');for(let t=0;t<2&&vivo()&&escolhaRes;t++){const o=await ouvir();if(!escolhaRes||!vivo())return;if(o){const k=qualOpcao(o.txt);if(k>=0)return vozOpc[k].p;if(/\b(nao|nenhum|nenhuma|deixa|esquece)\b/.test(semAc(o.txt)))return undefined}}
-  return undefined})();
+ const porVoz=(async()=>{await falarE(lista);for(let t=0;t<3&&vivo()&&escolhaRes;t++){const o=await ouvir();if(!escolhaRes||!vivo())return;
+   if(o){const k=qualOpcao(o.txt);if(k>=0)return vozOpc[k].p;if(/\b(nao|nenhum|nenhuma|deixa|esquece|outro)\b/.test(semAc(o.txt)))return undefined;await falarE('Não entendi. Toque na foto, ou diga o número.')}}
+  if(escolhaRes&&vivo())await falarE('Deixei esse de fora.');return undefined})();
  const p=await Promise.race([escolha,porVoz]);escolhaRes=null;vozOpc=[];desenharVoz();return p}
 const listaFrase=a=>a.length>1?a.slice(0,-1).join(', ')+' e '+a.at(-1):a[0]||'';
-async function tratar(o,vivo){const f=o.txt,s=semAc(f).trim().replace(/[.,!?]/g,'');
+async function tratar(o,vivo){try{return await tratar1(o,vivo)}finally{if(vozOn()&&$('#vozFala').classList.contains('pensando'))vozEstado('')}}
+async function tratar1(o,vivo){const f=o.txt,s=semAc(f).trim().replace(/[.,!?]/g,'');
  if(ajuda(f)){chamarAjuda();return}
  const rem=s.match(/^(?:tira|tirar|tire|remove|remover|retira|retirar|cancela|cancelar)\s+(?:o|a|os|as|um|uma)?\s*(.+)$/);
  if(rem){const m=procurar(rem[1],vozItens.map(i=>i.p));if(m.length){const k=vozItens.findIndex(i=>i.p.id===m[0].p.id);const it=vozItens.splice(k,1)[0];desenharVoz();await falarE('Tirei '+unidFalada(nomeCurto(it.p))+'.')}else await falarE('Esse não está na lista.');return}
