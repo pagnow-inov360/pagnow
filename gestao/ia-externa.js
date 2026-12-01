@@ -222,7 +222,7 @@ function falar(t) {
   try {
     if (!('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
-    const txt = String(t).split('\n').filter(l => !/^\s*GRAFICO:/.test(l)).join('. ').replace(/\*\*/g, '').replace(/R\$\s?([\d.,]+)/g, '$1 reais').replace(/^[-•]\s*/gm, '');
+    const txt = String(t).split('\n').filter(l => !/^\s*GRAFICO:/.test(l)).map(l => l.replace(/^\s*[-•]\s*/, '')).join('. ').replace(/\*\*/g, '').replace(/R\$\s?([\d.,]+)/g, '$1 reais').replace(/^[-•]\s*/gm, '');
     const u = new SpeechSynthesisUtterance(txt); u.lang = 'pt-BR'; u.rate = 1.05;
     const v = speechSynthesis.getVoices().find(x => /pt(-|_)BR/i.test(x.lang)); if (v) u.voice = v;
     speechSynthesis.speak(u);
