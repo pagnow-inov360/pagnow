@@ -45,6 +45,18 @@ async function quiosqueDoCaixa(d: any) {
   return { ligado: !!q.ligado, pin_hash: q.pin_hash ?? null, sal: d.id, pagina: q.pagina === "vendedor" ? "vendedor" : "caixa", atualizado: q.atualizado ?? null };
 }
 
+// atendimento por áudio da loja (Painel › Caixas): botão ligado/desligado e, se ligado, entendimento pela IA externa.
+// Lido à parte e sem derrubar o catálogo: se a leitura falhar, o caixa segue como antes (áudio ligado, sem IA).
+async function vozDaLoja(d: any) {
+  const [{ data: l, error }, { data: e }] = await Promise.all([
+    db.from("locais").select("voz_audio, voz_ia").eq("id", d.local_id).maybeSingle(),
+    db.from("empresas").select("ia:inteligencia->ia").eq("id", d.empresa_id).maybeSingle(),
+  ]);
+  if (error) { console.error("catalogo: voz", error.message); return { ligado: true, ia: false }; }
+  const ia: any = (e as any)?.ia;
+  return { ligado: l?.voz_audio !== false, ia: l?.voz_audio !== false && !!l?.voz_ia && !!ia?.ativo && ["anthropic", "openai"].includes(ia?.provedor) };
+}
+
 // anúncios com canal "caixa" para a loja do aparelho, em ordem fixa (pagos primeiro, ofertas da loja depois)
 async function midiaCaixa(d: any) {
   const br = new Date(Date.now() - 3 * 3600 * 1000), hoje = br.toISOString().slice(0, 10);
@@ -152,7 +164,7 @@ Deno.serve(async (req) => {
     if (eCats) console.error("catalogo: categorias", eCats.message);
     const categorias = (cats ?? []).map((c: any) => ({ id: c.id, nome: c.nome }));
     const gravacao = { modo: emp?.gravacao ?? "intercorrencias", dias: emp?.dias_video ?? 3 };
-    return json({ empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, aparelho: d.nome, gravacao, produtos, categorias, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), atualizado: new Date().toISOString() });
+    return json({ empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, aparelho: d.nome, gravacao, produtos, categorias, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), atualizado: new Date().toISOString() });
   }
 
   // preços sempre daqui: o aparelho nunca define o valor
