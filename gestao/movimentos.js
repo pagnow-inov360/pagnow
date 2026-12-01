@@ -41,15 +41,19 @@ export async function resumoMovimentos(C, dias = 30) {
 }
 
 export async function telaMovimentos(C) {
-  const { $, S } = C, M = $('#main');
-  M.innerHTML = `<div class="head"><div><h1>Movimentações</h1><p>Tudo o que o app do abastecedor registra: retorno ao CD, vencido, avariado, consumo de colaborador, troca de loja e abastecimento avulso.</p></div>
-    <div class="row"><button class="btn" id="mvApp">App do abastecedor</button></div></div>
-    <div class="fnseg" role="tablist" style="margin-bottom:18px">${[['mov', 'Movimentações'], ['cons', 'Consumo a descontar'], ['col', 'Colaboradores'], ['abs', 'Abastecedores']].map(([k, n]) => `<button class="${G.aba === k ? 'on' : ''}" data-aba="${k}">${n}</button>`).join('')}</div>
+  const { $, S } = C, M = $('#main'), t0 = S.tela, V = C.vista || {};
+  // o menu mostra parte das abas em cada lugar: Estoque (movimentações e consumo) e Equipe (colaboradores, abastecedores)
+  const abas = [['mov', 'Movimentações'], ['cons', 'Consumo a descontar'], ['col', 'Colaboradores'], ['abs', 'Abastecedores']].filter(([k]) => !V.abas || V.abas.includes(k));
+  if (!abas.some(([k]) => k === G.aba)) G.aba = abas[0][0];
+  const temAbs = abas.some(([k]) => k === 'abs');
+  M.innerHTML = `<div class="head"><div><h1>${C.esc(V.h1 || 'Movimentações')}</h1><p>${C.esc(V.p || 'Tudo o que o app do abastecedor registra: retorno ao CD, vencido, avariado, consumo de colaborador, troca de loja e abastecimento avulso.')}</p></div>
+    ${G.aba === 'abs' ? '' : '<div class="row"><button class="btn" id="mvApp">App do abastecedor</button></div>'}</div>
+    ${abas.length > 1 ? `<div class="fnseg" role="tablist" style="margin-bottom:18px">${abas.map(([k, n]) => `<button class="${G.aba === k ? 'on' : ''}" data-aba="${k}">${n}</button>`).join('')}</div>` : ''}
     <div id="mvCorpo"><p class="vazio">Carregando…</p></div>`;
   M.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { G.aba = b.dataset.aba; telaMovimentos(C); });
-  $('#mvApp').onclick = () => { G.aba = 'abs'; telaMovimentos(C); };
+  const ba = $('#mvApp'); if (ba) ba.onclick = () => { if (temAbs) { G.aba = 'abs'; telaMovimentos(C); } else C.ir('eqab'); };
   try { await carregar(C); } catch (e) { const el = $('#mvCorpo'); if (el) el.innerHTML = `<p class="vazio">Não foi possível carregar: ${C.esc(e.message)}</p>`; return; }
-  if (S.tela !== 'mov') return;
+  if (S.tela !== t0) return;
   ({ mov: abaMov, cons: abaCons, col: abaCol, abs: abaAbs })[G.aba](C);
 }
 async function carregar(C) {
