@@ -9,7 +9,7 @@ const ST = { ok: '', falta: 'falta', sumiu: 'parou', acaba: 'acaba', parado: 'pa
 
 export function iaDisponivel(intel) {
   const ia = intel?.ia;
-  return !!(ia?.ativo && ia.provedor === 'anthropic');
+  return !!(ia?.ativo && (ia.provedor === 'anthropic' || ia.provedor === 'openai'));
 }
 
 export function pacoteDados(G) {
