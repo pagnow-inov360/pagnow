@@ -577,7 +577,7 @@ const valorFalado=c=>{const r=Math.floor(c/100),cc=c%100;return (r?r+(r===1?' re
 async function api(acao,corpo={}){const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({acao,...corpo})});const j=await r.json().catch(()=>({erro:'Resposta inválida'}));if(r.status===401){desativar(true);throw new Error(j.erro)}if(!r.ok)throw new Error(j.erro||'Erro');return j}
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 
-function mostrar(id){if(id==='espera'&&emContingencia())id='contT';document.querySelectorAll('.tela').forEach(t=>t.classList.toggle('on',t.id===id));const comRosto=['carrinho','pagamento','buscaT','vozT'].includes(id);mostrarRosto();if(comRosto)reviverRosto();desligarCamera();if(id==='carrinho'&&!carrinho.length)vitrine(null);if(['carrinho','pagamento','buscaT','vozT'].includes(id))iniciarGravacao();else if((id==='espera'||id==='contT')&&!carrinho.length)pararGravacao(null);if(['espera','carrinho','pagamento'].includes(id))setTimeout(()=>$('#leitor').focus({preventScroll:true}),60);armarInatividade(id);armarDescanso(id);cartAd(id==='carrinho')}
+function mostrar(id){if(id==='espera'&&emContingencia())id='contT';if(id==='espera')try{aplicarVozLoja()}catch(e){}document.querySelectorAll('.tela').forEach(t=>t.classList.toggle('on',t.id===id));const comRosto=['carrinho','pagamento','buscaT','vozT'].includes(id);mostrarRosto();if(comRosto)reviverRosto();desligarCamera();if(id==='carrinho'&&!carrinho.length)vitrine(null);if(['carrinho','pagamento','buscaT','vozT'].includes(id))iniciarGravacao();else if((id==='espera'||id==='contT')&&!carrinho.length)pararGravacao(null);if(['espera','carrinho','pagamento'].includes(id))setTimeout(()=>$('#leitor').focus({preventScroll:true}),60);armarInatividade(id);armarDescanso(id);cartAd(id==='carrinho')}
 // ---------- tela de descanso: anúncios em tela cheia quando o caixa está parado ----------
 let dsTimer=null,dsRoda=null,dsIdx=0,dsEv=ls.get('bp-midia-ev',[]),dsDesde=0;
 const DS_ESPERA=30000;
@@ -1090,7 +1090,7 @@ function vozCfg(){return {ligado:cat?.voz?.ligado!==false,ia:!!cat?.voz?.ia}}
 function aplicarVozLoja(){const b=$('#esperaVoz');if(b)b.style.display=vozCfg().ligado&&!vozOffAte()?'':'none'}
 let iaFalhas=0,iaPausa=0,vozFora=0;
 const VOZ_OFF_MS=15*60*1000;
-function vozOffAte(){const t=+ls.get('bp-voz-off',0)||0;return t>Date.now()?t:0}
+function vozOffAte(){const t=+ls.get('bp-voz-off',0)||0,n=Date.now();if(!t)return 0;if(t<=n||t>n+VOZ_OFF_MS+60000){ls.del('bp-voz-off');return 0}return t}
 async function vozForaDoAr(){ls.set('bp-voz-off',Date.now()+VOZ_OFF_MS);vozSess++;pararEscuta();pergunta('Atendimento por áudio em pausa');
  await falarE('Combinado! Vou ficar quietinha por quinze minutos. Pode escolher os produtos pela tela ou passar no leitor.');
  aplicarVozLoja();setTimeout(aplicarVozLoja,VOZ_OFF_MS+1000);if(vozItens.length)confirmarVoz(true);else sairVoz()}
@@ -1175,7 +1175,7 @@ function desenharQr(svg){const ok=!!(svg&&svg.startsWith('<svg'));const a=$('#ap
 $('#appQr').onclick=e=>e.stopPropagation();
 function avisoCont(){navigator.vibrate?.(120);toast('Sem internet no caixa: compre pelo celular');falar('O caixa está sem internet. Leia o QR code com o seu celular e use o app da loja.')}
 $('#contToque').addEventListener('pointerdown',avisoCont);
-function iniciar(){aplicarLogo();$('#lojaNome').textContent=cat?.loja||loja?.nome||'—';const q=ls.get('bp-qr-app',null);desenharQr(q?.link===linkApp()?q.svg:null);atualizarRede();mostrar('espera');sinal();setInterval(sinal,30000);ligarRosto();enviarFila();setInterval(()=>{sincronizar(true);enviarFila();enviarDs()},10*60*1000)}
+function iniciar(){aplicarLogo();$('#lojaNome').textContent=cat?.loja||loja?.nome||'—';const q=ls.get('bp-qr-app',null);desenharQr(q?.link===linkApp()?q.svg:null);atualizarRede();mostrar('espera');sinal();setInterval(sinal,30000);setInterval(()=>{try{aplicarVozLoja()}catch(e){}},30000);document.addEventListener('visibilitychange',()=>{try{aplicarVozLoja()}catch(e){}});ligarRosto();enviarFila();setInterval(()=>{sincronizar(true);enviarFila();enviarDs()},10*60*1000)}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{setInterval(()=>r.update().catch(()=>{}),10*60000)}).catch(()=>{});
  // versão nova chegou: recarrega sozinho, mas nunca no meio de uma compra
  let recarregar=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(recarregar)return;recarregar=true;const tenta=()=>{if(typeof carrinho!=='undefined'&&carrinho.length){setTimeout(tenta,5000);return}location.reload()};tenta()})}
