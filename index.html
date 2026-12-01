@@ -728,6 +728,13 @@ async function aprovar(){const v={id:vendaId,iniciada_em:iniciada,itens:carrinho
 const API_CARTAO=API.replace(/\/pdv$/,'/cartao');
 let mpCfg=null;
 async function apiCartao(acao,corpo={}){const r=await fetch(API_CARTAO,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({acao,...corpo})});const j=await r.json().catch(()=>({erro:'Resposta inválida'}));if(r.status===401){desativar(true);throw new Error(j.erro)}if(!r.ok){const e=new Error(j.erro||'Erro');e.status=r.status;throw e}return j}
+// mantém a maquininha acordada: com o caixa parado (tela inicial, carrinho vazio, ninguém mexendo há 2 min),
+// a cada 15 min o servidor manda um "teste de conexão" para a Point e cancela na hora (nunca vira venda)
+let ultToque=Date.now(),ultSinalPoint=0;
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{ultToque=Date.now()},true));
+setInterval(async()=>{if(!(mpCfg&&mpCfg.pronto)||mpCfg.teste||pagReal||carrinho.length||!navigator.onLine)return;
+ if(document.querySelector('.tela.on')?.id!=='espera'||Date.now()-ultToque<120000||Date.now()-ultSinalPoint<15*60000)return;
+ ultSinalPoint=Date.now();try{await apiCartao('acordar')}catch(e){}},60000);
 async function carregarMp(){if(!token)return;try{mpCfg=await apiCartao('config');ls.set('bp-mp',mpCfg)}catch(e){mpCfg=ls.get('bp-mp',null)}ajustarFormas()}
 async function abrirMaq(){mostrar('maqT');$('#maqLista').innerHTML='';maqAvisar('');$('#maqStatus').textContent='Verificando…';await carregarMp();
  const c=mpCfg;$('#maqStatus').textContent=!c?'Sem conexão com o servidor':!c.credencial?'Falta cadastrar a credencial do Mercado Pago no servidor':c.terminal?('Ligada: '+c.terminal+(c.teste?' (modo teste)':'')):'Nenhuma maquininha ligada a este caixa'}

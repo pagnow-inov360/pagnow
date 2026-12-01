@@ -219,7 +219,17 @@ async function webhook(req: Request) {
     const id = cobrancaDaReferencia(b?.data?.external_reference);
     if (id) cob = (await db.from("cobrancas_cartao").select("*").eq("id", id).maybeSingle()).data;
   }
-  const cred = cob ? await credencial(cob.empresa_id) : { token: "", segredo: GLOBAL() ? (Deno.env.get("MP_WEBHOOK_SECRET") ?? "").trim() : "" };
+  // pedido de "sinal" (teste de conexão que mantém a maquininha acordada): não é venda, só confirma o aviso
+  let empresaSinal: string | null = null;
+  if (!cob) {
+    const m = /^beepsinal([0-9a-f]{32})$/i.exec(String(b?.data?.external_reference ?? ""));
+    if (m) {
+      const h = m[1].toLowerCase();
+      const { data: ds } = await db.from("dispositivos").select("empresa_id").eq("id", `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`).maybeSingle();
+      empresaSinal = ds?.empresa_id ?? null;
+    }
+  }
+  const cred = cob ? await credencial(cob.empresa_id) : empresaSinal ? await credencial(empresaSinal) : { token: "", segredo: GLOBAL() ? (Deno.env.get("MP_WEBHOOK_SECRET") ?? "").trim() : "" };
   const valido = await assinaturaValida({ segredo: cred.segredo, cabecalho: req.headers.get("x-signature"), requestId: req.headers.get("x-request-id"), dataId });
   // aviso inválido não guarda o corpo (evita encher a tabela com lixo de quem não é o Mercado Pago)
   await db.from("mp_webhooks").insert({ tipo, data_id: dataId || null, valido, corpo: valido ? b : null });
@@ -433,6 +443,52 @@ Deno.serve(async (req) => {
     }
     await db.from("dispositivos").update({ mp_terminal_id: id }).eq("id", d.id);
     return json({ ok: true, terminal: id, aviso, reiniciar: !aviso && id !== TERMINAL_VIRTUAL });
+  }
+
+  // sinal para a maquininha não entrar em descanso: o caixa parado chama a cada 15 min.
+  // Manda um pedido de R$ 1,00 ("teste de conexão"), espera aparecer na maquininha e cancela na hora.
+  // Nunca vira venda; se alguém pagar por engano nesses segundos, estorna na hora.
+  if (acao === "acordar") {
+    if (!terminal || terminal === TERMINAL_VIRTUAL) return json({ ok: false, motivo: "sem_maquininha" });
+    const { data: aberta } = await db.from("cobrancas_cartao").select("id").eq("dispositivo_id", d.id).in("status", ABERTOS).limit(1);
+    if (aberta?.length) return json({ ok: false, motivo: "cobranca_aberta" });
+    const { data: ult } = await db.from("point_sinais").select("criado_em").eq("dispositivo_id", d.id).order("criado_em", { ascending: false }).limit(1);
+    if (ult?.[0] && Date.now() - Date.parse(ult[0].criado_em) < 4 * 60_000) return json({ ok: false, motivo: "cedo" });
+    const { data: sin } = await db.from("point_sinais").insert({ dispositivo_id: d.id, terminal_id: terminal }).select("id").single();
+    const reg = async (x: Record<string, unknown>) => { if (sin) await db.from("point_sinais").update(x).eq("id", sin.id); };
+    const ini = Date.now();
+    const ref = "beepsinal" + d.id.replace(/-/g, "");
+    const r = await mp(tk, "/v1/orders", { method: "POST", body: JSON.stringify({
+      type: "point", external_reference: ref, description: "Teste de conexao", expiration_time: "PT3M",
+      transactions: { payments: [{ amount: "1.00" }] },
+      config: { point: { terminal_id: terminal, print_on_terminal: "no_ticket" }, payment_method: { default_type: "debit_card" } },
+    }) }, `beep-sinal-${sin?.id ?? ini}`);
+    if (!r.ok || !r.corpo?.id) { await reg({ erro: msgMp(r) }); return json({ ok: false, motivo: "mp_recusou", detalhe: msgMp(r) }); }
+    const oid = String(r.corpo.id);
+    let st = String(r.corpo.status ?? ""), chegou = false, ms: number | null = null;
+    for (let i = 0; i < 6 && st === "created"; i++) {
+      await new Promise((z) => setTimeout(z, 1500));
+      const q = await mp(tk, `/v1/orders/${encodeURIComponent(oid)}`);
+      if (q.ok) st = String(q.corpo?.status ?? st);
+    }
+    if (st !== "created") { chegou = true; ms = Date.now() - ini; }
+    const cancelar = (n: number) => mp(tk, `/v1/orders/${encodeURIComponent(oid)}/cancel`, { method: "POST", headers: { "x-allow-cancelable-status": "at_terminal" } }, `beep-sinal-cancelar-${oid}-${n}`);
+    if (st === "created" || st === "at_terminal") {
+      const c1 = await cancelar(1);
+      st = String(c1.corpo?.status ?? st);
+      if (!c1.ok) { await new Promise((z) => setTimeout(z, 1500)); const c2 = await cancelar(2); st = String(c2.corpo?.status ?? st); }
+    }
+    await new Promise((z) => setTimeout(z, 1200));
+    const fim = await mp(tk, `/v1/orders/${encodeURIComponent(oid)}`);
+    if (fim.ok) st = String(fim.corpo?.status ?? st);
+    let estornado = false;
+    if (st === "processed") { // alguém pagou o teste: devolve na hora
+      const e = await mp(tk, `/v1/orders/${encodeURIComponent(oid)}/refund`, { method: "POST" }, `beep-sinal-estorno-${oid}`);
+      estornado = e.ok;
+      if (e.ok) st = String(e.corpo?.status ?? "refunded");
+    }
+    await reg({ chegou, ms, mp_order_id: oid, status_final: st, estornado });
+    return json({ ok: true, chegou, ms, status: st, estornado });
   }
 
   // 1) inicia a cobrança: calcula o total e manda para a maquininha
