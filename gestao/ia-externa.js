@@ -276,7 +276,8 @@ function pintarProp(C) {
     const cab = P.tipo === 'ncm' ? '<th>NCM</th><th>CEST</th><th>De onde veio</th>' : '<th>Categoria</th><th>Subcategoria</th><th></th>';
     corpo = `<div class="tblwrap"><table class="tbl"><thead><tr><th style="width:36px"><input type="checkbox" id="iaeTodos" ${P.itens.every(x => x.marcado) ? 'checked' : ''}></th><th>Produto</th>${cab}</tr></thead><tbody>${P.itens.map((x, i) => {
       const mud = (a, d) => d && d !== a ? `${a ? `<span class="iae-old">${esc(a)}</span> → ` : ''}<span class="iae-new">${esc(d)}</span>` : `<span class="mu">${esc(a || '—')}</span>`;
-      const cols = P.tipo === 'ncm' ? `<td>${mud(x.antes.ncm, x.depois.ncm)}</td><td>${mud(x.antes.cest, x.depois.cest)}</td><td>${pill(x.certeza)} <span class="mu sm">${esc(x.fonte)}${x.motivo ? ': ' + esc(x.motivo) : ''}</span></td>`
+      const fN = v => v && /^\d{8}$/.test(v) ? v.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3') : v;
+      const cols = P.tipo === 'ncm' ? `<td>${mud(fN(x.antes.ncm), fN(x.depois.ncm))}</td><td>${mud(x.antes.cest, x.depois.cest)}</td><td>${pill(x.certeza)} <span class="mu sm">${esc(x.fonte)}${x.motivo ? ': ' + esc(x.motivo) : ''}</span></td>`
         : `<td>${mud(x.antes.categoria, x.depois.categoria)}</td><td>${mud(x.antes.subcategoria, x.depois.subcategoria)}</td><td>${pill(x.certeza)}</td>`;
       return `<tr><td><input type="checkbox" data-i="${i}" ${x.marcado ? 'checked' : ''}></td><td>${esc(x.nome)}</td>${cols}</tr>`;
     }).join('')}</tbody></table></div>`;
