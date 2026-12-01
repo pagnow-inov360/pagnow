@@ -9,6 +9,9 @@
 //   ncm        sugere NCM/CEST para produtos ativos sem NCM (primeiro pelas notas de compra, depois pela IA)
 //   categoria  sugere categoria e subcategoria para produtos ativos sem categoria
 //   fotos      reconhece em fotos enviadas qual produto do cadastro aparece em cada uma
+//   revisao    revisão fiscal do NCM/CEST já cadastrado, em lotes
+//   produto_foto  sugere o cadastro completo de um produto novo a partir de fotos
+//   nota       casa os itens de uma NF-e de compra com o cadastro e aponta custo e embalagem (só leitura)
 // Cada chamada à IA fica registrada em ia_uso com o custo estimado, e o limite do mês é respeitado.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
@@ -212,6 +215,88 @@ async function tarefaFotos(empresa: string, fotos: { mime?: string; b64?: string
   }) };
 }
 
+// revisão fiscal: confere o NCM já cadastrado (em lotes de 120) e aponta só o que parece errado
+async function tarefaRevisao(empresa: string, lote: number, ia: (s: string, m: Msg[], o?: { json?: boolean; max?: number }) => Promise<string>) {
+  const L = 120, de = Math.max(0, lote | 0) * L;
+  const { data: prods, count } = await db.from("produtos").select("id,nome,ean,ncm,cest,grupo_fiscal_id", { count: "exact" }).eq("empresa_id", empresa).eq("ativo", true).not("ncm", "is", null).neq("ncm", "").order("nome").range(de, de + L - 1);
+  if (!prods?.length) return { itens: [], vazio: "Não há produtos com NCM para revisar neste lote.", fim: true };
+  const { data: gr } = await db.from("grupos_fiscais").select("id,nome").eq("empresa_id", empresa);
+  const gn = (id: string | null) => gr?.find((g) => g.id === id)?.nome || "sem grupo";
+  const lista = prods.map((p, i) => `${i + 1}|${p.nome}|NCM ${p.ncm}|CEST ${p.cest || "-"}|${gn(p.grupo_fiscal_id)}`).join("\n");
+  const t = await ia(`Você é um assistente fiscal brasileiro revisando o cadastro de um mercadinho (Simples Nacional). Para cada produto, confira se o NCM (8 dígitos) combina com a descrição e se o CEST faz sentido quando há substituição tributária. Liste SÓ os produtos com problema provável. Responda só com JSON: {"itens":[{"n":1,"ncm":"12345678","cest":"1234567 ou vazio","certeza":"alta|media|baixa","motivo":"frase curta, inclua se o grupo fiscal (com ST / sem ST) parece errado"}]}. Se estiver tudo certo, devolva {"itens":[]}.`,
+    [{ role: "user", content: `Produtos (número|nome|NCM|CEST|grupo fiscal):\n${lista}` }], { json: true, max: 8000 });
+  const r = lerJSON(t), out: unknown[] = [];
+  for (const x of r.itens || []) {
+    const p = prods[(+x.n || 0) - 1]; if (!p) continue;
+    const ncm = String(x.ncm || "").replace(/\D/g, ""), cest = String(x.cest || "").replace(/\D/g, "");
+    if (ncm.length !== 8) continue;
+    out.push({ produto_id: p.id, nome: p.nome, antes: { ncm: p.ncm, cest: p.cest || null }, depois: { ncm, cest: cest.length === 7 ? cest : p.cest || null }, certeza: ["alta", "media", "baixa"].includes(x.certeza) ? x.certeza : "media", fonte: "Revisão fiscal", motivo: String(x.motivo || "").slice(0, 200), grupo: gn(p.grupo_fiscal_id) });
+  }
+  const fim = de + prods.length >= (count || 0);
+  return { itens: out, lote, total: count, revisados: de + prods.length, fim, vazio: out.length ? null : `Revisei ${de + prods.length} de ${count} produtos e não achei problema neste lote.` };
+}
+
+// cadastro por foto: lê de 1 a 3 fotos do MESMO produto e sugere o cadastro completo
+async function tarefaProdutoFoto(empresa: string, fotos: { mime?: string; b64?: string }[], ia: (s: string, m: Msg[], o?: { json?: boolean; max?: number }) => Promise<string>) {
+  const ok = (fotos || []).filter((f) => /^image\/(jpeg|png|webp)$/.test(String(f.mime)) && typeof f.b64 === "string" && f.b64.length < 1_500_000).slice(0, 3);
+  if (!ok.length) throw new ErroIA("Envie de 1 a 3 fotos do produto (frente, verso com código de barras).", "pedido");
+  const { data: cats } = await db.from("categorias").select("id,nome,pai_id").eq("empresa_id", empresa).order("ordem");
+  const pais = (cats || []).filter((c) => !c.pai_id), filhos = (cats || []).filter((c) => c.pai_id);
+  const arvore = pais.map((c, i) => `C${i + 1}: ${c.nome}${filhos.filter((f) => f.pai_id === c.id).map((f, k) => ` | C${i + 1}.${k + 1}: ${f.nome}`).join("")}`).join("\n");
+  const partes: Parte[] = [{ type: "text", text: `Categorias da loja:\n${arvore || "(nenhuma)"}` }];
+  ok.forEach((f) => partes.push({ type: "image", mime: f.mime!, b64: f.b64! }));
+  const t = await ia(`Você cadastra produtos de um mercadinho brasileiro a partir de fotos da embalagem. Responda só com JSON: {"nome":"Nome como no varejo: Marca Produto Sabor Tamanho (ex.: Coca-Cola Lata 350ml)","ean":"código de barras se legível, senão vazio","unidade":"UN ou KG","ncm":"8 dígitos","cest":"7 dígitos ou vazio","cat":"C1 ou vazio","sub":"C1.2 ou vazio","maior18":false,"certeza":"alta|media|baixa","obs":"o que conferir"}. maior18 = true para bebida alcoólica, cigarro e similares.`,
+    [{ role: "user", content: partes }], { json: true, max: 2000 });
+  const r = lerJSON(t);
+  const ci = parseInt(String(r.cat || "").replace(/\D/g, ""), 10) - 1, cat = pais[ci] || null;
+  const sm = String(r.sub || "").match(/C(\d+)\.(\d+)/), sub = cat && sm && +sm[1] - 1 === ci ? filhos.filter((f) => f.pai_id === cat.id)[+sm[2] - 1] : null;
+  const ean = String(r.ean || "").replace(/\D/g, ""), ncm = String(r.ncm || "").replace(/\D/g, ""), cest = String(r.cest || "").replace(/\D/g, "");
+  const nome = String(r.nome || "").trim().slice(0, 120);
+  // já existe? (mesmo código de barras ou nome muito parecido)
+  let existe: { id: string; nome: string } | null = null;
+  if (/^\d{8,14}$/.test(ean)) {
+    const { data: a } = await db.from("produtos").select("id,nome").eq("empresa_id", empresa).eq("ean", ean).limit(1);
+    const { data: b } = a?.length ? { data: null } : await db.from("produto_codigos").select("produto_id").eq("empresa_id", empresa).eq("ean", ean).limit(1);
+    if (a?.length) existe = a[0];
+    else if (b?.length) { const { data: c } = await db.from("produtos").select("id,nome").eq("id", b[0].produto_id).limit(1); if (c?.length) existe = c[0]; }
+  }
+  return { produto: { nome, ean: /^\d{8,14}$/.test(ean) ? ean : "", unidade: r.unidade === "KG" ? "KG" : "UN", ncm: ncm.length === 8 ? ncm : "", cest: cest.length === 7 ? cest : "", categoria_id: cat?.id || null, subcategoria_id: sub?.id || null, maior18: !!r.maior18, certeza: ["alta", "media", "baixa"].includes(r.certeza) ? r.certeza : "media", obs: String(r.obs || "").slice(0, 200) }, categorias: cats || [], existe };
+}
+
+// conferência de nota de compra: casa os itens com o cadastro (mesmo com nome diferente) e aponta custo e embalagem
+async function tarefaNota(empresa: string, nota: { forn?: string; fornNome?: string; itens?: { n: number; codigo?: string; ean?: string; desc?: string; uCom?: string; qCom?: number; fator?: number; custoUn?: number }[] }, ia: (s: string, m: Msg[], o?: { json?: boolean; max?: number }) => Promise<string>) {
+  const itens = (nota?.itens || []).slice(0, 120);
+  if (!itens.length) throw new ErroIA("A nota não tem itens.", "pedido");
+  const forn = String(nota.forn || "").replace(/\D/g, "");
+  const { data: prods } = await db.from("produtos").select("id,nome,ean,custo,unidade_compra,fator_embalagem").eq("empresa_id", empresa).eq("ativo", true).order("nome").limit(1500);
+  const { data: cods } = await db.from("produto_codigos").select("produto_id,ean,quantidade").eq("empresa_id", empresa).limit(4000);
+  const { data: cf } = forn ? await db.from("produto_codigos_fornecedor").select("produto_id,codigo,fator").eq("empresa_id", empresa).eq("fornecedor_cnpj", forn) : { data: [] };
+  const P = prods || [], porId = new Map(P.map((p) => [p.id, p]));
+  const porEan = new Map<string, { id: string; q: number }>();
+  for (const p of P) if (p.ean) porEan.set(p.ean, { id: p.id, q: 1 });
+  for (const c of cods || []) porEan.set(c.ean, { id: c.produto_id, q: c.quantidade || 1 });
+  const porCod = new Map((cf || []).map((c) => [String(c.codigo), c]));
+  const res = itens.map((it) => {
+    const a = (it.ean && porEan.get(it.ean)) || null, b = it.codigo ? porCod.get(String(it.codigo)) : null;
+    const pid = a?.id || b?.produto_id || null;
+    return { ...it, produto_id: pid, como: a ? "código de barras" : b ? "código do fornecedor" : null };
+  });
+  const sem = res.filter((x) => !x.produto_id);
+  if (sem.length && P.length) {
+    const t = await ia(`Você casa itens de uma nota fiscal de compra com o cadastro de um mercadinho, mesmo quando o nome é abreviado ou diferente (ex.: "REFRIG COCA LT 350" = "Coca-Cola Lata 350ml"). Só case quando for o MESMO produto (marca, sabor e tamanho). Responda só com JSON: {"itens":[{"i":1,"n":12,"certeza":"alta|media|baixa"}]} com n=0 quando não houver no cadastro.`,
+      [{ role: "user", content: `Cadastro (número|nome):\n${P.map((p, i) => `${i + 1}|${p.nome}`).join("\n")}\n\nItens da nota (número|descrição|unidade):\n${sem.map((x, i) => `${i + 1}|${x.desc}|${x.uCom || ""}`).join("\n")}` }], { json: true, max: 6000 });
+    const r = lerJSON(t);
+    for (const x of r.itens || []) { const it = sem[(+x.i || 0) - 1], p = P[(+x.n || 0) - 1]; if (it && p) { it.produto_id = p.id; it.como = "IA pelo nome (" + (["alta", "media", "baixa"].includes(x.certeza) ? x.certeza : "media") + ")"; } }
+  }
+  return { itens: res.map((x) => {
+    const p = x.produto_id ? porId.get(x.produto_id) : null;
+    const custoNovo = Math.round(Number(x.custoUn ?? 0)), custoAnt = p?.custo || 0;
+    const alta = custoAnt > 0 && custoNovo > 0 ? (custoNovo - custoAnt) / custoAnt : null;
+    const embDif = p && p.fator_embalagem && x.fator && Math.abs(+p.fator_embalagem - +x.fator) > 0.01;
+    return { n: x.n, desc: x.desc, uCom: x.uCom, fator: x.fator, produto_id: x.produto_id, nome: p?.nome || null, como: x.como, custo_antes: custoAnt || null, custo_nota: custoNovo || null, alta, embalagem: embDif ? `cadastro ${p!.fator_embalagem} un por ${p!.unidade_compra || "caixa"}, nota ${x.fator} un por ${x.uCom}` : null };
+  }) };
+}
+
 // ---------------- servidor ----------------
 type Troca = { q: string; r: string };
 
@@ -222,7 +307,7 @@ Deno.serve(async (req) => {
   let corpo: any;
   try { corpo = await req.json(); } catch { return json({ erro: "pedido inválido" }, 400); }
   const empresa = String(corpo.empresa || ""), acao = String(corpo.acao || "perguntar");
-  if (!/^[0-9a-f-]{36}$/.test(empresa) || !["perguntar", "testar", "ncm", "categoria", "fotos"].includes(acao)) return json({ erro: "pedido inválido" }, 400);
+  if (!/^[0-9a-f-]{36}$/.test(empresa) || !["perguntar", "testar", "ncm", "categoria", "fotos", "revisao", "produto_foto", "nota"].includes(acao)) return json({ erro: "pedido inválido" }, 400);
   const user = await membro(req, empresa, acao === "testar" ? ["dono"] : ["dono", "gerente"]);
   if (!user) return json({ erro: "sem acesso" }, 403);
 
@@ -248,7 +333,7 @@ Deno.serve(async (req) => {
     }
 
     // limite do mês (em reais, definido pelo dono); 0 ou vazio = sem limite
-    const limite = Math.round((+cfg.limite_mes || 0) * 100);
+    const limite = Math.round(Number(cfg.limite_mes ?? 0) * 100);
     if (limite > 0) {
       const { data: gasto } = await db.rpc("ia_gasto_mes", { p_empresa: empresa });
       if ((gasto || 0) >= limite) return json({ erro: "A IA chegou no limite de gasto deste mês. O dono pode aumentar em Inteligência › IA externa.", codigo: "limite_mes" }, 400);
@@ -269,6 +354,9 @@ Deno.serve(async (req) => {
     if (acao === "ncm") return json({ ...(await tarefaNcm(empresa, chamarIA)), modelo: usado });
     if (acao === "categoria") return json({ ...(await tarefaCategoria(empresa, chamarIA)), modelo: usado });
     if (acao === "fotos") return json({ ...(await tarefaFotos(empresa, corpo.fotos, chamarIA)), modelo: usado });
+    if (acao === "revisao") return json({ ...(await tarefaRevisao(empresa, +corpo.lote || 0, chamarIA)), modelo: usado });
+    if (acao === "produto_foto") return json({ ...(await tarefaProdutoFoto(empresa, corpo.fotos, chamarIA)), modelo: usado });
+    if (acao === "nota") return json({ ...(await tarefaNota(empresa, corpo.nota, chamarIA)), modelo: usado });
 
     // perguntar
     const pergunta = String(corpo.pergunta || "").trim().slice(0, 800);

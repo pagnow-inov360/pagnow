@@ -12,6 +12,9 @@ const TAREFAS = [
   ['ncm', 'Preencher NCM que falta', 'Pelas notas de compra e, se não houver, pela descrição'],
   ['categoria', 'Organizar categorias', 'Coloca cada produto sem categoria na categoria certa'],
   ['fotos', 'Colocar fotos nos produtos', 'Envie fotos e a IA reconhece de qual produto é cada uma'],
+  ['novo', 'Cadastrar produto pela foto', 'Foto da embalagem vira cadastro: nome, código, NCM e categoria'],
+  ['nota', 'Conferir nota de compra', 'Casa os itens com o cadastro e aponta custo que subiu e embalagem trocada'],
+  ['revisao', 'Revisão fiscal', 'Confere o NCM e o CEST do cadastro e monta a lista para o contador'],
 ];
 // análises prontas: a mesma IA, com um pedido feito sob medida para cada assunto
 const ANALISES = [
@@ -67,7 +70,7 @@ const estilo = () => {
 @keyframes iaeP{from{opacity:.25}to{opacity:1}}
 .iae-hist td{font-size:13.5px}
 .iae-sec{font-size:12px;font-weight:700;color:var(--mu);margin:0 0 8px}
-@media(max-width:900px){.iae-2,.iae-prov,.iae-tk{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.iae-2,.iae-prov,.iae-tk{grid-template-columns:minmax(0,1fr)}.iae-nv{grid-template-columns:minmax(0,1fr)!important}.iae-nv img{max-width:200px}}
 `;
   document.head.appendChild(s);
 };
@@ -188,6 +191,7 @@ function abaAssistente(C) {
     <div><p class="iae-sec">Análises prontas</p><div class="iae-tk">${ANALISES.map(([k, t, d]) => `<button class="iae-t" data-an="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>
     <div><p class="iae-sec">Tarefas de cadastro</p><div class="iae-tk">${TAREFAS.map(([k, t, d]) => `<button class="iae-t" data-t="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>
     <input type="file" id="iaeFotos" accept="image/jpeg,image/png,image/webp" multiple hidden>
+    <input type="file" id="iaeNovo" accept="image/*" capture="environment" multiple hidden>
     <div class="iae-chat" id="iaeChat"></div>
     <div id="iaeProp"></div>
     <form class="iae-ask" id="iaeAsk" autocomplete="off"><input id="iaeQ" placeholder="Pergunte ao ${P.nome} sobre as suas lojas" enterkeyhint="send" maxlength="800"><button class="btn pri sm" type="submit">Perguntar</button></form>
@@ -198,6 +202,7 @@ function abaAssistente(C) {
   el.querySelectorAll('.iae-chips button').forEach(b => b.onclick = () => rotear(C, b.textContent));
   el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => tarefa(C, b.dataset.t));
   el.querySelectorAll('[data-an]').forEach(b => b.onclick = () => { const a = ANALISES.find(x => x[0] === b.dataset.an); perguntar(C, a[3], { rotulo: a[1], eventos: a[4], ouvir: a[0] === 'resumo' }); });
+  $('#iaeNovo').onchange = e => { const fs = [...e.target.files].slice(0, 3); e.target.value = ''; if (fs.length) tarefaNovo(C, fs); };
   $('#iaeFotos').onchange = e => { const fs = [...e.target.files].slice(0, 8); e.target.value = ''; if (fs.length) tarefaFotos(C, fs); };
 }
 // pedidos de tarefa escritos na pergunta vão direto para a tarefa certa
@@ -213,8 +218,9 @@ function pintarChat(C) {
   const { esc } = C, P = PROV[H.intel.ia?.provedor] || { nome: 'IA' };
   el.innerHTML = H.chat.map(m => m.eu ? `<div class="iae-m iae-me">${esc(m.t)}</div>`
     : m.pensando ? `<div class="iae-m iae-ai"><div class="iae-pen"><i></i><i></i><i></i>${esc(m.t || 'Pensando…')}</div></div>`
-    : `<div class="iae-m iae-ai${m.erro ? ' iae-err' : ''}"><div class="iae-who">${m.erro ? 'Não deu certo' : esc(P.nome)}</div>${m.erro ? esc(m.t) : formatar(C, m.t)}${m.ouvir && 'speechSynthesis' in window ? `<div style="margin-top:8px"><button class="btn sm" data-ouvir="${H.chat.indexOf(m)}">Ouvir</button></div>` : ''}${m.desfazer ? `<div style="margin-top:8px"><button class="btn sm" data-undo="${esc(m.desfazer)}">Desfazer</button></div>` : ''}</div>`).join('');
+    : `<div class="iae-m iae-ai${m.erro ? ' iae-err' : ''}"><div class="iae-who">${m.erro ? 'Não deu certo' : esc(P.nome)}</div>${m.erro ? esc(m.t) : formatar(C, m.t)}${m.ouvir && 'speechSynthesis' in window ? `<div style="margin-top:8px"><button class="btn sm" data-ouvir="${H.chat.indexOf(m)}">Ouvir</button></div>` : ''}${m.desfazer || m.abrir ? `<div class="row" style="margin-top:8px;gap:8px">${m.abrir ? `<button class="btn sm pri" data-abrir="${esc(m.abrir)}">Definir preço agora</button>` : ''}${m.desfazer ? `<button class="btn sm" data-undo="${esc(m.desfazer)}">Desfazer</button>` : ''}</div>` : ''}</div>`).join('');
   el.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => desfazer(C, b.dataset.undo, b));
+  el.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => C.editarProduto(b.dataset.abrir));
   el.querySelectorAll('[data-ouvir]').forEach(b => b.onclick = () => { if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; } falar(H.chat[+b.dataset.ouvir]?.t || ''); });
 }
 // lê a resposta em voz alta (sem a linha do gráfico e sem marcações)
@@ -267,10 +273,13 @@ async function perguntar(C, q, o = {}) {
 }
 
 // ---------------- tarefas ----------------
-const NOME_T = { ncm: 'Preencher NCM que falta', categoria: 'Organizar categorias', fotos: 'Colocar fotos nos produtos' };
+const NOME_T = { ncm: 'Preencher NCM que falta', categoria: 'Organizar categorias', fotos: 'Colocar fotos nos produtos', novo: 'Cadastrar produto pela foto', nota: 'Conferir nota de compra', revisao: 'Revisão fiscal' };
 async function tarefa(C, tipo) {
   if (tipo === 'fotos') { C.$('#iaeFotos').click(); return; }
+  if (tipo === 'novo') { C.$('#iaeNovo').click(); return; }
+  if (tipo === 'nota') return escolherNota(C);
   if (H.ocupado) return;
+  if (tipo === 'revisao') return revisao(C, H.loteRev || 0);
   H.ocupado = true; botoes(C, true);
   H.chat.push({ eu: true, t: NOME_T[tipo] }, { pensando: true, t: tipo === 'ncm' ? 'Procurando NCM nas notas de compra e classificando o resto…' : 'Lendo as categorias e os produtos…' }); pintarChat(C);
   try {
@@ -290,23 +299,29 @@ function pintarProp(C) {
   const el = C.$('#iaeProp'); if (!el) return;
   const { esc } = C, P = H.prop;
   if (!P) { el.innerHTML = ''; return; }
+  if (P.tipo === 'novo') return pintarNovo(C, el);
+  if (P.tipo === 'nota') return pintarNota(C, el);
+  if (P.tipo === 'notas') return pintarNotas(C, el);
   const n = P.itens.filter(x => x.marcado && (P.tipo !== 'fotos' || x.produto_id)).length;
   const pill = c => c ? `<span class="pill ${CERT[c][0]}">${CERT[c][1]}</span>` : '';
   let corpo;
   if (P.tipo === 'fotos') {
     corpo = `<div class="iae-ph">${P.itens.map((x, i) => `<div class="iae-pc"><img src="${x.url}" alt=""><label><input type="checkbox" data-i="${i}" ${x.marcado && x.produto_id ? 'checked' : ''} ${x.produto_id ? '' : 'disabled'}><span>${x.produto_id ? `<b>${esc(x.nome)}</b> ${pill(x.certeza)}` : '<span class="mu">Não reconheci este produto</span>'}${x.motivo ? `<br><span class="mu">${esc(x.motivo)}</span>` : ''}</span></label></div>`).join('')}</div>`;
   } else {
-    const cab = P.tipo === 'ncm' ? '<th>NCM</th><th>CEST</th><th>De onde veio</th>' : '<th>Categoria</th><th>Subcategoria</th><th></th>';
+    const fis = P.tipo === 'ncm' || P.tipo === 'revisao';
+    const cab = fis ? '<th>NCM</th><th>CEST</th><th>De onde veio</th>' : '<th>Categoria</th><th>Subcategoria</th><th></th>';
     corpo = `<div class="tblwrap"><table class="tbl"><thead><tr><th style="width:36px"><input type="checkbox" id="iaeTodos" ${P.itens.every(x => x.marcado) ? 'checked' : ''}></th><th>Produto</th>${cab}</tr></thead><tbody>${P.itens.map((x, i) => {
       const mud = (a, d) => d && d !== a ? `${a ? `<span class="iae-old">${esc(a)}</span> → ` : ''}<span class="iae-new">${esc(d)}</span>` : `<span class="mu">${esc(a || '—')}</span>`;
       const fN = v => v && /^\d{8}$/.test(v) ? v.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3') : v;
-      const cols = P.tipo === 'ncm' ? `<td>${mud(fN(x.antes.ncm), fN(x.depois.ncm))}</td><td>${mud(x.antes.cest, x.depois.cest)}</td><td>${pill(x.certeza)} <span class="mu sm">${esc(x.fonte)}${x.motivo ? ': ' + esc(x.motivo) : ''}</span></td>`
+      const cols = fis ? `<td>${mud(fN(x.antes.ncm), fN(x.depois.ncm))}</td><td>${mud(x.antes.cest, x.depois.cest)}</td><td>${pill(x.certeza)} <span class="mu sm">${esc(x.fonte)}${x.motivo ? ': ' + esc(x.motivo) : ''}</span></td>`
         : `<td>${mud(x.antes.categoria, x.depois.categoria)}</td><td>${mud(x.antes.subcategoria, x.depois.subcategoria)}</td><td>${pill(x.certeza)}</td>`;
       return `<tr><td><input type="checkbox" data-i="${i}" ${x.marcado ? 'checked' : ''}></td><td>${esc(x.nome)}</td>${cols}</tr>`;
     }).join('')}</tbody></table></div>`;
   }
-  el.innerHTML = `<div class="iae-prop"><div class="hd"><b>${NOME_T[P.tipo]} · ${P.itens.length} ${P.tipo === 'fotos' ? 'fotos' : 'produtos'}</b><span class="pill warn">Nada foi gravado ainda</span>${P.tipo === 'ncm' ? '<span class="mu sm">Os marcados "conferir" e "incerto" valem uma olhada do contador.</span>' : ''}</div>${corpo}
-    <div class="ft"><button class="btn pri" id="iaeOk" ${n ? '' : 'disabled'}>Gravar ${n} ${n === 1 ? 'marcado' : 'marcados'}</button><button class="btn" id="iaeNo">Cancelar</button><span class="mu sm">Depois de gravar, dá para desfazer.</span></div></div>`;
+  el.innerHTML = `<div class="iae-prop"><div class="hd"><b>${NOME_T[P.tipo]} · ${P.itens.length} ${P.tipo === 'fotos' ? 'fotos' : 'produtos'}</b><span class="pill warn">Nada foi gravado ainda</span>${P.tipo === 'ncm' || P.tipo === 'revisao' ? '<span class="mu sm">Os marcados "conferir" e "incerto" valem uma olhada do contador.</span>' : ''}</div>${corpo}
+    <div class="ft"><button class="btn pri" id="iaeOk" ${n ? '' : 'disabled'}>Gravar ${n} ${n === 1 ? 'marcado' : 'marcados'}</button><button class="btn" id="iaeNo">Cancelar</button>${P.tipo === 'revisao' ? `<button class="btn" id="iaeCsv">Baixar lista para o contador</button>${P.fim ? '' : `<button class="btn" id="iaeMais">Revisar os próximos</button>`}` : ''}<span class="mu sm">Depois de gravar, dá para desfazer.</span></div></div>`;
+  if (C.$('#iaeCsv')) C.$('#iaeCsv').onclick = () => baixarCsv(P);
+  if (C.$('#iaeMais')) C.$('#iaeMais').onclick = () => { H.prop = null; pintarProp(C); revisao(C, (P.lote || 0) + 1); };
   el.querySelectorAll('[data-i]').forEach(c => c.onchange = () => { P.itens[+c.dataset.i].marcado = c.checked; pintarProp(C); });
   if (C.$('#iaeTodos')) C.$('#iaeTodos').onchange = e => { P.itens.forEach(x => { x.marcado = e.target.checked; }); pintarProp(C); };
   C.$('#iaeNo').onclick = () => { H.prop = null; H.chat.push({ t: 'Cancelado. Nada foi gravado.' }); pintarProp(C); pintarChat(C); };
@@ -329,8 +344,9 @@ async function gravar(C, btn) {
       }
       r = await sb.rpc('ia_aplicar_fotos', { p_empresa: emp, p_itens: itens });
     } else {
-      const itens = P.itens.filter(x => x.marcado).map(x => P.tipo === 'ncm' ? { produto_id: x.produto_id, ncm: x.depois.ncm, cest: x.depois.cest } : { produto_id: x.produto_id, categoria_id: x.categoria_id, subcategoria_id: x.subcategoria_id });
-      r = await sb.rpc('ia_aplicar_cadastro', { p_empresa: emp, p_tipo: P.tipo, p_itens: itens });
+      const fis = P.tipo === 'ncm' || P.tipo === 'revisao';
+      const itens = P.itens.filter(x => x.marcado).map(x => fis ? { produto_id: x.produto_id, ncm: x.depois.ncm, cest: x.depois.cest } : { produto_id: x.produto_id, categoria_id: x.categoria_id, subcategoria_id: x.subcategoria_id });
+      r = await sb.rpc('ia_aplicar_cadastro', { p_empresa: emp, p_tipo: fis ? 'ncm' : P.tipo, p_itens: itens });
     }
     if (r.error) throw new Error(r.error.message);
     const g = r.data?.gravados || 0;
@@ -345,10 +361,135 @@ async function desfazer(C, id, btn) {
   btn.disabled = true;
   const { data, error } = await C.sb.rpc('ia_desfazer', { p_acao: id });
   if (error) { C.toast(error.message); btn.disabled = false; return; }
-  H.chat.forEach(m => { if (m.desfazer === id) m.desfazer = null; });
+  H.chat.forEach(m => { if (m.desfazer === id) { m.desfazer = null; m.abrir = null; } });
   H.chat.push({ t: `Desfeito: ${data?.desfeitos || 0} ${data?.desfeitos === 1 ? 'produto voltou' : 'produtos voltaram'} como estavam.` });
   C.toast('Mudança desfeita'); pintarChat(C);
   if (H.aba === 'hist') abaHist(C);
+}
+
+// ---------------- revisão fiscal ----------------
+async function revisao(C, lote) {
+  H.ocupado = true; botoes(C, true);
+  H.chat.push({ eu: true, t: lote ? `Revisão fiscal: próximos produtos` : NOME_T.revisao }, { pensando: true, t: 'Conferindo NCM e CEST do cadastro…' }); pintarChat(C);
+  try {
+    const r = await chamar(C, { acao: 'revisao', lote });
+    if (!r.itens?.length) H.chat[H.chat.length - 1] = { t: (r.vazio || 'Nada a corrigir.') + (r.fim ? '' : ' Toque em Revisão fiscal de novo para seguir.') };
+    else {
+      H.chat[H.chat.length - 1] = { t: `Revisei ${r.revisados} de ${r.total} produtos e achei ${r.itens.length} com NCM ou CEST para conferir. Nada foi gravado ainda.` };
+      H.prop = { tipo: 'revisao', lote, fim: r.fim, itens: r.itens.map(x => ({ ...x, marcado: x.certeza === 'alta' })) };
+    }
+    H.loteRev = r.fim ? 0 : lote + 1;
+  } catch (e) { H.chat[H.chat.length - 1] = { erro: true, t: e.message }; }
+  H.ocupado = false; botoes(C, false); pintarChat(C); pintarProp(C);
+}
+function baixarCsv(P) {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const linhas = [['Produto', 'NCM atual', 'NCM sugerido', 'CEST atual', 'CEST sugerido', 'Grupo fiscal', 'Certeza', 'Motivo'].map(q).join(';'),
+    ...P.itens.map(x => [x.nome, x.antes.ncm, x.depois.ncm, x.antes.cest, x.depois.cest, x.grupo, x.certeza, x.motivo].map(q).join(';'))];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = `revisao-fiscal-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+// ---------------- cadastro por foto ----------------
+async function tarefaNovo(C, files) {
+  if (H.ocupado) return;
+  H.ocupado = true; botoes(C, true);
+  H.chat.push({ eu: true, t: `${NOME_T.novo} (${files.length} ${files.length === 1 ? 'foto' : 'fotos'})` }, { pensando: true, t: 'Lendo a embalagem…' }); pintarChat(C);
+  try {
+    const blobs = await Promise.all(files.map(reduzir));
+    const fotos = await Promise.all(blobs.map(async b => ({ mime: 'image/jpeg', b64: await b64(b) })));
+    const r = await chamar(C, { acao: 'produto_foto', fotos });
+    H.chat[H.chat.length - 1] = { t: r.existe ? `Este produto já parece estar cadastrado como "${r.existe.nome}". Confira abaixo.` : 'Preparei o cadastro. Confira e corrija o que precisar: nada foi gravado ainda.' };
+    H.prop = { tipo: 'novo', d: r.produto, cats: r.categorias || [], existe: r.existe, blob: blobs[0], url: URL.createObjectURL(blobs[0]) };
+  } catch (e) { H.chat[H.chat.length - 1] = { erro: true, t: e.message }; }
+  H.ocupado = false; botoes(C, false); pintarChat(C); pintarProp(C);
+}
+function pintarNovo(C, el) {
+  const { esc } = C, P = H.prop, d = P.d, pais = P.cats.filter(c => !c.pai_id), filhos = P.cats.filter(c => c.pai_id && c.pai_id === d.categoria_id);
+  const pill = CERT[d.certeza] ? `<span class="pill ${CERT[d.certeza][0]}">${CERT[d.certeza][1]}</span>` : '';
+  el.innerHTML = `<div class="iae-prop"><div class="hd"><b>Cadastro novo pela foto</b>${pill}<span class="pill warn">Nada foi gravado ainda</span></div>
+    <div style="display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:16px;padding:16px" class="iae-nv">
+      <img src="${P.url}" alt="" style="width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:12px;border:1px solid var(--line)">
+      <div style="display:grid;gap:10px">
+        ${P.existe ? `<div class="pill bad" style="white-space:normal">Já existe: ${esc(P.existe.nome)}</div>` : ''}
+        <label class="f">Nome<input class="iae-in" id="nvNome" value="${esc(d.nome)}" maxlength="120"></label>
+        <div class="grid2" style="gap:10px"><label class="f">Código de barras<input class="iae-in" id="nvEan" value="${esc(d.ean)}" inputmode="numeric" maxlength="14"></label>
+          <label class="f">Unidade<select class="iae-in" id="nvUn"><option ${d.unidade !== 'KG' ? 'selected' : ''}>UN</option><option ${d.unidade === 'KG' ? 'selected' : ''}>KG</option></select></label></div>
+        <div class="grid2" style="gap:10px"><label class="f">NCM<input class="iae-in" id="nvNcm" value="${esc(d.ncm)}" inputmode="numeric" maxlength="10"></label>
+          <label class="f">CEST<input class="iae-in" id="nvCest" value="${esc(d.cest)}" inputmode="numeric" maxlength="9"></label></div>
+        <div class="grid2" style="gap:10px"><label class="f">Categoria<select class="iae-in" id="nvCat"><option value="">Sem categoria</option>${pais.map(c => `<option value="${c.id}" ${c.id === d.categoria_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
+          <label class="f">Subcategoria<select class="iae-in" id="nvSub"><option value="">Nenhuma</option>${filhos.map(c => `<option value="${c.id}" ${c.id === d.subcategoria_id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label></div>
+        <label class="row" style="gap:8px;font-size:14px"><input type="checkbox" id="nvM18" ${d.maior18 ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--y)">Só para maiores de 18 anos</label>
+        ${d.obs ? `<p class="mu sm">Conferir: ${esc(d.obs)}</p>` : ''}
+      </div></div>
+    <div class="ft"><button class="btn pri" id="nvOk">Criar cadastro</button>${P.existe ? '<button class="btn" id="nvAbrir">Abrir o que já existe</button>' : ''}<button class="btn" id="iaeNo">Cancelar</button><span class="mu sm">Depois você define o preço de cada loja.</span></div></div>`;
+  const ler = () => { d.nome = C.$('#nvNome').value.trim(); d.ean = C.$('#nvEan').value.trim(); d.unidade = C.$('#nvUn').value; d.ncm = C.$('#nvNcm').value.trim(); d.cest = C.$('#nvCest').value.trim(); d.categoria_id = C.$('#nvCat').value || null; d.subcategoria_id = C.$('#nvSub').value || null; d.maior18 = C.$('#nvM18').checked; };
+  C.$('#nvCat').onchange = () => { ler(); d.subcategoria_id = null; pintarNovo(C, el); };
+  C.$('#iaeNo').onclick = () => { URL.revokeObjectURL(P.url); H.prop = null; H.chat.push({ t: 'Cancelado. Nada foi gravado.' }); pintarProp(C); pintarChat(C); };
+  if (C.$('#nvAbrir')) C.$('#nvAbrir').onclick = () => C.editarProduto(P.existe.id);
+  C.$('#nvOk').onclick = async e => {
+    ler(); const b = e.target; b.disabled = true; b.textContent = 'Criando…';
+    try {
+      const { data, error } = await C.sb.rpc('ia_criar_produto', { p_empresa: C.S.emp.id, p_dados: d });
+      if (error) throw new Error(error.message);
+      const path = `${C.S.emp.id}/${data.produto_id}/ia-${Date.now()}.jpg`;
+      const up = await C.sb.storage.from('produtos').upload(path, P.blob, { contentType: 'image/jpeg' });
+      if (!up.error) await C.sb.rpc('ia_aplicar_fotos', { p_empresa: C.S.emp.id, p_itens: [{ produto_id: data.produto_id, path }] });
+      URL.revokeObjectURL(P.url); H.prop = null;
+      H.chat.push({ t: `Pronto: "${d.nome}" cadastrado${up.error ? ' (a foto não subiu, envie pelo cadastro)' : ' com foto'}. Falta definir o preço de cada loja.`, desfazer: data.acao, abrir: data.produto_id });
+      try { await C.carregar(); } catch (er) { /* recarrega depois */ }
+      C.toast('Produto cadastrado');
+    } catch (er) { C.toast(er.message); b.disabled = false; b.textContent = 'Criar cadastro'; return; }
+    pintarProp(C); pintarChat(C);
+  };
+}
+
+// ---------------- conferir nota de compra (só leitura) ----------------
+async function escolherNota(C) {
+  const { data, error } = await C.sb.from('nfe_recebidas').select('id,chave,emitente_nome,emitente_cnpj,emissao,valor,xml_path').eq('empresa_id', C.S.emp.id).eq('status', 'xml').order('emissao', { ascending: false }).limit(15);
+  if (error) { C.toast(error.message); return; }
+  if (!data?.length) { H.chat.push({ eu: true, t: NOME_T.nota }, { t: 'Não achei notas de compra com XML baixado. Use "Atualizar notas" em Entrada de notas e tente de novo.' }); pintarChat(C); return; }
+  H.prop = { tipo: 'notas', lista: data }; pintarProp(C);
+  C.$('#iaeProp')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function pintarNotas(C, el) {
+  const { esc, brl } = C, P = H.prop;
+  el.innerHTML = `<div class="iae-prop"><div class="hd"><b>Qual nota conferir?</b><span class="mu sm">As 15 mais recentes com XML</span></div>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Emissão</th><th>Fornecedor</th><th style="text-align:right">Valor</th><th></th></tr></thead><tbody>${P.lista.map((n, i) => `<tr><td style="white-space:nowrap">${n.emissao ? new Date(n.emissao).toLocaleDateString('pt-BR') : '—'}</td><td>${esc(n.emitente_nome || n.emitente_cnpj)}</td><td style="text-align:right;white-space:nowrap">${brl(n.valor)}</td><td style="text-align:right"><button class="btn sm" data-n="${i}">Conferir</button></td></tr>`).join('')}</tbody></table></div>
+    <div class="ft"><button class="btn" id="iaeNo">Fechar</button></div></div>`;
+  C.$('#iaeNo').onclick = () => { H.prop = null; pintarProp(C); };
+  el.querySelectorAll('[data-n]').forEach(b => b.onclick = () => conferirNota(C, P.lista[+b.dataset.n]));
+}
+async function conferirNota(C, n) {
+  if (H.ocupado) return;
+  H.ocupado = true; botoes(C, true); H.prop = null; pintarProp(C);
+  H.chat.push({ eu: true, t: `${NOME_T.nota}: ${n.emitente_nome || n.emitente_cnpj}` }, { pensando: true, t: 'Lendo a nota e casando com o cadastro…' }); pintarChat(C);
+  try {
+    const { data: f, error } = await C.sb.storage.from('notas').download(n.xml_path || `${C.S.emp.id}/${n.chave}.xml`);
+    if (error) throw new Error('Não achei o XML desta nota');
+    const nf = C.lerNFe(await f.text());
+    const r = await chamar(C, { acao: 'nota', nota: { forn: nf.fornCnpj, fornNome: nf.fornNome, itens: nf.itens.map(x => ({ n: x.nItem, codigo: x.codigo, ean: x.ean || x.eanUn, desc: x.desc, uCom: x.uCom, qCom: x.qCom, fator: x.fator, custoUn: x.custoUn })) } });
+    const it = r.itens || [], novos = it.filter(x => !x.produto_id).length, altas = it.filter(x => x.alta > 0.05).length, emb = it.filter(x => x.embalagem).length;
+    H.chat[H.chat.length - 1] = { t: `Nota de ${nf.fornNome}, ${it.length} itens: ${it.length - novos} casados com o cadastro${novos ? `, ${novos} sem cadastro` : ''}${altas ? `, ${altas} com custo mais alto` : ''}${emb ? `, ${emb} com embalagem diferente` : ''}. Nada foi gravado: para dar entrada, use Lançar esta nota.` };
+    H.prop = { tipo: 'nota', nf: { forn: nf.fornNome, numero: nf.numero }, itens: it };
+  } catch (e) { H.chat[H.chat.length - 1] = { erro: true, t: e.message }; }
+  H.ocupado = false; botoes(C, false); pintarChat(C); pintarProp(C);
+}
+function pintarNota(C, el) {
+  const { esc, brl } = C, P = H.prop;
+  const ord = [...P.itens].sort((a, b) => (!a.produto_id) - (!b.produto_id) || (b.alta || 0) - (a.alta || 0));
+  const pct = v => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+  el.innerHTML = `<div class="iae-prop"><div class="hd"><b>Nota ${esc(P.nf.numero)} · ${esc(P.nf.forn)}</b><span class="pill">só conferência</span></div>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Item da nota</th><th>No cadastro</th><th style="text-align:right">Custo un.</th><th>Atenção</th></tr></thead><tbody>${ord.map(x => `<tr>
+      <td>${esc(x.desc)}<br><span class="mu sm">${esc(x.uCom || '')}${x.fator > 1 ? ' · ' + x.fator + ' un' : ''}</span></td>
+      <td>${x.produto_id ? `${esc(x.nome)}<br><span class="mu sm">por ${esc(x.como)}</span>` : '<span class="pill warn">sem cadastro</span>'}</td>
+      <td style="text-align:right;white-space:nowrap">${x.custo_antes && x.custo_nota && x.custo_antes !== x.custo_nota ? `<span class="iae-old">${brl(x.custo_antes)}</span> ` : ''}${x.custo_nota ? brl(x.custo_nota) : '—'}</td>
+      <td>${x.alta > 0.05 ? `<span class="pill ${x.alta > 0.15 ? 'bad' : 'warn'}">custo ${pct(x.alta)}</span> ` : x.alta < -0.05 ? `<span class="pill ok">custo ${pct(x.alta)}</span> ` : ''}${x.embalagem ? `<span class="pill new" style="white-space:normal">embalagem: ${esc(x.embalagem)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>
+    <div class="ft"><button class="btn pri" id="ntIr">Lançar esta nota</button><button class="btn" id="iaeNo">Fechar</button><span class="mu sm">A entrada continua em Mercadoria › Entrada de notas.</span></div></div>`;
+  C.$('#iaeNo').onclick = () => { H.prop = null; pintarProp(C); };
+  C.$('#ntIr').onclick = () => C.ir('nf');
 }
 
 // fotos: reduz no aparelho (lado maior 1024 px, JPEG) antes de mandar
@@ -394,7 +535,7 @@ async function abaHist(C) {
   ]);
   if (S.tela !== 'iae' || H.aba !== 'hist') return;
   const por = {}; for (const x of u.data || []) { const k = x.acao; por[k] = por[k] || { n: 0, c: 0 }; por[k].n++; por[k].c += x.custo_centavos; }
-  const NOME = { perguntar: 'Perguntas', ncm: 'NCM', categoria: 'Categorias', fotos: 'Fotos', testar: 'Testes de conexão' };
+  const NOME = { perguntar: 'Perguntas', ncm: 'NCM', categoria: 'Categorias', fotos: 'Fotos', testar: 'Testes de conexão', revisao: 'Revisão fiscal', produto_foto: 'Cadastro por foto', nota: 'Conferência de notas' };
   el.innerHTML = `<div class="grid4" style="margin-bottom:16px"><div class="kpi"><span>Gasto estimado no mês</span><b class="num">${brl(g.data || 0)}</b><small>na conta da sua IA</small></div>${Object.entries(por).sort((x, y) => y[1].c - x[1].c).slice(0, 3).map(([k, v]) => `<div class="kpi"><span>${esc(NOME[k] || k)}</span><b class="num">${v.n}</b><small>${brl(v.c)} no mês</small></div>`).join('')}</div>
   <div class="card"><h2 style="font-size:17px;margin-bottom:10px">Mudanças feitas pelo Assistente</h2>
   ${(a.data || []).length ? `<div class="tblwrap"><table class="tbl iae-hist"><thead><tr><th>Quando</th><th>Tarefa</th><th>Produtos</th><th></th></tr></thead><tbody>${a.data.map(x => `<tr><td style="white-space:nowrap">${dataHora(x.criado_em)}</td><td>${esc(NOME_T[x.tipo] || x.tipo)}</td><td>${(x.itens || []).length}</td><td style="text-align:right">${x.desfeito_em ? `<span class="pill">desfeito ${dataHora(x.desfeito_em)}</span>` : `<button class="btn sm" data-undo="${x.id}">Desfazer</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma mudança ainda. As tarefas do Assistente aparecem aqui, com o botão Desfazer.</p>'}</div>`;
