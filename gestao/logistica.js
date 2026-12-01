@@ -118,13 +118,16 @@ const cdDe = () => L.locais.find(l => l.tipo === 'cd');
 // ---------------- tela ----------------
 export async function telaLogistica(C) {
   estilo();
-  const { $, esc } = C, M = $('#main');
+  const { $, esc } = C, M = $('#main'), t0 = C.S.tela, V = C.vista || {};
   try { const a = sessionStorage.getItem('logAba'); if (a) { L.aba = a; sessionStorage.removeItem('logAba'); } } catch (e) { /* sem sessionStorage */ }
-  M.innerHTML = `<div class="head"><div><h1>Logística</h1><p>Agenda de compras, entregas e abastecimento, pedidos a caminho e a rota do carro. A Inteligência usa essas datas para calcular o que comprar e o que levar.</p></div>
-    <div class="row"><button class="btn sm" id="lgComp">${svg('cx', 16)}Lista de compras do CD</button></div></div>
-    <div class="fnseg lg-tabs" id="lgAbas">${[['agenda', 'Agenda'], ['pedidos', 'Pedidos'], ['rota', 'Rota'], ['enderecos', 'Endereços'], ['fornecedores', 'Fornecedores']].map(([k, t]) => `<button data-a="${k}" class="${L.aba === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+  // o menu abre partes desta tela em lugares diferentes: Agenda e rota, Compras › Pedidos feitos e Cadastros › Fornecedores
+  const abas = [['agenda', 'Agenda'], ['pedidos', 'Pedidos'], ['rota', 'Rota'], ['enderecos', 'Endereços'], ['fornecedores', 'Fornecedores']].filter(([k]) => !V.abas || V.abas.includes(k));
+  if (!abas.some(([k]) => k === L.aba)) L.aba = abas[0][0];
+  M.innerHTML = `<div class="head"><div><h1>${esc(V.h1 || 'Logística')}</h1><p>${esc(V.p || 'Agenda de compras, entregas e abastecimento, pedidos a caminho e a rota do carro. A Inteligência usa essas datas para calcular o que comprar e o que levar.')}</p></div>
+    ${abas.some(([k]) => k !== 'fornecedores') ? `<div class="row"><button class="btn sm" id="lgComp">${svg('cx', 16)}Lista de compras do CD</button></div>` : ''}</div>
+    <div class="fnseg lg-tabs" id="lgAbas" ${abas.length > 1 ? '' : 'hidden'}>${abas.map(([k, t]) => `<button data-a="${k}" class="${L.aba === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div id="lgCorpo"><p class="vazio">Carregando…</p></div>`;
-  $('#lgComp').onclick = () => C.ir('comp');
+  const bc = $('#lgComp'); if (bc) bc.onclick = () => C.ir('comp');
   $('#lgAbas').querySelectorAll('button').forEach(b => b.onclick = () => {
     if (L.aba === 'agenda' && L.sujo && b.dataset.a !== 'agenda' && !window.confirm('A agenda tem mudanças não salvas. Sair sem salvar?')) return;
     if (L.aba === 'agenda' && b.dataset.a !== 'agenda') L.sujo = false;
@@ -132,7 +135,7 @@ export async function telaLogistica(C) {
   });
   try { await carregar(C); }
   catch (e) { $('#lgCorpo').innerHTML = `<p class="vazio">Não foi possível abrir a Logística: ${esc(e.message)}</p>`; return; }
-  if (C.S.tela !== 'log') return;
+  if (C.S.tela !== t0) return;
   desenhar(C);
 }
 function desenhar(C) {
@@ -435,7 +438,7 @@ const temDias = () => Object.keys(L.ag.lojas).length > 0;
 // quantos produtos levar para cada loja (mesma conta do Abastecimento)
 async function itensAbastecimento(C) {
   try {
-    const m = await import('./inteligencia.js?v=28'), { A } = await m.analiseParaAvisos(C), out = new Map();
+    const m = await import('./inteligencia.js?v=29'), { A } = await m.analiseParaAvisos(C), out = new Map();
     for (const x of A.itensLoja) if (x.levar > 0 && x.status !== 'parado') { const o = out.get(x.loja.id) || { n: 0 }; o.n++; out.set(x.loja.id, o); }
     return out;
   } catch (e) { return new Map(); }

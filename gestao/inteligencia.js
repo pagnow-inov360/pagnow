@@ -8,9 +8,9 @@ import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=2';
 import { pacoteDados } from './inteligencia-ia.js?v=2';
 import { montarLista, lojasDeHoje } from './lista-abs.js?v=3';
 
-const ABAS = [['loja', 'Lojas'], ['meta', 'Metas do dia'], ['margem', 'Margem'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['seg', 'Caixas e segurança']];
+const ABAS = [['loja', 'Lojas'], ['meta', 'Metas do dia'], ['margem', 'Margem'], ['essencial', 'Não pode faltar'], ['parado', 'Parados']];
 // listas para executar moram em telas próprias do menu Mercadoria (abrem pela mesma análise)
-const TELA_DE = { abs: 'abs', compra: 'comp', minmax: 'mm' };
+const TELA_DE = { abs: 'abs', compra: 'comp', minmax: 'mm', seg: 'seg' };
 const AREAS2 = { ...AREAS, sis: 'Sistema e fiscal' };
 const G = { area: '', resp: null, aba: 'loja', loja: '', filtro: 'atencao', q: '', A: null, base: null, cfg: null, timer: null, feedI: 0 };
 const hojeD = () => new Date((G.base?.hoje || new Date().toISOString().slice(0, 10)) + 'T12:00:00');
@@ -402,7 +402,7 @@ async function carregarOperacao(C, hoje) {
     seguro(sb.from('contingencias').select('id,local_id,inicio,fim').eq('empresa_id', e).is('fim', null).then(r => r.data || [])),
     seguro(import('./contas.js?v=2').then(m => m.avisosContas(C))),
     seguro(sb.from('nfe_recebidas').select('id', { count: 'exact', head: true }).eq('empresa_id', e).eq('status', 'xml').then(r => r.count || 0)),
-    seguro(import('./movimentos.js?v=3').then(m => Promise.all([m.resumoMovimentos(C, 30), m.resumoMovimentos(C, 90)]))),
+    seguro(import('./movimentos.js?v=4').then(m => Promise.all([m.resumoMovimentos(C, 30), m.resumoMovimentos(C, 90)]))),
   ]);
   return { hoje, hist: hist || [], pdv: pdv || [], diario: montarDiario(hist, pdv), disp: disp || [], ev: ev || [], cont: cont || [], contas, notas: notas || 0, mov: mov?.[0] || null, mov90: mov?.[1] || null, taxasSalvas: G.taxasSalvas, base: G.base };
 }
@@ -1363,7 +1363,7 @@ async function abaCompraForn(C) {
   };
   $('#igGerar').onclick = gerar;
   const cf = $('#igCadForn');
-  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=14'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
+  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=16'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
   // orçamento: produtos com mais de um fornecedor nas notas e sem escolha; uma cotação por fornecedor
   const orc = $('#igOrc');
   if (orc) orc.onclick = () => {
@@ -1593,6 +1593,18 @@ function abaSeg(C) {
     <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Loja</th><th class="n">Hoje</th><th class="n">Canceladas (7d)</th><th class="n">Itens tirados (7d)</th><th class="n">Recusados (7d)</th><th class="n ig-hm">Cancelamento (30d)</th></tr></thead><tbody>
     ${V.porLoja.map(x => `<tr class="${x.fora ? 'ig-x' : ''}"><td><b>${esc(x.loja.nome)}</b>${x.fora ? ' <span class="pill bad">fora do normal</span>' : ''}</td><td class="n num">${x.totHoje}</td><td class="n num">${x.s7.venda_cancelada}</td><td class="n num">${x.s7.item_removido}</td><td class="n num">${x.s7.pagamento_negado}</td><td class="n num ig-hm">${x.taxaCancel == null ? '—' : nf(x.taxaCancel * 100, 1) + '% das compras'}</td></tr>`).join('') || vazio('Nenhuma ocorrência nos últimos 30 dias.')}
     </tbody></table></div></section>`;
+}
+
+// Caixas e segurança › Segurança: mesma vigilância da Inteligência, na tela dos caixas
+export async function telaSeguranca(C) {
+  estilo();
+  const { $, esc } = C, M = $('#main');
+  M.innerHTML = `<div class="head"><div><h1>Segurança</h1><p>Sinal de cada caixa e ocorrências por loja: compras canceladas, itens tirados do carrinho e pagamentos recusados.</p></div><div class="row" id="igCtl"></div></div>
+    <div id="igAba"><p class="vazio">Carregando…</p></div>`;
+  try { await carregarJa(C); }
+  catch (e) { const el = $('#igAba'); if (el) el.innerHTML = `<p class="vazio">Não foi possível carregar: ${esc(e.message)}</p>`; return; }
+  if (C.S.tela !== 'seg' || !$('#igAba')) return;
+  abaSeg(C);
 }
 
 // ---------------- ajustes ----------------
