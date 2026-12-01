@@ -628,7 +628,7 @@ const kitSemPin=()=>token&&!ls.get('bp-pin',null)&&ls.get('bp-kit',null);
 // ---------- catálogo e fila ----------
 // fotos baixadas uma por vez: em internet lenta, não tomam a banda do sinal e das vendas (já guardadas, saem do cache na hora)
 let fotosRodando=false;async function baixarFotos(l){if(fotosRodando)return;fotosRodando=true;try{for(const u of l){try{await fetch(u,{mode:'cors'})}catch(e){}}}finally{fotosRodando=false}}
-async function sincronizar(silencioso){carregarMp();try{const r=await api('catalogo');cat={...r,mapa:null};ls.set('bp-cat',cat);quiosqueDoPainel(r.quiosque);guardarLogo();setTimeout(()=>(r.midia||[]).filter(a=>!a.video).forEach(a=>fetch(a.midia,{mode:'cors'}).catch(()=>{})),800);setTimeout(()=>baixarFotos(r.produtos.filter(p=>p.foto).map(p=>p.foto)),1500);$('#lojaNome').textContent=r.loja||loja?.nome||'—';if(!silencioso)toast(r.produtos.length+' produtos atualizados');return true}catch(e){if(!silencioso)toast('Sem internet: usando a lista salva');return false}}
+async function sincronizar(silencioso){carregarMp();try{const r=await api('catalogo');cat={...r,mapa:null};ls.set('bp-cat',cat);quiosqueDoPainel(r.quiosque);aplicarVozLoja();guardarLogo();setTimeout(()=>(r.midia||[]).filter(a=>!a.video).forEach(a=>fetch(a.midia,{mode:'cors'}).catch(()=>{})),800);setTimeout(()=>baixarFotos(r.produtos.filter(p=>p.foto).map(p=>p.foto)),1500);$('#lojaNome').textContent=r.loja||loja?.nome||'—';if(!silencioso)toast(r.produtos.length+' produtos atualizados');return true}catch(e){if(!silencioso)toast('Sem internet: usando a lista salva');return false}}
 const nz=c=>String(c).replace(/\D/g,'').replace(/^0+/,'');
 function porCodigo(c){if(!cat)return null;const k=nz(c);return cat.produtos.find(p=>p.codigos.some(x=>nz(x)===k))||null}
 async function enviarFila(){if(!fila.length)return;const resto=[];for(const v of fila){try{await api('venda',v)}catch(e){if(!/inválid|sem preço|vazio/i.test(e.message))resto.push(v)}}fila=resto;ls.set('bp-fila',fila);atualizarRede()}
@@ -1033,7 +1033,9 @@ function rotulosOpc(ps){const tk=ps.map(p=>curto(p.nome).split(/\s+/));const com
  return tk.map(t=>t.filter(w=>!comum.has(w)&&!/^\d/.test(w)).slice(0,2).join(' ')||t.filter(w=>!comum.has(w)).slice(0,3).join(' '))}
 // resolve um pedaço do pedido: produto certo, null (não achou) ou undefined (a pessoa desistiu)
 async function resolver(txt,vivo){const m=procurar(txt);if(!m.length)return null;if(m.length===1||m[0].s-m[1].s>=.15||m[0].s>=.99&&m[1].s<.99)return m[0].p;
- const perto=m.filter(x=>m[0].s-x.s<.15);vozOpc=perto.slice(0,6);desenharVoz();pergunta('Qual destes? Toque ou diga o número');
+ return escolherEntre(m.filter(x=>m[0].s-x.s<.15).slice(0,6).map(x=>x.p),vivo)}
+// mostra até 6 produtos parecidos e espera o toque, a marca ou o número; undefined se a pessoa desistir
+async function escolherEntre(ps,vivo){vozOpc=ps.slice(0,6).map(p=>({p}));desenharVoz();pergunta('Qual destes? Toque ou diga o número');
  const rot=rotulosOpc(vozOpc.map(o=>o.p));const lista=rot.every(Boolean)&&vozOpc.length<=4?unidFalada(listaFrase(rot).replace(/ e ([^,]*)$/,' ou $1'))+'?':'Qual deles? Toque na foto, ou diga a marca ou o número.';
  const escolha=new Promise(r=>escolhaRes=r);
  const porVoz=(async()=>{await falarE(lista);for(let t=0;t<3&&vivo()&&escolhaRes;t++){const o=await ouvir();if(!escolhaRes||!vivo())return;
@@ -1048,6 +1050,8 @@ async function tratar1(o,vivo){const f=o.txt,s=semAc(f).trim().replace(/[.,!?]/g
  if(rem){const m=procurar(rem[1],vozItens.map(i=>i.p));if(m.length){const k=vozItens.findIndex(i=>i.p.id===m[0].p.id);const it=vozItens.splice(k,1)[0];desenharVoz();await falarE('Tirei '+unidFalada(nomeCurto(it.p))+'.')}else await falarE('Esse não está na lista.');return}
  if(/^(nao|errado|esta errado|nao e esse|nao e isso|esse nao|corrige|desfaz)$/.test(s)&&vozUltimo){const k=vozItens.findIndex(i=>i.p.id===vozUltimo.p.id);if(k>=0){const it=vozItens[k];it.q-=vozUltimo.q;if(it.q<=0)vozItens.splice(k,1)}const n=unidFalada(nomeCurto(vozUltimo.p));vozUltimo=null;desenharVoz();await falarE('Tirei '+n+'. Pode falar de novo.');return}
  if(ehFim(f)&&!procurar(f).length){if(vozItens.length){confirmarVoz();return}await falarE('Diga o nome do produto.');return}
+ // loja com "Com IA" ligado: a IA externa entende o pedido; se falhar ou demorar, segue o entendimento próprio abaixo
+ if(vozCfg().ia&&navigator.onLine){vozEstado('pensando');const r=await vozIA(o);if(!vivo())return;if(r&&await aplicarIA(r,vivo))return}
  // tenta a frase ouvida e, se nada bater, as outras versões que o reconhecimento sugeriu
  let ps=null;for(const t of [f,...(o.alt||[]).slice(1)]){const x=partes(t);if(x.some(pc=>procurar(pc.txt).length)){ps=x;break}}
  if(!ps){await falarE('Não achei esse produto. Fale só o nome dele.');return}
@@ -1056,6 +1060,30 @@ async function tratar1(o,vivo){const f=o.txt,s=semAc(f).trim().replace(/[.,!?]/g
  pergunta(vozItens.length?'Mais alguma coisa?':'O que você quer levar?');
  const fr=[];if(add.length)fr.push(listaFrase(add)+'.');if(faltou.length)fr.push('Não achei '+listaFrase(faltou)+'.');
  if(fr.length)await falarE(fr.join(' '))}
+// ---------- atendimento por áudio com IA (Painel › Caixas, por loja) ----------
+const API_VOZ=API.replace(/\/pdv$/,'/voz');
+function vozCfg(){return {ligado:cat?.voz?.ligado!==false,ia:!!cat?.voz?.ia}}
+function aplicarVozLoja(){const b=$('#esperaVoz');if(b)b.style.display=vozCfg().ligado?'':'none'}
+let iaFalhas=0,iaPausa=0;
+async function vozIA(o){if(Date.now()<iaPausa)return null;const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),4500);
+ try{const r=await fetch(API_VOZ,{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({texto:o.txt,alt:(o.alt||[]).slice(1,3),itens:vozItens.map(i=>({id:i.p.id,q:i.q}))})});
+  const j=await r.json().catch(()=>null);if(!r.ok||!j||!Array.isArray(j.acoes))throw new Error(j?.codigo||'ia');iaFalhas=0;return j}
+ catch(e){// desligada no Painel ou sem saldo: para de tentar por 10 min; falha de rede: depois de 3 seguidas, para por 2 min
+  const m=String(e?.message||'');if(/desligado|sem_ia|limite_mes/.test(m))iaPausa=Date.now()+6e5;else if(++iaFalhas>=3){iaFalhas=0;iaPausa=Date.now()+12e4}return null}
+ finally{clearTimeout(t)}}
+// aplica o que a IA entendeu; false = nada aproveitável (o caixa tenta sozinho)
+async function aplicarIA(r,vivo){const porId=id=>(cat?.produtos||[]).find(p=>p.id===id);const add=[],tirou=[];let fim=false,ajudaPedida=false,usou=false;
+ for(const a of r.acoes){if(!vivo())return true;
+  if(a.t==='add'){const p=porId(a.id);if(p){somar(p,a.q||1);add.push((a.q>1?a.q+' ':'')+unidFalada(nomeCurto(p)));usou=true}}
+  else if(a.t==='opcoes'){const ps=(a.ids||[]).map(porId).filter(Boolean);if(ps.length){usou=true;const p=ps.length===1?ps[0]:await escolherEntre(ps,vivo);if(p){somar(p,a.q||1);add.push((a.q>1?a.q+' ':'')+unidFalada(nomeCurto(p)))}}}
+  else if(a.t==='tirar'){const k=vozItens.findIndex(i=>i.p.id===a.id);if(k>=0){tirou.push(unidFalada(nomeCurto(vozItens[k].p)));vozItens.splice(k,1);desenharVoz();usou=true}}
+  else if(a.t==='fim'){fim=true;usou=true}else if(a.t==='ajuda'){ajudaPedida=true;usou=true}}
+ if(!usou&&!r.resposta)return false;
+ if(ajudaPedida){await chamarAjuda();return true}
+ if(fim){if(vozItens.length){confirmarVoz();return true}if(!add.length&&!r.resposta){await falarE('Diga o nome do produto.');return true}}
+ pergunta(vozItens.length?'Mais alguma coisa?':'O que você quer levar?');
+ const fr=[];if(add.length)fr.push(listaFrase(add)+'.');if(tirou.length)fr.push('Tirei '+listaFrase(tirou)+'.');if(r.resposta)fr.push(r.resposta);
+ if(fr.length&&vivo())await falarE(fr.join(' '));return true}
 async function sessaoVoz(){const id=++vozSess;vozPausa=false;let mudo=0;const vivo=()=>id===vozSess&&vozOn();
  while(vivo()){const o=await ouvir();if(!vivo())return;
   if(vozBloq){const rede=vozBloq==='rede';vozBloq=false;pausarVoz(rede?'Sem internet para o pedido por voz':'Microfone bloqueado',rede?'Use o leitor de código de barras ou escolha na tela.':'Peça ajuda ao responsável pela loja.');return}
@@ -1064,7 +1092,7 @@ async function sessaoVoz(){const id=++vozSess;vozPausa=false;let mudo=0;const vi
 function pausarVoz(tit,sub){vozSess++;vozPausa=true;pararEscuta();vozEstado('pausa');if(tit){pergunta(tit);mostrarOuvido('');$('#vozOuvido').textContent=sub||'';$('#vozOuvido').classList.add('tem')}else pergunta(vozItens.length?'Mais alguma coisa?':'O que você quer levar?')}
 function retomarVoz(){if(!vozOn())return;mostrarOuvido('');pergunta(vozItens.length?'Mais alguma coisa?':'O que você quer levar?');sessaoVoz()}
 function sairVoz(){vozSess++;pararEscuta();cortarFala();vozItens=[];vozOpc=[];escolhaRes=null;clearTimeout(vozTimer);mostrar(carrinho.length?'carrinho':'espera')}
-async function abrirVoz(){vozSess++;vozItens=[];vozOpc=[];vozUltimo=null;escolhaRes=null;mostrarOuvido('');pergunta('O que você quer levar?');desenharVoz();vozEstado('');mostrar('vozT');armarVozInativo();
+async function abrirVoz(){if(!vozCfg().ligado)return;vozSess++;vozItens=[];vozOpc=[];vozUltimo=null;escolhaRes=null;mostrarOuvido('');pergunta('O que você quer levar?');desenharVoz();vozEstado('');mostrar('vozT');armarVozInativo();
  if(!temOuvido()){pausarVoz('Este aparelho não tem reconhecimento de voz','Use o leitor de código de barras ou escolha os produtos na tela.');return}
  if(!VOZ_NATIVA&&!navigator.onLine){pausarVoz('Sem internet para o pedido por voz','Use o leitor de código de barras ou escolha na tela.');return}
  const id=vozSess;await falarE('Pode falar o que você quer levar.');if(id===vozSess&&vozOn())sessaoVoz()}
@@ -1072,7 +1100,7 @@ function confirmarVoz(){if(!vozItens.length)return;vozSess++;pararEscuta();corta
  let pulou=null;for(const it of itens){const p=it.p;if(p.maior18&&!maior18Em){pulou=p;continue}if(!vendaId){vendaId=uuid();iniciada=new Date().toISOString()}const x=carrinho.find(i=>i.id===p.id);if(x)x.q=Math.min(99,x.q+it.q);else carrinho.push({id:p.id,nome:p.nome,preco:p.preco,q:it.q});vitrine(p)}
  mostrar('carrinho');desenhar();iniciarGravacao();if(pulou){adicionar(pulou);return}falar('Pronto. Total: '+valorFalado(totalC())+'. Toque em pagar quando quiser.')}
 function chamarAjuda(){api('evento',{tipo:'item_removido',itens:[{alerta:'Cliente pediu ajuda pelo atendimento por áudio'}]}).catch(()=>{});pergunta('Pedido de ajuda registrado');return falarE('Registrei seu pedido de ajuda. Enquanto isso, pode continuar falando os produtos.')}
-$('#esperaVoz').onclick=e=>{e.stopPropagation();abrirVoz()};
+$('#esperaVoz').onclick=e=>{e.stopPropagation();abrirVoz()};aplicarVozLoja();
 $('#vozVoltar').onclick=sairVoz;$('#vozConfirmar').onclick=confirmarVoz;
 $('#vozDeNovo').onclick=()=>{vozItens=[];vozOpc=[];vozUltimo=null;if(escolhaRes){escolhaRes(undefined);escolhaRes=null}desenharVoz();pergunta('O que você quer levar?');if(vozPausa)retomarVoz()};
 // toque no microfone: corta a fala e já escuta; pausado, volta a ouvir
