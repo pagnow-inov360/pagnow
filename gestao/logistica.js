@@ -438,7 +438,7 @@ const temDias = () => Object.keys(L.ag.lojas).length > 0;
 // quantos produtos levar para cada loja (mesma conta do Abastecimento)
 async function itensAbastecimento(C) {
   try {
-    const m = await import('./inteligencia.js?v=28'), { A } = await m.analiseParaAvisos(C), out = new Map();
+    const m = await import('./inteligencia.js?v=29'), { A } = await m.analiseParaAvisos(C), out = new Map();
     for (const x of A.itensLoja) if (x.levar > 0 && x.status !== 'parado') { const o = out.get(x.loja.id) || { n: 0 }; o.n++; out.set(x.loja.id, o); }
     return out;
   } catch (e) { return new Map(); }
