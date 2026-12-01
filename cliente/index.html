@@ -100,6 +100,8 @@ h1,h2,h3{font-family:Manrope,Inter,sans-serif;letter-spacing:-.015em}
 .cont{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,rgba(var(--yr),.16),rgba(var(--yr),.05));border:1px solid rgba(var(--yr),.4);margin-bottom:14px}
 .cont .ic{width:36px;height:36px;border-radius:11px;background:var(--y);color:var(--yt);display:grid;place-items:center;flex:none}.cont .ic svg{width:20px;height:20px}
 .cont b{display:block;font-size:15px}.cont span{font-size:13.5px;color:#e7e5d8;line-height:1.4}
+.cont.on{background:linear-gradient(135deg,rgba(34,197,94,.16),rgba(34,197,94,.05));border-color:rgba(34,197,94,.4);align-items:flex-start}.cont.on .ic{background:var(--ok);color:#06240f}
+.cont .x{margin-left:auto;color:var(--mu);font-size:22px;line-height:1;padding:0 2px 0 8px;align-self:flex-start}
 .forma-pix{display:flex;gap:14px;align-items:center;padding:14px 16px;border-radius:16px;border:2px solid var(--y);background:rgba(var(--yr),.07);margin-bottom:12px}
 .forma-pix svg{flex:none;color:var(--y)}.forma-pix b{display:block;font-size:16px}.forma-pix small{color:var(--mu);font-size:13px}
 .pix{display:grid;gap:14px}
@@ -123,6 +125,7 @@ html.claro{--bg:#f5f5f3;--k1:#ffffff;--k2:#ffffff;--k3:#ebebe8;--line:#e0e0dc;--
 html.claro .prod .foto.sem{background:linear-gradient(145deg,#f0f0ed,#e6e6e2)}
 html.claro .nav{background:rgba(255,255,255,.94)}
 html.claro .toast{color:#fff}
+html.claro .cont span{color:#3f3f46}html.claro .cont.on .ic{color:#fff}
 </style>
 </head>
 <body>
@@ -143,7 +146,9 @@ const bonito=n=>String(n||'').toLowerCase().replace(/(^|[\s\-(\/])([a-zà-ú])/g
 let token=ls.get('bc-token',null),loja=ls.get('bc-loja',null),me=null,cat=ls.get('bc-cat',null),carrinho=ls.get('bc-carrinho',[]),aba='produtos',filtro='todos',busca='',pend=[];
 // caixa cujo QR o cliente leu: se ele estiver sem internet, a compra pelo celular é liberada (vale por 3 h)
 const caixaQr=()=>{const c=ls.get('bc-caixa',null);return c&&Date.now()-c.em<3*3600e3?c.id:undefined};
-async function api(acao,dados={}){const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({acao,caixa:caixaQr(),...dados})});let j={};try{j=await r.json()}catch(e){}
+// loja do último QR lido (3 h): o cadastro vale em todas as lojas da empresa e a compra segue a loja onde o cliente está
+const lojaQr=()=>{const c=ls.get('bc-loja-qr',null);return c&&Date.now()-c.em<3*3600e3?c.id:undefined};
+async function api(acao,dados={}){const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({acao,caixa:caixaQr(),loja_qr:lojaQr(),...dados})});let j={};try{j=await r.json()}catch(e){}
  if(r.status===401&&token&&!['entrar','cadastrar'].includes(acao)){token=null;ls.del('bc-token');telaEntrada('entrar','Sua sessão expirou. Entre de novo.');throw new Error('sessão')}
  if(!r.ok)throw new Error(j.erro||'Não foi possível concluir');return j}
 async function apiPag(acao,dados={}){const r=await fetch(API_PAG,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({acao,caixa:caixaQr(),...dados})});let j={};try{j=await r.json()}catch(e){}
@@ -155,6 +160,7 @@ const ICON={coracao:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2
  car:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6"/></svg>',
  conta:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
  wifi:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0"/><path d="M3 3l18 18"/></svg>',pix:'<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l4.5 4.5L12 11 7.5 6.5zM12 13l4.5 4.5L12 22l-4.5-4.5zM2 12l4.5-4.5L11 12l-4.5 4.5zM13 12l4.5-4.5L22 12l-4.5 4.5z"/></svg>',
+ ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',relogio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
  lupa:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>'};
 const foto=(p,cls)=>p.foto?`<span class="${cls}"><img src="${esc(p.foto)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('sem');this.parentNode.textContent='${esc((p.nome||'?').trim().charAt(0).toUpperCase())}'"></span>`:`<span class="${cls} sem">${esc((p.nome||'?').trim().charAt(0).toUpperCase())}</span>`;
 
@@ -173,7 +179,7 @@ function corDaMarca(hex,claro){const m=/^#?([0-9a-f]{6})$/i.exec(String(hex||'')
 function pintarCor(){const claro=loja?.tema==='claro',c=corDaMarca(loja?.cor,claro),r=document.documentElement.style;document.documentElement.classList.toggle('claro',claro);
  const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=claro?'#f5f5f3':'#0b0b0b';
  if(c){r.setProperty('--y',c.hex);r.setProperty('--yr',c.rgb);r.setProperty('--yt',c.texto)}else{r.removeProperty('--y');r.removeProperty('--yr');r.removeProperty('--yt')}if(loja?.empresa)document.title=loja.empresa}
-const m=location.hash.match(/l=([0-9a-f-]{36})/i);if(m){loja={id:m[1]};ls.set('bc-loja',loja);const cx=location.hash.match(/c=([0-9a-f-]{36})/i);if(cx)ls.set('bc-caixa',{id:cx[1],em:Date.now()});history.replaceState(null,'',location.pathname)}
+const m=location.hash.match(/l=([0-9a-f-]{36})/i);if(m){loja={id:m[1]};ls.set('bc-loja',loja);ls.set('bc-loja-qr',{id:m[1],em:Date.now()});const cx=location.hash.match(/c=([0-9a-f-]{36})/i);if(cx)ls.set('bc-caixa',{id:cx[1],em:Date.now()});else ls.del('bc-caixa');history.replaceState(null,'',location.pathname)}
 
 // ---------- entrada: cadastro ou login ----------
 function cpfFmt(v){v=v.replace(/\D/g,'').slice(0,11);return v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2')}
@@ -233,8 +239,15 @@ const qtdCar=()=>carrinho.reduce((s,i)=>s+i.q,0),totCar=()=>carrinho.reduce((s,i
 function nav(){const it=[['produtos','Produtos',ICON.prod],['ler','Ler código',ICON.ler]];if(me.perm.pendente)it.push(['pendentes','A pagar',ICON.pend,pend.length]);if(me.perm.compra)it.push(['carrinho','Carrinho',ICON.car,qtdCar()]);it.push(['conta','Conta',ICON.conta]);
  const n=$('#nav');n.style.display='flex';n.innerHTML=it.map(([k,t,ic,b])=>`<button class="${aba===k?'on':''}" data-a="${k}">${ic}${t}${b?`<span class="badge">${b}</span>`:''}</button>`).join('');
  n.querySelectorAll('button').forEach(b=>b.onclick=()=>{pararCam();aba=b.dataset.a;render();window.scrollTo(0,0)})}
-function render(){if(!me)return;emPix=false;clearTimeout(pixLoop);nav();({produtos:telaProdutos,ler:telaLer,pendentes:telaPend,carrinho:telaCarrinho,conta:telaConta})[aba]()}
-function faixaCont(){if(!me?.perm?.contingencia)return '';const t=aba==='ler'?'Leia o código de barras de cada produto aqui e pague no Pix pelo carrinho.':aba==='carrinho'?'Confira os produtos e pague no Pix. A tela fica verde quando o pagamento é aprovado.':'Sua compra continua por aqui: toque em Ler código, leia cada produto e pague no Pix.';return `<div class="cont"><span class="ic">${ICON.wifi}</span><span><b>O caixa da loja está sem internet</b><span>${t}</span></span></div>`}
+function render(){if(!me)return;emPix=false;clearTimeout(pixLoop);nav();({produtos:telaProdutos,ler:telaLer,pendentes:telaPend,carrinho:telaCarrinho,conta:telaConta})[aba]();
+ const xo=$('#xOnline');if(xo)xo.onclick=()=>{ls.del('bc-cont-visto');xo.parentNode.remove()}}
+const hora=d=>new Date(d).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+// depois da contingência: avisa que a loja voltou a ficar online (só para quem viu a compra liberada, por até 3 h)
+function faixaOnline(){const p=me?.perm;if(!p||p.contingencia||!p.online_desde||!ls.get('bc-cont-visto',null))return '';
+ return `<div class="cont on"><span class="ic">${ICON.ok}</span><span><b>A loja voltou a ficar online</b><span>A compra pelo celular foi encerrada. Suas compras já podem ser feitas direto no totem da loja.</span></span><button class="x" id="xOnline" aria-label="Fechar">×</button></div>`}
+function faixaCont(){if(me?.perm?.contingencia)ls.set('bc-cont-visto',Date.now());if(!me?.perm?.contingencia)return faixaOnline();
+ if(me.perm.graca_ate)return `<div class="cont"><span class="ic">${ICON.relogio}</span><span><b>O caixa da loja voltou a funcionar</b><span>Você ainda pode terminar sua compra por aqui até <b class="num" style="display:inline;font-size:inherit">${hora(me.perm.graca_ate)}</b>. Depois disso, as compras voltam a ser feitas no totem.</span></span></div>`;
+ const t=aba==='ler'?'Leia o código de barras de cada produto aqui e pague no Pix pelo carrinho.':aba==='carrinho'?'Confira os produtos e pague no Pix. A tela fica verde quando o pagamento é aprovado.':'Sua compra continua por aqui: toque em Ler código, leia cada produto e pague no Pix.';return `<div class="cont"><span class="ic">${ICON.wifi}</span><span><b>O caixa da loja está sem internet</b><span>${t}</span></span></div>`}
 function cabeca(t,sub){return `<div class="topo"><div class="ola"><h1>${t}</h1><p>${sub}</p></div>${logoImg()}</div>`}
 
 function cardProd(p){const esg=p.estoque==='esgotado';return `<div class="prod ${esg?'esg':''}"><div class="foto${p.foto?'':' sem'}">${p.foto?`<img src="${esc(p.foto)}" alt="" loading="lazy">`:esc(p.nome.trim().charAt(0).toUpperCase())}${p.estoque?`<span class="est ${p.estoque}">${esg?'Esgotado':p.estoque==='poucos'?'Últimas unidades':'Disponível'}</span>`:''}<button class="fav ${favs.has(p.id)?'on':''}" data-fav="${p.id}" aria-label="${favs.has(p.id)?'Tirar dos favoritos':'Favoritar'}">${ICON.coracao}</button></div>
@@ -338,7 +351,7 @@ async function pagar(vendaId){const bt=vendaId?document.querySelector(`[data-pag
   const r=await apiPag('app_pix',vendaId?{venda_id:vendaId,maior18_em:m18}:{pedido,maior18_em:m18,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))});
   if(r.status==='aprovado'){pago(r.total,vendaId);return}
   const px={cobranca:r.cobranca,qr:r.pix_qr||null,img:r.pix_qr_img||null,total:r.total,venda:vendaId||null,desde:Date.now()};ls.set('bc-pix',px);telaPix(px)}
- catch(e){if(e.status===428)ls.del('bc-18em');if(e.message!=='sessão')toast(e.message);if(bt){bt.disabled=false;bt.textContent=txt}}}
+ catch(e){if(e.status===428)ls.del('bc-18em');if(e.status===403)checarStatus();if(e.message!=='sessão')toast(e.message);if(bt){bt.disabled=false;bt.textContent=txt}}}
 function telaPix(px){emPix=true;clearTimeout(pixLoop);$('#nav').style.display='none';window.scrollTo(0,0);
  $('#app').innerHTML=cabeca('Pague com Pix','Loja '+esc(me.loja.nome))+`<div class="pix"><div class="card pix-valor"><span class="mu">Total</span><b class="num">${brl(px.total)}</b></div>
   ${px.qr?`<button class="btn y" id="pixCopiar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copiar código Pix</button>`:''}
@@ -385,9 +398,10 @@ async function carregarHist(c){c.innerHTML='<p class="vazio" style="padding:20px
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'){pararCam();return}if(!me)return;if(emPix){clearTimeout(pixLoop);pixPasso&&pixPasso();return}carregarPend().then(()=>{if(!emPix)nav()});if(aba==='pendentes')telaPend();checarStatus()});
 // contingência: o app pergunta a cada 20 s se o caixa da loja caiu ou voltou
 async function checarStatus(){if(!me||document.visibilityState!=='visible')return;try{const r=await api('status');const a=me.perm||{};me.perm=r.perm;
- if(a.contingencia===r.perm.contingencia&&a.compra===r.perm.compra&&a.pendente===r.perm.pendente)return;
- if(r.perm.contingencia&&!a.contingencia){navigator.vibrate?.([40,60,40]);toast('O caixa da loja está sem internet: a compra pelo celular foi liberada')}
- else if(!r.perm.contingencia&&a.contingencia)toast(r.perm.compra?'O caixa da loja voltou a funcionar':'O caixa da loja voltou. Finalize a compra no caixa.');
+ if(a.contingencia===r.perm.contingencia&&a.compra===r.perm.compra&&a.pendente===r.perm.pendente&&!!a.graca_ate===!!r.perm.graca_ate&&!!a.online_desde===!!r.perm.online_desde)return;
+ if(r.perm.contingencia&&!r.perm.graca_ate&&(!a.contingencia||a.graca_ate)){navigator.vibrate?.([40,60,40]);toast('O caixa da loja está sem internet: a compra pelo celular foi liberada')}
+ else if(r.perm.graca_ate&&!a.graca_ate)toast('O caixa voltou. Termine sua compra por aqui até '+hora(r.perm.graca_ate));
+ else if(!r.perm.contingencia&&a.contingencia){navigator.vibrate?.([40,60,40]);toast(r.perm.compra?'A loja voltou a ficar online':'A loja voltou a ficar online. Faça suas compras direto no totem.')}
  if(!emPix&&!document.querySelector('.verde')){if(!r.perm.compra&&aba==='carrinho')aba='produtos';render()}}catch(e){}}
 setInterval(checarStatus,20000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

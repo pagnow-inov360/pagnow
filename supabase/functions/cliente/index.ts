@@ -54,18 +54,38 @@ async function contingencia(localId: string, caixa?: unknown) {
   const { data, error } = await db.rpc("contingencia_agora", { p_local: localId, p_caixa: uuidOk(caixa) ? caixa : null });
   return !error && data === true;
 }
-async function sessao(req: Request, caixa?: unknown) {
+// loja onde o cliente está agora: a do caixa cujo QR ele leu ou a do QR da loja (mesma empresa).
+// O cadastro vale para todas as lojas da empresa; a compra, o catálogo e a contingência seguem a loja do QR.
+// (Bug de 01/12: Tom tinha cadastro na Lira Holanda, leu o QR do Benvinda sem internet e o app seguiu na
+// Lira, que não estava em contingência: só deixou consultar.)
+async function lojaDoQr(empresa: string, caixa?: unknown, lojaQr?: unknown) {
+  if (uuidOk(caixa)) {
+    const { data: d } = await db.from("dispositivos").select("local_id, empresa_id, ativo").eq("id", caixa).maybeSingle();
+    if (d?.ativo && d.empresa_id === empresa && d.local_id) return d.local_id as string;
+  }
+  if (uuidOk(lojaQr)) return lojaQr as string;
+  return null;
+}
+async function sessao(req: Request, caixa?: unknown, lojaQr?: unknown) {
   const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (tok.length < 30) return null;
   const { data: s } = await db.from("sessoes_cliente").select("cliente_id, expira_em").eq("token_hash", await sha256(tok)).maybeSingle();
   if (!s || new Date(s.expira_em) < new Date()) return null;
   const { data: c } = await db.from("clientes_app").select("id, empresa_id, local_id, nome, unidade, cpf_mascara, compra_liberada, ativo, termos_versao").eq("id", s.cliente_id).maybeSingle();
   if (!c || !c.ativo) return null;
+  const alvo = await lojaDoQr(c.empresa_id, caixa, lojaQr);
+  if (alvo && alvo !== c.local_id) {
+    const nova = await lojaInfo(alvo);
+    if (nova && nova.empresa_id === c.empresa_id) {
+      await db.from("clientes_app").update({ local_id: nova.id }).eq("id", c.id);
+      c.local_id = nova.id;
+    }
+  }
   const l = await lojaInfo(c.local_id);
   if (!l) return null;
   const { data: p, error } = await db.rpc("app_perm", { p_cliente: c.id, p_caixa: uuidOk(caixa) ? caixa : null });
   let perm: any;
-  if (!error && p) perm = { consulta: true, compra: !!p.compra, pendente: !!p.pendente, contingencia: !!p.contingencia };
+  if (!error && p) perm = { consulta: true, compra: !!p.compra, pendente: !!p.pendente, contingencia: !!p.contingencia, graca_ate: p.graca_ate ?? null, online_desde: p.online_desde ?? null };
   else { const compra = l.app_compra || c.compra_liberada; perm = { consulta: true, compra, pendente: l.app_pendente || compra, contingencia: false }; }
   return { c, l, tokHash: await sha256(tok), perm };
 }
@@ -154,7 +174,7 @@ Deno.serve(async (req) => {
       totais: { visualizacoes: v, cliques: k, pessoas: pessoas.size }, canais, dias: [...dias].map(([d, x]) => ({ d, ...x })), gerado: new Date().toISOString() });
   }
 
-  const s = await sessao(req, b.caixa);
+  const s = await sessao(req, b.caixa, b.loja_qr);
   if (!s) return erro("Entre de novo no app", 401);
 
   if (acao === "aceitar_termos") {
