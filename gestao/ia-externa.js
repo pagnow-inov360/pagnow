@@ -15,12 +15,21 @@ const TAREFAS = [
   ['novo', 'Cadastrar produto pela foto', 'Foto da embalagem vira cadastro: nome, código, NCM e categoria'],
   ['nota', 'Conferir nota de compra', 'Casa os itens com o cadastro e aponta custo que subiu e embalagem trocada'],
   ['revisao', 'Revisão fiscal', 'Confere o NCM e o CEST do cadastro e monta a lista para o contador'],
+  ['prateleira', 'Loja nova pela foto', 'Fotos das prateleiras viram a lista de produtos e um portfólio novo'],
 ];
 // análises prontas: a mesma IA, com um pedido feito sob medida para cada assunto
 const ANALISES = [
   ['resumo', 'Resumo do dia', 'Para ler ou ouvir: vendas, faltas, compras e o que fazer hoje', 'Faça o resumo do dia para o dono. Na ordem: quanto vendeu ontem e quanto vendeu hoje até agora contra a meta (por loja, curto); o que está em falta ou vai faltar antes do abastecimento; o que comprar; caixas parados e lojas vendendo sem internet; contas vencendo; qualquer coisa fora do normal. Termine com as 3 ações mais importantes de hoje, numeradas. Escreva para ser ouvido em voz alta: frases curtas.', false],
   ['furto', 'Alerta de furto e erro', 'Cruza compras não finalizadas, itens tirados, pagamentos negados e estoque', 'Procure sinais de furto ou de erro de operação nos dados, principalmente em ocorrencias_7d e ocorrencias por loja: horários e dias que concentram compras não finalizadas, itens tirados do carrinho ou pagamentos negados; lojas com taxa de cancelamento acima das outras; produtos que pararam de vender tendo saldo (podem ter sumido da prateleira). Para cada sinal, diga a loja, o dia e o horário para conferir no vídeo (Vendas › Conferir com vídeo) e o grau de suspeita (baixo, médio, alto). Nunca acuse pessoas; fale em "conferir". Se não houver nada fora do normal, diga isso claramente. Termine com um gráfico das ocorrências por loja se ajudar.', true],
   ['comparar', 'Comparar lojas', 'Por que uma loja vende mais que a outra e o que copiar', 'Compare as lojas entre si: venda média por dia, tendência das últimas semanas, margem, faltas, dinheiro parado e ocorrências. Explique em linguagem simples por que as melhores vendem mais e o que cada uma das outras pode copiar (mix, abastecimento, preço, produtos que faltam). Termine com um gráfico da venda média por dia de cada loja.', false],
+  ['preco', 'Preço e promoção', 'Preço pela margem, produtos abaixo do custo e promoção para os parados', 'Revise os preços: produtos abaixo do custo ou com margem bem abaixo da margem alvo (diga o preço atual, o custo e o preço sugerido para bater a margem alvo, terminando em ,90 ou ,99); produtos com margem muito alta que vendem pouco; e monte promoções para os produtos parados (leve 2 pague menos, desconto de X%, combo com um produto que vende muito), dizendo quanto dinheiro parado cada uma libera. Não mude nada: é só a sugestão para o dono aplicar em Produtos.', false, null, ['copiar']],
+  ['vencer', 'Vencimento com promoção', 'O que vence logo e a promoção para vender antes', 'Olhe vencimentos_45d (produto, loja, validade, quantidade). Liste o que vence primeiro e sugira, para cada um, uma promoção para vender antes de vencer (preço sugerido e texto curto para colocar no app ou na loja). Se vencimentos_45d estiver vazio, diga que a loja ainda não registra validade na entrada e explique em 2 frases como começar (na entrada da nota ou no app do abastecedor); use os produtos parados como os de maior risco.', false, 'vencimentos', ['copiar']],
+  ['demanda', 'Previsão de demanda', 'Feriado, fim de semana e começo de mês: quanto vai vender', 'Faça a previsão de vendas dos próximos 14 dias por loja usando vendas_por_dia (padrão de cada dia da semana) e o calendario_14d (feriados, fins de semana, dias de pagamento). Diga em que dias a venda deve subir ou cair e quanto, e quais produtos reforçar no abastecimento e na compra antes desses dias (por produto, com quantidade). Termine com um gráfico da venda prevista por dia somando as lojas.', false, 'calendario'],
+  ['pedido', 'Pedido ao fornecedor', 'Mensagem pronta por fornecedor, na embalagem certa e sem preço', 'Monte os pedidos de compra a partir de pedido_de_compra, separados por fornecedor. Para cada fornecedor escreva uma mensagem curta e educada de WhatsApp, pronta para copiar, com os produtos na embalagem de compra (caixas/fardos) e a quantidade. NÃO coloque preço nem valor nas mensagens. Produto sem fornecedor vai num grupo "Comprar no atacado". Separe cada mensagem com uma linha em branco e comece cada uma com o nome do fornecedor.', false, null, ['copiar', 'whats']],
+  ['mes', 'Relatório do mês', 'Para o dono ou o síndico: vendas, lucro, destaques e o que melhorar', 'Escreva o relatório do mês para o dono (e que pode ser mostrado a um síndico): vendas do mês por loja e total, comparação com o mês anterior quando houver dados, lucro bruto e margem, produtos campeões e os que menos venderam, faltas e perdas, ocorrências de segurança e os 3 pontos para melhorar no próximo mês. Linguagem simples e positiva, parágrafos curtos. Termine com um gráfico das vendas do mês por loja.', false, null, ['copiar', 'imprimir']],
+  ['abastecedor', 'Roteiro do abastecedor', 'Mensagem para quem abastece: o que levar a cada loja hoje', 'Monte a mensagem de hoje para o abastecedor, para mandar no WhatsApp: para cada loja (na ordem que fizer sentido), os produtos que deve levar do CD com a quantidade de cada um (use a sugestão de levar), começando pelos que estão em falta e pelos "não pode faltar", e um lembrete para conferir validade e organizar a frente da prateleira. Linguagem simples e direta, sem preço.', false, null, ['copiar', 'whats']],
+  ['planograma', 'Planograma da loja', 'Onde cada produto fica na prateleira para vender mais', 'Sugira o planograma de cada loja: quais produtos ficam na altura dos olhos (os que mais vendem e dão mais lucro), quais vão perto do caixa (compra por impulso), o que agrupar junto (combinações que vendem juntas), o que pode ir para cima ou para baixo e o que tirar para abrir espaço (parados). Seja prático: por loja, no máximo 8 tópicos, citando produtos pelo nome.', false, null, ['copiar']],
+  ['alerta', 'Alerta no WhatsApp', 'A mensagem do que é urgente agora, pronta para mandar', 'Escreva UM alerta curto para mandar agora no WhatsApp do dono ou do gerente com só o que é urgente hoje: caixas parados, lojas sem internet, ocorrências fora do normal, produtos "não pode faltar" em falta, contas vencendo hoje. No máximo 6 linhas, cada uma começando com a loja. Se não houver nada urgente, escreva "Tudo certo nas lojas agora" e uma linha com a venda de hoje. Sem gráfico.', false, null, ['copiar', 'whats']],
 ];
 const SUG = ['Quais lojas tiveram mais vendas canceladas esta semana e o que isso pode indicar?', 'Compare as lojas: qual vende mais por dia e por quê?', 'Quais produtos dão mais lucro e quais estão abaixo do custo?', 'O que eu preciso comprar esta semana para não faltar nada?'];
 const H = { aba: null, chat: [], prop: null, ocupado: false };
@@ -43,7 +52,7 @@ const estilo = () => {
 .iae-sw b{font-size:14px}.iae-sw small{display:block;color:var(--mu);font-size:12.5px}
 .iae-sw input{width:42px;height:24px;accent-color:var(--y)}
 .iae-2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
-.iae-tk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.iae-tk{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .iae-t{display:grid;gap:4px;text-align:left;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--p1);cursor:pointer}
 .iae-t:hover{border-color:var(--y)}.iae-t b{font-size:14px}.iae-t small{color:var(--mu);font-size:12.5px;line-height:1.4}.iae-t:disabled{opacity:.5;cursor:wait}
 .iae-ask{display:flex;gap:8px;align-items:center;background:var(--p1);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px}
@@ -111,9 +120,9 @@ export async function telaIAExterna(C) {
 }
 function abas(C) {
   const { $ } = C;
-  $('#iaeAbas').innerHTML = [['ass', 'Assistente'], ['cfg', 'Configurar'], ['hist', 'Histórico e gasto']].map(([k, t]) => `<button data-a="${k}" class="${H.aba === k ? 'on' : ''}">${t}</button>`).join('');
+  $('#iaeAbas').innerHTML = [['ass', 'Assistente'], ['ate', 'Atendente'], ['cfg', 'Configurar'], ['hist', 'Histórico e gasto']].map(([k, t]) => `<button data-a="${k}" class="${H.aba === k ? 'on' : ''}">${t}</button>`).join('');
   $('#iaeAbas').querySelectorAll('button').forEach(b => b.onclick = () => { H.aba = b.dataset.a; abas(C); });
-  ({ ass: abaAssistente, cfg: abaConfig, hist: abaHist })[H.aba](C);
+  ({ ass: abaAssistente, ate: abaAtendente, cfg: abaConfig, hist: abaHist })[H.aba](C);
 }
 
 // ---------------- Configurar ----------------
@@ -192,16 +201,20 @@ function abaAssistente(C) {
     <div><p class="iae-sec">Tarefas de cadastro</p><div class="iae-tk">${TAREFAS.map(([k, t, d]) => `<button class="iae-t" data-t="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>
     <input type="file" id="iaeFotos" accept="image/jpeg,image/png,image/webp" multiple hidden>
     <input type="file" id="iaeNovo" accept="image/*" capture="environment" multiple hidden>
+    <input type="file" id="iaePrat" accept="image/jpeg,image/png,image/webp" multiple hidden>
     <div class="iae-chat" id="iaeChat"></div>
     <div id="iaeProp"></div>
-    <form class="iae-ask" id="iaeAsk" autocomplete="off"><input id="iaeQ" placeholder="Pergunte ao ${P.nome} sobre as suas lojas" enterkeyhint="send" maxlength="800"><button class="btn pri sm" type="submit">Perguntar</button></form>
+    <div class="fnseg" style="justify-self:start">${[['lojas', 'Sobre as lojas'], ['ajuda', 'Como usar o sistema']].map(([k, t]) => `<button data-modo="${k}" class="${(H.modo || 'lojas') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <form class="iae-ask" id="iaeAsk" autocomplete="off"><input id="iaeQ" placeholder="${H.modo === 'ajuda' ? 'Ex.: como faço o pedido ao fornecedor pelo WhatsApp?' : `Pergunte ao ${P.nome} sobre as suas lojas`}" enterkeyhint="send" maxlength="800"><button class="btn pri sm" type="submit">Perguntar</button></form>
     <div class="iae-chips">${SUG.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div>
   </div>`;
   pintarChat(C); pintarProp(C);
   $('#iaeAsk').onsubmit = ev => { ev.preventDefault(); const q = $('#iaeQ').value.trim(); if (q) { $('#iaeQ').value = ''; rotear(C, q); } };
   el.querySelectorAll('.iae-chips button').forEach(b => b.onclick = () => rotear(C, b.textContent));
   el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => tarefa(C, b.dataset.t));
-  el.querySelectorAll('[data-an]').forEach(b => b.onclick = () => { const a = ANALISES.find(x => x[0] === b.dataset.an); perguntar(C, a[3], { rotulo: a[1], eventos: a[4], ouvir: a[0] === 'resumo' }); });
+  el.querySelectorAll('[data-an]').forEach(b => b.onclick = () => { const a = ANALISES.find(x => x[0] === b.dataset.an); perguntar(C, a[3], { rotulo: a[1], eventos: a[4], extra: a[5], acoes: a[6], ouvir: a[0] === 'resumo' }); });
+  el.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { H.modo = b.dataset.modo; abaAssistente(C); });
+  $('#iaePrat').onchange = e => { const fs = [...e.target.files].slice(0, 6); e.target.value = ''; if (fs.length) tarefaPrateleira(C, fs); };
   $('#iaeNovo').onchange = e => { const fs = [...e.target.files].slice(0, 3); e.target.value = ''; if (fs.length) tarefaNovo(C, fs); };
   $('#iaeFotos').onchange = e => { const fs = [...e.target.files].slice(0, 8); e.target.value = ''; if (fs.length) tarefaFotos(C, fs); };
 }
@@ -211,16 +224,19 @@ function rotear(C, q) {
   if (/\bncm\b/.test(t) && /(preench|complet|coloc|sugir|falt|sem)/.test(t)) return tarefa(C, 'ncm');
   if (/categori/.test(t) && /(organiz|preench|coloc|sem|arrum)/.test(t)) return tarefa(C, 'categoria');
   if (/foto/.test(t) && /(coloc|subi|envi|carreg|produto)/.test(t)) return tarefa(C, 'fotos');
-  return perguntar(C, q);
+  if (H.modo === 'ajuda') return perguntar(C, q, { modo: 'ajuda', acoes: ['copiar'] });
+  return perguntar(C, q, { acoes: ['copiar'] });
 }
 function pintarChat(C) {
   const el = C.$('#iaeChat'); if (!el) return;
   const { esc } = C, P = PROV[H.intel.ia?.provedor] || { nome: 'IA' };
   el.innerHTML = H.chat.map(m => m.eu ? `<div class="iae-m iae-me">${esc(m.t)}</div>`
     : m.pensando ? `<div class="iae-m iae-ai"><div class="iae-pen"><i></i><i></i><i></i>${esc(m.t || 'Pensando…')}</div></div>`
-    : `<div class="iae-m iae-ai${m.erro ? ' iae-err' : ''}"><div class="iae-who">${m.erro ? 'Não deu certo' : esc(P.nome)}</div>${m.erro ? esc(m.t) : formatar(C, m.t)}${m.ouvir && 'speechSynthesis' in window ? `<div style="margin-top:8px"><button class="btn sm" data-ouvir="${H.chat.indexOf(m)}">Ouvir</button></div>` : ''}${m.desfazer || m.abrir ? `<div class="row" style="margin-top:8px;gap:8px">${m.abrir ? `<button class="btn sm pri" data-abrir="${esc(m.abrir)}">Definir preço agora</button>` : ''}${m.desfazer ? `<button class="btn sm" data-undo="${esc(m.desfazer)}">Desfazer</button>` : ''}</div>` : ''}</div>`).join('');
+    : `<div class="iae-m iae-ai${m.erro ? ' iae-err' : ''}"><div class="iae-who">${m.erro ? 'Não deu certo' : esc(P.nome)}</div>${m.erro ? esc(m.t) : formatar(C, m.t)}${m.ouvir ? `<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">${'speechSynthesis' in window ? `<button class="btn sm" data-ouvir="${H.chat.indexOf(m)}">Ouvir</button>` : ''}${(m.acoes || []).includes('copiar') ? `<button class="btn sm" data-copiar="${H.chat.indexOf(m)}">Copiar</button>` : ''}${(m.acoes || []).includes('whats') ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(limpo(m.t).slice(0, 2500))}">Mandar no WhatsApp</a>` : ''}${(m.acoes || []).includes('imprimir') ? `<button class="btn sm" data-imprimir="${H.chat.indexOf(m)}">Imprimir ou salvar PDF</button>` : ''}</div>` : ''}${m.desfazer || m.abrir ? `<div class="row" style="margin-top:8px;gap:8px">${m.abrir ? `<button class="btn sm pri" data-abrir="${esc(m.abrir)}">Definir preço agora</button>` : ''}${m.desfazer ? `<button class="btn sm" data-undo="${esc(m.desfazer)}">Desfazer</button>` : ''}</div>` : ''}</div>`).join('');
   el.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => desfazer(C, b.dataset.undo, b));
   el.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => C.editarProduto(b.dataset.abrir));
+  el.querySelectorAll('[data-copiar]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(limpo(H.chat[+b.dataset.copiar].t)); C.toast('Texto copiado'); } catch (e) { C.toast('Não consegui copiar'); } });
+  el.querySelectorAll('[data-imprimir]').forEach(b => b.onclick = () => imprimir(C, H.chat[+b.dataset.imprimir]));
   el.querySelectorAll('[data-ouvir]').forEach(b => b.onclick = () => { if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; } falar(H.chat[+b.dataset.ouvir]?.t || ''); });
 }
 // lê a resposta em voz alta (sem a linha do gráfico e sem marcações)
@@ -261,10 +277,16 @@ async function perguntar(C, q, o = {}) {
   H.chat.push({ eu: true, t: o.rotulo || q }, { pensando: true, t: 'Lendo os números da Inteligência…' }); pintarChat(C);
   try {
     const m = await import('./inteligencia.js?v=28');
-    const dados = await m.pacoteIA(C, { eventos: !!o.eventos });
+    let dados = await m.pacoteIA(C, { eventos: !!o.eventos });
+    if (o.extra === 'calendario') dados.calendario_14d = calendario();
+    if (o.extra === 'vencimentos') dados.vencimentos_45d = await vencimentos(C);
+    if (o.modo === 'ajuda') {
+      H.manual = H.manual || await fetch('./ajuda-base.md?v=1').then(r => r.text()).catch(() => '');
+      dados = { manual: H.manual, dados_da_empresa: dados };
+    }
     H.chat[H.chat.length - 1].t = 'Pensando…'; pintarChat(C);
-    const r = await chamar(C, { acao: 'perguntar', pergunta: q, historico: hist, dados });
-    H.chat[H.chat.length - 1] = { t: r.texto, par: { q: o.rotulo || q, r: r.texto.slice(0, 3000) }, ouvir: true };
+    const r = await chamar(C, { acao: 'perguntar', pergunta: q, historico: hist, dados, modo: o.modo || null });
+    H.chat[H.chat.length - 1] = { t: r.texto, par: { q: o.rotulo || q, r: r.texto.slice(0, 3000) }, ouvir: true, acoes: o.acoes || ['copiar'], titulo: o.rotulo || null };
     if (o.ouvir) falar(r.texto);
   } catch (e) { H.chat[H.chat.length - 1] = { erro: true, t: e.message }; }
   botoes(C, false);
@@ -272,11 +294,40 @@ async function perguntar(C, q, o = {}) {
   C.$('#iaeChat')?.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+// texto sem a linha do gráfico e sem negrito, para copiar e mandar
+const limpo = t => String(t || '').split('\n').filter(l => !/^\s*GRAFICO:/.test(l)).join('\n').replace(/\*\*/g, '').trim();
+function imprimir(C, m) {
+  const w = window.open('', '_blank'); if (!w) { C.toast('Libere as janelas pop-up para imprimir'); return; }
+  const emp = C.esc(C.S.emp.nome_exibicao || C.S.emp.razao_social || '');
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${C.esc(m.titulo || 'Relatório')}</title><style>body{font:15px/1.6 Inter,system-ui,sans-serif;color:#111;max-width:760px;margin:40px auto;padding:0 24px}h1{font-size:24px;margin:0 0 4px}.mu{color:#666;font-size:13px;margin-bottom:24px}ul{padding-left:20px}.iae-bars{display:grid;gap:6px;margin-top:16px}.iae-bar{display:grid;grid-template-columns:10em 1fr auto;gap:10px;align-items:center;font-size:13px}.iae-bar i{display:block;height:10px;border-radius:5px;background:#e0b400}.iae-bars h4{margin:0 0 4px}</style></head><body><h1>${C.esc(m.titulo || 'Relatório')}</h1><div class="mu">${emp} · ${new Date().toLocaleDateString('pt-BR')}</div>${formatar(C, m.t)}<script>setTimeout(()=>print(),300)<\/script></body></html>`);
+  w.document.close();
+}
+// próximos 14 dias: dia da semana, feriado nacional e dias de pagamento (5º dia útil, 15 e 30)
+function calendario() {
+  const pascoa = a => { const b = a % 19, c = Math.floor(a / 100), d = a % 100, e = Math.floor(c / 4), f = c % 4, g = Math.floor((c + 8) / 25), h = Math.floor((c - g + 1) / 3), i = (19 * b + c - e - h + 15) % 30, k = Math.floor(d / 4), l = d % 4, m = (32 + 2 * f + 2 * k - i - l) % 7, n = Math.floor((b + 11 * i + 22 * m) / 451), mes = Math.floor((i + m - 7 * n + 114) / 31), dia = ((i + m - 7 * n + 114) % 31) + 1; return new Date(Date.UTC(a, mes - 1, dia)); };
+  const iso = d => d.toISOString().slice(0, 10), mais = (d, n) => new Date(d.getTime() + n * 864e5);
+  const fer = {}, hoje = new Date(); hoje.setUTCHours(12, 0, 0, 0);
+  for (const a of [hoje.getUTCFullYear(), hoje.getUTCFullYear() + 1]) {
+    [['01-01', 'Confraternização'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do Trabalho'], ['09-07', 'Independência'], ['10-12', 'N. Sra. Aparecida'], ['11-02', 'Finados'], ['11-15', 'Proclamação da República'], ['11-20', 'Consciência Negra'], ['12-24', 'Véspera de Natal'], ['12-25', 'Natal'], ['12-31', 'Véspera de Ano Novo']].forEach(([md, n]) => { fer[`${a}-${md}`] = n; });
+    const p = pascoa(a); fer[iso(mais(p, -48))] = 'Carnaval'; fer[iso(mais(p, -47))] = 'Carnaval'; fer[iso(mais(p, -2))] = 'Sexta-feira Santa'; fer[iso(mais(p, 60))] = 'Corpus Christi';
+  }
+  const DS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  const quintoUtil = (a, m) => { let n = 0; for (let d = 1; d <= 10; d++) { const x = new Date(Date.UTC(a, m, d, 12)); if (x.getUTCDay() % 6 && !fer[iso(x)]) { n++; if (n === 5) return d; } } return 7; };
+  return [...Array(14)].map((_, k) => { const d = mais(hoje, k), dia = d.getUTCDate(), obs = []; if (fer[iso(d)]) obs.push('feriado: ' + fer[iso(d)]); if (dia === quintoUtil(d.getUTCFullYear(), d.getUTCMonth())) obs.push('5º dia útil (salário)'); if (dia === 15 || dia === 30) obs.push('dia comum de pagamento'); return [iso(d).slice(8, 10) + '/' + iso(d).slice(5, 7), DS[d.getUTCDay()], obs.join(', ')]; });
+}
+async function vencimentos(C) {
+  const hoje = new Date().toISOString().slice(0, 10), ate = new Date(Date.now() + 45 * 864e5).toISOString().slice(0, 10);
+  const { data } = await C.sb.from('estoque_mov').select('produto_id,local_id,validade,quantidade').eq('empresa_id', C.S.emp.id).not('validade', 'is', null).gte('validade', hoje).lte('validade', ate).gt('quantidade', 0).order('validade').limit(300);
+  const pn = id => (C.S.produtos || []).find(p => p.id === id)?.nome || 'produto', ln = id => (C.S.locais || []).find(l => l.id === id)?.nome || 'local';
+  return (data || []).map(x => [pn(x.produto_id), ln(x.local_id), x.validade.split('-').reverse().slice(0, 2).join('/'), +x.quantidade]);
+}
+
 // ---------------- tarefas ----------------
-const NOME_T = { ncm: 'Preencher NCM que falta', categoria: 'Organizar categorias', fotos: 'Colocar fotos nos produtos', novo: 'Cadastrar produto pela foto', nota: 'Conferir nota de compra', revisao: 'Revisão fiscal' };
+const NOME_T = { portfolio: 'Portfólio pela foto',  ncm: 'Preencher NCM que falta', categoria: 'Organizar categorias', fotos: 'Colocar fotos nos produtos', novo: 'Cadastrar produto pela foto', nota: 'Conferir nota de compra', revisao: 'Revisão fiscal', prateleira: 'Loja nova pela foto' };
 async function tarefa(C, tipo) {
   if (tipo === 'fotos') { C.$('#iaeFotos').click(); return; }
   if (tipo === 'novo') { C.$('#iaeNovo').click(); return; }
+  if (tipo === 'prateleira') { C.$('#iaePrat').click(); return; }
   if (tipo === 'nota') return escolherNota(C);
   if (H.ocupado) return;
   if (tipo === 'revisao') return revisao(C, H.loteRev || 0);
@@ -302,6 +353,7 @@ function pintarProp(C) {
   if (P.tipo === 'novo') return pintarNovo(C, el);
   if (P.tipo === 'nota') return pintarNota(C, el);
   if (P.tipo === 'notas') return pintarNotas(C, el);
+  if (P.tipo === 'prateleira') return pintarPrateleira(C, el);
   const n = P.itens.filter(x => x.marcado && (P.tipo !== 'fotos' || x.produto_id)).length;
   const pill = c => c ? `<span class="pill ${CERT[c][0]}">${CERT[c][1]}</span>` : '';
   let corpo;
@@ -492,6 +544,89 @@ function pintarNota(C, el) {
   C.$('#ntIr').onclick = () => C.ir('nf');
 }
 
+// ---------------- loja nova pela foto da prateleira ----------------
+async function tarefaPrateleira(C, files) {
+  if (H.ocupado) return;
+  H.ocupado = true; botoes(C, true);
+  H.chat.push({ eu: true, t: `${NOME_T.prateleira} (${files.length} ${files.length === 1 ? 'foto' : 'fotos'})` }, { pensando: true, t: 'Olhando as prateleiras…' }); pintarChat(C);
+  try {
+    const blobs = await Promise.all(files.map(reduzir));
+    const fotos = await Promise.all(blobs.map(async b => ({ mime: 'image/jpeg', b64: await b64(b) })));
+    const r = await chamar(C, { acao: 'prateleira', fotos });
+    const it = r.itens || [], tem = it.filter(x => x.produto_id).length;
+    H.chat[H.chat.length - 1] = { t: `Vi ${it.length} produtos diferentes: ${tem} já estão no cadastro e ${it.length - tem} não. Dá para montar um portfólio novo com os que já existem (nenhuma loja passa a usar até você escolher).` };
+    H.prop = { tipo: 'prateleira', itens: it.map(x => ({ ...x, marcado: !!x.produto_id })), nome: 'Loja nova ' + new Date().toLocaleDateString('pt-BR') };
+  } catch (e) { H.chat[H.chat.length - 1] = { erro: true, t: e.message }; }
+  H.ocupado = false; botoes(C, false); pintarChat(C); pintarProp(C);
+}
+function pintarPrateleira(C, el) {
+  const { esc } = C, P = H.prop, n = P.itens.filter(x => x.marcado && x.produto_id).length;
+  el.innerHTML = `<div class="iae-prop"><div class="hd"><b>Produtos vistos nas prateleiras · ${P.itens.length}</b><span class="pill warn">Nada foi gravado ainda</span></div>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th style="width:36px"></th><th>Visto na foto</th><th>No cadastro</th><th style="text-align:right">Frentes</th></tr></thead><tbody>${P.itens.map((x, i) => `<tr><td><input type="checkbox" data-i="${i}" ${x.marcado ? 'checked' : ''} ${x.produto_id ? '' : 'disabled'}></td><td>${esc(x.nome)}</td><td>${x.produto_id ? esc(x.cadastro) : '<span class="pill warn">não cadastrado</span>'}</td><td style="text-align:right">${x.frentes}</td></tr>`).join('')}</tbody></table></div>
+    <div class="ft"><label class="f" style="min-width:220px">Nome do portfólio<input class="iae-in" id="ptNome" value="${esc(P.nome)}" maxlength="60"></label><button class="btn pri" id="ptOk" ${n ? '' : 'disabled'}>Criar portfólio com ${n}</button><button class="btn" id="ptCsv">Baixar lista</button><button class="btn" id="iaeNo">Cancelar</button>
+    <span class="mu sm">Os não cadastrados você cadastra com "Cadastrar produto pela foto".</span></div></div>`;
+  el.querySelectorAll('[data-i]').forEach(c => c.onchange = () => { P.itens[+c.dataset.i].marcado = c.checked; P.nome = C.$('#ptNome').value; pintarPrateleira(C, el); });
+  C.$('#iaeNo').onclick = () => { H.prop = null; H.chat.push({ t: 'Cancelado. Nada foi gravado.' }); pintarProp(C); pintarChat(C); };
+  C.$('#ptCsv').onclick = () => {
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + [['Visto na foto', 'No cadastro', 'Frentes'].map(q).join(';'), ...P.itens.map(x => [x.nome, x.cadastro || 'não cadastrado', x.frentes].map(q).join(';'))].join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'produtos-da-prateleira.csv'; document.body.appendChild(a); a.click(); a.remove();
+  };
+  C.$('#ptOk').onclick = async e => {
+    const b = e.target; b.disabled = true; b.textContent = 'Criando…';
+    const { data, error } = await C.sb.rpc('ia_criar_portfolio', { p_empresa: C.S.emp.id, p_nome: C.$('#ptNome').value, p_produtos: P.itens.filter(x => x.marcado && x.produto_id).map(x => x.produto_id) });
+    if (error) { C.toast(/function|não existe|does not exist/i.test(error.message) ? 'Esta função ainda está sendo ligada no servidor. Tente mais tarde.' : error.message); b.disabled = false; b.textContent = 'Tentar de novo'; return; }
+    H.prop = null;
+    H.chat.push({ t: `Portfólio criado com ${data.itens} produtos. Para usar, escolha ele na loja em Cadastros › Portfólios.`, desfazer: data.acao });
+    try { await C.carregar(); } catch (er) { /* depois */ }
+    C.toast('Portfólio criado'); pintarProp(C); pintarChat(C);
+  };
+}
+
+// ---------------- Atendente por assinatura ----------------
+const MODELOS_AT = [['cliente', 'Atendimento ao cliente da loja'], ['suporte', 'Suporte do sistema (para donos)'], ['vendas', 'Vendas do sistema']];
+function abaAtendente(C) {
+  const { $, esc, S } = C, el = $('#iaeCorpo'), ia = H.intel.ia || {}, dono = S.papel === 'dono';
+  if (!ia.ativo || !PROV[ia.provedor]) { el.innerHTML = `<div class="card" style="max-width:640px"><h2 style="font-size:18px">Conecte uma IA primeiro</h2><p class="mu" style="margin-top:6px">O atendente usa a mesma conexão do ChatGPT ou do Claude.</p></div>`; return; }
+  const at = { nome: 'Bia', tom: 'próximo, simpático e direto', modelo: 'cliente', regras: '', ...(H.intel.ia_atendente || {}) };
+  const lojas = (S.locais || []).filter(l => l.tipo === 'loja' && l.ativo);
+  H.atChat = H.atChat || [];
+  el.innerHTML = `<div class="iae-2">
+    <div class="card" style="display:grid;gap:14px">
+      <div class="iae-st"><h2 style="font-size:18px">Atendente da loja</h2><span class="pill warn">em teste</span></div>
+      <p class="mu sm">Um atendente com o nome e o jeito da sua loja, que responde clientes sobre preços, produtos, pagamento, caixa fora do ar e reclamações. Ele só informa: estorno e qualquer mudança ficam com a equipe. Teste aqui antes de ligar.</p>
+      <div class="grid2" style="gap:10px"><label class="f">Nome<input class="iae-in" id="atNome" value="${esc(at.nome)}" maxlength="30" ${dono ? '' : 'disabled'}></label>
+        <label class="f">Modelo<select class="iae-in" id="atMod" ${dono ? '' : 'disabled'}>${MODELOS_AT.map(([k, t]) => `<option value="${k}" ${at.modelo === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+      <label class="f">Jeito de falar<input class="iae-in" id="atTom" value="${esc(at.tom)}" maxlength="80" ${dono ? '' : 'disabled'}></label>
+      <label class="f">Regras da sua loja (opcional)<textarea class="iae-in" id="atRegras" rows="4" maxlength="1200" style="padding:10px 12px;min-height:96px" placeholder="Ex.: horário de reposição, como pedir um produto, contato da equipe" ${dono ? '' : 'disabled'}>${esc(at.regras)}</textarea></label>
+      <div class="uses"><div class="iae-sw"><span><b>App do cliente</b><small>Botão "Ajuda" na tela da loja. Liga na próxima etapa, depois dos testes.</small></span><span class="pill">em breve</span></div>
+        <div class="iae-sw"><span><b>WhatsApp</b><small>Pelo INOV Chat, com o mesmo atendente.</small></span><span class="pill">em breve</span></div></div>
+      ${dono ? '<div class="row" style="justify-content:flex-end"><button class="btn pri" id="atSalvar">Salvar atendente</button></div>' : ''}
+    </div>
+    <div class="card" style="display:grid;gap:12px;align-content:start">
+      <div class="iae-st"><h3 style="font-size:15px">Teste como se fosse um cliente</h3><span class="sp"></span>${lojas.length > 1 ? `<select class="iae-in" id="atLoja" style="width:auto;min-height:36px">${lojas.map(l => `<option value="${l.id}" ${H.atLoja === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>` : ''}</div>
+      <div class="iae-chat" id="atChat">${H.atChat.map(m => m.eu ? `<div class="iae-m iae-me">${esc(m.t)}</div>` : m.pensando ? `<div class="iae-m iae-ai"><div class="iae-pen"><i></i><i></i><i></i>digitando…</div></div>` : `<div class="iae-m iae-ai${m.erro ? ' iae-err' : ''}"><div class="iae-who">${esc(m.erro ? 'Não deu certo' : at.nome)}</div>${formatar(C, m.t)}</div>`).join('') || '<p class="mu sm">Ex.: "Paguei no Pix e a tela ficou vermelha", "Quanto custa a Coca lata?", "Comprei um iogurte vencido".</p>'}</div>
+      <form class="iae-ask" id="atAsk" autocomplete="off"><input id="atQ" placeholder="Escreva como cliente" maxlength="600"><button class="btn pri sm" type="submit">Enviar</button></form>
+      ${H.atChat.length ? '<button class="btn sm" id="atLimpa" style="justify-self:start">Começar de novo</button>' : ''}
+    </div></div>`;
+  const ler = () => ({ nome: $('#atNome').value.trim() || 'Bia', tom: $('#atTom').value.trim(), modelo: $('#atMod').value, regras: $('#atRegras').value.trim() });
+  if ($('#atSalvar')) $('#atSalvar').onclick = async () => {
+    try { const intel = await lerIntel(C); const r = await C.sb.from('empresas').update({ inteligencia: { ...intel, ia_atendente: ler() } }).eq('id', S.emp.id).select('id'); if (r.error || !r.data?.length) throw new Error(r.error?.message || 'sem permissão'); H.intel = await lerIntel(C); C.toast('Atendente salvo'); } catch (e) { C.toast(e.message); }
+  };
+  if ($('#atLoja')) $('#atLoja').onchange = e => { H.atLoja = e.target.value; };
+  if ($('#atLimpa')) $('#atLimpa').onclick = () => { H.atChat = []; abaAtendente(C); };
+  $('#atAsk').onsubmit = async ev => {
+    ev.preventDefault(); const q = $('#atQ').value.trim(); if (!q || H.ocupado) return;
+    H.ocupado = true;
+    const hist = H.atChat.filter(m => m.par).slice(-8).map(m => m.par), perfil = ler();
+    H.atChat.push({ eu: true, t: q }, { pensando: true }); abaAtendente(C);
+    try { const r = await chamar(C, { acao: 'atendente', mensagem: q, historico: hist, perfil, loja: H.atLoja || lojas[0]?.id }); H.atChat[H.atChat.length - 1] = { t: r.texto, par: { q, r: r.texto } }; }
+    catch (e) { H.atChat[H.atChat.length - 1] = { erro: true, t: e.message }; }
+    H.ocupado = false; abaAtendente(C); C.$('#atQ')?.focus();
+  };
+}
+
 // fotos: reduz no aparelho (lado maior 1024 px, JPEG) antes de mandar
 function reduzir(f) {
   return new Promise((ok, no) => {
@@ -535,7 +670,7 @@ async function abaHist(C) {
   ]);
   if (S.tela !== 'iae' || H.aba !== 'hist') return;
   const por = {}; for (const x of u.data || []) { const k = x.acao; por[k] = por[k] || { n: 0, c: 0 }; por[k].n++; por[k].c += x.custo_centavos; }
-  const NOME = { perguntar: 'Perguntas', ncm: 'NCM', categoria: 'Categorias', fotos: 'Fotos', testar: 'Testes de conexão', revisao: 'Revisão fiscal', produto_foto: 'Cadastro por foto', nota: 'Conferência de notas' };
+  const NOME = { perguntar: 'Perguntas', ncm: 'NCM', categoria: 'Categorias', fotos: 'Fotos', testar: 'Testes de conexão', revisao: 'Revisão fiscal', produto_foto: 'Cadastro por foto', nota: 'Conferência de notas', atendente: 'Atendente (testes)', prateleira: 'Loja nova pela foto' };
   el.innerHTML = `<div class="grid4" style="margin-bottom:16px"><div class="kpi"><span>Gasto estimado no mês</span><b class="num">${brl(g.data || 0)}</b><small>na conta da sua IA</small></div>${Object.entries(por).sort((x, y) => y[1].c - x[1].c).slice(0, 3).map(([k, v]) => `<div class="kpi"><span>${esc(NOME[k] || k)}</span><b class="num">${v.n}</b><small>${brl(v.c)} no mês</small></div>`).join('')}</div>
   <div class="card"><h2 style="font-size:17px;margin-bottom:10px">Mudanças feitas pelo Assistente</h2>
   ${(a.data || []).length ? `<div class="tblwrap"><table class="tbl iae-hist"><thead><tr><th>Quando</th><th>Tarefa</th><th>Produtos</th><th></th></tr></thead><tbody>${a.data.map(x => `<tr><td style="white-space:nowrap">${dataHora(x.criado_em)}</td><td>${esc(NOME_T[x.tipo] || x.tipo)}</td><td>${(x.itens || []).length}</td><td style="text-align:right">${x.desfeito_em ? `<span class="pill">desfeito ${dataHora(x.desfeito_em)}</span>` : `<button class="btn sm" data-undo="${x.id}">Desfazer</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma mudança ainda. As tarefas do Assistente aparecem aqui, com o botão Desfazer.</p>'}</div>`;

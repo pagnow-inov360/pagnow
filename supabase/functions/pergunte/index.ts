@@ -11,6 +11,8 @@
 //   fotos      reconhece em fotos enviadas qual produto do cadastro aparece em cada uma
 //   revisao    revisão fiscal do NCM/CEST já cadastrado, em lotes
 //   produto_foto  sugere o cadastro completo de um produto novo a partir de fotos
+//   atendente  teste do atendente por assinatura (fala com o cliente final; só informa)
+//   prateleira lista os produtos vistos em fotos de prateleira e casa com o cadastro
 //   nota       casa os itens de uma NF-e de compra com o cadastro e aponta custo e embalagem (só leitura)
 // Cada chamada à IA fica registrada em ia_uso com o custo estimado, e o limite do mês é respeitado.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -297,6 +299,58 @@ async function tarefaNota(empresa: string, nota: { forn?: string; fornNome?: str
   }) };
 }
 
+const SISTEMA_AJUDA = `Você é o suporte do PagNow, sistema de autoatendimento para mercadinhos, falando com o dono ou gerente dentro do Painel, em português do Brasil, de forma simples e humana.
+- Responda como fazer as coisas no sistema usando o MANUAL e, quando a pergunta for sobre "por que aconteceu", olhe também os DADOS da empresa.
+- Diga o caminho exato no menu (ex.: Mercadoria › Compras › Por agenda) e os passos numerados, curtos.
+- Se o manual não cobre, diga que vai precisar da equipe PagNow e o que informar. Nunca invente botão ou tela.
+- Texto simples, sem tabelas. Respostas curtas.`;
+
+// atendente por assinatura: fala com o CLIENTE FINAL da loja (teste dentro do Painel); só informa, nunca muda nada
+async function tarefaAtendente(empresa: string, corpo: { loja?: string; historico?: { q: string; r: string }[]; mensagem?: string; perfil?: Record<string, string> }, ia: (s: string, m: Msg[], o?: { json?: boolean; max?: number }) => Promise<string>) {
+  const msg = String(corpo.mensagem || "").trim().slice(0, 600);
+  if (!msg) throw new ErroIA("Escreva a mensagem do cliente.", "pedido");
+  const pf = corpo.perfil || {};
+  const { data: emp } = await db.from("empresas").select("nome_exibicao,razao_social").eq("id", empresa).maybeSingle();
+  const { data: lojas } = await db.from("locais").select("id,nome").eq("empresa_id", empresa).eq("tipo", "loja").eq("ativo", true).order("nome");
+  const loja = (lojas || []).find((l) => l.id === corpo.loja) || (lojas || [])[0];
+  let catalogo = "";
+  if (loja) {
+    const { data: pr } = await db.from("precos_local").select("preco,produto_id,produtos(nome,ativo)").eq("empresa_id", empresa).eq("local_id", loja.id).eq("ativo_no_mix", true).limit(1500);
+    // deno-lint-ignore no-explicit-any
+    catalogo = (pr || []).filter((x: any) => x.produtos?.ativo).map((x: any) => `${x.produtos.nome}: R$ ${(x.preco / 100).toFixed(2).replace(".", ",")}`).join("\n");
+  }
+  const nomeLoja = emp?.nome_exibicao || emp?.razao_social || "a loja";
+  const papel = pf.modelo === "suporte" ? "suporte do sistema PagNow para donos de mercadinho" : pf.modelo === "vendas" ? "vendas do PagNow, apresentando o sistema para quem quer abrir ou modernizar um mercadinho" : `atendimento ao cliente das lojas ${nomeLoja}`;
+  const sis = `Você é ${pf.nome || "a atendente"}, do ${papel}. Tom: ${pf.tom || "próximo, simpático e direto"}. Português do Brasil, mensagens curtas como no WhatsApp, sem parecer robô.
+Regras: nunca invente preço, produto ou política; use só o CATÁLOGO e as regras abaixo. Você não faz estornos nem muda nada: quando precisar, diga que vai passar para a equipe e peça nome, unidade e o que aconteceu. Não peça senha nem dados de cartão. Denúncia de furto: agradeça, peça dia e hora aproximados e diga que a equipe confere com sigilo.
+Regras da loja: compra no caixa de autoatendimento com cartão ou Pix; se o caixa estiver fora do ar, dá para comprar pelo app da loja (QR na parede); produto vencido: a loja devolve o dinheiro e o cliente pode pegar outro igual.${pf.regras ? "\nRegras extras do dono: " + String(pf.regras).slice(0, 1200) : ""}
+Loja: ${loja?.nome || nomeLoja}.
+CATÁLOGO (nome: preço):\n${catalogo || "(sem preços cadastrados)"}`;
+  const hist = (Array.isArray(corpo.historico) ? corpo.historico : []).slice(-8);
+  const msgs: Msg[] = [];
+  for (const t of hist) { if (t?.q && t?.r) msgs.push({ role: "user", content: String(t.q).slice(0, 600) }, { role: "assistant", content: String(t.r).slice(0, 1500) }); }
+  msgs.push({ role: "user", content: msg });
+  return { texto: await ia(sis, msgs, { max: 1500 }) };
+}
+
+// loja nova por foto da prateleira: lista o que aparece e casa com o cadastro
+async function tarefaPrateleira(empresa: string, fotos: { mime?: string; b64?: string }[], ia: (s: string, m: Msg[], o?: { json?: boolean; max?: number }) => Promise<string>) {
+  const ok = (fotos || []).filter((f) => /^image\/(jpeg|png|webp)$/.test(String(f.mime)) && typeof f.b64 === "string" && f.b64.length < 1_500_000).slice(0, 6);
+  if (!ok.length) throw new ErroIA("Envie de 1 a 6 fotos das prateleiras.", "pedido");
+  const { data: prods } = await db.from("produtos").select("id,nome").eq("empresa_id", empresa).eq("ativo", true).order("nome").limit(1500);
+  const P = prods || [];
+  const partes: Parte[] = [{ type: "text", text: `Cadastro (número|nome):\n${P.map((p, i) => `${i + 1}|${p.nome}`).join("\n")}` }];
+  ok.forEach((f) => partes.push({ type: "image", mime: f.mime!, b64: f.b64! }));
+  const t = await ia(`Você olha fotos de prateleiras e geladeiras de um mercadinho e lista cada produto DIFERENTE que aparece (marca, sabor, tamanho), com quantas frentes se vê. Para cada um, diga o número do produto no cadastro se for o mesmo produto, ou 0 se não houver. Responda só com JSON: {"itens":[{"nome":"Coca-Cola Lata 350ml","n":12,"frentes":3}]}.`,
+    [{ role: "user", content: partes }], { json: true, max: 6000 });
+  const r = lerJSON(t), vistos = new Set<string>();
+  const itens = (r.itens || []).map((x: { nome?: string; n?: number; frentes?: number }) => {
+    const p = P[(+(x.n ?? 0) || 0) - 1];
+    return { nome: String(x.nome || "").slice(0, 120), produto_id: p?.id || null, cadastro: p?.nome || null, frentes: Math.max(1, Math.round(+(x.frentes ?? 1) || 1)) };
+  }).filter((x: { nome: string; produto_id: string | null }) => { const k = x.produto_id || x.nome.toLowerCase(); if (!x.nome || vistos.has(k)) return false; vistos.add(k); return true; });
+  return { itens };
+}
+
 // ---------------- servidor ----------------
 type Troca = { q: string; r: string };
 
@@ -307,7 +361,7 @@ Deno.serve(async (req) => {
   let corpo: any;
   try { corpo = await req.json(); } catch { return json({ erro: "pedido inválido" }, 400); }
   const empresa = String(corpo.empresa || ""), acao = String(corpo.acao || "perguntar");
-  if (!/^[0-9a-f-]{36}$/.test(empresa) || !["perguntar", "testar", "ncm", "categoria", "fotos", "revisao", "produto_foto", "nota"].includes(acao)) return json({ erro: "pedido inválido" }, 400);
+  if (!/^[0-9a-f-]{36}$/.test(empresa) || !["perguntar", "testar", "ncm", "categoria", "fotos", "revisao", "produto_foto", "nota", "atendente", "prateleira"].includes(acao)) return json({ erro: "pedido inválido" }, 400);
   const user = await membro(req, empresa, acao === "testar" ? ["dono"] : ["dono", "gerente"]);
   if (!user) return json({ erro: "sem acesso" }, 403);
 
@@ -339,8 +393,8 @@ Deno.serve(async (req) => {
       if ((gasto || 0) >= limite) return json({ erro: "A IA chegou no limite de gasto deste mês. O dono pode aumentar em Inteligência › IA externa.", codigo: "limite_mes" }, 400);
     }
     const usos = cfg.usos || {};
-    if (acao !== "perguntar" && usos.tarefas === false) return json({ erro: "As tarefas de cadastro com IA estão desligadas em Inteligência › IA externa.", codigo: "desligado" }, 400);
-    if (acao === "perguntar" && usos.perguntas === false) return json({ erro: "As perguntas com IA estão desligadas em Inteligência › IA externa.", codigo: "desligado" }, 400);
+    if (!["perguntar", "atendente"].includes(acao) && usos.tarefas === false) return json({ erro: "As tarefas de cadastro com IA estão desligadas em Inteligência › IA externa.", codigo: "desligado" }, 400);
+    if (["perguntar", "atendente"].includes(acao) && usos.perguntas === false) return json({ erro: "As perguntas com IA estão desligadas em Inteligência › IA externa.", codigo: "desligado" }, 400);
 
     const modelo = /^[a-z0-9][a-z0-9.\-]{2,79}$/i.test(ia.modelo || "") ? ia.modelo! : PADRAO[prov][nivel];
     let usado = modelo;
@@ -357,6 +411,8 @@ Deno.serve(async (req) => {
     if (acao === "revisao") return json({ ...(await tarefaRevisao(empresa, +corpo.lote || 0, chamarIA)), modelo: usado });
     if (acao === "produto_foto") return json({ ...(await tarefaProdutoFoto(empresa, corpo.fotos, chamarIA)), modelo: usado });
     if (acao === "nota") return json({ ...(await tarefaNota(empresa, corpo.nota, chamarIA)), modelo: usado });
+    if (acao === "atendente") return json({ ...(await tarefaAtendente(empresa, corpo, chamarIA)), modelo: usado });
+    if (acao === "prateleira") return json({ ...(await tarefaPrateleira(empresa, corpo.fotos, chamarIA)), modelo: usado });
 
     // perguntar
     const pergunta = String(corpo.pergunta || "").trim().slice(0, 800);
@@ -366,12 +422,12 @@ Deno.serve(async (req) => {
     const hist = (Array.isArray(corpo.historico) ? corpo.historico : []).slice(-6) as Troca[];
     const msgs: Msg[] = [
       // os dados vêm primeiro e ficam em cache: as próximas perguntas da conversa saem mais baratas
-      { role: "user", content: [{ type: "text", text: `DADOS (calculados pela inteligência do sistema hoje):\n${dados}`, cache: true }] },
+      { role: "user", content: [{ type: "text", text: corpo.modo === "ajuda" ? `MANUAL E DADOS:\n${dados}` : `DADOS (calculados pela inteligência do sistema hoje):\n${dados}`, cache: true }] },
       { role: "assistant", content: "Recebi os dados. Pode perguntar." },
     ];
     for (const t of hist) { if (t?.q && t?.r) msgs.push({ role: "user", content: String(t.q).slice(0, 800) }, { role: "assistant", content: String(t.r).slice(0, 3000) }); }
     msgs.push({ role: "user", content: pergunta });
-    const texto = await chamarIA(SISTEMA, msgs);
+    const texto = await chamarIA(corpo.modo === "ajuda" ? SISTEMA_AJUDA : SISTEMA, msgs);
     return json({ texto, modelo: usado, provedor: prov });
   } catch (e) {
     if (e instanceof ErroIA) return json({ erro: e.message, codigo: e.codigo }, e.status);
