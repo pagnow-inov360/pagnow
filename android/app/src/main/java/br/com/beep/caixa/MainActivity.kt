@@ -119,6 +119,7 @@ class MainActivity : AppCompatActivity() {
         tts = TextToSpeech(this) { st ->
             if (st == TextToSpeech.SUCCESS) {
                 tts?.language = Locale("pt", "BR")
+                escolherVoz()
                 // avisa o site quando a fala termina de verdade: só então o caixa abre o microfone
                 // (antes o fim era estimado e o caixa ouvia a própria voz)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -209,6 +210,22 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() { web.onPause(); super.onPause() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web.saveState(outState) }
     override fun onDestroy() { tts?.shutdown(); reconhecedor?.destroy(); web.destroy(); super.onDestroy() }
+
+    // voz mais natural em português do Brasil instalada no tablet: só vozes que funcionam sem internet
+    // (a internet da loja é instável), maior qualidade e menor atraso; se nada servir, fica a voz padrão
+    private fun escolherVoz() {
+        try {
+            val t = tts ?: return
+            val opcoes = (t.voices ?: emptySet()).filter {
+                it.locale.language == "pt" && (it.locale.country == "BR" || it.locale.country.isEmpty()) &&
+                    !it.isNetworkConnectionRequired && !(it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) ?: false)
+            }
+            val melhor = opcoes.sortedWith(compareByDescending<android.speech.tts.Voice> { it.quality }.thenBy { it.latency }.thenBy { it.name }).firstOrNull()
+            if (melhor != null) t.voice = melhor
+            t.setSpeechRate(1.05f)
+            t.setPitch(1.0f)
+        } catch (e: Exception) { }
+    }
 
     private fun fimFala(id: String?) { if (id != null && id != "beep") js("window.beepFalaFim&&window.beepFalaFim(${q(id)})") }
 
