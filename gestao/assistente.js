@@ -14,6 +14,8 @@ const ETAPAS = [
 const W = { i: 0, ok: {}, ob: {}, ag: {} };
 const soDig = v => String(v ?? '').replace(/\D/g, '');
 const fmtCnpj = c => { const d = soDig(c); return d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : d; };
+// cadastro feito na implantação com CNPJ provisório (00000000000000) e razão social marcada TEMPORÁRIO: o dono preenche aqui
+const temporario = r => /TEMPOR[ÁA]RIO/i.test(r || '');
 function cnpjValido(c) {
   const d = soDig(c); if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
   const calc = n => { let s = 0, p = n - 7; for (let i = 0; i < n; i++) { s += +d[i] * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
@@ -39,7 +41,7 @@ async function conferir() {
   try { mp = await C.apiPag('status'); } catch { }
   const comPreco = new Set(S.precos.filter(p => p.ativo_no_mix && p.preco > 0).map(p => p.produto_id));
   W.ok = {
-    conta: !!(S.emp.razao_social && soDig(S.emp.cnpj).length === 14 && C.lojas().length),
+    conta: !!(S.emp.razao_social && !temporario(S.emp.razao_social) && cnpjValido(S.emp.cnpj) && C.lojas().length),
     produtos: S.produtos.some(p => p.ativo && comPreco.has(p.id)),
     fiscal: !!(nf?.certificado && nf?.tem_csc),
     maquininha: !!mp?.configurado,
@@ -104,11 +106,11 @@ async function seguir() {
 // ---------- etapas ----------
 const CORPOS = {
   conta() {
-    const { esc, S } = C, e = S.emp, loja = C.lojas()[0], dono = S.papel === 'dono', temCnpj = soDig(e.cnpj).length === 14;
+    const { esc, S } = C, e = S.emp, loja = C.lojas()[0], dono = S.papel === 'dono', temCnpj = cnpjValido(e.cnpj);
     C.$('#wzCorpo').innerHTML = `<form id="wzConta" class="wzform" autocomplete="off">
-      <div class="g2"><label class="f">CNPJ<div class="row" style="flex-wrap:nowrap"><input name="cnpj" inputmode="numeric" value="${esc(fmtCnpj(e.cnpj))}" ${temCnpj ? 'readonly' : ''} placeholder="00.000.000/0000-00">${temCnpj ? '' : '<button type="button" class="btn sm" id="wzCnpj" style="white-space:nowrap">Buscar dados</button>'}</div></label>
+      <div class="g2"><label class="f">CNPJ<div class="row" style="flex-wrap:nowrap"><input name="cnpj" inputmode="numeric" value="${temCnpj ? esc(fmtCnpj(e.cnpj)) : ''}" ${temCnpj ? 'readonly' : ''} placeholder="00.000.000/0000-00">${temCnpj ? '' : '<button type="button" class="btn sm" id="wzCnpj" style="white-space:nowrap">Buscar dados</button>'}</div></label>
       <label class="f">Responsável<input name="resp" value="${esc(W.ob.responsavel || '')}" placeholder="Nome de quem cuida da loja"></label></div>
-      <div class="g2"><label class="f">Razão social<input name="razao" value="${esc(e.razao_social || '')}"></label><label class="f">Nome que aparece no caixa<input name="nome" value="${esc(e.nome_exibicao || '')}" placeholder="Ex.: Mercadinho Bela Vista"></label></div>
+      <div class="g2"><label class="f">Razão social<input name="razao" value="${temporario(e.razao_social) ? '' : esc(e.razao_social || '')}"></label><label class="f">Nome que aparece no caixa<input name="nome" value="${esc(e.nome_exibicao || '')}" placeholder="Ex.: Mercadinho Bela Vista"></label></div>
       <div class="g2"><label class="f">Nome da loja<input name="loja" value="${esc(loja?.nome || '')}" placeholder="Ex.: Condomínio Benvinda"></label><label class="f">Endereço da loja<input name="end" value="${esc(W.end || '')}" placeholder="Rua, número, bairro, cidade"></label></div>
       <input type="hidden" name="uf" value="${esc(e.uf || '')}">
       <p class="erro" id="wzErr"></p>${dono ? '' : '<p class="mu sm">Só o dono pode mudar estes dados.</p>'}
@@ -159,7 +161,7 @@ async function buscarCnpj() {
 }
 async function salvarConta() {
   const { sb, S } = C, f = C.$('#wzConta'); if (!f) return true; if (S.papel !== 'dono') return true;
-  const err = C.$('#wzErr'), cnpj = soDig(f.cnpj.value), temCnpj = soDig(S.emp.cnpj).length === 14;
+  const err = C.$('#wzErr'), cnpj = soDig(f.cnpj.value), temCnpj = cnpjValido(S.emp.cnpj);
   if (!temCnpj && !cnpjValido(cnpj)) { err.textContent = 'Digite um CNPJ válido.'; return false; }
   if (!f.razao.value.trim()) { err.textContent = 'Falta a razão social.'; return false; }
   if (!f.loja.value.trim()) { err.textContent = 'Dê um nome para a loja.'; return false; }
