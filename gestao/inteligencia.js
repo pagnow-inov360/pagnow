@@ -444,10 +444,18 @@ export async function telaInteligencia(C) {
 }
 
 // números já calculados pela inteligência, no formato que a IA externa lê (Inteligência › IA externa)
-export async function pacoteIA(C) {
+export async function pacoteIA(C, opt = {}) {
   await garantir(C, 10 * 60e3);
   if (!G.M || !G.V) calcularPlano(C);
-  return pacoteDados(G);
+  const p = pacoteDados(G);
+  // para a análise de furto e erro: cada ocorrência dos últimos 7 dias (loja, tipo, dia e hora), sem dado de cliente
+  if (opt.eventos) {
+    const desde = Date.now() - 7 * 864e5, nome = id => G.A.lojas.find(l => l.id === id)?.nome || 'Loja';
+    const fmt = iso => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    p.ocorrencias_7d = (G.X.ev || []).filter(e => new Date(e.ocorrido_em).getTime() >= desde).slice(-400).map(e => [nome(e.local_id), e.tipo, fmt(e.ocorrido_em)]);
+    p.legenda_ocorrencias = '[loja, tipo (venda_cancelada = compra não finalizada; item_removido = item tirado do carrinho; pagamento_negado), dia e hora]';
+  }
+  return p;
 }
 
 // carrega a análise uma vez só, mesmo com Início, avisos e telas pedindo ao mesmo tempo

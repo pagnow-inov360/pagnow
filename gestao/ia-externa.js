@@ -13,6 +13,12 @@ const TAREFAS = [
   ['categoria', 'Organizar categorias', 'Coloca cada produto sem categoria na categoria certa'],
   ['fotos', 'Colocar fotos nos produtos', 'Envie fotos e a IA reconhece de qual produto é cada uma'],
 ];
+// análises prontas: a mesma IA, com um pedido feito sob medida para cada assunto
+const ANALISES = [
+  ['resumo', 'Resumo do dia', 'Para ler ou ouvir: vendas, faltas, compras e o que fazer hoje', 'Faça o resumo do dia para o dono. Na ordem: quanto vendeu ontem e quanto vendeu hoje até agora contra a meta (por loja, curto); o que está em falta ou vai faltar antes do abastecimento; o que comprar; caixas parados e lojas vendendo sem internet; contas vencendo; qualquer coisa fora do normal. Termine com as 3 ações mais importantes de hoje, numeradas. Escreva para ser ouvido em voz alta: frases curtas.', false],
+  ['furto', 'Alerta de furto e erro', 'Cruza compras não finalizadas, itens tirados, pagamentos negados e estoque', 'Procure sinais de furto ou de erro de operação nos dados, principalmente em ocorrencias_7d e ocorrencias por loja: horários e dias que concentram compras não finalizadas, itens tirados do carrinho ou pagamentos negados; lojas com taxa de cancelamento acima das outras; produtos que pararam de vender tendo saldo (podem ter sumido da prateleira). Para cada sinal, diga a loja, o dia e o horário para conferir no vídeo (Vendas › Conferir com vídeo) e o grau de suspeita (baixo, médio, alto). Nunca acuse pessoas; fale em "conferir". Se não houver nada fora do normal, diga isso claramente. Termine com um gráfico das ocorrências por loja se ajudar.', true],
+  ['comparar', 'Comparar lojas', 'Por que uma loja vende mais que a outra e o que copiar', 'Compare as lojas entre si: venda média por dia, tendência das últimas semanas, margem, faltas, dinheiro parado e ocorrências. Explique em linguagem simples por que as melhores vendem mais e o que cada uma das outras pode copiar (mix, abastecimento, preço, produtos que faltam). Termine com um gráfico da venda média por dia de cada loja.', false],
+];
 const SUG = ['Quais lojas tiveram mais vendas canceladas esta semana e o que isso pode indicar?', 'Compare as lojas: qual vende mais por dia e por quê?', 'Quais produtos dão mais lucro e quais estão abaixo do custo?', 'O que eu preciso comprar esta semana para não faltar nada?'];
 const H = { aba: null, chat: [], prop: null, ocupado: false };
 
@@ -60,6 +66,7 @@ const estilo = () => {
 .iae-pen{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:13.5px}.iae-pen i{width:6px;height:6px;border-radius:50%;background:var(--y);animation:iaeP 1s infinite alternate}.iae-pen i:nth-child(2){animation-delay:.2s}.iae-pen i:nth-child(3){animation-delay:.4s}
 @keyframes iaeP{from{opacity:.25}to{opacity:1}}
 .iae-hist td{font-size:13.5px}
+.iae-sec{font-size:12px;font-weight:700;color:var(--mu);margin:0 0 8px}
 @media(max-width:900px){.iae-2,.iae-prov,.iae-tk{grid-template-columns:minmax(0,1fr)}}
 `;
   document.head.appendChild(s);
@@ -178,7 +185,8 @@ function abaAssistente(C) {
   }
   const P = PROV[ia.provedor];
   el.innerHTML = `<div style="display:grid;gap:16px">
-    <div class="iae-tk">${TAREFAS.map(([k, t, d]) => `<button class="iae-t" data-t="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>
+    <div><p class="iae-sec">Análises prontas</p><div class="iae-tk">${ANALISES.map(([k, t, d]) => `<button class="iae-t" data-an="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>
+    <div><p class="iae-sec">Tarefas de cadastro</p><div class="iae-tk">${TAREFAS.map(([k, t, d]) => `<button class="iae-t" data-t="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>
     <input type="file" id="iaeFotos" accept="image/jpeg,image/png,image/webp" multiple hidden>
     <div class="iae-chat" id="iaeChat"></div>
     <div id="iaeProp"></div>
@@ -189,6 +197,7 @@ function abaAssistente(C) {
   $('#iaeAsk').onsubmit = ev => { ev.preventDefault(); const q = $('#iaeQ').value.trim(); if (q) { $('#iaeQ').value = ''; rotear(C, q); } };
   el.querySelectorAll('.iae-chips button').forEach(b => b.onclick = () => rotear(C, b.textContent));
   el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => tarefa(C, b.dataset.t));
+  el.querySelectorAll('[data-an]').forEach(b => b.onclick = () => { const a = ANALISES.find(x => x[0] === b.dataset.an); perguntar(C, a[3], { rotulo: a[1], eventos: a[4], ouvir: a[0] === 'resumo' }); });
   $('#iaeFotos').onchange = e => { const fs = [...e.target.files].slice(0, 8); e.target.value = ''; if (fs.length) tarefaFotos(C, fs); };
 }
 // pedidos de tarefa escritos na pergunta vão direto para a tarefa certa
@@ -204,8 +213,20 @@ function pintarChat(C) {
   const { esc } = C, P = PROV[H.intel.ia?.provedor] || { nome: 'IA' };
   el.innerHTML = H.chat.map(m => m.eu ? `<div class="iae-m iae-me">${esc(m.t)}</div>`
     : m.pensando ? `<div class="iae-m iae-ai"><div class="iae-pen"><i></i><i></i><i></i>${esc(m.t || 'Pensando…')}</div></div>`
-    : `<div class="iae-m iae-ai${m.erro ? ' iae-err' : ''}"><div class="iae-who">${m.erro ? 'Não deu certo' : esc(P.nome)}</div>${m.erro ? esc(m.t) : formatar(C, m.t)}${m.desfazer ? `<div style="margin-top:8px"><button class="btn sm" data-undo="${esc(m.desfazer)}">Desfazer</button></div>` : ''}</div>`).join('');
+    : `<div class="iae-m iae-ai${m.erro ? ' iae-err' : ''}"><div class="iae-who">${m.erro ? 'Não deu certo' : esc(P.nome)}</div>${m.erro ? esc(m.t) : formatar(C, m.t)}${m.ouvir && 'speechSynthesis' in window ? `<div style="margin-top:8px"><button class="btn sm" data-ouvir="${H.chat.indexOf(m)}">Ouvir</button></div>` : ''}${m.desfazer ? `<div style="margin-top:8px"><button class="btn sm" data-undo="${esc(m.desfazer)}">Desfazer</button></div>` : ''}</div>`).join('');
   el.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => desfazer(C, b.dataset.undo, b));
+  el.querySelectorAll('[data-ouvir]').forEach(b => b.onclick = () => { if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; } falar(H.chat[+b.dataset.ouvir]?.t || ''); });
+}
+// lê a resposta em voz alta (sem a linha do gráfico e sem marcações)
+function falar(t) {
+  try {
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const txt = String(t).split('\n').filter(l => !/^\s*GRAFICO:/.test(l)).join('. ').replace(/\*\*/g, '').replace(/R\$\s?([\d.,]+)/g, '$1 reais').replace(/^[-•]\s*/gm, '');
+    const u = new SpeechSynthesisUtterance(txt); u.lang = 'pt-BR'; u.rate = 1.05;
+    const v = speechSynthesis.getVoices().find(x => /pt(-|_)BR/i.test(x.lang)); if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) { /* sem voz neste aparelho */ }
 }
 function formatar(C, t) {
   const { esc, brl } = C;
@@ -227,18 +248,20 @@ function formatar(C, t) {
   }
   return h;
 }
-async function perguntar(C, q) {
+async function perguntar(C, q, o = {}) {
   if (H.ocupado) return;
-  H.ocupado = true;
+  H.ocupado = true; botoes(C, true);
   const hist = H.chat.filter(m => m.par).slice(-6).map(m => m.par);
-  H.chat.push({ eu: true, t: q }, { pensando: true, t: 'Lendo os números da Inteligência…' }); pintarChat(C);
+  H.chat.push({ eu: true, t: o.rotulo || q }, { pensando: true, t: 'Lendo os números da Inteligência…' }); pintarChat(C);
   try {
     const m = await import('./inteligencia.js?v=28');
-    const dados = await m.pacoteIA(C);
+    const dados = await m.pacoteIA(C, { eventos: !!o.eventos });
     H.chat[H.chat.length - 1].t = 'Pensando…'; pintarChat(C);
     const r = await chamar(C, { acao: 'perguntar', pergunta: q, historico: hist, dados });
-    H.chat[H.chat.length - 1] = { t: r.texto, par: { q, r: r.texto.slice(0, 3000) } };
+    H.chat[H.chat.length - 1] = { t: r.texto, par: { q: o.rotulo || q, r: r.texto.slice(0, 3000) }, ouvir: true };
+    if (o.ouvir) falar(r.texto);
   } catch (e) { H.chat[H.chat.length - 1] = { erro: true, t: e.message }; }
+  botoes(C, false);
   H.ocupado = false; pintarChat(C);
   C.$('#iaeChat')?.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
