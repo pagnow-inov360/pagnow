@@ -25,23 +25,47 @@ input{font:inherit}
 .tela{position:fixed;inset:0;display:none;flex-direction:column;padding:max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom))}
 .tela.on{display:flex}
 .espera-voz{border-color:var(--y);color:var(--y)}
-.voz-escolha,.voz-fala{flex:1;display:flex;flex-direction:column;gap:16px;justify-content:center;min-height:0}
-.voz-tit{font:800 26px/1.2 Manrope,Inter,sans-serif;text-align:center;margin:0}
-.voz-op{display:flex;gap:16px;align-items:center;text-align:left;padding:20px;border-radius:20px;background:var(--k2);border:2px solid var(--line);color:var(--w);min-height:96px}
-.voz-op:active{border-color:var(--y)}.voz-op b{display:block;font:800 20px Manrope,Inter,sans-serif}.voz-op small{display:block;color:var(--mu);font-size:15px;margin-top:4px;line-height:1.35}
-.voz-ic{flex:none;width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:rgba(var(--yr),.12);color:var(--y)}
-.voz-fala{justify-content:flex-start;padding-top:6px;overflow-y:auto}
-.voz-mic{align-self:center;width:112px;height:112px;border-radius:50%;background:var(--y);color:var(--yt);display:grid;place-items:center;flex:none;box-shadow:0 0 0 0 rgba(var(--yr),.5)}
-.voz-mic.ouvindo{animation:vozPulso 1.2s ease-out infinite}.voz-mic.falando{background:var(--k3);color:var(--y)}
-@keyframes vozPulso{0%{box-shadow:0 0 0 0 rgba(var(--yr),.55)}100%{box-shadow:0 0 0 26px rgba(var(--yr),0)}}
-.voz-ouvido{text-align:center;min-height:22px;font-size:17px;font-style:italic;margin:0}
-.voz-opcoes{display:grid;gap:10px}.voz-opcoes button{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--k2);border:2px solid var(--line);color:var(--w);text-align:left;font:600 16px Inter}
-.voz-lista{display:grid;gap:10px}.voz-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:var(--k2)}
+.voz-fala{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0;padding-top:8px}
+.voz-palco{display:flex;flex-direction:column;align-items:center;gap:12px;padding:10px 0 4px;transition:gap .3s}
+.voz-mic{position:relative;width:120px;height:120px;border-radius:50%;background:var(--y);color:var(--yt);display:grid;place-items:center;flex:none;--nv:0;transition:width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1),background .25s,color .25s}
+.voz-mic svg{position:relative;z-index:1;transition:transform .35s}
+.voz-anel{position:absolute;inset:0;border-radius:50%;background:rgba(var(--yr),.22);transform:scale(calc(1 + var(--nv)*.45));transition:transform .11s linear,opacity .25s;opacity:0}
+.voz-fala.ouvindo .voz-anel{opacity:1}
+.voz-fala.ouvindo.sem-nivel .voz-anel{animation:vozRespira 1.6s ease-in-out infinite}
+@keyframes vozRespira{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
+.voz-fala.falando .voz-mic,.voz-fala.pausa .voz-mic{background:var(--k3);color:var(--y)}
+.voz-fala.pensando .voz-mic{animation:vozPensa .9s ease-in-out infinite}
+@keyframes vozPensa{50%{opacity:.6}}
+.voz-estado{font:700 13px Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);min-height:18px;margin:0;display:flex;align-items:center;gap:8px}
+.voz-fala.ouvindo .voz-estado{color:var(--y)}
+.voz-fala.ouvindo .voz-estado::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:vozPensa 1.2s infinite}
+.voz-tit{font:800 28px/1.15 Manrope,Inter,sans-serif;text-align:center;margin:0;letter-spacing:-.01em}
+.voz-ouvido{text-align:center;min-height:26px;font:500 19px/1.35 Inter;color:var(--w);margin:0;opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s}
+.voz-ouvido.tem{opacity:.85;transform:none}
+.voz-dicas{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:6px}
+.voz-dicas span{font:500 16px Inter;color:var(--mu)}.voz-dicas b{color:var(--w);font-weight:600}
+.voz-fala.tem .voz-palco{flex-direction:row;justify-content:center;gap:14px;padding:0}
+.voz-fala.tem .voz-mic{width:68px;height:68px}.voz-fala.tem .voz-mic svg{transform:scale(.7)}
+.voz-fala.tem .voz-tit{font-size:22px}.voz-fala.tem .voz-dicas{display:none}
+.voz-opcoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.voz-opcoes:empty{display:none}
+.voz-opcoes button{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 10px 12px;border-radius:18px;background:var(--k2);border:2px solid var(--line);color:var(--w);text-align:center;font:600 15px/1.25 Inter;animation:vozEntra .3s cubic-bezier(.2,.8,.2,1) both}
+.voz-opcoes button:active{border-color:var(--y)}
+.voz-opcoes .voz-th{width:84px;height:84px;border-radius:14px;font-size:32px}
+.voz-opcoes .num{position:absolute;top:8px;left:8px;width:30px;height:30px;border-radius:50%;background:var(--y);color:var(--yt);display:grid;place-items:center;font:800 16px Manrope,Inter,sans-serif}
+.voz-opcoes small{color:var(--y);font:800 16px Manrope,Inter,sans-serif}
+.voz-lista{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;flex:1;padding-bottom:4px}
+.voz-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:var(--k2);border:2px solid transparent;flex:none}
+.voz-item.novo{animation:vozEntra .35s cubic-bezier(.2,.8,.2,1) both,vozMarca 1.4s ease-out}
+@keyframes vozEntra{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes vozMarca{0%,35%{border-color:var(--y)}100%{border-color:transparent}}
 .voz-th{width:52px;height:52px;border-radius:12px;background:#fff;display:grid;place-items:center;flex:none;overflow:hidden;color:var(--y);font:800 22px Manrope,Inter,sans-serif}.voz-th.sem{background:#1d1d1d}.voz-th img{max-width:100%;max-height:100%;object-fit:contain}
 .voz-item .n{flex:1;min-width:0;font:600 16px/1.25 Inter}.voz-item .n small{display:block;color:var(--y);font:800 16px Manrope,Inter,sans-serif;margin-top:2px}
-.voz-q{display:flex;align-items:center;gap:6px}.voz-q button{width:40px;height:40px;border-radius:12px;background:var(--k3);font:800 20px Inter}.voz-q b{min-width:24px;text-align:center;font-size:18px}
-.voz-acoes{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:auto;padding-top:6px}
-.voz-acoes .btn{min-height:60px;font-size:17px}.voz-acoes .btn:disabled{opacity:.4}
+.voz-q{display:flex;align-items:center;gap:6px}.voz-q button{width:44px;height:44px;border-radius:12px;background:var(--k3);font:800 20px Inter}.voz-q b{min-width:26px;text-align:center;font-size:18px}
+.voz-acoes{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;padding-top:4px;margin-top:auto}
+.voz-lista:empty{display:none}.voz-fala:not(.tem) .voz-palco{margin-top:auto}.voz-fala:not(.tem) .voz-dicas{margin-bottom:40px}
+.voz-acoes .btn{min-height:64px;font-size:18px}.voz-acoes .btn:disabled{opacity:.35}
+#vozConfirmar{background:var(--y);color:var(--yt)}#vozConfirmar span{font:800 18px Manrope,Inter,sans-serif;padding-left:12px;margin-left:2px;border-left:2px solid rgba(0,0,0,.18)}#vozConfirmar span:empty{display:none}
 .voltar-grande{display:inline-flex;align-items:center;gap:6px;min-height:56px;padding:0 20px 0 12px;border-radius:16px;background:var(--k2);border:2px solid var(--line);color:var(--w);font:700 19px Manrope,Inter,sans-serif}.voltar-grande:active{background:var(--k3)}.voltar-grande svg{color:var(--y)}
 :root{--rw:118px;--rh:158px}
 /* tablet: prévia da câmera 30% maior */
@@ -419,19 +443,17 @@ html.claro .c-card,html.claro .vit,html.claro .lista{box-shadow:0 1px 2px rgba(0
 
 <!-- atendimento por áudio -->
 <section class="tela" id="vozT">
-  <div class="topo"><button class="voltar-grande" id="vozVoltar" aria-label="Voltar para o início"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Início</button><span class="pill">Atendimento por áudio</span></div>
-  <div id="vozEscolha" class="voz-escolha">
-    <h2 class="voz-tit">Como prefere pedir?</h2>
-    <button class="voz-op" id="vozGuiado"><span class="voz-ic"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 5h16v10H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span><b>Me guie</b><small>Eu pergunto e você responde, um produto por vez.</small></span></button>
-    <button class="voz-op" id="vozDireto"><span class="voz-ic"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span><b>Fazer o pedido direto</b><small>Fale tudo de uma vez: "duas Coca Zero lata e um Fini".</small></span></button>
-  </div>
-  <div id="vozFala" class="voz-fala" style="display:none">
-    <button class="voz-mic" id="vozMic" aria-label="Tocar para falar"><svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-    <h2 class="voz-tit" id="vozPergunta">O que você quer levar?</h2>
-    <p class="mu voz-ouvido" id="vozOuvido" aria-live="polite"></p>
+  <div class="topo"><button class="voltar-grande" id="vozVoltar" aria-label="Voltar para o início"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Início</button><span class="pill">Pedido por voz</span></div>
+  <div id="vozFala" class="voz-fala">
+    <div class="voz-palco">
+      <button class="voz-mic" id="vozMic" aria-label="Tocar para falar"><span class="voz-anel" aria-hidden="true"></span><svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><p class="voz-estado" id="vozEstado"></p><h2 class="voz-tit" id="vozPergunta">O que você quer levar?</h2></div>
+    </div>
+    <p class="voz-ouvido" id="vozOuvido" aria-live="polite"></p>
+    <div class="voz-dicas" id="vozDicas"><span>Fale do seu jeito, por exemplo:</span><span><b>“duas Coca Zero lata e um Fini”</b></span><span>Quando terminar, diga <b>“pronto”</b></span></div>
     <div id="vozOpcoes" class="voz-opcoes"></div>
     <div id="vozLista" class="voz-lista"></div>
-    <div class="voz-acoes"><button class="btn g" id="vozDeNovo">Falar de novo</button><button class="btn" id="vozConfirmar" style="background:var(--y);color:var(--yt)" disabled>Confirmar e ir ao carrinho</button></div>
+    <div class="voz-acoes"><button class="btn g" id="vozDeNovo">Recomeçar</button><button class="btn" id="vozConfirmar" disabled>Ir ao carrinho <span id="vozTotal"></span></button></div>
   </div>
 </section>
 
@@ -644,7 +666,19 @@ function vitrine(p){if(!p){$('#vitVazio').style.display='flex';$('#vitProd').sty
 // voz das mudanças de quantidade: espera 2 s sem toques e fala o resultado final
 // nome curto para a voz: até 4 palavras, mas sempre mantém a medida (1,5 L, 350ml, 400g)
 const ehMedida=w=>/^\d+([.,]\d+)?(ml|mls|l|lt|lts|g|gr|grs|kg|kgs)?$/i.test(w)||/^(ml|l|lt|lts|g|gr|kg|litros?|gramas?|quilos?)$/i.test(w)||/^\d+x\d+/i.test(w);
-const curto=n=>{const ws=String(n||'').trim().split(/\s+/);return [...ws.slice(0,4),...ws.slice(4).filter(ehMedida)].join(' ')};let vozPend=new Map(),vozT=null;
+// abreviações do cadastro (vindas do SAC e das notas) lidas por extenso na voz e aceitas na busca falada.
+// O nome do cadastro e da nota fiscal não muda: isto vale só para falar e entender.
+const ABREV={abs:'absorvente',bisc:'biscoito',bisct:'biscoito',bolach:'bolacha',cerv:'cerveja',choc:'chocolate',cho:'chocolate',achoc:'achocolatado',refri:'refrigerante',refrig:'refrigerante',ref:'refrigerante',
+ cr:'creme',dent:'dental',esc:'escova',ferm:'fermento',quim:'químico',po:'pó',em1:'em 1',liq:'líquido',perf:'perfume',conc:'concentrado',sch:'sachê',amac:'amaciante',det:'detergente',desod:'desodorante',sab:'sabonete',
+ champ:'shampoo',cond:'condicionador',pap:'papel',hig:'higiênico',iog:'iogurte',req:'requeijão',marg:'margarina',salg:'salgadinho',rec:'recheado',integ:'integral',trad:'tradicional',orig:'original',ori:'original',
+ pct:'pacote',pcte:'pacote',cx:'caixa',vd:'vidro',aper:'aperitivo',bat:'batata',beb:'bebida',sorv:'sorvete',pic:'picolé',ult:'ultimate',desinf:'desinfetante',fls:'folhas',rl:'rolos',ulti:'ultimate',snac:'snack',tp:'tipo',
+ frut:'frut',fru:'fruit',med:'médio',gra:'grande',ad:'adulto',lim:'limão',mor:'morango',zer:'zero',gf:'garrafa',grf:'garrafa',
+ // acentos que o cadastro em maiúsculas perdeu (a voz lia "sau" em vez de "são")
+ sao:'são',limao:'limão',acucar:'açúcar',dragao:'dragão',pao:'pão',paes:'pães',feijao:'feijão',carvao:'carvão',picole:'picolé',oleo:'óleo',cafe:'café',agua:'água',guarana:'guaraná',macarrao:'macarrão',sabao:'sabão',requeijao:'requeijão',acai:'açaí',caja:'cajá',higienico:'higiênico',liquido:'líquido'};
+const ABREV_FORA=new Set(['bp','sp','pp','rn','ls']);// códigos internos: a voz pula
+function falado(n){return String(n||'').replace(/\bEM1\b/gi,'em 1').replace(/([A-Za-zÀ-ú])\.(?=[A-Za-zÀ-ú])/g,'$1 ').replace(/\bDEL\s+VAL\b/gi,'Del Valle').replace(/\bS\//gi,'sem ').replace(/\bC\//gi,'com ').replace(/(?<![0-9A-Za-zÀ-ú])[A-Za-zÀ-ú]+\.?(?![0-9A-Za-zÀ-ú])/g,w=>{const k=semAc(w.replace(/\.$/,''));if(ABREV_FORA.has(k))return '';return ABREV[k]||w}).replace(/\s{2,}/g,' ').trim()}
+// minúsculas na fala: palavra curta em maiúsculas (PO, UVA) o Android soletra
+const curto=n=>{let k=0;return falado(n).toLowerCase().split(/\s+/).filter(w=>ehMedida(w)||++k<=5).join(' ')};let vozPend=new Map(),vozT=null;
 function avisarQtd(id,nome,q){vozPend.set(id,{nome,q});clearTimeout(vozT);vozT=setTimeout(()=>{const fr=[...vozPend.values()].map(v=>v.q>0?unidFalada(curto(v.nome))+', quantidade '+v.q:unidFalada(curto(v.nome))+' removido');vozPend.clear();if(!fr.length)return;falar(fr.join('. ')+(totalC()?'. Total: '+valorFalado(totalC()):'. Carrinho vazio'))},2000)}
 // resumo falado no checkout: "Confira seus produtos: 2 Batons Garoto Especial e 1 Fini Bananas 15g."
 const plural=w=>/[aeiouáéíóúâêôãõ]$/i.test(w)?w+'s':/m$/i.test(w)?w.slice(0,-1)+'ns':/(r|z)$/i.test(w)?w+'es':/al$/i.test(w)?w.slice(0,-2)+'ais':/s$/i.test(w)?w:w+'s';
@@ -661,7 +695,7 @@ const unidFalada=t=>String(t||'')
  .replace(/(\d+)\s*(?:unds?|unid|unidades?|un)\b/gi,(m,n)=>n+(n==='1'?' unidade':' unidades'))
  .replace(/\bLN\b/gi,'long neck').replace(/\bLT\b/gi,'lata').replace(/\bS\//gi,'sem ').replace(/\bC\//gi,'com ');
 function resumoPag(){const n=carrinho.reduce((a,i)=>a+i.q,0);return `<div class="resumo"><h3><span>Seus produtos</span><span>${n} ${n===1?'item':'itens'}</span></h3><ul>${carrinho.map(i=>`<li><span class="q">${i.q}×</span><span class="n">${esc(i.nome)}</span><span class="v">${brl(i.preco*i.q)}</span></li>`).join('')}</ul></div><p class="mu escolha-pag">Escolha a forma de pagamento</p>`}
-function resumoFalado(){const it=carrinho.map(i=>{const ws=i.nome.trim().split(/\s+/).slice(0,4);if(i.q>1)ws[0]=plural(ws[0]);return i.q+' '+unidFalada(ws.join(' '))});if(!it.length)return '';const lista=it.length>1?it.slice(0,-1).join(', ')+' e '+it.at(-1):it[0];return 'Confira seus produtos: '+lista+'.'}
+function resumoFalado(){const it=carrinho.map(i=>{const ws=curto(i.nome).split(/\s+/);if(i.q>1)ws[0]=plural(ws[0]);return i.q+' '+unidFalada(ws.join(' '))});if(!it.length)return '';const lista=it.length>1?it.slice(0,-1).join(', ')+' e '+it.at(-1):it[0];return 'Confira seus produtos: '+lista+'.'}
 function adicionar(p,ficar){if(!p)return;if(p.maior18&&!maior18Em){pedirIdade(p,ficar);return}vitrine(p);iniciarGravacao();if(!vendaId){vendaId=uuid();iniciada=new Date().toISOString()}const x=carrinho.find(i=>i.id===p.id);navigator.vibrate?.(40);if(x){x.q++;avisarQtd(x.id,x.nome,x.q)}else{carrinho.push({id:p.id,nome:p.nome,preco:p.preco,q:1});vozPend.delete(p.id);falar(unidFalada(curto(p.nome))+', '+valorFalado(p.preco))}if(!ficar&&!document.querySelector('#carrinho.on'))mostrar('carrinho');desenhar()}
 function totalC(){return carrinho.reduce((s,i)=>s+i.preco*i.q,0)}
 function desenhar(){const n=carrinho.reduce((s,i)=>s+i.q,0);$('#contItens').textContent=n+(n===1?' item':' itens');$('#lista').innerHTML=carrinho.length?carrinho.map((i,k)=>`<div class="item"><div><b>${i.nome.replace(/</g,'&lt;')}</b><div class="mu">${brl(i.preco)} un.</div></div><b class="num" style="font-size:18px;align-self:center">${brl(i.preco*i.q)}</b><div class="qtd"><button data-k="${k}" data-d="-1" aria-label="Menos um">–</button><b>${i.q}</b><button data-k="${k}" data-d="1" aria-label="Mais um">+</button></div></div>`).join(''):'<div class="vazio">Leia o código de barras do produto.<br>Sem código? Toque em "Sem código".</div>';$('#total').textContent=brl(totalC());$('#btnPagar').disabled=!carrinho.length}
@@ -884,7 +918,6 @@ $('#pinNovo').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefaul
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const NUM={um:1,uma:1,hum:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,meia:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,duzia:12,quinze:15,vinte:20};
 const PARADA=new Set(['quero','queria','vou','levar','comprar','me','ve','ver','da','de','do','das','dos','o','a','os','as','eu','por','favor','pra','para','mim','tambem','unidade','unidades','pacote','pacotes','um','uma','e','mais','com','gostaria','pode','colocar','botar','bota','coloca','adiciona','adicionar','ai','tá','ta','entao','também']);
-let vozModo=null,vozItens=[],vozRec=null,vozEtapa='',vozOpc=[],vozTimer=null;
 // pedido falado e cadastro viram o mesmo formato: "um litro e meio", "1,5 litros", "1.5L" -> 1500ml; "meio quilo", "500 gramas" -> 500g
 const MNUM={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5};
 function canonMed(s){s=String(s).replace(/(\d),(\d)/g,'$1.$2');const N='(\\d+(?:\\.\\d+)?|um|uma|dois|duas|tres|quatro|cinco)',v=x=>x in MNUM?MNUM[x]:+x,ml=q=>Math.round(q*1000)+'ml',gr=q=>Math.round(q*1000)+'g';
@@ -894,73 +927,122 @@ function canonMed(s){s=String(s).replace(/(\d),(\d)/g,'$1.$2');const N='(\\d+(?:
   .replace(/\b(\d+(?:\.\d+)?)\s*(?:mls?|mililitros?)\b/g,(m,a)=>Math.round(+a)+'ml').replace(/\b(\d+(?:\.\d+)?)\s*(?:grs?|gramas?|g)\b/g,(m,a)=>Math.round(+a)+'g')}
 const tok=t=>canonMed(semAc(t)).split(/[^a-z0-9.]+/).filter(Boolean);
 function lev(a,b){if(Math.abs(a.length-b.length)>1)return 9;const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
-const ehMed=w=>/^\d+(ml|g)$/.test(w);function parecido(q,w){if(q===w)return 1;if(ehMed(q)&&ehMed(w))return 0;if(q.length>=3&&w.length>=3&&(w.startsWith(q)||q.startsWith(w)))return .85;if(q.length>=4&&lev(q,w)<=1)return .8;if(q==='lata'&&/^\d+ml$/.test(w))return .6;return 0}
-function procurar(frase){const qt=tok(frase).filter(t=>!PARADA.has(t)&&!(t in NUM));if(!qt.length)return [];
- return (cat?.produtos||[]).map(p=>{const pt=tok(p.nome);const s=qt.reduce((a,q)=>a+Math.max(0,...pt.map(w=>parecido(q,w))),0)/qt.length;return {p,s:s-pt.length*.002}}).filter(x=>x.s>=.4).sort((a,b)=>b.s-a.s)}
+const ehMed=w=>/^\d+(ml|g)$/.test(w);const sing=w=>w.replace(/oes$|aes$/,'ao').replace(/ns$/,'m').replace(/(r|z|l)es$/,'$1').replace(/s$/,'');function parecido(q,w){if(q===w)return 1;if(ehMed(q)&&ehMed(w))return 0;if(q.length>=3&&w.length>=3&&(w.startsWith(q)||q.startsWith(w)))return .85;if(q.length>=4&&lev(q,w)<=1)return .8;const qs=sing(q),wss=sing(w);if(qs.length>=3&&(qs===wss||wss.startsWith(qs)))return .85;if(q==='lata'&&/^\d+ml$/.test(w))return .6;return 0}
+// o nome do cadastro e o nome por extenso (ABS -> absorvente) valem os dois na busca
+const tokNome=new Map();function tokP(p){let t=tokNome.get(p.nome);if(!t){t=[...new Set([...tok(p.nome),...tok(falado(p.nome))])];tokNome.set(p.nome,t)}return t}
+function procurar(frase,lista){const qt=tok(frase).filter(t=>!PARADA.has(t)&&!(t in NUM));if(!qt.length)return [];
+ return (lista||cat?.produtos||[]).map(p=>{const pt=tokP(p);const s=qt.reduce((a,q)=>a+Math.max(0,...pt.map(w=>parecido(q,w))),0)/qt.length;return {p,s:s-pt.length*.002}}).filter(x=>x.s>=.4).sort((a,b)=>b.s-a.s)}
 function qtdDe(frase){const t=tok(frase);for(const w of t){if(/^\d+$/.test(w)&&+w>0&&+w<100)return +w;if(w in NUM)return NUM[w]}return null}
 // "duas coca zero lata e um fini" -> [{q:2,txt:'coca zero lata'},{q:1,txt:'fini'}]
 function partes(frase){const t=canonMed(semAc(frase)).replace(/[.,;!?]/g,' , ');const pedacos=t.split(/\s+(?:e|mais|,)\s+|\s*,\s*/).map(x=>x.trim()).filter(Boolean);const out=[];
  pedacos.forEach(pc=>{let ws=pc.split(/\s+/);while(ws.length>1&&PARADA.has(ws[0])&&!(ws[0] in NUM))ws=ws.slice(1);let q=null,i=0;if(/^\d+$/.test(ws[0])){q=+ws[0];i=1}else if(ws[0] in NUM&&!(ws[0]==='meia'&&ws[1]!=='duzia')){q=NUM[ws[0]];i=1;if(ws[1]==='duzia')i=2}const txt=ws.slice(i).join(' ');if(txt)out.push({q,txt})});return out}
 const sim=f=>/\b(sim|isso|confirm|pode|claro|ok|beleza|certo|exato)/.test(semAc(f));
-const nao=f=>/\b(nao|so isso|mais nada|nada|terminei|acabou|pagar|finalizar|fechar|pronto)\b/.test(semAc(f));
+const ehFim=f=>/\b(pronto|so isso|e so|mais nada|nada mais|terminei|acabou|finaliza\w*|fecha\w*|paga\w*|carrinho)\b/.test(semAc(f));
 const ajuda=f=>/\b(ajuda|atendente|socorro|pessoa|humano)\b/.test(semAc(f));
-function falarE(t){return new Promise(res=>{if(NATIVO){try{NATIVO.falar(String(t))}catch(e){}setTimeout(res,Math.min(6000,600+String(t).length*65));return}if(!('speechSynthesis' in window)){res();return}try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1.05;let ok=false;const fim=()=>{if(!ok){ok=true;res()}};u.onend=fim;u.onerror=fim;setTimeout(fim,Math.min(15000,1200+t.length*85));$('#vozMic').classList.add('falando');speechSynthesis.speak(u)}catch(e){res()}}).then(()=>$('#vozMic').classList.remove('falando'))}
-function ouvir(){return new Promise(res=>{if(!SR){res(null);return}try{vozRec?.abort()}catch(e){}const r=new SR();vozRec=r;r.lang='pt-BR';r.interimResults=true;r.maxAlternatives=3;r.continuous=false;let final='',alt=[];
- r.onresult=e=>{let txt='';for(const x of e.results){txt+=x[0].transcript;if(x.isFinal){final=txt;alt=[...x].map(a=>a.transcript)}}$('#vozOuvido').textContent='“'+txt+'”'};
- r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')$('#vozOuvido').textContent='Microfone bloqueado. Peça ajuda ao responsável pela loja.'};
- r.onend=()=>{$('#vozMic').classList.remove('ouvindo');vozRec=null;if(!final&&$('#vozOuvido').textContent==='Pode falar…')$('#vozOuvido').textContent='';res(final?{txt:final,alt}:null)};
- $('#vozOuvido').textContent='Pode falar…';$('#vozMic').classList.add('ouvindo');armarVozInativo();try{r.start()}catch(e){res(null)}})}
-function armarVozInativo(){clearTimeout(vozTimer);vozTimer=setTimeout(()=>{if(document.querySelector('#vozT.on')&&!vozItens.length)sairVoz()},90000)}
-function sairVoz(){try{vozRec?.abort()}catch(e){}calarVoz();vozModo=null;vozItens=[];clearTimeout(vozTimer);mostrar(carrinho.length?'carrinho':'espera')}
+const vozOn=()=>!!document.querySelector('#vozT.on');
+// ---- motor de fala e escuta: no app do tablet usa o Android direto (o do navegador falha dentro do app);
+// no navegador usa o Chrome. A fala só termina quando termina de verdade: o microfone nunca ouve a própria voz.
+const VOZ_NATIVA=!!(NATIVO&&typeof NATIVO.ouvir==='function');
+const FALA_NATIVA=!!(NATIVO&&typeof NATIVO.falarId==='function');
+function temOuvido(){if(VOZ_NATIVA){try{return NATIVO.ouvirDisponivel()}catch(e){return false}}return !!SR}
+function vozEstado(e){const f=$('#vozFala');['ouvindo','falando','pensando','pausa'].forEach(c=>f.classList.toggle(c,c===e));$('#vozEstado').textContent={ouvindo:'Ouvindo',falando:'',pensando:'',pausa:'Toque no microfone para falar'}[e]||''}
+function nivel(v){$('#vozMic').style.setProperty('--nv',v)}
+let falaSeq=0,falaRes=null;
+window.beepFalaFim=id=>{if(falaRes&&(id==null||falaRes.id===id)){const r=falaRes.res;falaRes=null;r()}};
+function falarE(t){t=String(t||'');return new Promise(res=>{
+ if(!voz||!t){res();return}vozEstado('falando');
+ if(FALA_NATIVA){const id='v'+(++falaSeq);falaRes={id,res};setTimeout(()=>window.beepFalaFim(id),Math.min(20000,2500+t.length*90));try{NATIVO.falarId(t,id)}catch(e){window.beepFalaFim(id)}return}
+ if(NATIVO){try{NATIVO.falar(t)}catch(e){}falaRes={id:'est',res};setTimeout(()=>window.beepFalaFim('est'),Math.min(14000,900+t.length*80));return}
+ if(!('speechSynthesis' in window)){res();return}
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1.08;const id='w'+(++falaSeq);falaRes={id,res};const fim=()=>window.beepFalaFim(id);u.onend=fim;u.onerror=fim;setTimeout(fim,Math.min(15000,1500+t.length*85));speechSynthesis.speak(u)}catch(e){res()}
+}).then(()=>{if(vozOn()&&$('#vozFala').classList.contains('falando'))vozEstado('')})}
+function cortarFala(){calarVoz();window.beepFalaFim(null)}
+let escuta=null,vozRec=null,vozBloq=false;
+window.beepVoz=(tipo,d)=>{if(escuta)escuta(tipo,d)};
+function mostrarOuvido(t){const o=$('#vozOuvido');o.textContent=t?'“'+t+'”':'';o.classList.toggle('tem',!!t)}
+function ouvir(){return new Promise(res=>{
+ if(!vozOn()){res(null);return}
+ let final=null,alt=[],feito=false,guarda=null;
+ const acabar=()=>{if(feito)return;feito=true;clearTimeout(guarda);escuta=null;vozRec=null;nivel(0);if(vozOn()&&$('#vozFala').classList.contains('ouvindo'))vozEstado('');res(final?{txt:final,alt}:null)};
+ const erro=c=>{if(c==='bloq'){vozBloq=true}else if(c==='rede'){vozBloq='rede'}acabar()};
+ const ouvido=t=>{mostrarOuvido(t);armarInatividade('vozT');armarVozInativo()};
+ $('#vozFala').classList.toggle('sem-nivel',!VOZ_NATIVA);
+ if(VOZ_NATIVA){
+  escuta=(tipo,d)=>{if(tipo==='pronto')vozEstado('ouvindo');else if(tipo==='nivel')nivel(Math.max(0,Math.min(1,(+d+1)/9)));else if(tipo==='parcial')ouvido(d);
+   else if(tipo==='final'){alt=(d||[]).filter(Boolean);final=alt[0]||null;if(final)ouvido(final);acabar()}
+   else if(tipo==='erro'){erro(+d===9?'bloq':(+d===2||+d===1||+d===4)?'rede':'')}};
+  vozRec={parar:()=>{try{NATIVO.pararOuvir()}catch(e){}acabar()}};
+  guarda=setTimeout(()=>vozRec?.parar(),25000);
+  try{NATIVO.ouvir()}catch(e){acabar()}return}
+ if(!SR){acabar();return}
+ const r=new SR();r.lang='pt-BR';r.interimResults=true;r.maxAlternatives=3;r.continuous=false;
+ vozRec={parar:()=>{try{r.abort()}catch(e){}acabar()}};
+ r.onstart=()=>vozEstado('ouvindo');
+ r.onresult=e=>{let txt='';for(const x of e.results){txt+=x[0].transcript;if(x.isFinal){final=txt.trim();alt=[...x].map(a=>a.transcript.trim())}}ouvido(txt.trim())};
+ r.onerror=e=>erro(e.error==='not-allowed'||e.error==='service-not-allowed'?'bloq':e.error==='network'?'rede':'');
+ r.onend=acabar;guarda=setTimeout(()=>vozRec?.parar(),25000);
+ try{r.start()}catch(e){acabar()}})}
+function pararEscuta(){vozRec?.parar()}
+// ---- tela
+let vozItens=[],vozOpc=[],vozTimer=null,vozSess=0,vozPausa=false,vozNovo=null,vozUltimo=null;
+function armarVozInativo(){clearTimeout(vozTimer);vozTimer=setTimeout(()=>{if(vozOn()&&!vozItens.length)sairVoz()},90000)}
 function thumb(p){return p.foto?`<span class="voz-th"><img src="${p.foto}" crossorigin="anonymous" alt=""></span>`:`<span class="voz-th sem">${esc(p.nome.trim().charAt(0).toUpperCase())}</span>`}
-function desenharVoz(){$('#vozLista').innerHTML=vozItens.map((it,k)=>`<div class="voz-item">${thumb(it.p)}<span class="n">${esc(it.p.nome)}<small>${brl(it.p.preco*it.q)}</small></span><span class="voz-q"><button data-k="${k}" data-d="-1" aria-label="Menos">−</button><b>${it.q}</b><button data-k="${k}" data-d="1" aria-label="Mais">+</button></span></div>`).join('');
- $('#vozOpcoes').innerHTML=vozOpc.map((o,k)=>`<button data-o="${k}">${thumb(o.p)}<span><b>${k+1}.</b> ${esc(o.p.nome)} · ${brl(o.p.preco)}</span></button>`).join('');$('#vozConfirmar').disabled=!vozItens.length}
-function somar(p,q){const x=vozItens.find(i=>i.p.id===p.id);if(x)x.q=Math.min(99,x.q+q);else vozItens.push({p,q});desenharVoz()}
+const totalVoz=()=>vozItens.reduce((s,i)=>s+i.p.preco*i.q,0);
+function desenharVoz(){const tem=vozItens.length>0||vozOpc.length>0;$('#vozFala').classList.toggle('tem',tem);
+ $('#vozLista').innerHTML=vozItens.map((it,k)=>`<div class="voz-item${it.p.id===vozNovo?' novo':''}">${thumb(it.p)}<span class="n">${esc(it.p.nome)}<small>${brl(it.p.preco*it.q)}</small></span><span class="voz-q"><button data-k="${k}" data-d="-1" aria-label="Menos">−</button><b>${it.q}</b><button data-k="${k}" data-d="1" aria-label="Mais">+</button></span></div>`).join('');
+ $('#vozOpcoes').innerHTML=vozOpc.map((o,k)=>`<button data-o="${k}"><span class="num">${k+1}</span>${thumb(o.p)}<span>${esc(o.p.nome)}</span><small>${brl(o.p.preco)}</small></button>`).join('');
+ $('#vozConfirmar').disabled=!vozItens.length;$('#vozTotal').textContent=vozItens.length?brl(totalVoz()):'';
+ if(vozNovo){const el=$('#vozLista .novo');el?.scrollIntoView({block:'nearest',behavior:'smooth'});vozNovo=null}}
+function pergunta(t){$('#vozPergunta').textContent=t}
+function somar(p,q){const x=vozItens.find(i=>i.p.id===p.id);if(x)x.q=Math.min(99,x.q+q);else vozItens.push({p,q});vozNovo=p.id;vozUltimo={p,q};navigator.vibrate?.(30);desenharVoz()}
 const nomeCurto=p=>curto(p.nome);
-const listaFalada=()=>vozItens.map(i=>i.q+' '+unidFalada(nomeCurto(i.p))).join(', ').replace(/, ([^,]*)$/,' e $1');
 $('#vozLista').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const it=vozItens[+b.dataset.k];it.q+= +b.dataset.d;if(it.q<=0)vozItens.splice(+b.dataset.k,1);desenharVoz();armarVozInativo()};
 $('#vozOpcoes').onclick=e=>{const b=e.target.closest('button[data-o]');if(!b)return;escolherOpcao(+b.dataset.o)};
-let escolhaRes=null;function escolherOpcao(k){const o=vozOpc[k];if(!o)return;vozOpc=[];desenharVoz();if(escolhaRes){const r=escolhaRes;escolhaRes=null;r(o.p)}}
-function qualOpcao(f){const t=semAc(f);const ord={primeiro:0,primeira:0,um:0,'1':0,segundo:1,segunda:1,dois:1,'2':1,terceiro:2,terceira:2,tres:2,'3':2};for(const w of t.split(/\s+/))if(w in ord&&vozOpc[ord[w]])return ord[w];const m=procurar(f);if(m.length){const k=vozOpc.findIndex(o=>o.p.id===m[0].p.id);if(k>=0)return k}return -1}
-// resolve um pedaço: produto certo, ou pergunta entre as opções
-async function resolver(txt){const m=procurar(txt);if(!m.length)return null;if(m.length===1||m[0].s-m[1].s>=.15||m[0].s>=.99&&m[1].s<.99)return m[0].p;
- vozOpc=m.slice(0,3);desenharVoz();const nomes=vozOpc.map((o,k)=>(k+1)+', '+unidFalada(nomeCurto(o.p))).join('; ');
- const escolha=new Promise(r=>escolhaRes=r);await falarE('Encontrei mais de um. '+nomes+'. Qual deles?');$('#vozPergunta').textContent='Qual deles? Toque ou fale o número.';
- const corrida=Promise.race([escolha,(async()=>{for(let t=0;t<2;t++){const o=await ouvir();if(!document.querySelector('#vozT.on'))return null;if(o){const k=qualOpcao(o.txt);if(k>=0)return vozOpc[k].p}if(!vozOpc.length)return null}return null})()]);
- const p=await corrida;escolhaRes=null;vozOpc=[];desenharVoz();return p}
-async function modoDireto(){vozEtapa='direto';$('#vozPergunta').textContent='Fale tudo o que você quer levar';await falarE('Pode falar tudo o que você quer levar. Por exemplo: duas Coca Zero lata e um Fini.');
- for(let t=0;t<2&&document.querySelector('#vozT.on');t++){const o=await ouvir();if(!o){if(t===0)await falarE('Não ouvi. Pode repetir?');continue}if(ajuda(o.txt)){chamarAjuda();return}
-  const ps=partes(o.txt);let naoAchou=[];for(const pc of ps){const p=await resolver(pc.txt);if(p)somar(p,pc.q||1);else naoAchou.push(pc.txt)}
-  if(!vozItens.length){await falarE('Não encontrei esse produto. Tente falar só o nome, ou use o leitor de código de barras.');continue}
-  await confirmarPorVoz(naoAchou);return}}
-async function confirmarPorVoz(naoAchou){$('#vozPergunta').textContent='Confere o pedido?';const extra=naoAchou?.length?' Não encontrei: '+naoAchou.join(', ')+'.':'';
- await falarE('Entendi: '+listaFalada()+'. Total: '+valorFalado(vozItens.reduce((s,i)=>s+i.p.preco*i.q,0))+'.'+extra+' Posso colocar no carrinho?');
- const o=await ouvir();if(!document.querySelector('#vozT.on'))return;if(o&&sim(o.txt)&&!nao(o.txt)){confirmarVoz();return}if(o&&/\b(nao|errado|corrig)/.test(semAc(o.txt))){await falarE('Tudo bem. Ajuste as quantidades na tela ou toque em falar de novo.')}
- $('#vozPergunta').textContent='Confira e toque em confirmar'}
-async function modoGuiado(){vozEtapa='guiado';let primeira=true;
- while(document.querySelector('#vozT.on')&&vozModo==='guiado'){$('#vozPergunta').textContent=primeira?'O que você quer levar?':'Mais alguma coisa?';
-  await falarE(primeira?'Olá! Eu vou te ajudar. O que você quer levar?':'Mais alguma coisa? Se não, diga: só isso.');
-  const o=await ouvir();if(!document.querySelector('#vozT.on'))return;if(!o){await falarE('Não ouvi. Vamos de novo.');continue}
-  if(ajuda(o.txt)){chamarAjuda();return}
-  if(!primeira&&nao(o.txt)&&!procurar(o.txt).length){if(vozItens.length){await confirmarPorVoz();return}primeira=true;continue}
-  const ps=partes(o.txt);if(!ps.length){await falarE('Não entendi. Fale o nome do produto.');continue}
-  for(const pc of ps){const p=await resolver(pc.txt);if(!p){await falarE('Não encontrei '+pc.txt+'.');continue}
-   let q=pc.q;if(!q){$('#vozPergunta').textContent='Quantas unidades?';await falarE(unidFalada(nomeCurto(p))+', '+valorFalado(p.preco)+'. Quantas unidades?');const r=await ouvir();q=r?(qtdDe(r.txt)||1):1}
-   somar(p,q);await falarE(q+' '+unidFalada(nomeCurto(p))+', anotado.')}
-  primeira=false}}
-async function iniciarVoz(modo){vozModo=modo;vozOpc=[];$('#vozEscolha').style.display='none';$('#vozFala').style.display='flex';desenharVoz();if(!SR){$('#vozPergunta').textContent='Este aparelho não tem reconhecimento de voz';$('#vozOuvido').textContent='Use o leitor ou escolha os produtos pela tela.';return}
- if(!navigator.onLine){$('#vozPergunta').textContent='Sem internet agora';$('#vozOuvido').textContent='O atendimento por áudio precisa de internet. Use o leitor de código de barras.';return}
- try{modo==='guiado'?await modoGuiado():await modoDireto()}catch(e){}}
-function abrirVoz(){vozItens=[];vozOpc=[];vozModo=null;$('#vozEscolha').style.display='flex';$('#vozFala').style.display='none';$('#vozOuvido').textContent='';mostrar('vozT');armarVozInativo();falarE('Atendimento por áudio. Você prefere que eu te guie, ou quer fazer o pedido direto?')}
-function confirmarVoz(){if(!vozItens.length)return;try{vozRec?.abort()}catch(e){}calarVoz();const itens=vozItens.slice();vozItens=[];vozModo=null;clearTimeout(vozTimer);
+let escolhaRes=null;function escolherOpcao(k){const o=vozOpc[k];if(!o||!escolhaRes)return;const r=escolhaRes;escolhaRes=null;cortarFala();pararEscuta();r(o.p)}
+function qualOpcao(f){const t=semAc(f);const ord={primeiro:0,primeira:0,um:0,uma:0,'1':0,segundo:1,segunda:1,dois:1,duas:1,'2':1,terceiro:2,terceira:2,tres:2,'3':2,quarto:3,quarta:3,quatro:3,'4':3};for(const w of t.split(/\s+/))if(w in ord&&vozOpc[ord[w]])return ord[w];const m=procurar(f,vozOpc.map(o=>o.p));return m.length?vozOpc.findIndex(o=>o.p.id===m[0].p.id):-1}
+// resolve um pedaço do pedido: produto certo, null (não achou) ou undefined (a pessoa desistiu)
+async function resolver(txt,vivo){const m=procurar(txt);if(!m.length)return null;if(m.length===1||m[0].s-m[1].s>=.15||m[0].s>=.99&&m[1].s<.99)return m[0].p;
+ vozOpc=m.slice(0,4);desenharVoz();pergunta('Qual destes?');
+ const escolha=new Promise(r=>escolhaRes=r);
+ const porVoz=(async()=>{await falarE('Qual destes? Toque na foto ou diga o número.');for(let t=0;t<2&&vivo()&&escolhaRes;t++){const o=await ouvir();if(!escolhaRes||!vivo())return;if(o){const k=qualOpcao(o.txt);if(k>=0)return vozOpc[k].p;if(/\b(nao|nenhum|nenhuma|deixa|esquece)\b/.test(semAc(o.txt)))return undefined}}
+  return undefined})();
+ const p=await Promise.race([escolha,porVoz]);escolhaRes=null;vozOpc=[];desenharVoz();return p}
+const listaFrase=a=>a.length>1?a.slice(0,-1).join(', ')+' e '+a.at(-1):a[0]||'';
+async function tratar(o,vivo){const f=o.txt,s=semAc(f).trim().replace(/[.,!?]/g,'');
+ if(ajuda(f)){chamarAjuda();return}
+ const rem=s.match(/^(?:tira|tirar|tire|remove|remover|retira|retirar|cancela|cancelar)\s+(?:o|a|os|as|um|uma)?\s*(.+)$/);
+ if(rem){const m=procurar(rem[1],vozItens.map(i=>i.p));if(m.length){const k=vozItens.findIndex(i=>i.p.id===m[0].p.id);const it=vozItens.splice(k,1)[0];desenharVoz();await falarE('Tirei '+unidFalada(nomeCurto(it.p))+'.')}else await falarE('Esse não está na lista.');return}
+ if(/^(nao|errado|esta errado|nao e esse|nao e isso|esse nao|corrige|desfaz)$/.test(s)&&vozUltimo){const k=vozItens.findIndex(i=>i.p.id===vozUltimo.p.id);if(k>=0){const it=vozItens[k];it.q-=vozUltimo.q;if(it.q<=0)vozItens.splice(k,1)}const n=unidFalada(nomeCurto(vozUltimo.p));vozUltimo=null;desenharVoz();await falarE('Tirei '+n+'. Pode falar de novo.');return}
+ if(ehFim(f)&&!procurar(f).length){if(vozItens.length){confirmarVoz();return}await falarE('Diga o nome do produto.');return}
+ // tenta a frase ouvida e, se nada bater, as outras versões que o reconhecimento sugeriu
+ let ps=null;for(const t of [f,...(o.alt||[]).slice(1)]){const x=partes(t);if(x.some(pc=>procurar(pc.txt).length)){ps=x;break}}
+ if(!ps){await falarE('Não achei esse produto. Fale só o nome dele.');return}
+ vozEstado('pensando');const add=[],faltou=[];
+ for(const pc of ps){if(!vivo())return;const p=await resolver(pc.txt,vivo);if(p){somar(p,pc.q||1);add.push((pc.q>1?pc.q+' ':'')+unidFalada(nomeCurto(p)))}else if(p===null)faltou.push(pc.txt)}
+ pergunta(vozItens.length?'Mais alguma coisa?':'O que você quer levar?');
+ const fr=[];if(add.length)fr.push(listaFrase(add)+'.');if(faltou.length)fr.push('Não achei '+listaFrase(faltou)+'.');
+ if(fr.length)await falarE(fr.join(' '))}
+async function sessaoVoz(){const id=++vozSess;vozPausa=false;let mudo=0;const vivo=()=>id===vozSess&&vozOn();
+ while(vivo()){const o=await ouvir();if(!vivo())return;
+  if(vozBloq){const rede=vozBloq==='rede';vozBloq=false;pausarVoz(rede?'Sem internet para o pedido por voz':'Microfone bloqueado',rede?'Use o leitor de código de barras ou escolha na tela.':'Peça ajuda ao responsável pela loja.');return}
+  if(!o){if(++mudo>=3){pausarVoz();return}continue}
+  mudo=0;try{await tratar(o,vivo)}catch(e){}}}
+function pausarVoz(tit,sub){vozSess++;vozPausa=true;pararEscuta();vozEstado('pausa');if(tit){pergunta(tit);mostrarOuvido('');$('#vozOuvido').textContent=sub||'';$('#vozOuvido').classList.add('tem')}else pergunta(vozItens.length?'Mais alguma coisa?':'O que você quer levar?')}
+function retomarVoz(){if(!vozOn())return;mostrarOuvido('');pergunta(vozItens.length?'Mais alguma coisa?':'O que você quer levar?');sessaoVoz()}
+function sairVoz(){vozSess++;pararEscuta();cortarFala();vozItens=[];vozOpc=[];escolhaRes=null;clearTimeout(vozTimer);mostrar(carrinho.length?'carrinho':'espera')}
+async function abrirVoz(){vozSess++;vozItens=[];vozOpc=[];vozUltimo=null;escolhaRes=null;mostrarOuvido('');pergunta('O que você quer levar?');desenharVoz();vozEstado('');mostrar('vozT');armarVozInativo();
+ if(!temOuvido()){pausarVoz('Este aparelho não tem reconhecimento de voz','Use o leitor de código de barras ou escolha os produtos na tela.');return}
+ if(!VOZ_NATIVA&&!navigator.onLine){pausarVoz('Sem internet para o pedido por voz','Use o leitor de código de barras ou escolha na tela.');return}
+ const id=vozSess;await falarE('Pode falar o que você quer levar.');if(id===vozSess&&vozOn())sessaoVoz()}
+function confirmarVoz(){if(!vozItens.length)return;vozSess++;pararEscuta();cortarFala();const itens=vozItens.slice();vozItens=[];vozOpc=[];clearTimeout(vozTimer);
  let pulou=null;for(const it of itens){const p=it.p;if(p.maior18&&!maior18Em){pulou=p;continue}if(!vendaId){vendaId=uuid();iniciada=new Date().toISOString()}const x=carrinho.find(i=>i.id===p.id);if(x)x.q=Math.min(99,x.q+it.q);else carrinho.push({id:p.id,nome:p.nome,preco:p.preco,q:it.q});vitrine(p)}
- mostrar('carrinho');desenhar();iniciarGravacao();if(pulou){adicionar(pulou);return}falar('Pronto. '+resumoFalado()+' Total: '+valorFalado(totalC())+'. Toque em pagar quando quiser.')}
-function chamarAjuda(){api('evento',{tipo:'item_removido',itens:[{alerta:'Cliente pediu ajuda pelo atendimento por áudio'}]}).catch(()=>{});$('#vozPergunta').textContent='Pedido de ajuda registrado';falarE('Registrei seu pedido de ajuda. Enquanto isso, você pode usar o leitor de código de barras ou escolher os produtos na tela.')}
+ mostrar('carrinho');desenhar();iniciarGravacao();if(pulou){adicionar(pulou);return}falar('Pronto. Total: '+valorFalado(totalC())+'. Toque em pagar quando quiser.')}
+function chamarAjuda(){api('evento',{tipo:'item_removido',itens:[{alerta:'Cliente pediu ajuda pelo atendimento por áudio'}]}).catch(()=>{});pergunta('Pedido de ajuda registrado');return falarE('Registrei seu pedido de ajuda. Enquanto isso, pode continuar falando os produtos.')}
 $('#esperaVoz').onclick=e=>{e.stopPropagation();abrirVoz()};
-$('#vozGuiado').onclick=()=>iniciarVoz('guiado');$('#vozDireto').onclick=()=>iniciarVoz('direto');
 $('#vozVoltar').onclick=sairVoz;$('#vozConfirmar').onclick=confirmarVoz;
-$('#vozDeNovo').onclick=()=>{if(vozRec)return;vozModo==='guiado'?modoGuiado():modoDireto()};
-$('#vozMic').onclick=()=>{if(vozRec||$('#vozMic').classList.contains('falando'))return;$('#vozDeNovo').click()};
+$('#vozDeNovo').onclick=()=>{vozItens=[];vozOpc=[];vozUltimo=null;if(escolhaRes){escolhaRes(undefined);escolhaRes=null}desenharVoz();pergunta('O que você quer levar?');if(vozPausa)retomarVoz()};
+// toque no microfone: corta a fala e já escuta; pausado, volta a ouvir
+$('#vozMic').onclick=()=>{const f=$('#vozFala');if(f.classList.contains('falando')){cortarFala();return}if(vozPausa||!f.classList.contains('ouvindo')&&!vozRec)retomarVoz()};
 // microfone liberado uma vez, na ativação ou pelo admin: os clientes nunca veem o pedido de permissão
 const pedirMic=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());return true}catch(e){return false}};
 

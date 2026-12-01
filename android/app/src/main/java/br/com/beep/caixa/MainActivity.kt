@@ -8,7 +8,11 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -27,6 +31,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
@@ -45,6 +50,9 @@ class MainActivity : AppCompatActivity() {
     private var tts: TextToSpeech? = null
     private var ttsPronto = false
     private var pedidoWeb: PermissionRequest? = null
+    /** Reconhecimento de voz do próprio Android: o do WebView falha ou corta a fala dentro do app. */
+    private var reconhecedor: SpeechRecognizer? = null
+    private var ultimoNivel = 0L
     /** Página que está aberta (autoatendimento ou vendedor), para recarregar se o quiosque trocar. */
     private var paginaAberta = ""
     // 5 toques seguidos no canto superior esquerdo abrem a área do responsável (PIN do quiosque)
@@ -105,6 +113,15 @@ class MainActivity : AppCompatActivity() {
         tts = TextToSpeech(this) { st ->
             if (st == TextToSpeech.SUCCESS) {
                 tts?.language = Locale("pt", "BR")
+                // avisa o site quando a fala termina de verdade: só então o caixa abre o microfone
+                // (antes o fim era estimado e o caixa ouvia a própria voz)
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) { fimFala(id) }
+                    @Deprecated("API antiga") override fun onError(id: String?) { fimFala(id) }
+                    override fun onError(id: String?, codigo: Int) { fimFala(id) }
+                    override fun onStop(id: String?, interrompida: Boolean) { fimFala(id) }
+                })
                 ttsPronto = true
             }
         }
@@ -184,7 +201,53 @@ class MainActivity : AppCompatActivity() {
     private fun abrirQuiosque() = startActivity(Intent(this, QuiosqueActivity::class.java))
     override fun onPause() { web.onPause(); super.onPause() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web.saveState(outState) }
-    override fun onDestroy() { tts?.shutdown(); web.destroy(); super.onDestroy() }
+    override fun onDestroy() { tts?.shutdown(); reconhecedor?.destroy(); web.destroy(); super.onDestroy() }
+
+    private fun fimFala(id: String?) { if (id != null && id != "beep") js("window.beepFalaFim&&window.beepFalaFim(${q(id)})") }
+
+    /** Resultado da escuta volta em window.beepVoz(tipo, dado): pronto, nivel, parcial, final (lista de frases), erro (código), fim. */
+    private fun voz(tipo: String, dado: String = "null") = js("window.beepVoz&&window.beepVoz(${q(tipo)},$dado)")
+
+    private val ouvinte = object : RecognitionListener {
+        override fun onReadyForSpeech(p: Bundle?) = voz("pronto")
+        override fun onBeginningOfSpeech() {}
+        override fun onRmsChanged(rms: Float) {
+            val agora = SystemClock.elapsedRealtime()
+            if (agora - ultimoNivel > 110) { ultimoNivel = agora; voz("nivel", rms.toString()) }
+        }
+        override fun onBufferReceived(b: ByteArray?) {}
+        override fun onEndOfSpeech() {}
+        override fun onError(codigo: Int) = voz("erro", codigo.toString())
+        override fun onResults(r: Bundle?) {
+            val l = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: arrayListOf()
+            voz("final", JSONArray(l).toString())
+        }
+        override fun onPartialResults(r: Bundle?) {
+            val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
+            if (t.isNotBlank()) voz("parcial", q(t))
+        }
+        override fun onEvent(t: Int, p: Bundle?) {}
+    }
+
+    private fun iniciarEscuta() {
+        if (!tem(Manifest.permission.RECORD_AUDIO)) { voz("erro", SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS.toString()); return }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { voz("erro", "-1"); return }
+        tts?.stop()
+        val r = reconhecedor ?: SpeechRecognizer.createSpeechRecognizer(this).also { reconhecedor = it; it.setRecognitionListener(ouvinte) }
+        r.cancel()
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-BR")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            // espera a pessoa terminar a lista ("duas coca... e um fini") sem cortar no meio
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+        }
+        try { r.startListening(i) } catch (e: Exception) { voz("erro", "-1") }
+    }
 
     private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
     private fun q(s: String) = JSONObject.quote(s)
@@ -229,5 +292,12 @@ class MainActivity : AppCompatActivity() {
             if (ttsPronto) tts?.speak(texto.take(400), TextToSpeech.QUEUE_FLUSH, null, "beep")
         }
         @JavascriptInterface fun calar() { tts?.stop() }
+        /** Fala e avisa o fim em window.beepFalaFim(id). */
+        @JavascriptInterface fun falarId(texto: String, id: String) {
+            if (ttsPronto) tts?.speak(texto.take(400), TextToSpeech.QUEUE_FLUSH, null, id) else fimFala(id)
+        }
+        @JavascriptInterface fun ouvirDisponivel(): Boolean = SpeechRecognizer.isRecognitionAvailable(this@MainActivity)
+        @JavascriptInterface fun ouvir() { runOnUiThread { iniciarEscuta() } }
+        @JavascriptInterface fun pararOuvir() { runOnUiThread { reconhecedor?.cancel() } }
     }
 }
