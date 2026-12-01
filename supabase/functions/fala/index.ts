@@ -1,0 +1,56 @@
+// Voz do caixa com a OpenAI (gpt-4o-mini-tts). O caixa manda a frase e recebe o áudio (mp3) para tocar.
+// Autenticação pelo token do aparelho (o mesmo do pdv). A chave fica só no segredo OPENAI_API_KEY do servidor.
+// Se esta função falhar, o caixa continua com a voz do próprio tablet.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
+
+const VOZES = ["nova", "coral", "shimmer", "sage", "marin", "alloy", "ballad", "verse", "cedar", "ash", "echo", "fable", "onyx"];
+const JEITO = "Fale em português do Brasil, com sotaque brasileiro natural. Você é uma atendente simpática e bem-humorada de um mercadinho de bairro: tom acolhedor, leve e sorridente, ritmo um pouco ágil, sem soar robótica.";
+
+async function sha256(t: string) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function aparelho(req: Request) {
+  const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (tok.length < 40) return null;
+  const { data } = await db.from("dispositivos").select("id, empresa_id, ativo").eq("token_hash", await sha256(tok)).maybeSingle();
+  return data && data.ativo ? data : null;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method !== "POST") return json({ codigo: "metodo" }, 405);
+  const ap = await aparelho(req);
+  if (!ap) return json({ codigo: "aparelho" }, 401);
+  const chave = Deno.env.get("OPENAI_API_KEY");
+  if (!chave) return json({ codigo: "sem_chave" }, 503);
+  let b: { texto?: string; voz?: string; b64?: boolean; jeito?: string } = {};
+  try { b = await req.json(); } catch { return json({ codigo: "formato" }, 400); }
+  const texto = String(b.texto ?? "").trim().slice(0, 400);
+  if (!texto) return json({ codigo: "formato" }, 400);
+  const voz = VOZES.includes(String(b.voz)) ? String(b.voz) : "nova";
+  const ini = Date.now();
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch("https://api.openai.com/v1/audio/speech", {
+      method: "POST", signal: ctl.signal,
+      headers: { authorization: `Bearer ${chave}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: "gpt-4o-mini-tts", voice: voz, input: texto, instructions: String(b.jeito ?? "").slice(0, 400) || JEITO, response_format: "mp3" }),
+    });
+    if (!r.ok) return json({ codigo: "openai", status: r.status, detalhe: (await r.text()).slice(0, 300) }, 502);
+    const audio = new Uint8Array(await r.arrayBuffer());
+    db.from("ia_uso").insert({ empresa_id: ap.empresa_id, acao: "voz_fala", provedor: "openai", modelo: "gpt-4o-mini-tts", tokens_in: texto.length, tokens_out: 0, custo_centavos: 0 }).then(() => {}, () => {});
+    if (b.b64) {
+      let s = ""; for (let i = 0; i < audio.length; i += 0x8000) s += String.fromCharCode(...audio.subarray(i, i + 0x8000));
+      return json({ voz, ms: Date.now() - ini, mp3: btoa(s) });
+    }
+    return new Response(audio, { headers: { ...CORS, "Content-Type": "audio/mpeg", "Cache-Control": "no-store", "X-Ms": String(Date.now() - ini) } });
+  } catch (e) {
+    return json({ codigo: (e as Error).name === "AbortError" ? "lenta" : "falha" }, 502);
+  } finally { clearTimeout(t); }
+});
