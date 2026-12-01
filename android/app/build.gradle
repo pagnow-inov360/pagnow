@@ -29,7 +29,9 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            // R8: encolhe e embaralha o código do app (dificulta engenharia reversa do APK)
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig System.getenv('BEEP_KEYSTORE') ? signingConfigs.beep : signingConfigs.debug
         }
     }
