@@ -894,7 +894,7 @@ $('#pinTec').onclick=async e=>{const b=e.target.closest('.pinb');if(!b)return;co
  if(pinModo==='confirmar'){if(pinDig!==pinPrimeiro){$('#pinMsg').textContent='Os PINs não conferem. Comece de novo.';pinModo='criar';$('#pinTit').textContent='Crie o PIN do gerente';pinDig='';desenhaPin();return}ls.set('bp-pin',await hashPin(pinDig));toast('PIN salvo');abrirAdmin()}};
 $('#pinVoltar').onclick=()=>{liberarNav=false;mostrar('espera');travaNav()};
 let toques=0,tq=null;$('#logoSecreto').onclick=()=>{toques++;clearTimeout(tq);tq=setTimeout(()=>toques=0,2500);if(toques>=5){toques=0;telaPin(ls.get('bp-pin','')?'entrar':'criar')}};
-function abrirAdmin(){$('#admLoja').textContent=(cat?.empresa?.nome_exibicao?cat.empresa.nome_exibicao+' · ':'')+(cat?.loja||loja?.nome||'');$('#admInfo').textContent=`${cat?.produtos?.length||0} produtos · ${fila.length} venda(s) na fila · atualizado ${cat?.atualizado?new Date(cat.atualizado).toLocaleString('pt-BR'):'—'}`;$('#admVoz').textContent='Voz: '+(voz?'ligada':'desligada');mostrar('admin')}
+function abrirAdmin(){$('#admLoja').textContent=(cat?.empresa?.nome_exibicao?cat.empresa.nome_exibicao+' · ':'')+(cat?.loja||loja?.nome||'');$('#admInfo').textContent=`${cat?.produtos?.length||0} produtos · ${fila.length} venda(s) na fila · atualizado ${cat?.atualizado?new Date(cat.atualizado).toLocaleString('pt-BR'):'—'} · app ${NATIVO?(()=>{try{return NATIVO.versao()}catch(e){return '?'}})():'navegador'} · voz ${VOZ_NATIVA?'nativa':'do navegador'}`;$('#admVoz').textContent='Voz: '+(voz?'ligada':'desligada');mostrar('admin')}
 $('#fecharAdmin').onclick=()=>mostrar('espera');
 $('#admSync').onclick=async()=>{await sincronizar();abrirAdmin()};
 $('#admFila').onclick=async()=>{await enviarFila();toast(fila.length?fila.length+' ainda na fila':'Fila enviada');abrirAdmin()};
@@ -936,8 +936,21 @@ const tok=t=>canonMed(semAc(t)).split(/[^a-z0-9.]+/).filter(Boolean);
 function lev(a,b){if(Math.abs(a.length-b.length)>1)return 9;const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
 const ehMed=w=>/^\d+(ml|g)$/.test(w);const sing=w=>w.replace(/oes$|aes$/,'ao').replace(/ns$/,'m').replace(/(r|z|l)es$/,'$1').replace(/s$/,'');function parecido(q,w){if(q===w)return 1;if(ehMed(q)&&ehMed(w))return 0;if(q.length>=3&&w.length>=3&&(w.startsWith(q)||q.startsWith(w)))return .85;if(q.length>=4&&lev(q,w)<=1)return .8;const qs=sing(q),wss=sing(w);if(qs.length>=3&&(qs===wss||wss.startsWith(qs)))return .85;if(q==='lata'&&/^\d+ml$/.test(w))return .6;return 0}
 // o nome do cadastro e o nome por extenso (ABS -> absorvente) valem os dois na busca
-const tokNome=new Map();function tokP(p){let t=tokNome.get(p.nome);if(!t){t=[...new Set([...tok(p.nome),...tok(falado(p.nome))])];tokNome.set(p.nome,t)}return t}
-function procurar(frase,lista){const qt=tok(frase).filter(t=>!PARADA.has(t)&&!(t in NUM));if(!qt.length)return [];
+// marcas estrangeiras que o reconhecimento de voz escreve "como se fala" ("house preto" = Halls preto)
+const ALIAS={house:'halls',hous:'halls',haus:'halls',rauls:'halls',raus:'halls',rous:'halls',rols:'halls',rolls:'halls',rals:'halls',hals:'halls',hols:'halls',ralls:'halls',
+ rainequem:'heineken',raineken:'heineken',raineque:'heineken',hainequem:'heineken',heineque:'heineken',heinequem:'heineken',raineke:'heineken',
+ budaiser:'budweiser',budwaiser:'budweiser',budvaiser:'budweiser',esnicas:'snickers',isnicas:'snickers',snicas:'snickers',esnickers:'snickers',isnickers:'snickers',snicker:'snickers',
+ rafous:'ruffles',rufles:'ruffles',rafles:'ruffles',rafos:'ruffles',chitos:'cheetos',xitos:'cheetos',quitcat:'kitkat',kitcat:'kitkat',quitecat:'kitkat',kit:'kitkat',
+ gatorei:'gatorade',gatoreide:'gatorade',gatorede:'gatorade',xuepes:'schweppes',suepes:'schweppes',xueps:'schweppes',shweps:'schweppes',chuepes:'schweppes',
+ estela:'stella',ispaten:'spaten',espaten:'spaten',aisenban:'eisenbahn',aizenban:'eisenbahn',aisenbar:'eisenbahn',relmans:'hellmann',relman:'hellmann',helmans:'hellmann',
+ nutela:'nutella',bauduco:'bauducco',ipe:'ype',smirnof:'smirnoff',esmirnof:'smirnoff',ismirnof:'smirnoff',redbul:'red bull',redibul:'red bull',
+ pringos:'pringles',prinles:'pringles',doritus:'doritos',fandango:'fandangos',baconzito:'baconzitos',chokito:'chokito',xoquito:'chokito',
+ skoll:'skol',escol:'skol',iscol:'skol',aperou:'aperol',absolute:'absolut',corona:'corona',vanixe:'vanish',vanich:'vanish',sazom:'sazon',maizena:'maizena',
+ trident:'trident',traidente:'trident',traident:'trident',tridente:'trident',oreo:'oreo',orio:'oreo',kinder:'kinder',quinder:'kinder',pepsi:'pepsi',pepisi:'pepsi'};
+// apelidos de produto: o cliente pede pelo jeito que conhece
+const APELIDO=[[/halls.*extra\s*forte/i,'preto'],[/coca.*(zero|sem a[cç][uú]car)/i,'zero'],[/[aá]gua.*g[aá]s/i,'gasosa'],[/refrig|coca|guaran|fanta|sprite|pepsi|s[aã]o geraldo|t[oô]nica/i,'refri refrigerante']];
+const tokNome=new Map();function tokP(p){let t=tokNome.get(p.nome);if(!t){const ap=APELIDO.filter(([r])=>r.test(p.nome)).map(([,w])=>w).join(' ');t=[...new Set([...tok(p.nome),...tok(falado(p.nome)),...tok(ap)])];tokNome.set(p.nome,t)}return t}
+function procurar(frase,lista){const qt=tok(frase).flatMap(t=>ALIAS[t]?ALIAS[t].split(' '):[t]).filter(t=>!PARADA.has(t)&&!(t in NUM));if(!qt.length)return [];
  return (lista||cat?.produtos||[]).map(p=>{const pt=tokP(p);const s=qt.reduce((a,q)=>a+Math.max(0,...pt.map(w=>parecido(q,w))),0)/qt.length;return {p,s:s-pt.length*.002}}).filter(x=>x.s>=.4).sort((a,b)=>b.s-a.s)}
 function qtdDe(frase){const t=tok(frase);for(const w of t){if(/^\d+$/.test(w)&&+w>0&&+w<100)return +w;if(w in NUM)return NUM[w]}return null}
 // "duas coca zero lata e um fini" -> [{q:2,txt:'coca zero lata'},{q:1,txt:'fini'}]
