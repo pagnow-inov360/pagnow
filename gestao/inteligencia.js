@@ -23,6 +23,7 @@ const IC = {
   sefaz: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
   forn: '<path d="M1 7h13v10H1zM14 10h4l3 3v4h-7"/><circle cx="5" cy="18.5" r="1.8"/><circle cx="17" cy="18.5" r="1.8"/>',
   fin: '<path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/>',
+  ia: '<path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>',
   cx: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
   cfg: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   bad: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
@@ -73,6 +74,7 @@ html[data-tema=claro] .ig-lane{stroke:rgba(138,101,0,.35)}html[data-tema=claro] 
 .ig-node .ig-sub{fill:var(--mu);font:500 11.5px Inter,sans-serif}
 .ig-node .ig-ic{color:var(--yt)}
 .ig-node .ig-led{fill:var(--ok);animation:igLed 1.8s ease-in-out infinite}
+.ig-node.ia{cursor:pointer}.ig-node.ia:hover rect,.ig-node.ia:focus-visible rect{stroke:var(--yt)}.ig-node.ia:focus{outline:none}.ig-node.pend .ig-led{fill:var(--yt)}
 .ig-esf{fill:url(#igEsfG);stroke:rgba(255,214,10,.4);stroke-width:1.2}
 .ig-halo{fill:none;stroke:rgba(255,214,10,.3);stroke-width:1}
 .ig-ring{fill:none;stroke:rgba(255,214,10,.4);stroke-width:1}
@@ -269,7 +271,12 @@ function rede(st, cp) {
     { k: 'loja', t: 'Lojas', x: 122, y: 72 }, { k: 'cd', t: 'CD', x: 122, y: 308 }, { k: 'fin', t: 'Financeiro', x: 122, y: 190 },
     { k: 'sefaz', t: 'SEFAZ', x: 878, y: 112 }, { k: 'forn', t: 'Fornecedores', x: 878, y: 268 },
   ];
-  nos.forEach(n => { n.s = st[{ loja: 'lojas', cd: 'cd', fin: 'fin', sefaz: 'sefaz', forn: 'forn' }[n.k]]; });
+  // IA externa conectada: entra um 6º cartão, "Agente de IA" (embaixo no modo compacto; no meio da direita no largo)
+  if (st.ia) {
+    if (cp) nos.push({ k: 'ia', t: 'Agente de IA', x: 280, y: 272 });
+    else { nos.find(n => n.k === 'sefaz').y = 72; nos.find(n => n.k === 'forn').y = 308; nos.push({ k: 'ia', t: 'Agente de IA', x: 878, y: 190 }); }
+  }
+  nos.forEach(n => { n.s = st[{ loja: 'lojas', cd: 'cd', fin: 'fin', sefaz: 'sefaz', forn: 'forn', ia: 'ia' }[n.k]]; });
   const naBorda = (y, lado) => cx + lado * Math.sqrt(Math.max(RR * RR - (y - cy) ** 2, 0));
   // trilha de circuito: sai da borda, anda reto, dobra a 45° e segue reto até o cartão
   const trilha = (yAlvo, xFim, lado, off) => {
@@ -298,7 +305,7 @@ function rede(st, cp) {
       ${feixe(dO, '', atraso(i))}${feixe(dI, ' in', volta(i))}`;
   }).join('');
   // trilhas decorativas entre os cartões, como numa placa de circuito
-  const dec = cp ? '' : [[-1, 131], [-1, 249], [1, 34], [1, 190], [1, 346]].map(([lado, y], k) => {
+  const dec = cp ? '' : (st.ia ? [[-1, 131], [-1, 249], [1, 131], [1, 249]] : [[-1, 131], [-1, 249], [1, 34], [1, 190], [1, 346]]).map(([lado, y], k) => {
     const pts = trilha(y, lado < 0 ? 26 : W - 26, lado, 0), d = 'M' + pts.map(q => f(q[0]) + ' ' + f(q[1])).join('L'), e = pts[3];
     const tr = [0, 1, 2, 3].map(j => `<rect x="${f(e[0] - lado * (18 + j * 7) - 1.5)}" y="${f(e[1] - 1)}" width="3" height="2" class="ig-dec-d" opacity="${(0.25 + j * 0.15).toFixed(2)}"/>`).join('');
     return `<path class="ig-dec" d="${d}"/><circle class="ig-dec-p" cx="${f(e[0])}" cy="${f(e[1])}" r="3"/>${tr}
@@ -306,7 +313,7 @@ function rede(st, cp) {
   }).join('');
   const caixas = nos.map((n, i) => {
     const x = n.x - cw / 2, y = n.y - ch / 2, ty = (ch - 30) / 2;
-    return `<g class="ig-node"><rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="12" style="animation-delay:${atraso(i)}"/>
+    return `<g class="ig-node${n.k === 'ia' ? ' ia' + (st.iaOk ? '' : ' pend') : ''}" data-k="${n.k}"${n.k === 'ia' ? ' role="link" tabindex="0"' : ''}><rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="12" style="animation-delay:${atraso(i)}"/>
       <g class="ig-ic" transform="translate(${x + 12} ${y + ch / 2 - 9}) scale(.75)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${IC[n.k]}</svg></g>
       <text x="${x + 40}" y="${y + ty + 12}">${n.t}</text><text class="ig-sub" x="${x + 40}" y="${y + ty + 27}">${n.s}</text>
       <circle class="ig-led" cx="${x + cw - 12}" cy="${y + 12}" r="3"/></g>`;
@@ -340,13 +347,22 @@ function rede(st, cp) {
     <circle class="ig-esf" cx="${cx}" cy="${cy}" r="${R}"/>
     <circle class="ig-core" cx="${cx}" cy="${cy}" r="${f(R * 0.55)}" fill="url(#igCoreG)" style="${org}"/>
     <g filter="url(#igGlow)"><g class="ig-clu" style="${org}">${sin}${neu}${fogo}</g></g>`;
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Núcleo da inteligência trocando dados com lojas, CD, financeiro, SEFAZ e fornecedores">
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Núcleo da inteligência trocando dados com lojas, CD, financeiro, SEFAZ e fornecedores${st.ia ? ' e com o agente de IA' : ''}">
     ${halo}${dec}${linhas}${B}${caixas}</svg>`;
+}
+// cartão "Agente de IA" no núcleo: só aparece com ChatGPT ou Claude conectado em Inteligência › IA externa
+function agenteIA() {
+  const ia = G.intel?.ia;
+  if (!ia?.ativo || !['anthropic', 'openai'].includes(ia.provedor)) return {};
+  const nome = ia.provedor === 'openai' ? 'ChatGPT' : 'Claude';
+  return { ia: ia.ok ? `${nome} conectado` : `${nome}: falta testar`, iaOk: !!ia.ok };
 }
 // desenha a rede no tamanho certo e redesenha só se a tela mudar de largo para estreito (ou o contrário)
 function pintarRede(C, st) {
   const el = C.$('#igNet'); if (!el) return;
   G.st = st; const cp = el.clientWidth < 760; el.classList.toggle('cp', cp); G.cp = cp; el.innerHTML = rede(st, cp);
+  const ia = el.querySelector('[data-k="ia"]');
+  if (ia) { ia.onclick = () => C.ir('iae'); ia.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); C.ir('iae'); } }; }
   if (!G.rz) { G.rz = true; addEventListener('resize', () => { const e = document.getElementById('igNet'); if (!e || !G.st) return; if ((e.clientWidth < 760) !== G.cp) pintarRede(C, G.st); }); }
 }
 
@@ -566,6 +582,7 @@ function desenhar(C) {
     fin: `${brl(R.bruto90).replace(/,\d\d$/, '')} em 90 dias`,
     sefaz: G.cont.notas != null ? `${nf(G.cont.notas)} notas lidas` : 'notas de compra',
     forn: A.compra.length ? `${A.compra.length} itens a pedir` : 'nada a pedir',
+    ...agenteIA(),
   });
   void cdSaldo;
 
@@ -1363,7 +1380,7 @@ async function abaCompraForn(C) {
   };
   $('#igGerar').onclick = gerar;
   const cf = $('#igCadForn');
-  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=16'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
+  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=17'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
   // orçamento: produtos com mais de um fornecedor nas notas e sem escolha; uma cotação por fornecedor
   const orc = $('#igOrc');
   if (orc) orc.onclick = () => {
