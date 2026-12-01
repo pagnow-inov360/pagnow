@@ -239,6 +239,12 @@ img.marca-propria{width:auto;object-fit:contain;border-radius:0}
 @keyframes pulo{40%{transform:scale(1.04)}}
 @media (prefers-reduced-motion:reduce){.pulo{animation:none}.card{transition:none}}
 .espera-grade{min-height:67px;border-radius:18px;border:2px solid var(--line);background:rgba(22,22,22,.8);color:var(--w);font:700 20.4px Inter;display:flex;align-items:center;justify-content:center;gap:12px;width:min(100%,504px);margin:0 auto 14px}.espera-grade svg{width:26px;height:26px}
+/* QR do app do cliente na tela inicial (o dono da loja decide no Painel se o app só consulta ou também paga) */
+.app-qr{display:flex;align-items:center;gap:16px;padding:12px 20px 12px 12px;border-radius:20px;background:var(--k2);border:1px solid var(--line);text-align:left;width:min(100%,504px);margin-top:6px}
+.app-qr[hidden]{display:none}
+.app-qr-cod{width:104px;height:104px;flex:none;background:#fff;border-radius:14px;padding:8px}.app-qr-cod svg{width:100%;height:100%;display:block}
+.app-qr-tx{display:flex;flex-direction:column;gap:4px}.app-qr-tx b{font:800 19px/1.2 Manrope,Inter,sans-serif;color:var(--w)}.app-qr-tx span{font:500 14.5px/1.35 Inter;color:var(--mu)}
+@media (max-height:760px){.app-qr-cod{width:84px;height:84px}}
 .espera-aviso{text-align:center;font-size:14.4px}
 /* assinatura do sistema: discreta, igual em todas as lojas (inclusive marca própria) */
 .assina{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;color:var(--mu);font:500 12px Inter;letter-spacing:.02em;opacity:.75}.assina img{height:16px;width:auto;display:block}.assina .lc{display:none}html.claro .assina .le{display:none}html.claro .assina .lc{display:block}
@@ -353,6 +359,7 @@ html.claro .c-card,html.claro .vit,html.claro .lista{box-shadow:0 1px 2px rgba(0
     <div class="pulso" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></div>
     <h1>Toque para começar</h1>
     <p class="mu">ou passe o código de barras no leitor</p>
+    <div class="app-qr" id="appQr" hidden><div class="app-qr-cod" id="appQrCod"></div><div class="app-qr-tx"><b>Baixe e instale seu app</b><span>Aponte a câmera do celular para o código e veja os produtos da loja</span></div></div>
   </div>
   <button class="espera-grade" id="esperaGrade"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Escolher produtos pela tela</button>
   <button class="espera-grade espera-voz" id="esperaVoz"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Atendimento por áudio</button>
@@ -1092,7 +1099,8 @@ function marcarRede(on){semRede=!on;atualizarRede();const t=document.querySelect
  else if(on&&t==='contT')mostrar('espera')}
 async function prepararQr(){const link=linkApp();if(!link)return;const q=ls.get('bp-qr-app',null);if(q?.link===link){desenharQr(q.svg);return}
  try{const Q=window.qrcode;if(!Q)throw 0;const g=Q(0,'M');g.addData(link);g.make();const svg=g.createSvgTag({cellSize:8,margin:0,scalable:true});ls.set('bp-qr-app',{link,svg});desenharQr(svg)}catch(e){desenharQr(null)}}
-function desenharQr(svg){const el=$('#contQr');if(!el)return;if(svg&&svg.startsWith('<svg'))el.innerHTML=svg;else el.innerHTML='<p>'+esc(linkApp())+'</p>'}
+function desenharQr(svg){const ok=!!(svg&&svg.startsWith('<svg'));const a=$('#appQr');if(a){$('#appQrCod').innerHTML=ok?svg:'';a.hidden=!ok}const el=$('#contQr');if(!el)return;if(ok)el.innerHTML=svg;else el.innerHTML='<p>'+esc(linkApp())+'</p>'}
+$('#appQr').onclick=e=>e.stopPropagation();
 function avisoCont(){navigator.vibrate?.(120);toast('Sem internet no caixa: compre pelo celular');falar('O caixa está sem internet. Leia o QR code com o seu celular e use o app da loja.')}
 $('#contToque').addEventListener('pointerdown',avisoCont);
 function iniciar(){aplicarLogo();$('#lojaNome').textContent=cat?.loja||loja?.nome||'—';const q=ls.get('bp-qr-app',null);desenharQr(q?.link===linkApp()?q.svg:null);atualizarRede();mostrar('espera');sinal();setInterval(sinal,30000);ligarRosto();enviarFila();setInterval(()=>{sincronizar(true);enviarFila();enviarDs()},10*60*1000)}
