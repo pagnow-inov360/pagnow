@@ -1,5 +1,5 @@
 // Painel de gestão: o dono cadastra a credencial do Mercado Pago da própria empresa.
-// - Só o dono (login do painel) cadastra ou remove; dono e gerente veem o status.
+// - Só o dono (login do painel) cadastra, remove e estorna vendas; dono e gerente veem o status.
 // - O token é validado no Mercado Pago antes de salvar e nunca volta para o navegador (só os 4 últimos caracteres).
 // - Fica numa tabela trancada (sem acesso do navegador); só as funções do servidor leem.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -34,7 +34,8 @@ Deno.serve(async (req) => {
     });
   }
 
-  if (papel !== "dono") return erro("Só o dono pode mudar a credencial", 403);
+  // dono faz tudo; gerente só vê o status (a tela esconde os botões dele, e aqui a recusa diz o motivo certo)
+  if (papel !== "dono") return erro(b.acao === "estornar" ? "Só o dono da empresa pode estornar vendas. Peça para ele estornar no Painel, em Vendas." : "Só o dono pode mudar a credencial do Mercado Pago", 403);
 
   if (b.acao === "salvar") {
     const token = typeof b.access_token === "string" ? b.access_token.trim() : "";
