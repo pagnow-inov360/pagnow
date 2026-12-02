@@ -1,6 +1,7 @@
 // Voz do caixa com a OpenAI (gpt-4o-mini-tts). O caixa manda a frase e recebe o áudio (mp3) para tocar.
 // Autenticação pelo token do aparelho (o mesmo do pdv). A chave fica só no segredo OPENAI_API_KEY do servidor.
 // Se esta função falhar, o caixa continua com a voz do próprio tablet.
+// Também transcreve a fala do cliente (campo "ouvir": wav em base64); se falhar, o caixa volta ao reconhecedor do tablet.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -42,13 +43,64 @@ async function mascoteDa(empresa: string) {
   return m ? { url: m.url, nome: nome || m.nome, cx: m.cx, cy: m.cy, m: m.m || undefined, v: e.mascote + ":4" } : null;
 }
 
+// palavras dos produtos da loja (marcas e nomes), para o reconhecimento escrever certo "Heineken", "Halls", "Snickers"…
+const dicas = new Map<string, { em: number; t: string }>();
+async function dicaDa(local: string) {
+  const c = dicas.get(local);
+  if (c && Date.now() - c.em < 10 * 60 * 1000) return c.t;
+  const { data } = await db.from("precos_local").select("produtos!inner(nome, ativo)").eq("local_id", local).eq("ativo_no_mix", true);
+  const conta = new Map<string, number>();
+  // deno-lint-ignore no-explicit-any
+  for (const p of (data ?? []) as any[]) {
+    if (!p.produtos.ativo) continue;
+    for (const w of String(p.produtos.nome).split(/[^A-Za-zÀ-ÿ]+/)) {
+      if (w.length < 4 || /^(LATA|PET|CERV|REFRIG|PACOTE|UNID|CAIXA|COM|SEM|SABOR|TRADICIONAL|ORIGINAL)$/i.test(w)) continue;
+      const k = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+      conta.set(k, (conta.get(k) || 0) + 1);
+    }
+  }
+  const t = [...conta.entries()].sort((a, c) => c[1] - a[1]).slice(0, 160).map(([w]) => w).join(", ");
+  dicas.set(local, { em: Date.now(), t });
+  return t;
+}
+
+// escuta: o caixa grava a fala do cliente (wav curto) e aqui a OpenAI transcreve. Bem mais firme que o reconhecedor
+// do tablet com barulho de loja e cliente longe do aparelho.
+async function transcrever(ap: { empresa_id: string; local_id: string }, b64: string, nome: string, chave: string) {
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  if (bytes.length < 2000 || bytes.length > 2_000_000) return json({ codigo: "formato" }, 400);
+  const dica = await dicaDa(ap.local_id).catch(() => "");
+  const fd = new FormData();
+  const wav = bytes[0] === 0x52 && bytes[1] === 0x49; // "RIFF"; senão, mp3
+  fd.append("file", new Blob([bytes], { type: wav ? "audio/wav" : "audio/mpeg" }), wav ? "fala.wav" : "fala.mp3");
+  fd.append("model", "gpt-4o-mini-transcribe");
+  fd.append("language", "pt");
+  fd.append("prompt", `Cliente pedindo produtos no caixa de um mercadinho${nome ? `, falando com a atendente ${nome}` : ""}. Produtos: ${dica}.`.slice(0, 1500));
+  const ini = Date.now(), ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", signal: ctl.signal, headers: { authorization: `Bearer ${chave}` }, body: fd });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { console.error("fala: ouvir", r.status, JSON.stringify(j).slice(0, 300)); return json({ codigo: "openai", status: r.status, detalhe: String(j?.error?.message ?? "").slice(0, 200) }, 502); }
+    const seg = Math.max(0, (bytes.length - 44) / 32000);
+    db.from("ia_uso").insert({ empresa_id: ap.empresa_id, acao: "voz_ouvir", provedor: "openai", modelo: "gpt-4o-mini-transcribe", tokens_in: Math.round(seg * 10), tokens_out: 0, custo_centavos: 0 }).then(() => {}, () => {});
+    return json({ texto: String(j.text ?? "").trim().slice(0, 300), ms: Date.now() - ini });
+  } catch (e) {
+    return json({ codigo: (e as Error).name === "AbortError" ? "lenta" : "falha" }, 502);
+  } finally { clearTimeout(t); }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ codigo: "metodo" }, 405);
   const ap = await aparelho(req);
   if (!ap) return json({ codigo: "aparelho" }, 401);
-  let b: { texto?: string; voz?: string; b64?: boolean; jeito?: string; amostra?: boolean; consulta?: boolean } = {};
+  let b: { texto?: string; voz?: string; b64?: boolean; jeito?: string; amostra?: boolean; consulta?: boolean; ouvir?: string; nome?: string } = {};
   try { b = await req.json(); } catch { return json({ codigo: "formato" }, 400); }
+  if (typeof b.ouvir === "string") {
+    const k = Deno.env.get("OPENAI_API_KEY");
+    if (!k) return json({ codigo: "sem_chave" }, 503);
+    return transcrever(ap, b.ouvir, String(b.nome ?? "").slice(0, 30), k);
+  }
   // o caixa pergunta, ao sincronizar, qual voz a loja escolheu (Painel › Caixas › Voz do caixa); null = voz do tablet
   if (b.consulta) {
     const { data: l } = await db.from("locais").select("voz_audio, voz_fala").eq("id", ap.local_id).maybeSingle();
