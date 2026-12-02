@@ -2,6 +2,7 @@
 // - "diario": chamado pelo banco todo dia às 8h de Fortaleza. Para cada empresa com aparelhos cadastrados,
 //   manda o resumo da inteligência (última análise salva pelo Painel), compras e contas que vencem.
 // - "teste": a própria pessoa logada pede um aviso de teste nos aparelhos dela.
+// - "caixa": chamado pelo banco (caixas_alerta, a cada minuto) quando um caixa da loja fica 3 min sem sinal e quando volta.
 // O dono decide em Configurações › Avisos se a empresa recebe, quem recebe (dono, gerente) e quais tipos.
 // A chave privada das notificações fica só no servidor (segredo VAPID_PRIVATE ou cofre do banco).
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -12,7 +13,7 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const PUBLICA = "BLzX5j5PkB1yyecilY6cujpbCFVzKLFvM2Cmqo96UZYwktpE8ZwpuImyMeLmdGS81hu8k6iBHDCJJ6p3Cd51vmg";
 const URL_PAINEL = "https://app.pagnow.com.br/gestao/";
-const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true } };
+const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true, caixa: true } };
 
 function igual(a: string, b: string) {
   if (a.length !== b.length) return false;
@@ -76,6 +77,40 @@ async function avisosDaEmpresa(emp: { id: string; inteligencia: Record<string, u
   return out;
 }
 
+const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Fortaleza", hour: "2-digit", minute: "2-digit" });
+const dia = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Fortaleza", day: "2-digit", month: "2-digit" });
+function duracao(ms: number) {
+  const min = Math.max(1, Math.round(ms / 60000)), h = Math.floor(min / 60), m = min % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
+}
+
+// caixa da loja saiu do ar (3 min sem sinal) ou voltou: avisa na hora, sem limite por dia
+async function caixa(dispId: string, evento: string, desde: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["fora", "voltou"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
+  const { data: d } = await db.from("dispositivos").select("id,nome,empresa_id,local_id").eq("id", dispId).maybeSingle();
+  if (!d) return { enviados: 0 };
+  const { data: emp } = await db.from("empresas").select("id,inteligencia").eq("id", d.empresa_id).maybeSingle();
+  const cfg = { ...PADRAO, ...((emp?.inteligencia as Record<string, unknown>)?.avisos as object || {}) } as typeof PADRAO;
+  if (!cfg.ativo || (cfg.tipos as Record<string, boolean>)?.caixa === false) return { enviados: 0 };
+  const { data: loja } = await db.from("locais").select("nome").eq("id", d.local_id).maybeSingle();
+  const nome = loja?.nome || d.nome || "Caixa";
+  const quando = dia(desde) === dia(new Date().toISOString()) ? `às ${hora(desde)}` : `em ${dia(desde)} às ${hora(desde)}`;
+  const av = evento === "fora"
+    ? { titulo: `Caixa fora do ar: ${nome}`, texto: `Sem sinal desde ${quando.replace(/^às /, "")}. Confira se o tablet está ligado, com internet e com o PagNow aberto.`, tela: "cx", chave: "caixa-" + d.id }
+    : { titulo: `Caixa de volta: ${nome}`, texto: `Voltou às ${hora(new Date().toISOString())}. Ficou ${duracao(Date.now() - Date.parse(desde))} fora do ar (sem sinal desde ${quando.replace(/^às /, "")}).`, tela: "cx", chave: "caixa-" + d.id };
+  await configurar();
+  const { data: assins } = await db.from("push_assinaturas").select("id,empresa_id,user_id,endpoint,p256dh,auth").eq("empresa_id", d.empresa_id);
+  const { data: membros } = await db.from("membros").select("user_id,papel").eq("empresa_id", d.empresa_id).eq("ativo", true);
+  const papel = new Map((membros || []).map((m) => [m.user_id, m.papel as string]));
+  let enviados = 0;
+  for (const a of assins || []) {
+    const p = papel.get(a.user_id);
+    if (!p || !["dono", "gerente"].includes(p) || (cfg.papeis as Record<string, boolean>)?.[p] === false) continue;
+    if (await enviar(a, av)) enviados++;
+  }
+  return { enviados };
+}
+
 async function diario() {
   await configurar();
   const { data: assins } = await db.from("push_assinaturas").select("id,empresa_id,user_id,endpoint,p256dh,auth");
@@ -108,7 +143,7 @@ async function diario() {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ erro: "Método não permitido" }, 405);
-  let corpo: { acao?: string } = {};
+  let corpo: { acao?: string; [k: string]: unknown } = {};
   try { corpo = await req.json(); } catch { /* corpo vazio */ }
   try {
     const interno = req.headers.get("x-beep-interno");
@@ -116,6 +151,7 @@ Deno.serve(async (req) => {
       const { data: chave } = await db.rpc("fiscal_chave_interna");
       if (!chave || !igual(interno, String(chave))) return json({ erro: "Não autorizado" }, 401);
       if (corpo.acao === "diario") return json(await diario());
+      if (corpo.acao === "caixa") { const c = corpo as { dispositivo?: string; evento?: string; desde?: string }; return json(await caixa(String(c.dispositivo || ""), String(c.evento || ""), String(c.desde || ""))); }
       return json({ erro: "Ação desconhecida" }, 400);
     }
     // pessoa logada: só o teste nos próprios aparelhos

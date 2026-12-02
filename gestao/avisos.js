@@ -4,10 +4,11 @@
 
 // o Chrome às vezes preenche o e-mail no campo Modelo (acha que é o usuário da senha): só aceita nome de modelo
 const PUBLICA = 'BLzX5j5PkB1yyecilY6cujpbCFVzKLFvM2Cmqo96UZYwktpE8ZwpuImyMeLmdGS81hu8k6iBHDCJJ6p3Cd51vmg';
-export const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true } };
+export const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true, caixa: true } };
 const TIPOS = [['estrategico', 'Estratégicos', 'Produtos em falta ou que pararam de vender, margem, parados e portfólio.'],
   ['vencimentos', 'Vencimentos', 'Contas a pagar vencidas, de hoje e dos próximos dias.'],
-  ['abastecimento', 'Abastecimento e compras', 'O que levar às lojas e o que comprar para o CD.']];
+  ['abastecimento', 'Abastecimento e compras', 'O que levar às lojas e o que comprar para o CD.'],
+  ['caixa', 'Caixa fora do ar', 'Na hora, quando um caixa da loja fica 3 minutos sem sinal e quando volta.']];
 const V = { lista: [], timer: null, aberto: false };
 const IC = {
   sino: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -62,6 +63,16 @@ const recebe = (cfg, papel) => cfg.ativo && cfg.papeis[papel] !== false;
 // ---------------- lista de avisos ----------------
 async function montar(C, cfg) {
   const out = [];
+  if (cfg.tipos.caixa) {
+    try {
+      const { data } = await C.sb.from('dispositivos').select('id,nome,alerta_fora_desde,locais(nome)').eq('empresa_id', C.S.emp.id).eq('ativo', true).not('alerta_fora_desde', 'is', null);
+      for (const d of data || []) {
+        const t = new Date(d.alerta_fora_desde), hoje = t.toDateString() === new Date().toDateString();
+        const h = t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + (hoje ? '' : ' de ' + t.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }));
+        out.push({ id: 'cx-' + d.id + '-' + d.alerta_fora_desde, tipo: 'caixa', nivel: 'bad', titulo: `Caixa fora do ar: ${d.locais?.nome || d.nome}`, texto: `Sem sinal desde ${h}. Confira se o tablet está ligado, com internet e com o PagNow aberto.`, tela: 'cx' });
+      }
+    } catch (e) { /* sem acesso aos caixas: segue */ }
+  }
   if (cfg.tipos.vencimentos) {
     try {
       const m = await import('./contas.js?v=2'), a = await m.avisosContas(C);
@@ -123,7 +134,7 @@ function popups(C) {
   if (!novos.length) return;
   let box = document.getElementById('avPop');
   if (!box) { box = document.createElement('div'); box.id = 'avPop'; box.className = 'av-pop'; document.body.appendChild(box); }
-  const rot = { estrategico: 'Inteligência', vencimentos: 'Vencimentos', abastecimento: 'Abastecimento' };
+  const rot = { estrategico: 'Inteligência', vencimentos: 'Vencimentos', abastecimento: 'Abastecimento', caixa: 'Caixas' };
   novos.forEach((a, k) => setTimeout(() => {
     const c = document.createElement('div'); c.className = 'av-card ' + a.nivel;
     c.innerHTML = `<div class="tx"><small>${rot[a.tipo]}</small><b>${C.esc(a.titulo)}</b><p>${C.esc(a.texto)}</p></div><button aria-label="Fechar">${svg('x', 16)}</button>`;
@@ -187,7 +198,7 @@ export async function cfgAvisos(C, el) {
     ${TIPOS.map(([k, t, d]) => `<label class="av-sw"><input type="checkbox" data-tipo="${k}" ${cfg.tipos[k] !== false ? 'checked' : ''} ${dono ? '' : 'disabled'}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}
     ${dono ? '<div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn pri" id="avSalvar">Salvar avisos</button></div>' : ''}
   </div>
-  <div class="card" style="display:grid;gap:10px;max-width:760px;margin-top:16px"><div><h2 style="font-size:18px">Notificação neste aparelho</h2><p class="mu sm">Todo dia às 8h, e quando houver algo importante, a inteligência manda um resumo para os aparelhos ativados. Vale para quem o dono marcou acima.</p></div>
+  <div class="card" style="display:grid;gap:10px;max-width:760px;margin-top:16px"><div><h2 style="font-size:18px">Notificação neste aparelho</h2><p class="mu sm">Todo dia às 8h, na hora em que um caixa sai do ar, e quando houver algo importante, a inteligência manda um resumo para os aparelhos ativados. Vale para quem o dono marcou acima.</p></div>
     <div class="mu sm">${!suporta() ? (ios() && !instalado() ? 'No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início". Abra o Painel pelo ícone e volte aqui para ativar (precisa do iOS 16.4 ou mais novo).' : 'Este navegador não aceita notificações. No celular, use o Chrome (Android) ou o Painel instalado na tela de início (iPhone).') : sub ? 'Este aparelho está recebendo os avisos.' : instalado() ? 'O Painel está instalado. Falta só ativar.' : 'Funciona melhor com o Painel instalado: no Chrome, menu ⋮ › "Instalar app" ou "Adicionar à tela inicial".'}</div>
     <div class="av-dv">${suporta() ? (sub ? '<button class="btn" id="avTeste">Mandar um teste</button><button class="btn dang" id="avOff">Desativar neste aparelho</button>' : '<button class="btn pri" id="avOn">Ativar neste aparelho</button>') : ''}</div>
   </div>
