@@ -121,10 +121,11 @@ Deno.serve(async (req) => {
   if (!d) return erro("Aparelho não autorizado. Ative de novo.", 401);
 
   if (acao === "catalogo") {
-    const [{ data: precos }, { data: emp }, { data: loja }] = await Promise.all([
+    const [{ data: precos }, { data: emp }, { data: loja }, { data: saldos }] = await Promise.all([
       db.from("precos_local").select("preco, ativo_no_mix, produtos!inner(id, nome, ean, unidade, ativo, idade_minima, categoria_id, esconder_lista, produto_codigos(ean, quantidade))").eq("local_id", d.local_id).eq("ativo_no_mix", true),
       db.from("empresas").select("nome_exibicao, cores, gravacao, dias_video, logo_path").eq("id", d.empresa_id).single(),
-      db.from("locais").select("nome, teste").eq("id", d.local_id).single(),
+      db.from("locais").select("nome, teste, sem_estoque").eq("id", d.local_id).single(),
+      db.from("saldos_estoque").select("produto_id, saldo").eq("local_id", d.local_id),
     ]);
     await db.from("dispositivos").update({ ultimo_sinal: new Date().toISOString() }).eq("id", d.id);
     const ativos = (precos ?? []).filter((p: any) => p.produtos.ativo);
@@ -151,6 +152,11 @@ Deno.serve(async (req) => {
       }
       for (const [pid, path] of primeira) if (porPath.has(path)) fotos.set(pid, porPath.get(path)!);
     }
+    // estoque da loja: só vale se a loja já lança estoque (30% dos produtos com saldo); senão vai null e o caixa mostra tudo
+    const saldo = new Map<string, number>();
+    for (const m of saldos ?? []) saldo.set(m.produto_id, Number(m.saldo));
+    const comSaldo = ativos.filter((p: any) => (saldo.get(p.produtos.id) ?? 0) > 0).length;
+    const controla = comSaldo >= Math.max(5, ativos.length * 0.3);
     const produtos = ativos.map((p: any) => ({
       id: p.produtos.id, nome: p.produtos.nome, preco: p.preco, unidade: p.produtos.unidade, maior18: p.produtos.idade_minima === 18, foto: fotos.get(p.produtos.id) ?? null,
       // código de caixa/pack (quantidade > 1) é só de compra: entra na nota fiscal, mas o bip dele no caixa não vende 1 unidade
@@ -158,13 +164,15 @@ Deno.serve(async (req) => {
       categoria: p.produtos.categoria_id ?? null,
       // "esconder da lista": fora da lista e dos cards, mas vende pelo bip e aparece quando o cliente digita na busca
       oculto: !!p.produtos.esconder_lista,
+      // saldo na loja (null = loja sem controle de estoque). Sem estoque: some ou fica apagado na tela, conforme a loja; o bipe vende sempre
+      estoque: controla ? (saldo.get(p.produtos.id) ?? 0) : null,
     }));
     // categorias principais da empresa (cards da tela "Escolha os produtos"); se a leitura falhar, o caixa só não mostra os cards
     const { data: cats, error: eCats } = await db.from("categorias").select("id, nome, ordem").eq("empresa_id", d.empresa_id).is("pai_id", null).order("ordem", { ascending: true, nullsFirst: false }).order("nome");
     if (eCats) console.error("catalogo: categorias", eCats.message);
     const categorias = (cats ?? []).map((c: any) => ({ id: c.id, nome: c.nome }));
     const gravacao = { modo: emp?.gravacao ?? "intercorrencias", dias: emp?.dias_video ?? 3 };
-    return json({ empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, aparelho: d.nome, gravacao, produtos, categorias, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), atualizado: new Date().toISOString() });
+    return json({ empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, sem_estoque: loja?.sem_estoque === "esconder" ? "esconder" : "apagado", controla_estoque: controla, aparelho: d.nome, gravacao, produtos, categorias, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), atualizado: new Date().toISOString() });
   }
 
   // preços sempre daqui: o aparelho nunca define o valor

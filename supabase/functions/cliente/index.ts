@@ -44,7 +44,7 @@ async function novaSessao(clienteId: string) {
   return token;
 }
 async function lojaInfo(id: string) {
-  const { data: l } = await db.from("locais").select("id, nome, empresa_id, tipo, ativo, app_consulta, app_compra, app_pendente").eq("id", id).maybeSingle();
+  const { data: l } = await db.from("locais").select("id, nome, empresa_id, tipo, ativo, app_consulta, app_compra, app_pendente, sem_estoque").eq("id", id).maybeSingle();
   if (!l || l.tipo !== "loja" || !l.ativo) return null;
   return l;
 }
@@ -230,13 +230,15 @@ Deno.serve(async (req) => {
         // código de caixa/pack (quantidade > 1) é só de compra: não vende 1 unidade no bip
         codigos: [...new Set([p.produtos.ean, ...(p.produtos.produto_codigos ?? []).filter((c: any) => !(Number(c.quantidade) > 1)).map((c: any) => c.ean)].filter(Boolean))],
         estoque: !controla ? null : q <= 0 ? "esgotado" : q <= 3 ? "poucos" : "tem" };
-    }).sort((a: any, b: any) => a.nome.localeCompare(b.nome, "pt-BR"));
+    }).sort((a: any, b: any) => a.nome.localeCompare(b.nome, "pt-BR"))
+      // loja com "tirar da prateleira sem estoque" (Painel › Caixas): esgotado não aparece no app até o estoque entrar
+      .filter((p: any) => !(s.l.sem_estoque === "esconder" && p.estoque === "esgotado"));
     // avise-me: o que o cliente pediu e o que já voltou ao estoque (avisa uma vez só)
     const { data: avs } = await db.from("avisos_estoque").select("id, produto_id").eq("cliente_app_id", s.c.id).is("avisado_em", null);
     const voltou = (avs ?? []).filter((a: any) => (saldo.get(a.produto_id) ?? 0) > 0);
     if (voltou.length) await db.from("avisos_estoque").update({ avisado_em: new Date().toISOString() }).in("id", voltou.map((a: any) => a.id));
     const chegaram = voltou.map((a: any) => produtos.find((p: any) => p.id === a.produto_id)).filter(Boolean).map((p: any) => ({ id: p.id, nome: p.nome }));
-    return json({ produtos, perm: s.perm, avisos: (avs ?? []).filter((a: any) => !voltou.includes(a)).map((a: any) => a.produto_id), chegaram });
+    return json({ produtos, sem_estoque: s.l.sem_estoque === "esconder" ? "esconder" : "apagado", perm: s.perm, avisos: (avs ?? []).filter((a: any) => !voltou.includes(a)).map((a: any) => a.produto_id), chegaram });
   }
 
   if (acao === "pendentes") {

@@ -1343,8 +1343,9 @@ async function telaCx(){const M=$('#main');
  C.innerHTML=`<div id="cxLista"></div>
   <p class="mu sm" style="margin-top:12px">Desativar corta o acesso do aparelho na hora (por exemplo, se o celular for perdido). Para voltar a usar, ative de novo com um código novo. O modo quiosque vale para tablets com o app Android do PagNow: prende o tablet no caixa, abre sozinho ao ligar e só sai com o PIN.</p>
   <div class="head" style="margin:30px 0 12px"><div><h2 style="font-size:20px">Atendimento por voz</h2><p>O cliente fala o que quer levar e o caixa monta o carrinho. Escolha em cada loja.</p></div></div><div id="cVoz"><p class="vazio">Carregando…</p></div><div id="cMasc" style="margin-top:14px"></div>
+  <div class="head" style="margin:30px 0 12px"><div><h2 style="font-size:20px">Produtos sem estoque</h2><p>Como o produto zerado aparece na tela do caixa e no app do cliente. O código de barras continua vendendo em qualquer opção.</p></div></div><div id="cSemEst"><p class="vazio">Carregando…</p></div>
   <div class="head" style="margin:30px 0 12px"><div><h2 style="font-size:20px">Quando o caixa ficou sem internet</h2><p>Nas lojas com "Aceita pagamento com sistema offline", o app do cliente assume a compra com Pix enquanto o caixa está fora do ar.</p></div></div><div id="cCont" class="tblwrap"><p class="vazio">Carregando…</p></div>`;
- listaContingencias();vozLojas();cartaoMascote();
+ listaContingencias();vozLojas();cartaoMascote();semEstLojas();
  const sitCx=d=>{if(!d.ativo)return 'des';const m=d.ultimo_sinal?(agora-new Date(d.ultimo_sinal))/6e4:1e9;return m<3?'on':m<1440?'sem':'off'};
  lista($('#cxLista'),{id:'cx',itens:data,ph:'Buscar por nome do aparelho ou loja',unidade:'caixas',nome:d=>d.nome,busca:d=>d.nome+' '+nome(d.local_id)+' '+(d.tipo||''),
   chips:[{v:'todos',t:'Todos'},{v:'on',t:'Online',f:d=>sitCx(d)==='on'},{v:'sem',t:'Sem sinal',f:d=>sitCx(d)==='sem'||sitCx(d)==='off'},{v:'des',t:'Desativados',f:d=>!d.ativo,ocultarVazio:true}],
@@ -1384,6 +1385,17 @@ async function vozLojas(){const C=$('#cVoz');if(!C)return;const dono=S.papel==='
   toast(c.dataset.col==='voz_ia'?(c.checked?'IA ligada no atendimento por áudio':'IA desligada: o caixa entende sozinho'):(c.checked?'Atendimento por áudio ligado':'Atendimento por áudio desligado'));vozLojas()});
  C.querySelectorAll('[data-vozfala]').forEach(c=>c.onchange=async()=>{const r=await sb.from('locais').update({voz_fala:c.value||null}).eq('id',c.dataset.vozfala).select('id');if(r.error||!r.data?.length){toast('Não foi possível salvar'+(r.error?': '+r.error.message:''));return vozLojas()}
   toast(c.value?'Voz '+c.selectedOptions[0].text+' no caixa':'Caixa com a voz do tablet')})}
+// produtos sem estoque, por loja: "apagado" (fica na tela apagadinho, sem tocar, com "Produto em falta") ou "esconder" (sai da tela até o estoque entrar)
+async function semEstLojas(){const C=$('#cSemEst');if(!C)return;const dono=S.papel==='dono';
+ const [{data:ls,error},{data:sd}]=await Promise.all([sb.from('locais').select('id,nome,sem_estoque').eq('empresa_id',S.emp.id).eq('tipo','loja').eq('ativo',true).order('nome'),sb.from('saldos_estoque').select('local_id').eq('empresa_id',S.emp.id).gt('saldo',0).limit(5000)]);
+ if(!$('#cSemEst'))return;if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}
+ const comSaldo=new Map();for(const r of sd||[])comSaldo.set(r.local_id,(comSaldo.get(r.local_id)||0)+1);
+ C.innerHTML=`<div class="pgrid">${(ls||[]).map(l=>{const m=l.sem_estoque==='esconder'?'esconder':'apagado',n=comSaldo.get(l.id)||0;return `<div class="card" style="display:grid;gap:12px;align-content:start"><div class="row"><h3 style="font-size:18px">${esc(l.nome)}</h3><span class="sp"></span>${n?`<span class="pill ok">${n} com estoque</span>`:'<span class="pill warn">Sem estoque lançado</span>'}</div>
+  ${[['apagado','1. Mostrar apagado','Fica na prateleira da tela, apagadinho e sem poder tocar, com o aviso "Produto em falta".'],['esconder','2. Tirar da prateleira','Some da tela do caixa e do app do cliente. Volta sozinho quando o estoque entrar.']].map(([k,t,d])=>`<label class="opt" style="padding:12px"><input type="radio" name="se-${l.id}" data-semest="${l.id}" value="${k}" ${m===k?'checked':''} ${dono?'':'disabled'}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}
+  ${n?'':'<p class="mu sm">Enquanto a loja não tiver estoque contado, o caixa mostra todos os produtos normalmente.</p>'}</div>`}).join('')||'<p class="vazio">Nenhuma loja ativa.</p>'}</div>
+  ${dono?'':'<p class="mu sm" style="margin-top:10px">Só o dono muda esta configuração.</p>'}<p class="mu sm" style="margin-top:10px">O app do cliente muda na hora. O caixa recebe em até 10 minutos, ou na hora pelo menu do gerente no caixa › Atualizar produtos e preços.</p>`;
+ C.querySelectorAll('[data-semest]').forEach(c=>c.onchange=async()=>{const r=await sb.from('locais').update({sem_estoque:c.value}).eq('id',c.dataset.semest).select('id');if(r.error||!r.data?.length){toast('Não foi possível salvar'+(r.error?': '+r.error.message:''));return semEstLojas()}
+  toast(c.value==='esconder'?'Produto sem estoque sai da prateleira':'Produto sem estoque aparece apagado')})}
 // ---------- mascote da agente de IA (atendimento por voz com IA): do sistema ou enviado pela empresa ----------
 const MASC_PUB=SB_URL+'/storage/v1/object/public/mascotes/';
 const MASC_SIS=[['nina','Nina',MASC_PUB+'nina.webp'],['teo','Teo',MASC_PUB+'teo.webp'],['lumi','Lumi',MASC_PUB+'lumi.webp']];

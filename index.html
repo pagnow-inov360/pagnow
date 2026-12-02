@@ -277,6 +277,9 @@ img.marca-propria{width:auto;object-fit:contain;border-radius:0}
 .c-preco{font:800 18px Manrope,Inter,sans-serif;color:var(--y);white-space:nowrap}
 .c-add{width:38px;height:38px;border-radius:12px;background:var(--y);color:var(--yt);display:grid;place-items:center;flex:none}
 .c-q{position:absolute;top:8px;right:8px;min-width:30px;height:30px;padding:0 8px;border-radius:999px;background:var(--y);color:var(--yt);font:800 15px Manrope,Inter,sans-serif;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.card.sem-est .c-foto,.card.sem-est .c-txt{opacity:.38;filter:grayscale(1)}.card.sem-est .c-add{visibility:hidden}
+.card.sem-est{cursor:default}.card.sem-est:active{transform:none}
+.c-sem{position:absolute;top:8px;right:8px;height:26px;padding:0 9px;border-radius:8px;background:rgba(20,20,26,.88);color:#fff;border:1px solid rgba(255,255,255,.18);font:800 12px Manrope,Inter,sans-serif;display:grid;place-items:center;letter-spacing:.02em}
 .c-18{position:absolute;top:8px;left:8px;height:26px;padding:0 8px;border-radius:8px;background:var(--bad);color:#fff;font:800 12px Manrope,Inter,sans-serif;display:grid;place-items:center;letter-spacing:.02em}
 .g-rodape{flex:none;margin:0 -18px;padding:12px 18px max(14px,env(safe-area-inset-bottom));background:linear-gradient(to top,var(--k) 70%,rgba(11,11,11,0));}
 .g-ir{justify-content:space-between;white-space:nowrap;font-size:17px;gap:8px}
@@ -808,7 +811,9 @@ $('#qBusca').oninput=e=>{$('#gBusca').classList.toggle('tem',!!e.target.value);i
 $('#qBusca').onkeydown=e=>{const v=e.target.value.trim();if(e.key==='Enter'&&/^\d{6,}$/.test(v)){e.preventDefault();lido(v);e.target.value='';$('#gBusca').classList.remove('tem');buscar('')}};
 $('#gLimpa').onclick=()=>{$('#qBusca').value='';$('#gBusca').classList.remove('tem');buscar('')};
 // categorias com produto à venda nesta loja (sem os escondidos da lista, que só vendem pelo bip ou pela busca digitada); "Outros" junta o que está sem categoria e "18+" junta as bebidas alcoólicas
-function listaCats(){const ps=(cat?.produtos||[]).filter(p=>!p.oculto);const cs=(cat?.categorias||[]).map(c=>({id:c.id,nome:c.nome,ps:ps.filter(p=>p.categoria===c.id)})).filter(c=>c.ps.length);const semCat=cs.length?ps.filter(p=>!p.categoria):[];const m18=ps.filter(p=>p.maior18);return{ps,cs,semCat,m18}}
+// estoque (Painel › Caixas › Produtos sem estoque): na loja que lança estoque, o produto zerado some da tela ("esconder") ou fica apagado ("apagado"); o bipe vende sempre
+const semEst=p=>p.estoque!=null&&p.estoque<=0;const escondeSem=()=>cat?.sem_estoque==='esconder';const naTela=p=>!(escondeSem()&&semEst(p));
+function listaCats(){const ps=(cat?.produtos||[]).filter(p=>!p.oculto&&naTela(p));const cs=(cat?.categorias||[]).map(c=>({id:c.id,nome:c.nome,ps:ps.filter(p=>p.categoria===c.id)})).filter(c=>c.ps.length);const semCat=cs.length?ps.filter(p=>!p.categoria):[];const m18=ps.filter(p=>p.maior18);return{ps,cs,semCat,m18}}
 const IC_GRADE='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
 function desenharCats(){const{ps,cs,semCat,m18}=listaCats();const cards=cs.length>=2;
  $('#cats').style.display=gCat==='inicio'?'none':'';$('#gTit').textContent=gCat==='inicio'?'Escolha a categoria do seu produto':'Escolha o produto';
@@ -823,18 +828,18 @@ function cardCat(c){const fs=c.ps.filter(p=>p.foto).sort((x,y)=>c.m18?0:(x.maior
 function desenharCards(){const{ps,cs,semCat,m18}=listaCats();
  const it=[{id:'todos',nome:'Todos os produtos',ps,todos:1},...cs,...(semCat.length?[{id:'outros',nome:'Outros',ps:semCat}]:[]),...(m18.length?[{id:'m18',nome:'Bebidas alcoólicas',ps:m18,m18:1}]:[])];
  $('#resBusca').classList.add('com-cats');$('#resBusca').innerHTML=it.map(cardCat).join('');rodapeGrade()}
-function buscar(q){const t=semAc(q).trim().split(/\s+/).filter(Boolean);if(gCat==='inicio'&&!t.length)return desenharCards();$('#resBusca').classList.remove('com-cats');let r=(cat?.produtos||[]).filter(p=>t.length||!p.oculto);
+function buscar(q){const t=semAc(q).trim().split(/\s+/).filter(Boolean);if(gCat==='inicio'&&!t.length)return desenharCards();$('#resBusca').classList.remove('com-cats');let r=(cat?.produtos||[]).filter(p=>(t.length||!p.oculto)&&naTela(p));
  if(gCat==='m18')r=r.filter(p=>p.maior18);else if(gCat==='outros')r=r.filter(p=>!p.categoria);else if(gCat!=='todos')r=r.filter(p=>p.categoria===gCat);
  if(t.length)r=r.filter(p=>{const n=semAc(p.nome);return t.every(w=>n.includes(w))||p.codigos?.some(c=>String(c).includes(q.trim()))});
- r=[...r].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).slice(0,300);
+ r=[...r].sort((a,b)=>(semEst(a)?1:0)-(semEst(b)?1:0)||a.nome.localeCompare(b.nome,'pt-BR')).slice(0,300);
  $('#resBusca').innerHTML=r.map(cardProduto).join('')||`<div class="vazio" style="grid-column:1/-1">Nenhum produto encontrado${q?' para “'+esc(q)+'”':''}</div>`;
  $('#resBusca').querySelectorAll('img[data-src]').forEach(im=>{im.onerror=()=>{const f=im.parentNode;f.className='c-foto sem';f.innerHTML='<span class="ini">'+esc(im.alt.trim().charAt(0).toUpperCase())+'</span>'};im.src=im.dataset.src});
  rodapeGrade()}
 function cardProduto(p){const q=carrinho.find(i=>i.id===p.id)?.q||0;const ini=esc(p.nome.trim().charAt(0).toUpperCase());
- return `<button class="card${q?' no':''}" data-id="${p.id}" aria-label="${esc(p.nome)}, ${brl(p.preco)}${p.maior18?', proibido para menores de 18 anos':''}"><div class="c-foto${p.foto?'':' sem'}">${p.foto?`<img data-src="${esc(p.foto)}" alt="${esc(p.nome)}" loading="lazy" crossorigin="anonymous">`:`<span class="ini">${ini}</span>`}</div>${p.maior18?'<span class="c-18">18+</span>':''}${q?`<span class="c-q">${q}</span>`:''}<div class="c-txt"><span class="c-nome">${esc(p.nome)}</span><div class="c-rod"><span class="c-preco">${brl(p.preco)}</span><span class="c-add" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></span></div></div></button>`}
+ const se=semEst(p);return `<button class="card${q?' no':''}${se?' sem-est':''}" data-id="${p.id}" aria-label="${esc(p.nome)}, ${brl(p.preco)}${se?', produto em falta':''}${p.maior18?', proibido para menores de 18 anos':''}"><div class="c-foto${p.foto?'':' sem'}">${p.foto?`<img data-src="${esc(p.foto)}" alt="${esc(p.nome)}" loading="lazy" crossorigin="anonymous">`:`<span class="ini">${ini}</span>`}</div>${p.maior18?'<span class="c-18">18+</span>':''}${q?`<span class="c-q">${q}</span>`:''}${se?'<span class="c-sem">Produto em falta</span>':''}<div class="c-txt"><span class="c-nome">${esc(p.nome)}</span><div class="c-rod"><span class="c-preco">${brl(p.preco)}</span><span class="c-add" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></span></div></div></button>`}
 function rodapeGrade(){const n=carrinho.reduce((s,i)=>s+i.q,0);$('#gradeQ').textContent=n+(n===1?' item':' itens');$('#gradeTot').textContent=brl(totalC());$('#gradeIr').disabled=!n}
 function atualizarCard(id){const p=cat?.produtos.find(x=>x.id===id);const b=$('#resBusca').querySelector(`.card[data-id="${id}"]`);if(!p||!b)return;const q=carrinho.find(i=>i.id===id)?.q||0;b.classList.toggle('no',!!q);let c=b.querySelector('.c-q');if(q){if(!c){c=document.createElement('span');c.className='c-q';b.appendChild(c)}c.textContent=q;c.classList.remove('pulo');void c.offsetWidth;c.classList.add('pulo')}else c?.remove();rodapeGrade();const g=$('#gradeIr');g.classList.remove('pulo');void g.offsetWidth;g.classList.add('pulo')}
-$('#resBusca').onclick=e=>{const cc=e.target.closest('.ccat[data-c]');if(cc){irCat(cc.dataset.c);const c=listaCats().cs.find(x=>x.id===cc.dataset.c);falar((c?c.nome+'. ':'')+'Escolha o produto.');return}const b=e.target.closest('.card[data-id]');if(!b)return;armarInatividade('buscaT');const p=cat.produtos.find(x=>x.id===b.dataset.id);adicionar(p,true);atualizarCard(p.id)};
+$('#resBusca').onclick=e=>{const cc=e.target.closest('.ccat[data-c]');if(cc){irCat(cc.dataset.c);const c=listaCats().cs.find(x=>x.id===cc.dataset.c);falar((c?c.nome+'. ':'')+'Escolha o produto.');return}const b=e.target.closest('.card[data-id]');if(!b)return;armarInatividade('buscaT');const p=cat.produtos.find(x=>x.id===b.dataset.id);if(semEst(p)){toast('Produto em falta. Se ele está com você, passe o código de barras no leitor.');return}adicionar(p,true);atualizarCard(p.id)};
 // ---------- maioridade: produto 18+ só entra no carrinho depois da confirmação na tela (uma vez por compra) ----------
 let idadePend=null;
 function pedirIdade(p,ficar){idadePend={p,ficar};$('#idadeProd').textContent=p.nome;$('#idade').classList.add('on');navigator.vibrate?.([60,40,60]);falar('Produto proibido para menores de 18 anos. Se você tem 18 anos ou mais, confirme na tela.');setTimeout(()=>$('#idadeSim').focus({preventScroll:true}),60)}
@@ -850,7 +855,7 @@ $('#formas').onclick=e=>{const b=e.target.closest('.forma');if(!b||pagReal)retur
 function qrFake(){let s='<svg viewBox="0 0 29 29" width="172" height="172" shape-rendering="crispEdges">';const r=crypto.getRandomValues(new Uint8Array(841));for(let y=0;y<29;y++)for(let x=0;x<29;x++){const f=(x<8&&y<8)||(x>20&&y<8)||(x<8&&y>20);const on=f?((x%7===0||y%7===0||x%7===6||y%7===6||(x%7>1&&x%7<5&&y%7>1&&y%7<5))&&!(x===7||y===7||x===21||y===21)):r[y*29+x]>140;if(on)s+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}return s+'</svg>'}
 async function aprovar(){const v={id:vendaId,iniciada_em:iniciada,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q})),forma:forma==='tapon'?'credito':forma,simulado:true,maior18_confirmado_em:maior18Em};const tot=totalC();
  try{await api('venda',v)}catch(e){if(/inválid|sem preço|vazio/i.test(e.message)){toast(e.message);return}fila.push(v);ls.set('bp-fila',fila);atualizarRede()}
- $('#okTxt').textContent=brl(tot)+' · obrigado!';mostrar('ok');falar('Compra finalizada. Obrigado e volte sempre!');navigator.vibrate?.([60,40,60]);pararGravacao('paga');limpar();setTimeout(()=>mostrar('espera'),5000)}
+ $('#okTxt').textContent=brl(tot)+' · obrigado!';mostrar('ok');falar('Compra finalizada. Obrigado e volte sempre!');navigator.vibrate?.([60,40,60]);pararGravacao('paga');baixaLocal();limpar();setTimeout(()=>mostrar('espera'),5000)}
 
 // ---------- cartão na maquininha Mercado Pago Point (cobrança pelo servidor, sem Bluetooth) ----------
 const API_CARTAO=API.replace(/\/pdv$/,'/cartao');
@@ -915,7 +920,7 @@ function mpSemResposta(p,st){if(p.forma==='pix')return;if(st&&st!=='aguardando'&
 }
 function cancelVolta(msg){const p=pagReal;if(!p)return;p.cancelando=false;const m=$('#pagMsg'),b=$('#pagCancelar');if(m)m.textContent=msg;if(b)b.disabled=false}
 function mpTratar(c){const p=pagReal;if(!p)return true;const st=c.status;
- if(st==='aprovado'&&c.venda_gravada){pagReal=null;const tot=c.total;$('#okTxt').textContent=brl(tot)+' · '+(c.bandeira?c.bandeira.toUpperCase()+' · ':'')+'obrigado!';mostrar('ok');falar('Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!');navigator.vibrate?.([60,40,60]);pararGravacao('paga');limpar();setTimeout(()=>mostrar('espera'),5000);return true}
+ if(st==='aprovado'&&c.venda_gravada){pagReal=null;const tot=c.total;$('#okTxt').textContent=brl(tot)+' · '+(c.bandeira?c.bandeira.toUpperCase()+' · ':'')+'obrigado!';mostrar('ok');falar('Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!');navigator.vibrate?.([60,40,60]);pararGravacao('paga');baixaLocal();limpar();setTimeout(()=>mostrar('espera'),5000);return true}
  if(st==='aprovado'){const m=$('#pagMsg');if(m)m.textContent='Aprovado! Registrando a venda…';return false}
  if(['recusado','cancelado','expirado','falhou','estornado'].includes(st)){pagReal=null;
   if(st==='recusado')api('evento',{tipo:'pagamento_negado',venda_id:vendaId,itens:carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}))}).catch(()=>{});
@@ -958,8 +963,10 @@ async function registrarCartao(p,r){const tot=p.total;
  const v={id:vendaId,iniciada_em:iniciada,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q})),forma:p.forma,simulado:false,maior18_confirmado_em:maior18Em,cartao:{valor:Number(r.valor)||tot,nsu:String(r.nsu||''),transacao:String(r.transacao||''),autorizacao:String(r.autorizacao||''),bandeira:String(r.bandeira||'')}};
  // o cartão já foi cobrado: a venda nunca se perde (vai para a fila se a internet falhar)
  try{await api('venda',v)}catch(e){fila.push(v);ls.set('bp-fila',fila);atualizarRede()}
- $('#okTxt').textContent=brl(tot)+' · '+(r.bandeira?r.bandeira+' · ':'')+'obrigado!';mostrar('ok');falar('Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!');navigator.vibrate?.([60,40,60]);pararGravacao('paga');limpar();setTimeout(()=>mostrar('espera'),5000)}
+ $('#okTxt').textContent=brl(tot)+' · '+(r.bandeira?r.bandeira+' · ':'')+'obrigado!';mostrar('ok');falar('Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!');navigator.vibrate?.([60,40,60]);pararGravacao('paga');baixaLocal();limpar();setTimeout(()=>mostrar('espera'),5000)}
 function cancelar(motivo){if(pagReal){armarInatividade('pagamento');return}if(carrinho.length)pararGravacao(/Tempo/.test(motivo)?'abandonada':'cancelada');else pararGravacao(null);if(carrinho.length)api('evento',{tipo:'venda_cancelada',venda_id:vendaId,itens:carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}))}).catch(()=>{});const tinha=carrinho.length;limpar();if(!tinha){mostrar('espera');return}$('#ruimTxt').textContent=motivo+'. Devolva os produtos à prateleira.';mostrar('ruim');falar('Compra não finalizada. Devolva os produtos à prateleira.');navigator.vibrate?.([200,80,200]);setTimeout(()=>mostrar('espera'),6000)}
+// baixa o estoque guardado no tablet na hora da venda: o produto que zerou sai da tela sem esperar a próxima atualização (10 min)
+function baixaLocal(){try{if(!cat?.produtos)return;for(const i of carrinho){const p=cat.produtos.find(x=>x.id===i.id);if(p&&p.estoque!=null)p.estoque-=i.q}ls.set('bp-cat',cat)}catch(e){}}
 function limpar(){clearTimeout(vozT);vozPend.clear();fecharIdade(false);maior18Em=null;carrinho=[];vendaId=null;iniciada=null;forma=null;desenhar()}
 
 // ---------- admin escondido: 5 toques no logo + PIN ----------
