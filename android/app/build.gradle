@@ -29,8 +29,8 @@ android {
 
     buildTypes {
         release {
-            // R8: encolhe e embaralha o código do app (dificulta engenharia reversa do APK)
-            minifyEnabled true
+            // R8 (embaralhar o código) fica desligado até testar o APK na Point; para ligar: minifyEnabled true
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig System.getenv('BEEP_KEYSTORE') ? signingConfigs.beep : signingConfigs.debug
         }
