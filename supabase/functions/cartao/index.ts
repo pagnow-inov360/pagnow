@@ -7,6 +7,7 @@
 //   repetir a chamada (rede caiu, toque duplo) nunca cria uma segunda cobrança na maquininha.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { ABERTOS, FINAIS, assinaturaValida, cobrancaDaReferencia, dataOk, descricaoLoja, lerOrdem, lerPix, motivo, pagadorLoja, reais, referencia } from "../_shared/mp.ts";
+import { corpoStone, lerStone, msgStone, stone } from "../_shared/stone.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const MP = "https://api.mercadopago.com";
@@ -45,6 +46,18 @@ async function credencial(empresaId: string) {
   return r;
 }
 
+// chave secreta da Stone (Stone Connect) de cada empresa: só no servidor
+const stoneCache = new Map<string, { sk: string; t: number }>();
+async function credStone(empresaId: string) {
+  const c = stoneCache.get(empresaId);
+  if (c && Date.now() - c.t < 60_000) return c.sk;
+  const { data } = await db.from("integracoes_pagamento").select("access_token").eq("empresa_id", empresaId).eq("provedor", "stone").maybeSingle();
+  const sk = String(data?.access_token ?? "").trim();
+  stoneCache.set(empresaId, { sk, t: Date.now() });
+  return sk;
+}
+const stoneLigada = () => Deno.env.get("STONE_DESLIGADA") !== "true" && !!(Deno.env.get("STONE_SERVICE_REFERER") ?? "").trim();
+
 async function sha256(t: string) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -53,7 +66,7 @@ async function sha256(t: string) {
 async function aparelho(req: Request) {
   const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (tok.length < 40) return null;
-  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, nome, ativo, mp_terminal_id").eq("token_hash", await sha256(tok)).maybeSingle();
+  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, nome, ativo, mp_terminal_id, stone_serial, maquininha_principal").eq("token_hash", await sha256(tok)).maybeSingle();
   return data && data.ativo ? data : null;
 }
 
@@ -108,7 +121,7 @@ async function gravarVenda(c: any) {
 
 // aplica o que o Mercado Pago disse sobre o pedido
 async function aplicarOrdem(c: any, ordem: any) {
-  const o = lerOrdem(ordem);
+  const o = c.provedor === "stone" ? lerStone(ordem) : lerOrdem(ordem);
   // estorno (pelo Painel ou direto no Mercado Pago) vale sempre
   if (o.status === "estornado") {
     if (c.status === "estornado") return c;
@@ -141,6 +154,14 @@ async function aplicarOrdem(c: any, ordem: any) {
 
 // consulta o Mercado Pago (se ainda não terminou, ou sempre quando "forcar"), atualiza e grava a venda quando aprovada
 async function atualizar(c: any, tk: string, forcar = false) {
+  if (c.provedor === "stone") {
+    if (c.mp_order_id && (forcar || !FINAIS.has(c.status))) {
+      const r = await stone(await credStone(c.empresa_id), `/orders/${encodeURIComponent(c.mp_order_id)}`);
+      if (r.ok) c = await aplicarOrdem(c, r.corpo);
+    }
+    if (c.status === "aprovado" && !c.venda_gravada) c = await gravarVenda(c);
+    return c;
+  }
   if (c.mp_order_id && (forcar || !FINAIS.has(c.status))) {
     const r = await mp(tk, `/v1/orders/${encodeURIComponent(c.mp_order_id)}`);
     if (r.ok) c = await aplicarOrdem(c, r.corpo);
@@ -193,6 +214,13 @@ async function criarOrdem(c: any, tk: string, loja: string, chave: string) {
 }
 async function enviarOrdem(c: any, tk: string) {
   const loja = await nomeLoja(c.local_id).catch(() => "");
+  if (c.provedor === "stone") {
+    const sk = await credStone(c.empresa_id);
+    const corpo = corpoStone(c, referencia(c.id), loja);
+    let r = await stone(sk, "/orders", { method: "POST", body: corpo }, `beep-criar-${c.id}`);
+    if (r.status === 0 || r.status >= 500) r = await stone(sk, "/orders", { method: "POST", body: corpo }, `beep-criar-${c.id}`); // mesma chave: repetir é seguro
+    return r;
+  }
   const r = await criarOrdem(c, tk, loja, `beep-criar-${c.id}`);
   // segurança: se o Mercado Pago recusar o pedido com o nome da loja (400 = nada foi criado), cobra do jeito antigo,
   // com outra chave fixa (o corpo mudou). Assim o nome nunca impede uma venda.
@@ -201,6 +229,10 @@ async function enviarOrdem(c: any, tk: string) {
 }
 
 async function cancelarNoMp(c: any, tk: string) {
+  if (c.provedor === "stone") {
+    // só cancela o que ainda não foi pago; o pedido some da maquininha em até 1 minuto
+    return await stone(await credStone(c.empresa_id), `/orders/${encodeURIComponent(c.mp_order_id)}/closed`, { method: "PATCH", body: JSON.stringify({ status: "canceled" }) }, `beep-cancelar-${c.id}`);
+  }
   const headers: Record<string, string> = c.forma === "pix" ? {} : { "x-allow-cancelable-status": "at_terminal" };
   return await mp(tk, `/v1/orders/${encodeURIComponent(c.mp_order_id)}/cancel`, { method: "POST", headers }, `beep-cancelar-${c.id}`);
 }
@@ -247,6 +279,22 @@ async function webhook(req: Request) {
   }
   await db.from("cobrancas_cartao").update({ webhook_ok: true }).eq("id", cob.id);
   await atualizar(cob, cred.token, true); // forçado: também pega estorno feito depois da aprovação
+  return new Response("ok", { status: 200 });
+}
+
+// ---------- aviso da Stone (webhook do Stone Connect: charge.paid, charge.refunded, order.*) ----------
+// O corpo do aviso nunca é confiado: ele só diz qual pedido mudou, e o servidor consulta a Stone com a chave da empresa.
+async function webhookStone(req: Request) {
+  let b: any = {};
+  try { b = await req.json(); } catch { /* corpo vazio */ }
+  const tipo = String(b?.type ?? "").slice(0, 40);
+  const d = b?.data ?? {};
+  const orderId = String((String(tipo).startsWith("order.") ? d.id : d.order?.id) ?? "").slice(0, 80);
+  const { data: cob } = /^or_[A-Za-z0-9]{6,60}$/.test(orderId) ? await db.from("cobrancas_cartao").select("*").eq("provedor", "stone").eq("mp_order_id", orderId).maybeSingle() : { data: null as any };
+  await db.from("mp_webhooks").insert({ tipo: ("stone:" + tipo).slice(0, 60), data_id: orderId || null, valido: !!cob, corpo: cob ? b : null });
+  if (!cob) return new Response("ok", { status: 200 });
+  await db.from("cobrancas_cartao").update({ webhook_ok: true }).eq("id", cob.id);
+  await atualizar(cob, "", true);
   return new Response("ok", { status: 200 });
 }
 
@@ -408,6 +456,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return erro("use POST", 405);
   if (new URL(req.url).searchParams.get("wh") === "1") return webhook(req);
+  if (new URL(req.url).searchParams.get("wh") === "stone") return webhookStone(req);
 
   let b: Record<string, any>;
   try { b = await req.json(); } catch { return erro("JSON inválido"); }
@@ -419,10 +468,23 @@ Deno.serve(async (req) => {
   const temToken = tk.length > 20;
   const terminal = d.mp_terminal_id || (TESTE() ? TERMINAL_VIRTUAL : null);
 
-  // o caixa pergunta se já pode cobrar no cartão
-  if (acao === "config") return json({ provedor: "mercadopago", pronto: temToken && !!terminal, pix: temToken && Deno.env.get("MP_PIX_DESLIGADO") !== "true", credencial: temToken, terminal, teste: TESTE() || terminal === TERMINAL_VIRTUAL });
+  // maquininhas deste caixa: Mercado Pago Point e/ou Stone Smart (Stone Connect). A principal cobra primeiro;
+  // a outra é a reserva (o caixa troca sozinho se a principal não responder).
+  const sk = d.stone_serial && stoneLigada() ? await credStone(d.empresa_id) : "";
+  const prontas: Record<string, boolean> = { mercadopago: temToken && !!terminal, stone: sk.length > 10 && !!d.stone_serial };
+  const principal = d.maquininha_principal === "stone" && prontas.stone ? "stone" : prontas.mercadopago ? "mercadopago" : prontas.stone ? "stone" : null;
+  const reserva = principal && prontas[principal === "stone" ? "mercadopago" : "stone"] ? (principal === "stone" ? "mercadopago" : "stone") : null;
 
-  if (!temToken) return erro("Credencial do Mercado Pago ainda não cadastrada. O dono cadastra no Painel, em Configurações.", 503);
+  // o caixa pergunta se já pode cobrar no cartão
+  if (acao === "config") return json({ provedor: principal ?? "mercadopago", pronto: !!principal, principal, reserva, mp_pronto: prontas.mercadopago, stone_pronto: prontas.stone, stone_serial: d.stone_serial ?? null, pix: temToken && Deno.env.get("MP_PIX_DESLIGADO") !== "true", credencial: temToken, terminal, teste: TESTE() || terminal === TERMINAL_VIRTUAL });
+
+  // acompanhar e cancelar uma cobrança da Stone não dependem do Mercado Pago
+  let cartaoStone = acao === "iniciar" && b.forma !== "pix" && (b.maquininha === "reserva" ? reserva : principal) === "stone";
+  if (!temToken && (acao === "status" || acao === "cancelar") && uuidOk(b.cobranca)) {
+    const { data: cs } = await db.from("cobrancas_cartao").select("provedor").eq("id", b.cobranca).eq("dispositivo_id", d.id).maybeSingle();
+    cartaoStone = cs?.provedor === "stone";
+  }
+  if (!temToken && !cartaoStone) return erro("Credencial do Mercado Pago ainda não cadastrada. O dono cadastra no Painel, em Configurações.", 503);
 
   // configuração: maquininhas da conta
   if (acao === "terminais") {
@@ -505,7 +567,9 @@ Deno.serve(async (req) => {
     const forma = b.forma === "debito" ? "debito" : b.forma === "credito" ? "credito" : b.forma === "pix" ? "pix" : null;
     if (!forma) return erro("Forma de pagamento inválida");
     if (forma === "pix" && Deno.env.get("MP_PIX_DESLIGADO") === "true") return erro("Pix desligado no momento", 409);
-    if (forma !== "pix" && !terminal) return erro("Nenhuma maquininha ligada a este caixa", 409);
+    const prov = forma === "pix" ? "mercadopago" : (b.maquininha === "reserva" ? reserva : principal);
+    if (forma !== "pix" && !prov) return erro("Nenhuma maquininha ligada a este caixa", 409);
+    const term = forma === "pix" ? null : prov === "stone" ? String(d.stone_serial) : terminal;
     const { data: vendida } = await db.from("vendas").select("id").eq("id", b.venda_id).maybeSingle();
     if (vendida) return erro("Esta venda já foi paga", 409);
     const { data: aprovada } = await db.from("cobrancas_cartao").select("*").eq("venda_id", b.venda_id).eq("status", "aprovado").maybeSingle();
@@ -526,19 +590,20 @@ Deno.serve(async (req) => {
     if (c0.erro) return erro(c0.erro);
     const { data: cob, error } = await db.from("cobrancas_cartao").insert({
       empresa_id: d.empresa_id, local_id: d.local_id, dispositivo_id: d.id, venda_id: b.venda_id, forma, valor: c0.total, itens: c0.linhas,
-      iniciada_em: dataOk(b.iniciada_em), maior18_em: dataOk(b.maior18_em), terminal_id: forma === "pix" ? null : terminal, status: "criando",
+      iniciada_em: dataOk(b.iniciada_em), maior18_em: dataOk(b.maior18_em), terminal_id: term, provedor: prov, status: "criando",
     }).select("*").single();
     if (error?.code === "23505") return erro("Já há um pagamento em andamento neste caixa", 409);
     if (error || !cob) return erro("Não foi possível registrar a cobrança", 500);
 
     const r = await enviarOrdem(cob, tk);
+    const marca = prov === "stone" ? "da Stone" : "do Mercado Pago";
     if (r.status === 0) {
       // não sabemos se a maquininha recebeu: a cobrança fica "criando" e a próxima tentativa reencontra o pedido pela mesma chave
       await db.from("cobrancas_cartao").update({ erro: msgMp(r), atualizado_em: agora() }).eq("id", cob.id);
-      return erro("Sem resposta do Mercado Pago. Tente de novo.", 504, { cobranca: cob.id });
+      return erro(`Sem resposta ${marca}. Tente de novo.`, 504, { cobranca: cob.id });
     }
     if (!r.ok || !r.corpo?.id) {
-      const m = msgMp(r);
+      const m = prov === "stone" ? msgStone(r) : msgMp(r);
       await db.from("cobrancas_cartao").update({ status: "falhou", erro: m, atualizado_em: agora() }).eq("id", cob.id);
       return erro((forma === "pix" ? "O Mercado Pago não gerou o Pix: " : "A maquininha não recebeu a cobrança: ") + m, 502);
     }

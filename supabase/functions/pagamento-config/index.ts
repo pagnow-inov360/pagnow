@@ -1,4 +1,4 @@
-// Painel de gestão: o dono cadastra a credencial do Mercado Pago da própria empresa.
+// Painel de gestão: o dono cadastra a credencial do Mercado Pago (e a chave da Stone, se usar Stone Smart) da própria empresa.
 // - Só o dono (login do painel) cadastra, remove e estorna vendas; dono e gerente veem o status.
 // - O token é validado no Mercado Pago antes de salvar e nunca volta para o navegador (só os 4 últimos caracteres).
 // - Fica numa tabela trancada (sem acesso do navegador); só as funções do servidor leem.
@@ -28,7 +28,9 @@ Deno.serve(async (req) => {
   if (b.acao === "status") {
     const c = await atual();
     const { count } = await db.from("dispositivos").select("id", { count: "exact", head: true }).eq("empresa_id", emp).eq("ativo", true).not("mp_terminal_id", "is", null);
+    const { data: st } = await db.from("integracoes_pagamento").select("access_token, conta_nome, atualizado_em").eq("empresa_id", emp).eq("provedor", "stone").maybeSingle();
     return json({
+      stone: { configurado: !!st?.access_token, token_final: fim4(st?.access_token), conta: st?.conta_nome ?? null, atualizado_em: st?.atualizado_em ?? null },
       configurado: !!c?.access_token, token_final: fim4(c?.access_token), webhook: !!c?.webhook_secret,
       conta: c?.conta_nome ?? null, atualizado_em: c?.atualizado_em ?? null, caixas_com_maquininha: count ?? 0, pode_editar: papel === "dono",
     });
@@ -36,6 +38,24 @@ Deno.serve(async (req) => {
 
   // dono faz tudo; gerente só vê o status (a tela esconde os botões dele, e aqui a recusa diz o motivo certo)
   if (papel !== "dono") return erro(b.acao === "estornar" ? "Só o dono da empresa pode estornar vendas. Peça para ele estornar no Painel, em Vendas." : "Só o dono pode mudar a credencial do Mercado Pago", 403);
+
+  // Stone Connect: chave secreta (sk_...) da conta Stone/Pagar.me da empresa. Validada na Stone antes de salvar.
+  if (b.acao === "salvar_stone") {
+    const sk = typeof b.secret_key === "string" ? b.secret_key.trim() : "";
+    if (!/^sk_(test_)?[A-Za-z0-9]{16,80}$/.test(sk)) return erro("Cole a Secret Key da Stone (começa com sk_). Ela fica no Partner Hub ou no Dashboard Pagar.me, em Desenvolvimento > Chaves.");
+    let r: Response;
+    try {
+      r = await fetch("https://api.pagar.me/core/v5/orders?size=1", { signal: AbortSignal.timeout(15_000), headers: { Authorization: "Basic " + btoa(sk + ":"), ServiceRefererName: (Deno.env.get("STONE_SERVICE_REFERER") ?? "").trim() } });
+    } catch { return erro("Sem resposta da Stone. Tente de novo.", 504); }
+    if (r.status === 401 || r.status === 403) return erro("A Stone não aceitou essa chave. Copie de novo a Secret Key de produção.");
+    const { error } = await db.from("integracoes_pagamento").upsert({ empresa_id: emp, provedor: "stone", access_token: sk, conta_nome: sk.startsWith("sk_test_") ? "Stone (teste)" : "Stone", atualizado_em: new Date().toISOString(), atualizado_por: u.user.id }, { onConflict: "empresa_id,provedor" });
+    if (error) return erro("Não foi possível salvar", 500);
+    return json({ ok: true, stone: { configurado: true, token_final: fim4(sk) } });
+  }
+  if (b.acao === "remover_stone") {
+    await db.from("integracoes_pagamento").delete().eq("empresa_id", emp).eq("provedor", "stone");
+    return json({ ok: true });
+  }
 
   if (b.acao === "salvar") {
     const token = typeof b.access_token === "string" ? b.access_token.trim() : "";
@@ -66,12 +86,14 @@ Deno.serve(async (req) => {
   if (b.acao === "estornar") {
     const vendaId = typeof b.venda_id === "string" && /^[0-9a-f-]{36}$/i.test(b.venda_id) ? b.venda_id : null;
     if (!vendaId) return erro("Venda inválida");
-    const { data: c } = await db.from("cobrancas_cartao").select("id, mp_order_id, status, valor").eq("empresa_id", emp).eq("venda_id", vendaId).eq("status", "aprovado").maybeSingle();
+    const { data: c } = await db.from("cobrancas_cartao").select("id, mp_order_id, status, valor, provedor").eq("empresa_id", emp).eq("venda_id", vendaId).eq("status", "aprovado").maybeSingle();
     if (!c) {
       const { count } = await db.from("cobrancas_cartao").select("id", { count: "exact", head: true }).eq("empresa_id", emp).eq("venda_id", vendaId).eq("status", "estornado");
       if (count) return json({ ok: true, status: "estornado" });
       return erro("Esta venda não foi paga pelo Mercado Pago (maquininha ou Pix)", 404);
     }
+    // a Stone não aceita estorno pelo sistema: faz na própria maquininha (ou no portal) e o PagNow registra sozinho pelo aviso
+    if (c.provedor === "stone") return erro("Venda paga na maquininha Stone: estorne na própria maquininha Stone ou no portal da Stone. O PagNow registra o estorno e devolve o produto ao estoque sozinho.", 409);
     const cred = await atual();
     if (!cred?.access_token) return erro("Credencial do Mercado Pago não cadastrada", 409);
     let r: Response;

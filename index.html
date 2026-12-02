@@ -877,15 +877,15 @@ $('#maqBuscar').onclick=async()=>{const b=$('#maqBuscar');b.disabled=true;b.text
 $('#maqLista').onclick=async e=>{const b=e.target.closest('.opcao[data-id]');if(!b)return;b.disabled=true;try{const r=await apiCartao('vincular',{terminal_id:b.dataset.id});await abrirMaq();if(r.aviso)maqAvisar(r.aviso+' Confira se a maquininha está ligada a uma loja e a um caixa no app do Mercado Pago (Seu negócio > Lojas e caixas).');else{toast('Maquininha ligada');$('#maqBuscar').click();if(r.reiniciar)maqAvisar('Pronto. Agora reinicie a maquininha. Depois confira nela em Mais opções > Configurações > Modo de vinculação: tem que estar "Ponto de Venda (PDV)".')}}catch(err){maqAvisar(err.message);b.disabled=false}};
 function maqAvisar(m){const a=$('#maqAviso');a.textContent=m;a.style.display=m?'block':'none'}
 function maqModo(t){if(t.virtual)return 'modo caixa (PDV)';if(t.modo==='PDV')return 'modo caixa (PDV)';const semLoja=!t.loja||!t.caixa;return (t.modo==='STANDALONE'?'modo avulso':'modo não definido')+(semLoja?' · sem loja/caixa no app':'')}
-async function cobrarMP(f){if(pagReal)return;clearTimeout(inativo);
- pagReal={mp:true,forma:f,cobranca:null,cancelando:false,inicio:Date.now()};
+async function cobrarMP(f,maq){if(pagReal)return;clearTimeout(inativo);
+ pagReal={mp:true,forma:f,cobranca:null,cancelando:false,inicio:Date.now(),reserva:maq==='reserva'};
  telaCobranca('Preparando o pagamento…','Aguarde um instante');
- let r;try{r=await apiCartao('iniciar',{venda_id:vendaId,iniciada_em:iniciada,maior18_em:maior18Em,forma:f,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))})}
+ let r;try{r=await apiCartao('iniciar',{venda_id:vendaId,iniciada_em:iniciada,maior18_em:maior18Em,forma:f,maquininha:maq==='reserva'?'reserva':'principal',itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))})}
  catch(e){pagReal=null;telaCobranca('Não foi possível iniciar o pagamento',navigator.onLine?e.message:'Sem internet no caixa.',btnsFalha());ligarFalha(f);falar('Não foi possível iniciar o pagamento.');return}
  pagReal.cobranca=r.cobranca;pagReal.total=r.total;$('#totalPag').textContent=brl(r.total);
  if(mpTratar(r))return;
  if(f==='pix'){telaPix(r);mpAcompanhar();return}
- telaCobranca('Pague na maquininha ao lado',(f==='debito'?'Débito':'Crédito à vista')+' · '+brl(r.total),`<button class="btn bad" id="pagCancelar" style="margin-top:12px">Cancelar</button>`);
+ telaCobranca(pagReal.reserva?'Pague na outra maquininha':'Pague na maquininha ao lado',(f==='debito'?'Débito':'Crédito à vista')+' · '+brl(r.total),`<button class="btn bad" id="pagCancelar" style="margin-top:12px">Cancelar</button>`);
  falar('Pague na maquininha ao lado. Aproxime ou insira o cartão.');
  $('#pagCancelar').onclick=async()=>{if(!pagReal||pagReal.cancelando)return;pagReal.cancelando=true;$('#pagMsg').textContent='Cancelando…';$('#pagCancelar').disabled=true;try{const c=await apiCartao('cancelar',{cobranca:pagReal.cobranca});if(!mpTratar(c)&&c.pedido==='nao_cancelou')cancelVolta('Não consegui cancelar. Cancele na maquininha.')}catch(e){cancelVolta(navigator.onLine?'Não consegui cancelar agora. Tente de novo.':'Sem internet. Cancele na maquininha.')}};
  mpAcompanhar()}
@@ -911,6 +911,9 @@ async function mpDesistir(p){let c=null;try{c=await apiCartao('cancelar',{cobran
 // maquininha não pegou a cobrança em 20 s (tela apagada/suspensa, desligada ou sem internet): avisa e oferece Pix
 function mpSemResposta(p,st){if(p.forma==='pix')return;if(st&&st!=='aguardando'&&st!=='criando'){p.viu=true;if(!p.paraPix)$('#pagParaPix')?.remove();return}
  if(p.viu||p.avisouSem||p.cancelando||Date.now()-p.inicio<20000)return;p.avisouSem=true;
+ // caixa com duas maquininhas: a principal não pegou, manda sozinho para a reserva (cancela antes, para nunca cobrar duas vezes)
+ if(!p.reserva&&mpCfg&&mpCfg.reserva){p.cancelando=true;p.paraReserva=true;const m0=$('#pagMsg'),s0=$('#pagSub');if(m0)m0.textContent='Mandando para a outra maquininha…';if(s0)s0.textContent='Um instante';$('#pagCancelar')&&($('#pagCancelar').disabled=true);
+  apiCartao('cancelar',{cobranca:p.cobranca}).then(c=>{if(!mpTratar(c)&&c.pedido==='nao_cancelou'){p.paraReserva=false;p.avisouSem=false;p.reserva=true;cancelVolta('Confira a maquininha ao lado.')}}).catch(()=>{p.paraReserva=false;p.avisouSem=false;p.reserva=true;cancelVolta(navigator.onLine?'Confira a maquininha ao lado.':'Sem internet no caixa.')});return}
  const m=$('#pagMsg'),sb=$('#pagSub');if(m)m.textContent='A maquininha não respondeu';if(sb)sb.textContent='Aperte o botão do lado da maquininha para acender a tela'+(pixReal()?', ou pague com Pix.':'. Se não acender, chame o responsável.');
  falar('A maquininha não respondeu. Aperte o botão do lado dela para acender a tela'+(pixReal()?', ou pague com Pix.':'.'));
  const b=$('#pagCancelar');if(pixReal()&&b&&!$('#pagParaPix')){b.insertAdjacentHTML('beforebegin','<button class="btn ok" id="pagParaPix" style="margin-top:12px">Pagar com Pix</button>');
@@ -924,6 +927,7 @@ function mpTratar(c){const p=pagReal;if(!p)return true;const st=c.status;
  if(st==='aprovado'){const m=$('#pagMsg');if(m)m.textContent='Aprovado! Registrando a venda…';return false}
  if(['recusado','cancelado','expirado','falhou','estornado'].includes(st)){pagReal=null;
   if(st==='recusado')api('evento',{tipo:'pagamento_negado',venda_id:vendaId,itens:carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}))}).catch(()=>{});
+  if(st==='cancelado'&&p.paraReserva){cobrarMP(p.forma,'reserva');return true}
   if(st==='cancelado'&&p.paraPix&&pixReal()){forma='pix';document.querySelectorAll('.forma').forEach(f=>f.classList.toggle('on',f.dataset.f==='pix'));cobrarMP('pix');return true}
   const tit=st==='recusado'?'Pagamento não aprovado':st==='expirado'?'Tempo esgotado':'Pagamento cancelado';
   telaCobranca(tit,c.mensagem||'Tente de novo ou escolha outra forma.',btnsFalha());ligarFalha(p.forma);
