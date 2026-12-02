@@ -244,7 +244,7 @@ class QuiosqueActivity : AppCompatActivity() {
         // 1. ligar / desligar
         val b1 = bloco(col, "Quiosque")
         b1.addView(botao(if (ligado) "Desligar o quiosque" else "Ligar o quiosque", !ligado) {
-            if (ligado) { Quiosque.desligar(this); telaOpcoes("Quiosque desligado. O tablet está livre.") }
+            if (ligado) { Quiosque.desligar(this); telaOpcoes("Quiosque desligado. Ele liga de novo sozinho em ${Quiosque.VOLTA_MIN} minutos.") }
             else if (!Quiosque.temPin) { depoisDeCriar = { Quiosque.ligar(); voltarAoCaixa() }; telaPin(Modo.CRIAR) }
             else { Quiosque.ligar(); voltarAoCaixa() }
         })
