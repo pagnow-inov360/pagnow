@@ -99,6 +99,14 @@ Avisos da Inteligência e do sistema (contas a vencer, abastecimento, compras), 
 
 ## Menu principal
 
+Mapa do menu (dez/2026). As seções abaixo detalham cada tela; o caminho certo é sempre este:
+- **Início** · **Inteligência** (botão **IA externa** dentro dela) · **Financeiro** (abas **Resultado** e **Contas a pagar**)
+- **Comprar e abastecer:** **Compras** (abas Lista de compras e Pedidos feitos) · **Entrada de notas** · **Abastecimento** · **Estoque** (abas Saldos, Mínimo e máximo, Movimentações) · **Agenda e rota**
+- **Vender:** **Vendas** (abas Resumo do dia, Conferir com vídeo, Vídeos de segurança) · **Caixas e segurança** (abas Aparelhos e Segurança) · **App do cliente** (abas Lojas e clientes, Anúncios)
+- **Cadastros:** **Produtos** (abas Produtos e Importar e organizar) · **Portfólios** · **Fornecedores** · **Equipe** (abas Colaboradores e Abastecedores)
+- **Ajustes:** **Configurações** (abas Empresa e marca, Pagamento, Nota fiscal, Câmera e LGPD, Preço, Avisos e IA)
+- O tema do Painel (claro, médio, escuro) fica no pé do menu, junto do nome da empresa e do botão Sair.
+
 ### Início
 - **Central de ações:** avisos do sistema e ordens da Inteligência num lugar só, da mais urgente para a menos. O botão de cada uma já resolve. Sem pendência: "Tudo em ordem". O número ao lado de "Início" no menu é a quantidade de ações.
 - **Primeiros passos** (contas novas): o que falta configurar, com "Fazer agora".
@@ -211,7 +219,6 @@ Vídeos de segurança da câmera frontal do caixa. Filtros: Intercorrências, Ve
 Monta o cadastro a partir das **notas de compra** (XMLs ou .zip, ou "Usar as notas recebidas da SEFAZ") ou da **planilha modelo** (Excel/CSV; só o nome é obrigatório). Nada é gravado até aprovar: revisão em tabela (Vão ser criados, Já cadastrados, Para conferir, Sem código de barras, Sem NCM), categoria pelo NCM, preço pelo markup, "Colocar à venda em" lojas, **Aprovar e gravar**. Relatório da importação, **Lista para o contador** (NCMs em planilha) e **Desfazer esta importação** (o que já teve venda/nota/estoque fica desativado, não apagado). Também: **Organizar categorias** dos produtos ativos, **Markup padrão da loja** (dono), **Dicionário de categorias** (dono salva).
 
 ### Configurações
-- **Aparência do Painel** (tema do aparelho).
 - **Câmera de segurança do caixa:** Só intercorrências (canceladas, abandonadas, recusadas) · Gravar tudo · Não gravar. **Guardar os vídeos por** 1 a 30 dias. (Só o dono.)
 - **Aviso de câmera (LGPD):** cartaz para imprimir.
 - **Logo da loja nas telas:** enviar (PNG, JPG, WebP ou SVG, até 5 MB) ou voltar ao padrão. Sem logo, aparece o nome da loja. (Só o dono.)
