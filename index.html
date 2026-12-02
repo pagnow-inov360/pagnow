@@ -605,9 +605,23 @@ async function audioFala(t,v){const k=v+'|'+t;if(falaCache.has(k))return falaCac
  catch(e){if(++falaFalhas>=3){falaPausaAte=Date.now()+5*60000;falaFalhas=0}return null}finally{clearTimeout(to)}}
 // "ended" chega antes de o alto-falante soltar o fim da frase: espera um pouco e solta o áudio antes de abrir o microfone,
 // senão o reconhecedor do tablet ouve o finalzinho da própria fala e perde a primeira coisa que o cliente diz
-function tocarFala(u,t){return new Promise(ok=>{let feito=false;const fim=(r,esp)=>{if(feito)return;feito=true;if(falaAudio===a)falaAudio=null;a.onpause=a.onended=a.onerror=null;
+function tocarFalaEl(u,t){return new Promise(ok=>{let feito=false;const fim=(r,esp)=>{if(feito)return;feito=true;if(falaAudio===a)falaAudio=null;a.onpause=a.onended=a.onerror=null;
   const sai=()=>{try{a.removeAttribute('src');a.load()}catch(e){}if(!falaCache.has(t))URL.revokeObjectURL(u);ok(r)};esp?setTimeout(sai,esp):sai()};
  const a=new Audio(u);falaAudio=a;a.onended=()=>fim(true,450);a.onerror=()=>fim(false);a.onpause=()=>fim(true);setTimeout(()=>fim(true),20000);a.play().catch(()=>fim(false))})}
+// toca a voz pelo Web Audio: o <audio> do WebView pega o "foco de áudio" do Android e o microfone do tablet
+// não abre logo depois (a Bip não escutava o pedido). Se o Web Audio não estiver disponível, usa o <audio>.
+let falaCtx=null;
+async function ctxFala(){try{falaCtx=falaCtx||new (window.AudioContext||window.webkitAudioContext)();if(falaCtx.state!=='running')await Promise.race([falaCtx.resume(),new Promise(r=>setTimeout(r,300))]);return falaCtx.state==='running'?falaCtx:null}catch(e){return null}}
+async function tocarFala(u,t){const c=await ctxFala();if(!c)return tocarFalaEl(u,t);let buf;
+ try{buf=await c.decodeAudioData(await (await fetch(u)).arrayBuffer())}catch(e){return tocarFalaEl(u,t)}
+ return new Promise(ok=>{let feito=false;const s=c.createBufferSource();s.buffer=buf;s.connect(c.destination);
+  const fim=(r,esp)=>{if(feito)return;feito=true;if(falaAudio===ctl)falaAudio=null;const sai=()=>{if(!falaCache.has(t))URL.revokeObjectURL(u);ok(r)};esp?setTimeout(sai,esp):sai()};
+  const ctl={pause:()=>{try{s.stop()}catch(e){}fim(true)}};falaAudio=ctl;s.onended=()=>fim(true,350);setTimeout(()=>fim(true),Math.min(20000,buf.duration*1000+3000));
+  try{s.start()}catch(e){fim(false)}})}
+// diagnóstico da escuta (vai para app_logs): só quando a escuta termina sem ouvir nada
+let vozLogs=[],vozLogT=null;
+function logVoz(m){vozLogs.push(new Date().toLocaleTimeString('pt-BR')+' voz '+m);clearTimeout(vozLogT);vozLogT=setTimeout(()=>{const l=vozLogs.splice(0,60);if(!l.length)return;
+ try{fetch(API.replace(/\/pdv$/,'/app-log'),{method:'POST',mode:'no-cors',headers:{'content-type':'text/plain'},body:JSON.stringify({app:'beep-caixa',aparelho:'web-'+String(cat?.loja||'').slice(0,30),versao:'web',linhas:l})}).catch(()=>{})}catch(e){}},4000)}
 function nomeAgente(){return String(cat?.voz?.mascote?.nome||'').trim().slice(0,30)}
 function artAgente(){return cat?.voz?.mascote?.m?'o':'a'}
 function saudacaoIA(){const n=nomeAgente();return n?'Oi, eu sou '+artAgente()+' '+n+'! Pode falar o que você quer levar.':'Oi! Pode falar o que você quer levar.'}
@@ -618,7 +632,10 @@ async function vozDaLojaFala(){try{const r=await fetch(API.replace(/\/pdv$/,'/fa
 function preCarregarFala(){const v=vozPremium();if(!v)return;[saudacaoIA(),'Pode falar o que você quer levar.','Diga o nome do produto.','Olá! Passe o código de barras dos seus produtos.','Compra finalizada. Obrigado e volte sempre!','Pague na maquininha ao lado. Aproxime ou insira o cartão.','Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!','Não entendi. Toque na foto, ou diga o número.'].forEach((t,i)=>setTimeout(()=>audioFala(t,v),i*700))}
 function calarVoz(){try{if(falaAudio){const a=falaAudio;falaAudio=null;a.pause()}}catch(e){}try{if(NATIVO)NATIVO.calar();else if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}}
 const falarTablet=t=>{if(!voz)return;if(NATIVO){try{NATIVO.falar(String(t))}catch(e){}return}if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}};
-const falar=t=>{if(!voz)return;const v=vozPremium();if(!v)return falarTablet(t);t=String(t);calarVoz();audioFala(t,v).then(u=>u?tocarFala(u,v+'|'+t):false).then(ok=>{if(!ok)falarTablet(t)})};
+// uma fala por vez: a voz da IA leva 1 a 2 s para chegar; se outra fala começou nesse meio tempo, a antiga é descartada
+// (antes a antiga tocava por cima da nova, e a voz do tablet e a da IA saíam juntas)
+let falaGen=0;
+const falar=t=>{if(!voz)return;const g=++falaGen;const v=vozPremium();if(!v){calarVoz();return falarTablet(t)}t=String(t);calarVoz();audioFala(t,v).then(u=>{if(g!==falaGen)return 'velha';calarVoz();return u?tocarFala(u,v+'|'+t):false}).then(ok=>{if(ok==='velha'||g!==falaGen)return;if(!ok)falarTablet(t)})};
 const valorFalado=c=>{const r=Math.floor(c/100),cc=c%100;return (r?r+(r===1?' real':' reais'):'')+(r&&cc?' e ':'')+(cc?cc+' centavos':'')||'zero'};
 async function api(acao,corpo={}){const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({acao,...corpo})});const j=await r.json().catch(()=>({erro:'Resposta inválida'}));if(r.status===401){desativar(true);throw new Error(j.erro)}if(!r.ok)throw new Error(j.erro||'Erro');return j}
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
@@ -1041,7 +1058,8 @@ let falaSeq=0,falaRes=null;
 window.beepFalaFim=id=>{if(falaRes&&(id==null||falaRes.id===id)){const r=falaRes.res;falaRes=null;r()}};
 function falarE(t){t=String(t||'');return new Promise(res=>{
  if(!voz||!t){res();return}vozEstado('falando');
- const v=vozPremium();if(v){const id='p'+(++falaSeq);falaRes={id,res};calarVoz();audioFala(t,v).then(u=>{if(!falaRes||falaRes.id!==id)return null;return u?tocarFala(u,v+'|'+t):false}).then(ok=>{if(ok===null||!falaRes||falaRes.id!==id)return;if(ok)window.beepFalaFim(id);else{falaRes=null;falarTablet2(t,res)}});return}
+ if(falaRes){const r=falaRes.res;falaRes=null;r()}const g=++falaGen;calarVoz();
+ const v=vozPremium();if(v){const id='p'+(++falaSeq);falaRes={id,res};audioFala(t,v).then(u=>{if(!falaRes||falaRes.id!==id)return null;if(g!==falaGen){window.beepFalaFim(id);return null}calarVoz();return u?tocarFala(u,v+'|'+t):false}).then(ok=>{if(ok===null||!falaRes||falaRes.id!==id)return;if(ok||g!==falaGen)window.beepFalaFim(id);else{falaRes=null;falarTablet2(t,res)}});return}
  falarTablet2(t,res)}).then(()=>{if(vozOn()&&$('#vozFala').classList.contains('falando'))vozEstado('')})}
 function falarTablet2(t,res){
  if(FALA_NATIVA){const id='v'+(++falaSeq);falaRes={id,res};setTimeout(()=>window.beepFalaFim(id),Math.min(20000,2500+t.length*90));try{NATIVO.falarId(t,id)}catch(e){window.beepFalaFim(id)}return}
@@ -1055,20 +1073,20 @@ window.beepVoz=(tipo,d)=>{if(escuta)escuta(tipo,d)};
 function mostrarOuvido(t){const o=$('#vozOuvido');o.textContent=t?'“'+t+'”':'';o.classList.toggle('tem',!!t)}
 function ouvir(){return new Promise(res=>{
  if(!vozOn()){res(null);return}
- let final=null,alt=[],feito=false,guarda=null;
- const acabar=()=>{if(feito)return;feito=true;clearTimeout(guarda);escuta=null;vozRec=null;nivel(0);if(vozOn()&&$('#vozFala').classList.contains('ouvindo'))vozEstado('');res(final?{txt:final,alt}:null)};
+ let final=null,alt=[],feito=false,guarda=null;const t0=Date.now(),ev=[];
+ const acabar=()=>{if(feito)return;feito=true;if(!final&&ev.length)logVoz('sem pedido: '+ev.join(' ')+' fim '+(Date.now()-t0)+'ms');clearTimeout(guarda);escuta=null;vozRec=null;nivel(0);if(vozOn()&&$('#vozFala').classList.contains('ouvindo'))vozEstado('');res(final?{txt:final,alt}:null)};
  const erro=c=>{if(c==='bloq'){vozBloq=true}else if(c==='rede'){vozBloq='rede'}acabar()};
  const ouvido=t=>{mostrarOuvido(t);armarInatividade('vozT');armarVozInativo()};
  $('#vozFala').classList.toggle('sem-nivel',!VOZ_NATIVA);
  if(VOZ_NATIVA){
   // microfone demorando a abrir: o app recria em 3 s; aqui, depois de 8 s, desiste desta vez e tenta de novo no laço
   let pronto=false;const lento=setTimeout(()=>{if(!pronto&&!feito){$('#vozEstado').textContent='Um instante…'}},800),desiste=setTimeout(()=>{if(!pronto)vozRec?.parar()},8000);
-  escuta=(tipo,d)=>{if(tipo!=='nivel'&&tipo!=='parcial'&&tipo!=='pronto'){clearTimeout(lento);clearTimeout(desiste)}if(tipo==='pronto'){pronto=true;clearTimeout(lento);clearTimeout(desiste);vozEstado('ouvindo')}else if(tipo==='nivel')nivel(Math.max(0,Math.min(1,(+d+1)/9)));else if(tipo==='parcial')ouvido(d);
+  escuta=(tipo,d)=>{if(tipo!=='nivel')ev.push(tipo+(tipo==='erro'?'='+d:'')+'@'+(Date.now()-t0));if(tipo!=='nivel'&&tipo!=='parcial'&&tipo!=='pronto'){clearTimeout(lento);clearTimeout(desiste)}if(tipo==='pronto'){pronto=true;clearTimeout(lento);clearTimeout(desiste);vozEstado('ouvindo')}else if(tipo==='nivel')nivel(Math.max(0,Math.min(1,(+d+1)/9)));else if(tipo==='parcial')ouvido(d);
    else if(tipo==='final'){alt=(d||[]).filter(Boolean);final=alt[0]||null;if(final)ouvido(final);acabar()}
    else if(tipo==='erro'){erro(+d===9?'bloq':(+d===2||+d===1||+d===4)?'rede':'')}};
   vozRec={parar:()=>{clearTimeout(lento);clearTimeout(desiste);try{NATIVO.pararOuvir()}catch(e){}acabar()}};
   guarda=setTimeout(()=>vozRec?.parar(),25000);
-  try{NATIVO.ouvir()}catch(e){acabar()}return}
+  ev.push('inicio');try{NATIVO.ouvir()}catch(e){ev.push('falhou');acabar()}return}
  if(!SR){acabar();return}
  const r=new SR();r.lang='pt-BR';r.interimResults=true;r.maxAlternatives=3;r.continuous=false;
  vozRec={parar:()=>{try{r.abort()}catch(e){}acabar()}};
@@ -1174,7 +1192,7 @@ async function sessaoVoz(){const id=++vozSess;vozPausa=false;let mudo=0;const vi
 function pausarVoz(tit,sub){vozSess++;vozPausa=true;pararEscuta();vozEstado('pausa');if(tit){pergunta(tit);mostrarOuvido('');$('#vozOuvido').textContent=sub||'';$('#vozOuvido').classList.add('tem')}else pergunta(vozItens.length?'Mais alguma coisa?':'O que você quer levar?')}
 function retomarVoz(){if(!vozOn())return;mostrarOuvido('');pergunta(vozItens.length?'Mais alguma coisa?':'O que você quer levar?');sessaoVoz()}
 function sairVoz(){vozSess++;pararEscuta();cortarFala();vozItens=[];vozOpc=[];escolhaRes=null;clearTimeout(vozTimer);mostrar(carrinho.length?'carrinho':'espera')}
-async function abrirVoz(){if(!vozCfg().ligado||vozOffAte())return;vozFora=0;const comIA=vozCfg().ia;$('#vozFala').classList.toggle('ia',comIA);$('#vozPill').textContent=comIA?'Agente de IA'+(nomeAgente()?' · '+nomeAgente():''):'Atendimento por voz';const mi=comIA&&mascoteSrc();$('#vozFala').classList.toggle('masc',!!mi);if(mi){const m=cat.voz.mascote,el=$('#vozMasc');$('#vozMascImg').src=mi;el.style.setProperty('--cx',(m.cx??50)+'%');el.style.setProperty('--cy',(m.cy??22)+'%')}vozSess++;vozItens=[];vozOpc=[];vozUltimo=null;escolhaRes=null;mostrarOuvido('');pergunta('O que você quer levar?');desenharVoz();vozEstado('');mostrar('vozT');armarVozInativo();
+async function abrirVoz(){if(!vozCfg().ligado||vozOffAte())return;if(vozCfg().fala!==undefined||cat?.voz?.fala)ctxFala();vozFora=0;const comIA=vozCfg().ia;$('#vozFala').classList.toggle('ia',comIA);$('#vozPill').textContent=comIA?'Agente de IA'+(nomeAgente()?' · '+nomeAgente():''):'Atendimento por voz';const mi=comIA&&mascoteSrc();$('#vozFala').classList.toggle('masc',!!mi);if(mi){const m=cat.voz.mascote,el=$('#vozMasc');$('#vozMascImg').src=mi;el.style.setProperty('--cx',(m.cx??50)+'%');el.style.setProperty('--cy',(m.cy??22)+'%')}vozSess++;vozItens=[];vozOpc=[];vozUltimo=null;escolhaRes=null;mostrarOuvido('');pergunta('O que você quer levar?');desenharVoz();vozEstado('');mostrar('vozT');armarVozInativo();
  if(!temOuvido()){pausarVoz('Este aparelho não tem reconhecimento de voz','Use o leitor de código de barras ou escolha os produtos na tela.');return}
  if(!VOZ_NATIVA&&!navigator.onLine){pausarVoz('Sem internet para o pedido por voz','Use o leitor de código de barras ou escolha na tela.');return}
  const id=vozSess;await falarE(vozCfg().ia?saudacaoIA():'Pode falar o que você quer levar.');if(id===vozSess&&vozOn())sessaoVoz()}
