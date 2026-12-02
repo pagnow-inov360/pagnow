@@ -1201,15 +1201,27 @@ let ABS_LOJA=null;
 const telaErro=e=>{$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`};
 async function telaAbsLista(){const loja=ABS_LOJA;ABS_LOJA=null;const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'abs',{loja})}catch(e){telaErro(e)}}
 async function telaSeg(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaSeguranca(ctxBeep())}catch(e){telaErro(e)}}
-async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=4');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}
+async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=5');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}
 async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=17');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}
 async function telaComp(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'compra')}catch(e){telaErro(e)}}
 
 // ---------- tela: estoque ----------
 let EST_LOCAL=null;
+// Zerar o estoque de um local: todos os produtos ficam com saldo zero (rpc zerar_estoque_local).
+// Fica em Movimentações como "Estoque zerado" e pode ser desfeito lá.
+async function zerarEstoque(localId){const loc=S.locais.find(l=>l.id===localId);if(!loc)return;
+ const {data,error}=await sb.from('saldos_estoque').select('saldo').eq('empresa_id',S.emp.id).eq('local_id',localId).neq('saldo',0);
+ if(error){toast(error.message);return}
+ if(!data.length){toast(`${loc.nome} já está com o estoque zerado`);return}
+ const neg=data.filter(x=>+x.saldo<0).length;
+ if(!confirmar(`Zerar o estoque de ${loc.nome}?\n\n${data.length} produtos vão ficar com saldo zero${neg?` (${neg} estão negativos hoje)`:''}. Vendas e movimentações antigas não são apagadas.\n\nPara voltar atrás: Mercadoria › Movimentações › Desfazer.`))return;
+ const r=await sb.rpc('zerar_estoque_local',{p_id:crypto.randomUUID(),p_local:localId,p_motivo:'Zerado pelo Painel'});
+ if(r.error){toast(r.error.message);return}
+ toast(`Estoque de ${loc.nome} zerado: ${r.data?.n??data.length} produtos`);telaEst()}
 async function telaEst(){const M=$('#main');const locs=S.locais.filter(l=>l.ativo);EST_LOCAL=EST_LOCAL||lojas()[0]?.id||locs[0]?.id;
- M.innerHTML=`<div class="head"><div><h1>Estoque</h1><p>Saldo de cada produto em cada local. O que levar para a loja fica em Abastecimento.</p></div><div class="row"><select id="eLocal" style="width:260px">${locs.map(l=>`<option value="${l.id}" ${l.id===EST_LOCAL?'selected':''}>${esc(l.nome)}${l.tipo==='cd'?' (CD)':''}</option>`).join('')}</select><button class="btn" onclick="window.print()">Imprimir</button></div></div><div id="eCorpo"><p class="vazio">Carregando…</p></div>`;
+ M.innerHTML=`<div class="head"><div><h1>Estoque</h1><p>Saldo de cada produto em cada local. O que levar para a loja fica em Abastecimento.</p></div><div class="row"><select id="eLocal" style="width:260px">${locs.map(l=>`<option value="${l.id}" ${l.id===EST_LOCAL?'selected':''}>${esc(l.nome)}${l.tipo==='cd'?' (CD)':''}</option>`).join('')}</select><button class="btn" onclick="window.print()">Imprimir</button><button class="btn dang" id="eZerar">Zerar estoque</button></div></div><div id="eCorpo"><p class="vazio">Carregando…</p></div>`;
  $('#eLocal').onchange=e=>{EST_LOCAL=e.target.value;telaEst()};
+ $('#eZerar').onclick=()=>zerarEstoque(EST_LOCAL);
  const loc=S.locais.find(l=>l.id===EST_LOCAL);const {data:sal,error}=await sb.from('saldos_estoque').select('produto_id,saldo').eq('empresa_id',S.emp.id).eq('local_id',EST_LOCAL);const C=$('#eCorpo');if(!C)return;if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}
  const saldo=new Map((sal||[]).map(s=>[s.produto_id,+s.saldo])),nomeP=id=>bonito(S.produtos.find(p=>p.id===id)?.nome||'—');
  const D=await dadosLista();if(!$('#eCorpo'))return;const prodDe=new Map(S.produtos.map(p=>[p.id,p]));
