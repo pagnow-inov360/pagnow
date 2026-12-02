@@ -44,7 +44,7 @@ async function novaSessao(clienteId: string) {
   return token;
 }
 async function lojaInfo(id: string) {
-  const { data: l } = await db.from("locais").select("id, nome, empresa_id, tipo, ativo, app_consulta, app_compra, app_pendente, sem_estoque").eq("id", id).maybeSingle();
+  const { data: l } = await db.from("locais").select("id, nome, empresa_id, tipo, ativo, app_consulta, app_compra, app_pendente, sem_estoque, ultimas_unidades").eq("id", id).maybeSingle();
   if (!l || l.tipo !== "loja" || !l.ativo) return null;
   return l;
 }
@@ -224,12 +224,14 @@ Deno.serve(async (req) => {
     // trava a compra de produtos que estão na prateleira
     const comSaldo = ativos.filter((p: any) => (saldo.get(p.produtos.id) ?? 0) > 0).length;
     const controla = comSaldo >= Math.max(5, ativos.length * 0.3);
+    // "Últimas unidades": até quantas unidades o selo aparece (Painel › App do cliente; 0 = nunca)
+    const poucos = Number.isInteger(s.l.ultimas_unidades) ? s.l.ultimas_unidades : 3;
     const produtos = ativos.map((p: any) => {
       const q = saldo.get(p.produtos.id) ?? 0;
       return { id: p.produtos.id, nome: p.produtos.nome, preco: p.preco, foto: fotos.get(p.produtos.id) ?? null, maior18: (p.produtos.idade_minima ?? 0) >= 18,
         // código de caixa/pack (quantidade > 1) é só de compra: não vende 1 unidade no bip
         codigos: [...new Set([p.produtos.ean, ...(p.produtos.produto_codigos ?? []).filter((c: any) => !(Number(c.quantidade) > 1)).map((c: any) => c.ean)].filter(Boolean))],
-        estoque: !controla ? null : q <= 0 ? "esgotado" : q <= 3 ? "poucos" : "tem" };
+        estoque: !controla ? null : q <= 0 ? "esgotado" : q <= poucos ? "poucos" : "tem" };
     }).sort((a: any, b: any) => a.nome.localeCompare(b.nome, "pt-BR"))
       // loja com "tirar da prateleira sem estoque" (Painel › Caixas): esgotado não aparece no app até o estoque entrar
       .filter((p: any) => !(s.l.sem_estoque === "esconder" && p.estoque === "esgotado"));
