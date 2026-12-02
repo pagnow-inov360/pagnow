@@ -14,6 +14,8 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const PUBLICA = "BLzX5j5PkB1yyecilY6cujpbCFVzKLFvM2Cmqo96UZYwktpE8ZwpuImyMeLmdGS81hu8k6iBHDCJJ6p3Cd51vmg";
 const URL_PAINEL = "https://app.pagnow.com.br/gestao/";
+// empresa dona da plataforma (Beep): só ela recebe a conferência de segurança do sistema
+const EMPRESA_PLATAFORMA = "2b4265fe-98e0-4725-9cbb-d612537f3e9d";
 const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true, caixa: true } };
 
 function igual(a: string, b: string) {
@@ -78,6 +80,16 @@ async function avisosDaEmpresa(emp: { id: string; inteligencia: Record<string, u
   // conferência diária dos caixas das lojas: está tudo ligado?
   const cx = await conferirCaixas(emp.id);
   if (cx) out.push(cx);
+  // segurança do sistema (banco inteiro): só para a empresa dona da plataforma, nunca para clientes
+  if (emp.id === EMPRESA_PLATAFORMA) {
+    const { data: pend, error } = await db.rpc("seguranca_conferencia");
+    if (!error) {
+      const l = ((pend || []) as unknown[]).map((x) => String(typeof x === "string" ? x : Object.values(x as object)[0] ?? "")).filter(Boolean);
+      out.push(l.length
+        ? { chave: "seguranca", tipo: "caixa", titulo: `Segurança: ${l.length} ${l.length === 1 ? "pendência" : "pendências"}`, texto: l.slice(0, 6).join(" ") + (l.length > 6 ? ` E mais ${l.length - 6}.` : ""), tela: "cfg" }
+        : { chave: "seguranca", tipo: "caixa", titulo: "Segurança: tudo certo", texto: "Conferência diária do banco sem pendências.", tela: "cfg" });
+    }
+  }
   return out;
 }
 
