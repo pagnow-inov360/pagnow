@@ -25,6 +25,7 @@ input{font:inherit}
 .tela{position:fixed;inset:0;display:none;flex-direction:column;padding:max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom))}
 .tela.on{display:flex}
 .espera-voz{border-color:var(--y);color:var(--y)}
+.espera-voz .ev-t{display:flex;flex-direction:column;align-items:center;line-height:1.15;text-align:center}.espera-voz .ev-t small{font-size:.78em;font-weight:600;opacity:.85;margin-top:2px}
 .voz-fala{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0;padding-top:8px}
 .voz-palco{display:flex;flex-direction:column;align-items:center;gap:12px;padding:10px 0 4px;transition:gap .3s}
 .voz-mic{position:relative;width:120px;height:120px;border-radius:50%;background:var(--y);color:var(--yt);display:grid;place-items:center;flex:none;--nv:0;transition:width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1),background .25s,color .25s}
@@ -386,7 +387,7 @@ html.claro .c-card,html.claro .vit,html.claro .lista{box-shadow:0 1px 2px rgba(0
     <div class="app-qr" id="appQr" hidden><div class="app-qr-cod" id="appQrCod"></div><div class="app-qr-tx"><b>Baixe e instale seu app</b><span>Aponte a câmera do celular para o código e veja os produtos da loja</span></div></div>
   </div>
   <button class="espera-grade" id="esperaGrade"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Escolher produtos pela tela</button>
-  <button class="espera-grade espera-voz" id="esperaVoz"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Atendimento por áudio</button>
+  <button class="espera-grade espera-voz" id="esperaVoz"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="ev-t" id="esperaVozTxt">Atendimento por voz</span></button>
   <p class="mu espera-aviso">Ambiente monitorado por câmeras<span id="avisoSimulado"> · teste: pagamento simulado</span></p>
   <div class="assina"><span>Desenvolvido por</span><img class="le" src="site/marca/logo-fundo-escuro.svg" alt="PagNow"><img class="lc" src="site/marca/logo-fundo-claro.svg" alt="PagNow"></div>
 </section>
@@ -583,7 +584,7 @@ async function audioFala(t,v){const k=v+'|'+t;if(falaCache.has(k))return falaCac
 function tocarFala(u,t){return new Promise(ok=>{let feito=false;const fim=r=>{if(feito)return;feito=true;if(falaAudio===a)falaAudio=null;if(!falaCache.has(t))URL.revokeObjectURL(u);ok(r)};
  const a=new Audio(u);falaAudio=a;a.onended=()=>fim(true);a.onerror=()=>fim(false);a.onpause=()=>fim(true);setTimeout(()=>fim(true),20000);a.play().catch(()=>fim(false))})}
 async function vozDaLojaFala(){try{const r=await fetch(API.replace(/\/pdv$/,'/fala'),{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({consulta:true})});if(!r.ok)return;const j=await r.json();if(!cat)return;cat.voz={...(cat.voz||{}),fala:j.voz||null};ls.set('bp-cat',cat);setTimeout(preCarregarFala,2000)}catch(e){}}
-function preCarregarFala(){const v=vozPremium();if(!v)return;['Pode falar o que você quer levar.','Diga o nome do produto.','Olá! Passe o código de barras dos seus produtos.','Compra finalizada. Obrigado e volte sempre!','Pague na maquininha ao lado. Aproxime ou insira o cartão.','Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!','Não entendi. Toque na foto, ou diga o número.'].forEach((t,i)=>setTimeout(()=>audioFala(t,v),i*700))}
+function preCarregarFala(){const v=vozPremium();if(!v)return;['Oi, eu sou a Bip! Pode falar o que você quer levar.','Pode falar o que você quer levar.','Diga o nome do produto.','Olá! Passe o código de barras dos seus produtos.','Compra finalizada. Obrigado e volte sempre!','Pague na maquininha ao lado. Aproxime ou insira o cartão.','Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!','Não entendi. Toque na foto, ou diga o número.'].forEach((t,i)=>setTimeout(()=>audioFala(t,v),i*700))}
 function calarVoz(){try{if(falaAudio){const a=falaAudio;falaAudio=null;a.pause()}}catch(e){}try{if(NATIVO)NATIVO.calar();else if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}}
 const falarTablet=t=>{if(!voz)return;if(NATIVO){try{NATIVO.falar(String(t))}catch(e){}return}if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}};
 const falar=t=>{if(!voz)return;const v=vozPremium();if(!v)return falarTablet(t);t=String(t);calarVoz();audioFala(t,v).then(u=>u?tocarFala(u,v+'|'+t):false).then(ok=>{if(!ok)falarTablet(t)})};
@@ -1085,7 +1086,9 @@ async function escolherEntre(ps,vivo){vozOpc=ps.slice(0,6).map(p=>({p}));desenha
  const p=await Promise.race([escolha,porVoz]);escolhaRes=null;vozOpc=[];desenharVoz();return p}
 const listaFrase=a=>a.length>1?a.slice(0,-1).join(', ')+' e '+a.at(-1):a[0]||'';
 async function tratar(o,vivo){try{return await tratar1(o,vivo)}finally{if(vozOn()&&$('#vozFala').classList.contains('pensando'))vozEstado('')}}
-async function tratar1(o,vivo){const f=o.txt,s=semAc(f).trim().replace(/[.,!?]/g,'');
+const BIP=/^\s*(?:(?:oi|ei|olá|ola|ô|alô|alo)\s+)?(?:a\s+)?(?:bip|beep|bipe|bib|bibi|bipi)\b[\s,!.?]*/i;
+async function tratar1(o,vivo){if(vozCfg().ia&&BIP.test(o.txt)){const r=o.txt.replace(BIP,'');if(!r.trim()){await falarE('Oi! Tô aqui. O que você vai levar?');return}o={...o,txt:r}}
+ const f=o.txt,s=semAc(f).trim().replace(/[.,!?]/g,'');
  if(ajuda(f)){chamarAjuda();return}
  const rem=s.match(/^(?:tira|tirar|tire|remove|remover|retira|retirar|cancela|cancelar)\s+(?:o|a|os|as|um|uma)?\s*(.+)$/);
  if(rem){const m=procurar(rem[1],vozItens.map(i=>i.p));if(m.length){const k=vozItens.findIndex(i=>i.p.id===m[0].p.id);const it=vozItens.splice(k,1)[0];desenharVoz();await falarE('Tirei '+unidFalada(nomeCurto(it.p))+'.')}else await falarE('Esse não está na lista.');return}
@@ -1104,7 +1107,7 @@ async function tratar1(o,vivo){const f=o.txt,s=semAc(f).trim().replace(/[.,!?]/g
 // ---------- atendimento por áudio com IA (Painel › Caixas, por loja) ----------
 const API_VOZ=API.replace(/\/pdv$/,'/voz');
 function vozCfg(){return {ligado:cat?.voz?.ligado!==false,ia:!!cat?.voz?.ia}}
-function aplicarVozLoja(){const b=$('#esperaVoz');if(b)b.style.display=vozCfg().ligado&&!vozOffAte()?'':'none'}
+function aplicarVozLoja(){const b=$('#esperaVoz');if(!b)return;b.style.display=vozCfg().ligado&&!vozOffAte()?'':'none';const t=$('#esperaVozTxt');if(t)t.innerHTML=vozCfg().ia?'Atendimento por voz com agente de IA<small>Fale com a Bip</small>':'Atendimento por voz'}
 let iaFalhas=0,iaPausa=0,vozFora=0;
 const VOZ_OFF_MS=15*60*1000;
 function vozOffAte(){const t=+ls.get('bp-voz-off',0)||0,n=Date.now();if(!t)return 0;if(t<=n||t>n+VOZ_OFF_MS+60000){ls.del('bp-voz-off');return 0}return t}
@@ -1140,10 +1143,10 @@ async function sessaoVoz(){const id=++vozSess;vozPausa=false;let mudo=0;const vi
 function pausarVoz(tit,sub){vozSess++;vozPausa=true;pararEscuta();vozEstado('pausa');if(tit){pergunta(tit);mostrarOuvido('');$('#vozOuvido').textContent=sub||'';$('#vozOuvido').classList.add('tem')}else pergunta(vozItens.length?'Mais alguma coisa?':'O que você quer levar?')}
 function retomarVoz(){if(!vozOn())return;mostrarOuvido('');pergunta(vozItens.length?'Mais alguma coisa?':'O que você quer levar?');sessaoVoz()}
 function sairVoz(){vozSess++;pararEscuta();cortarFala();vozItens=[];vozOpc=[];escolhaRes=null;clearTimeout(vozTimer);mostrar(carrinho.length?'carrinho':'espera')}
-async function abrirVoz(){if(!vozCfg().ligado||vozOffAte())return;vozFora=0;const comIA=vozCfg().ia;$('#vozFala').classList.toggle('ia',comIA);$('#vozPill').textContent=comIA?'Atendimento com IA':'Pedido por voz';vozSess++;vozItens=[];vozOpc=[];vozUltimo=null;escolhaRes=null;mostrarOuvido('');pergunta('O que você quer levar?');desenharVoz();vozEstado('');mostrar('vozT');armarVozInativo();
+async function abrirVoz(){if(!vozCfg().ligado||vozOffAte())return;vozFora=0;const comIA=vozCfg().ia;$('#vozFala').classList.toggle('ia',comIA);$('#vozPill').textContent=comIA?'Agente de IA · Bip':'Atendimento por voz';vozSess++;vozItens=[];vozOpc=[];vozUltimo=null;escolhaRes=null;mostrarOuvido('');pergunta('O que você quer levar?');desenharVoz();vozEstado('');mostrar('vozT');armarVozInativo();
  if(!temOuvido()){pausarVoz('Este aparelho não tem reconhecimento de voz','Use o leitor de código de barras ou escolha os produtos na tela.');return}
  if(!VOZ_NATIVA&&!navigator.onLine){pausarVoz('Sem internet para o pedido por voz','Use o leitor de código de barras ou escolha na tela.');return}
- const id=vozSess;await falarE('Pode falar o que você quer levar.');if(id===vozSess&&vozOn())sessaoVoz()}
+ const id=vozSess;await falarE(vozCfg().ia?'Oi, eu sou a Bip! Pode falar o que você quer levar.':'Pode falar o que você quer levar.');if(id===vozSess&&vozOn())sessaoVoz()}
 function confirmarVoz(calado){if(!vozItens.length)return;vozSess++;pararEscuta();cortarFala();const itens=vozItens.slice();vozItens=[];vozOpc=[];clearTimeout(vozTimer);
  let pulou=null;for(const it of itens){const p=it.p;if(p.maior18&&!maior18Em){pulou=p;continue}if(!vendaId){vendaId=uuid();iniciada=new Date().toISOString()}const x=carrinho.find(i=>i.id===p.id);if(x)x.q=Math.min(99,x.q+it.q);else carrinho.push({id:p.id,nome:p.nome,preco:p.preco,q:it.q});vitrine(p)}
  mostrar('carrinho');desenhar();iniciarGravacao();if(pulou){adicionar(pulou);return}if(calado===true)return;falar('Pronto. Total: '+valorFalado(totalC())+'. Toque em pagar quando quiser.')}
