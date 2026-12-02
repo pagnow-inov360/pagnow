@@ -21,7 +21,7 @@ async function dicaDa(emp: string) {
       conta.set(k, (conta.get(k) || 0) + 1);
     }
   }
-  const t = [...conta.entries()].sort((a, b) => b[1] - a[1]).slice(0, 180).map(([w]) => w).join(", ");
+  const t = [...conta.entries()].sort((a, b) => b[1] - a[1]).slice(0, 120).map(([w]) => w).join(", ");
   dicas.set(emp, { em: Date.now(), t });
   return t;
 }
@@ -47,7 +47,8 @@ Deno.serve(async (req) => {
   fd.append("file", new Blob([bytes], { type: "audio/wav" }), "fala.wav");
   fd.append("model", "gpt-4o-mini-transcribe");
   fd.append("language", "pt");
-  fd.append("prompt", `Contagem de estoque de um mercadinho: nome do produto e a quantidade em número, por exemplo "Pipoca bacon 5, Fofura queijo 3". Produtos: ${dica}.`.slice(0, 1500));
+  // só vocabulário (sem exemplo de "produto e número"): com exemplo, em áudio sem fala o modelo inventava uma lista
+  fd.append("prompt", `Mercadinho. Marcas e produtos: ${dica}.`.slice(0, 900));
   const ini = Date.now(), ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 10000);
   try {
     const r = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", signal: ctl.signal, headers: { authorization: `Bearer ${chave}` }, body: fd });
@@ -55,7 +56,11 @@ Deno.serve(async (req) => {
     if (!r.ok) { console.error("ouvir-estoque", r.status, JSON.stringify(j).slice(0, 300)); return json({ codigo: "openai", status: r.status }, 502); }
     const seg = Math.max(0, (bytes.length - 44) / 32000);
     db.from("ia_uso").insert({ empresa_id: emp, acao: "voz_estoque", provedor: "openai", modelo: "gpt-4o-mini-transcribe", tokens_in: Math.round(seg * 10), tokens_out: 0, custo_centavos: 0 }).then(() => {}, () => {});
-    return json({ texto: String(j.text ?? "").trim().slice(0, 600), ms: Date.now() - ini });
+    // ninguém fala mais de um produto por segundo: lista maior que isso é invenção do modelo (ruído, silêncio)
+    let texto = String(j.text ?? "").trim();
+    const partes = texto.split(/[,;\n]|\s\d+\s/).filter((x) => x.trim()).length;
+    if (partes > seg * 1.1 + 2 || /marcas e produtos|mercadinho\./i.test(texto)) { console.warn("ouvir-estoque: descartado", seg.toFixed(1), "s", partes, "partes"); texto = ""; }
+    return json({ texto: texto.slice(0, 600), ms: Date.now() - ini });
   } catch (e) {
     return json({ codigo: (e as Error).name === "AbortError" ? "lenta" : "falha" }, 502);
   } finally { clearTimeout(t); }

@@ -585,7 +585,7 @@ async function abrirDitado(){if(DT.aberto)return;
  DT.aberto=true;DT.itens=[];DT.disse='';DT.esc=null;
  const el=document.createElement('div');el.className='dit';el.id='dit';document.body.appendChild(el);document.body.style.overflow='hidden';
  DT.ouv=DT.ouv||DT.mod.criarOuvinte(sb,D.emp.id,{texto:ouviuDitado,estado:(e,m)=>{DT.est=e==='aviso'?(DT.ouv?.ativo?'ouvindo':DT.est):e;DT.msg=m||'';if(e==='aviso')toast(m);pintarOuv()},nivel:v=>{const b=document.querySelector('#dit .bola');if(b)b.style.boxShadow=`0 0 0 ${Math.round(v*14)}px rgba(255,214,10,.22)`}});
- desenharDitado();DT.ouv.iniciar()}
+ DT.est='abrindo';desenharDitado();DT.ouv.iniciar()}
 window.pnDitadoTeste=t=>ouviuDitado(t); // teste: simula uma fala com o ditado aberto
 function fecharDitado(){if(!DT.aberto)return;DT.ouv?.parar();DT.aberto=false;document.getElementById('dit')?.remove();document.body.style.overflow='';if(tela==='form')desenharItens()}
 function ouviuDitado(txt){if(!DT.aberto)return;DT.disse=txt;
@@ -597,8 +597,8 @@ function ouviuDitado(txt){if(!DT.aberto)return;DT.disse=txt;
  if(DT.itens.length>=BLOCO){DT.ouv.parar();DT.est='cheio';vibra([60,60,120])}
  desenharDitado();const c=document.querySelector('#dit .corpo');if(c)c.scrollTop=c.scrollHeight}
 function pintarOuv(){const o=document.querySelector('#dit .ouv');if(!o)return;const n=DT.itens.length,B=DT.mod.BLOCO;
- const [t,sub]={ouvindo:['Ouvindo…','Fale o produto e a quantidade. Ex.: “Pipoca bacon 5, Fofura queijo 3”'],entendendo:['Entendendo…','Pode continuar falando'],cheio:[`Bloco de ${B} completo`,'Confira e toque em Subir para a lista'],parado:[n?'Pausado':'Toque em Continuar para falar',n?'Confira, corrija o que precisar e suba':''],erro:[DT.msg||'Não entendi','Toque em Continuar e fale de novo']}[DT.est]||['',''];
- o.className='ouv '+({ouvindo:'on',entendendo:'ent',cheio:'cheio'}[DT.est]||'');
+ const [t,sub]={abrindo:['Abrindo o microfone…','Se o celular perguntar, toque em Permitir'],ouvindo:['Ouvindo…','Fale o produto e a quantidade. Ex.: “Pipoca bacon 5, Fofura queijo 3”'],entendendo:['Entendendo…','Pode continuar falando'],cheio:[`Bloco de ${B} completo`,'Confira e toque em Subir para a lista'],parado:[n?'Pausado':'Toque em Continuar para falar',n?'Confira, corrija o que precisar e suba':''],erro:[DT.msg||'Não entendi','Toque em Continuar e fale de novo']}[DT.est]||['',''];
+ o.className='ouv '+({abrindo:'on',ouvindo:'on',entendendo:'ent',cheio:'cheio'}[DT.est]||'');
  o.querySelector('b').textContent=t;o.querySelector('small').textContent=sub;
  const d=document.querySelector('#dit .disse');if(d)d.textContent=DT.disse?'Ouvi: “'+DT.disse+'”':'';
  const pb=document.getElementById('dPausa');if(pb)pb.textContent=DT.ouv?.ativo?'Pausar':'Continuar'}
@@ -614,7 +614,7 @@ function desenharDitado(){const el=document.getElementById('dit');if(!el)return;
  <div class="pe">${cf?`<p class="mu sm" style="margin:0 4px"><span style="color:var(--warn)">${cf} para conferir.</span> Toque no nome para trocar.</p>`:''}<div class="par"><button class="btn sm" id="dPausa"></button><button class="btn pri" id="dSobe" ${ok?'':'disabled'}>Subir ${ok} para a lista</button></div></div>`;
  pintarOuv();
  $('#dFecha').onclick=()=>history.back();
- $('#dPausa').onclick=()=>{if(DT.ouv.ativo){DT.ouv.parar()}else{if(DT.itens.length>=B){toast('Suba este bloco antes de continuar');return}DT.ouv.iniciar()}pintarOuv()};
+ $('#dPausa').onclick=()=>{if(DT.ouv.ativo){DT.ouv.parar()}else{if(DT.itens.length>=B){toast('Suba este bloco antes de continuar');return}DT.est='abrindo';DT.ouv.iniciar()}pintarOuv()};
  $('#dSobe').onclick=subirDitado;
  el.querySelectorAll('.lin').forEach(r=>{const x=DT.itens.find(i=>i.id===+r.dataset.d),inp=r.querySelector('.qt input');
   r.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{x.qtd=Math.max(0,x.qtd+ +b.dataset.m);x.semQ=false;inp.value=nf(x.qtd)});
@@ -626,11 +626,11 @@ function desenharDitado(){const el=document.getElementById('dit');if(!el)return;
   const rm=r.querySelector('[data-rm]');if(rm)rm.onclick=()=>{DT.itens=DT.itens.filter(i=>i!==x);DT.esc=null;desenharDitado()}});
 }
 function subirDitado(){const sobe=DT.itens.filter(x=>x.p);if(!sobe.length)return;
- for(const x of sobe){const it=F.itens.find(y=>y.p.id===x.p.id);if(it)it.q+=x.qtd;else F.itens.unshift({p:x.p,q:x.qtd});if(x.certo&&x.fala)DT.mod.aprender(x.fala,x.p.id)}
+ for(const x of sobe){const it=F.itens.find(y=>y.p.id===x.p.id);if(it)it.q+=x.qtd;else F.itens.unshift({p:x.p,q:x.qtd})}
  F.itens=F.itens.filter(x=>x.q>0||F.tipo==='contagem');
  DT.itens=DT.itens.filter(x=>!x.p);DT.disse='';DT.esc=null;vibra(40);
  toast(`${sobe.length} ${sobe.length===1?'produto subiu':'produtos subiram'} para a lista`);
- if(!DT.itens.length){DT.est='parado';DT.ouv.iniciar()}
+ if(!DT.itens.length){DT.est='abrindo';DT.ouv.iniciar()}
  desenharDitado()}
 
 // ---------- registrar (direto ou pela fila do aparelho) ----------
