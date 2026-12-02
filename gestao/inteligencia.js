@@ -8,7 +8,6 @@ import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=2';
 import { pacoteDados } from './inteligencia-ia.js?v=2';
 import { montarLista, lojasDeHoje } from './lista-abs.js?v=3';
 
-const ABAS = [['loja', 'Lojas'], ['meta', 'Metas do dia'], ['margem', 'Margem'], ['essencial', 'Não pode faltar'], ['parado', 'Parados']];
 // listas para executar moram em telas próprias do menu Mercadoria (abrem pela mesma análise)
 const TELA_DE = { abs: 'abs', compra: 'comp', minmax: 'mm', seg: 'seg' };
 const AREAS2 = { ...AREAS, sis: 'Sistema e fiscal' };
@@ -61,8 +60,35 @@ const CSS = `
 .ig-beam{fill:none;stroke:#ffe866;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:22 300;stroke-dashoffset:22;opacity:0;animation:igBeam 4.4s cubic-bezier(.35,0,.55,1) infinite}
 .ig-beam.fio{stroke:#fffbe0;stroke-width:1.2;stroke-dasharray:6 300}
 .ig-beam.in{stroke:#38bdf8}.ig-beam.in.fio{stroke:#e0f6ff}
-.ig-kl{text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color .15s}.ig-kl:hover{border-color:var(--y)}
-.ig-kl em{display:block;margin-top:6px;font-style:normal;font-size:12.5px;font-weight:600;color:var(--yt)}
+.ig-dq{display:block;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--p1);font-size:13.5px;margin:0 0 18px;color:var(--mu)}
+.ig-dq>svg{float:left;margin:2px 8px 0 0;color:var(--warnt)}
+.ig-dq summary{cursor:pointer;list-style:none;color:var(--ink)}.ig-dq summary::-webkit-details-marker{display:none}
+.ig-dq summary span{color:var(--yt);font-weight:600;margin-left:6px;white-space:nowrap}
+.ig-dq p{margin:8px 0 0 24px}
+.ig-dh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:6px 0 10px}.ig-dh h2{font-size:19px;margin:0}
+.ig-dc{border:1px solid var(--line);border-radius:14px;background:var(--p1);margin-bottom:12px;overflow:hidden}
+.ig-dc-h{display:grid;grid-template-columns:5px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px 14px 0}
+.ig-dc-h>i{align-self:stretch;border-radius:0 4px 4px 0;background:var(--blue)}
+.ig-dc-h>i.bad{background:var(--bad)}.ig-dc-h>i.warn{background:var(--warn)}.ig-dc-h>i.ok{background:var(--ok)}
+.ig-dc-h h3{margin:0;font-size:16.5px;line-height:1.3}
+.ig-dc-h p{margin:3px 0 0;color:var(--mu);font-size:13.5px}
+.ig-dc-n{font-size:24px;font-weight:800;letter-spacing:-.02em;text-align:right;white-space:nowrap;line-height:1.1}
+.ig-dc-n small{display:block;font-size:12px;font-weight:500;color:var(--mu);letter-spacing:0}
+.ig-dc-r{border-top:1px solid var(--line)}
+.ig-dr{display:flex;gap:12px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.ig-dr:last-child{border-bottom:0}
+.ig-dr>span:first-child{flex:1;min-width:0}
+.ig-dr small{display:block;color:var(--mu);font-size:12.5px;margin-top:1px}
+.ig-dr .q{color:var(--mu);white-space:nowrap;font-size:13px}.ig-dr .q b{color:var(--ink)}
+.ig-dr .ig-st{margin-right:4px;vertical-align:-2px}
+.ig-dc-a{display:flex;gap:8px;flex-wrap:wrap;padding:11px 16px;border-top:1px solid var(--line);background:var(--p2)}
+.ig-acomp{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap;margin:4px 0 20px;font-size:13.5px}
+.ig-acomp .lnk{font-size:13.5px}
+.ig-ok{display:inline-flex;gap:6px;align-items:center;color:var(--okt)}
+.ig-det{scroll-margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+.ig-det-h{display:flex;align-items:center;gap:10px;margin-bottom:4px}.ig-det-h h2{font-size:18px;margin:0}
+.ig-now-b{margin-top:10px}
+@media(max-width:600px){.ig-dc-h{grid-template-columns:5px minmax(0,1fr)}.ig-dc-n{grid-column:2;text-align:left}.ig-dr{flex-wrap:wrap}}
 .ig-cmdlink{margin:-2px 0 18px}.ig-cmdlink .lnk{font-size:inherit}
 .ig-op{margin-top:-4px}
 html[data-tema=claro] .ig-beam{stroke:#b88600}html[data-tema=claro] .ig-beam.fio{stroke:#8a6500}html[data-tema=claro] .ig-beam.in{stroke:#0369a1}html[data-tema=claro] .ig-beam.in.fio{stroke:#075985}
@@ -441,8 +467,8 @@ export async function telaInteligencia(C) {
   estilo();
   const { $, esc } = C, M = $('#main');
   clearInterval(G.timer);
-  try { const a = sessionStorage.getItem('igAba'); if (a) { G.aba = a; sessionStorage.removeItem('igAba'); } } catch (e) { /* sem sessionStorage */ }
-  if (TELA_DE[G.aba]) { const t = TELA_DE[G.aba]; G.aba = 'loja'; C.ir(t); return; }
+  try { const a = sessionStorage.getItem('igAba'); if (a) { G.aba = a; G.det = true; sessionStorage.removeItem('igAba'); } } catch (e) { /* sem sessionStorage */ }
+  if (TELA_DE[G.aba]) { const t = TELA_DE[G.aba]; G.aba = 'loja'; G.det = false; C.ir(t); return; }
   G.modo = null;
   M.innerHTML = `<div class="head"><div><h1>Inteligência</h1><p>O cérebro do negócio: cruza vendas, estoque, compras e margem de todas as lojas e diz o que fazer.</p></div>
     <div class="row"><button class="btn sm ig-iae" id="igIAE" title="Configurar inteligência artificial externa (ChatGPT ou Claude)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>IA externa<i class="ig-iae-d" id="igIAEd" hidden></i></button><button class="btn sm" id="igCfg">${svg('cfg', 16)}Ajustes</button></div></div>
@@ -456,7 +482,7 @@ export async function telaInteligencia(C) {
   if (C.S.tela !== 'int') return;
   { const d = $('#igIAEd'); if (d && G.intel?.ia?.ativo) { d.hidden = false; d.title = 'Conectada'; } }
   desenhar(C);
-  if (G.rolar) { G.rolar = false; C.$('#igAbas')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  if (G.rolar) { G.rolar = false; C.$('#igDet')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
 
 // números já calculados pela inteligência, no formato que a IA externa lê (Inteligência › IA externa)
@@ -591,23 +617,20 @@ function desenhar(C) {
 
   const aviso = [];
   if (!R.lojasComDados) aviso.push('Ainda não há vendas para aprender. Assim que as lojas venderem pelo PagNow (ou o histórico for importado), as previsões aparecem aqui.');
-  if (R.incerto.length) aviso.push(`Estoque sem controle em ${R.incerto.map(x => x.nome).join(', ')}: menos da metade dos produtos que vendem ali tem saldo positivo${R.fonteSac ? ' (foto do SAC Varejo, que só baixava as vendas)' : ''}. Nesses locais a previsão usa o ritmo de venda e avisa quando um produto para de vender de repente. Fica exata quando a loja começar a conferir o estoque pelo PagNow.`);
+  if (R.incerto.length) aviso.push(`Estoque sem controle em ${R.incerto.map(x => x.nome).join(', ')}: menos da metade dos produtos que vendem ali tem saldo positivo${R.fonteSac ? ' (foto do SAC Varejo, que só baixava as vendas)' : ''}. Nesses locais a previsão usa o ritmo de venda e avisa quando um produto para de vender de repente.`);
   else if (R.fonteSac) aviso.push(`Parte do estoque vem da foto do SAC Varejo de ${R.fonteSac.split('-').reverse().join('/')}. Saldo negativo no SAC conta como zero.`);
-  if (R.desatualizadas.length) aviso.push(`Vendas de ${R.desatualizadas.map(x => `${x.nome} até ${x.ate.split('-').reverse().slice(0, 2).join('/')}`).join(', ')} (essas lojas ainda não vendem pelo PagNow). O ritmo é medido até o último dia com dados, para não parecer que tudo parou de vender.`);
+  if (R.desatualizadas.length) aviso.push(`Vendas de ${R.desatualizadas.map(x => `${x.nome} até ${x.ate.split('-').reverse().slice(0, 2).join('/')}`).join(', ')} (ainda não vendem pelo PagNow). O ritmo é medido até o último dia com dados.`);
   if (R.semSaldo.length) aviso.push(`Sem saldo de estoque para: ${R.semSaldo.join(', ')}. Para essas lojas a previsão mostra só o ritmo de venda.`);
+  // os avisos sobre os dados viram uma linha só (o detalhe abre se quiser)
+  const resumoAviso = !R.lojasComDados ? aviso[0] : R.incerto.length ? `Previsão aproximada em ${R.incerto.length} ${R.incerto.length === 1 ? 'loja' : 'lojas'}: estoque ainda não conferido pelo PagNow.` : aviso.length ? 'Alguns dados ainda vêm do sistema antigo.' : '';
 
-  $('#igCorpo').innerHTML = `<form class="ig-ask" id="igAsk" autocomplete="off">${svg('ask', 20)}<input id="igQ" placeholder="Pergunte sobre vendas, faltas, metas, margem…" aria-label="Pergunte à inteligência" enterkeyhint="send"><button type="button" class="ig-ib" id="igFala" title="Responder falando" aria-pressed="${G.falar ? 'true' : 'false'}">${svg(G.falar ? 'som' : 'mudo', 18)}</button>${iaDisponivel(G.intel) ? `<button type="button" class="ig-ia-b${usarIA() ? ' on' : ''}" id="igIA" title="Responder com IA (cruza todos os dados)" aria-pressed="${usarIA()}">IA</button>` : ''}<button type="button" class="ig-ib" id="igMic" title="Conversar por voz">${svg('mic', 18)}</button><button class="btn sm pri" type="submit">Perguntar</button></form>
+  $('#igCorpo').innerHTML = `<form class="ig-ask" id="igAsk" autocomplete="off">${svg('ask', 20)}<input id="igQ" placeholder="Pergunte ou peça: o que falta no Benvinda? inativar coca lata…" aria-label="Pergunte à inteligência" enterkeyhint="send"><button type="button" class="ig-ib" id="igFala" title="Responder falando" aria-pressed="${G.falar ? 'true' : 'false'}">${svg(G.falar ? 'som' : 'mudo', 18)}</button>${iaDisponivel(G.intel) ? `<button type="button" class="ig-ia-b${usarIA() ? ' on' : ''}" id="igIA" title="Responder com IA (cruza todos os dados)" aria-pressed="${usarIA()}">IA</button>` : ''}<button type="button" class="ig-ib" id="igMic" title="Conversar por voz">${svg('mic', 18)}</button><button class="btn sm pri" type="submit">Perguntar</button></form>
     <div class="ig-chips" id="igChips">${SUGESTOES.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div><div id="igResp"></div>
-    ${aviso.map(t => `<div class="ig-aviso">${svg('bad', 18)}<div>${esc(t)}</div></div>`).join('')}
-    <div class="grid4 ig-kpi">
-      <button class="kpi ig-kl" data-kl="falta"><span>Em falta agora</span><b class="num" style="color:${R.falta ? 'var(--badt)' : 'inherit'}">${nf(R.falta)}</b><small>${R.falta ? `${R.sumiu ? `${nf(R.sumiu)} pararam de vender · ` : ''}~${brl(Math.round(R.perdaDia))} por dia` : 'nenhum produto que vende está zerado'}</small><em>Ver produtos</em></button>
-      <button class="kpi ig-kl" data-kl="abs"><span>Acabam até o abastecimento</span><b class="num" style="color:${R.acaba ? 'var(--warnt)' : 'inherit'}">${nf(R.acaba)}</b><small>${R.acabaEssencial ? `${R.acabaEssencial} são "não pode faltar"` : `nos próximos ${A.cfg.ciclo_abastecimento} dias`}</small><em>Montar abastecimento</em></button>
-      <button class="kpi ig-kl" data-kl="comp"><span>Pedido de compra sugerido</span><b class="num">${brl(Math.round(R.compraValor))}</b><small>${R.compraItens ? `${R.compraItens} produtos, ${R.compraUrgente} urgentes` : 'o CD está coberto'}</small><em>Ver pedido</em></button>
-      <button class="kpi ig-kl" data-kl="parado"><span>Dinheiro parado</span><b class="num">${brl(Math.round(R.parado))}</b><small>${R.paradoItens ? `${R.paradoItens} produtos sem venda há ${A.cfg.parado_dias}+ dias` : 'nenhum produto parado'}</small><em>Ver parados</em></button>
-    </div>
-    <p class="mu sm ig-cmdlink">As ordens do dia ficam na <button class="lnk" id="igIni">Central de ações, no Início</button>. As listas para executar ficam em Mercadoria: <button class="lnk" data-kl="abs">Abastecimento</button>, <button class="lnk" data-kl="comp">Compras</button> e <button class="lnk" data-kl="mm">Mínimo e máximo</button>.</p>
-    <div class="ig-tab"><div class="fnseg" id="igAbas">${ABAS.map(([k, t]) => `<button data-a="${k}" class="${G.aba === k ? 'on' : ''}">${t}</button>`).join('')}</div><span class="sp"></span><div id="igCtl" class="row"></div></div>
-    <div id="igAba"></div>`;
+    ${resumoAviso ? `<details class="ig-dq">${svg('bad', 16)}<summary>${esc(resumoAviso)} <span>Ver por quê</span></summary>${aviso.map(t => `<p>${esc(t)}</p>`).join('')}</details>` : ''}
+    <div class="ig-dh"><h2>Decisões de hoje</h2><span class="mu sm">Da que mais custa para a que menos. O botão de cada uma já faz no sistema; nada é gravado sem você conferir.</span></div>
+    <div id="igDec">${decisoes(C)}</div>
+    <section class="ig-det" id="igDet" ${G.det ? '' : 'hidden'}><div class="ig-det-h"><h2 id="igDetT">${esc(DET[G.aba] || '')}</h2><span class="sp"></span><button class="btn sm" id="igDetX">Fechar lista</button></div>
+    <div class="ig-tab"><span class="sp"></span><div id="igCtl" class="row"></div></div><div id="igAba"></div></section>`;
   $('#igAsk').onsubmit = ev => { ev.preventDefault(); perguntar(C, $('#igQ').value); };
   if ($('#igIA')) $('#igIA').onclick = () => { const v = !usarIA(); try { localStorage.setItem('igIA', v ? '1' : '0'); } catch (e) { /* sem storage */ } const b = $('#igIA'); b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); C.toast(v ? 'Respostas com IA: cruza todos os dados' : 'Respostas só pelo motor interno'); };
   $('#igMic').onclick = () => (G.voz ? pararVoz(C) : iniciarVoz(C));
@@ -615,15 +638,115 @@ function desenhar(C) {
   if (!RecVoz) { $('#igMic').disabled = true; $('#igMic').title = 'Este navegador não ouve voz. Use o Chrome ou o Edge.'; }
   $('#igChips').querySelectorAll('button').forEach(b => b.onclick = () => { $('#igQ').value = b.textContent; perguntar(C, b.textContent); });
   if (G.chat?.length) pintarResp(C);
-  $('#igIni').onclick = () => C.ir('ini');
-  $('#igCorpo').querySelectorAll('[data-kl]').forEach(b => b.onclick = () => {
-    const k = b.dataset.kl;
-    if (k === 'falta' || k === 'parado') { G.aba = k === 'falta' ? 'loja' : 'parado'; if (k === 'falta') G.filtro = 'atencao'; desenhar(C); C.$('#igAbas')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-    if (k === 'mm') C.verSugestoesMM?.();
-    C.ir(k);
-  });
-  $('#igAbas').querySelectorAll('button').forEach(b => b.onclick = () => { G.aba = b.dataset.a; desenhar(C); });
+  $('#igDetX').onclick = () => { G.det = false; $('#igDet').hidden = true; $('#igDec')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  ligarDecisoes(C);
+  if (G.det) aba(C);
+}
+
+// ---------------- decisões ----------------
+// Cada análise vira uma decisão com o botão que executa no sistema. A lista completa abre logo abaixo.
+const DET = { loja: 'Produtos por loja', margem: 'Margem e preços', parado: 'Parados e inativar', essencial: 'Não pode faltar', meta: 'Metas do dia' };
+function abrirDet(C, k, extra = {}) {
+  G.aba = k; G.det = true;
+  if (extra.loja) G.loja = extra.loja;
+  if (k === 'loja') G.filtro = extra.filtro || 'atencao';
+  const d = C.$('#igDet'); if (!d) return;
+  d.hidden = false; C.$('#igDetT').textContent = DET[k] || '';
   aba(C);
+  d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function decisoes(C) {
+  const { esc, brl } = C, A = G.A, R = A.resumo;
+  const cards = [];
+  const qtd = (q, un) => `${nf(q)} ${un || 'un'}`;
+  // repor nas lojas: falta, parou de vender e acaba antes do abastecimento, por loja
+  const porLoja = A.lojas.map(l => {
+    const L = A.itensLoja.filter(x => x.loja.id === l.id && ['falta', 'sumiu', 'acaba'].includes(x.status));
+    const perda = L.reduce((s, x) => s + (x.status === 'sumiu' ? x.rPrev : x.status === 'falta' ? x.r : 0) * x.preco, 0);
+    return { l, L, perda, sumiu: L.filter(x => x.status === 'sumiu').length, ess: L.filter(x => x.essencial).length };
+  }).filter(o => o.L.length).sort((a, b) => b.perda - a.perda || b.L.length - a.L.length);
+  if (porLoja.length) {
+    const top = porLoja[0], nP = new Set(porLoja.flatMap(o => o.L.map(x => x.p.id))).size, perda = porLoja.reduce((s, o) => s + o.perda, 0);
+    const prim = top.L.slice().sort((a, b) => (b.essencial - a.essencial) || ((b.status === 'sumiu' ? b.rPrev : b.r) - (a.status === 'sumiu' ? a.rPrev : a.r))).slice(0, 3);
+    cards.push({ peso: perda * 30 + 2, nivel: 'bad', html: `<div class="ig-dc-h"><i class="bad"></i><div><h3>Repor nas lojas: ${nf(nP)} ${nP === 1 ? 'produto' : 'produtos'} em falta ou acabando</h3><p>${porLoja.length === 1 ? esc(top.l.nome) : `${porLoja.length} lojas`}${top.sumiu ? `. ${top.sumiu} pararam de vender de repente (provável prateleira vazia)` : ''}${perda >= 1 ? `. Deixa de vender cerca de ${brl(Math.round(perda))} por dia` : ''}.</p></div><div class="ig-dc-n num">${nf(nP)}<small>${nP === 1 ? 'produto' : 'produtos'}</small></div></div>
+      <div class="ig-dc-r">${prim.map(x => `<div class="ig-dr"><span>${x.essencial ? `<span class="ig-st" title="Não pode faltar">${svg('star', 13)}</span>` : ''}${esc(C.bonito(x.p.nome))}<small>${esc(x.loja.nome)} · ${x.status === 'sumiu' ? 'parou de vender' : x.status === 'falta' ? 'em falta' : 'acaba ' + quandoTxt(x.dias, A.hoje)}</small></span><span class="q">levar <b>${qtd(x.levar)}</b></span></div>`).join('')}
+      ${porLoja.length > 1 ? porLoja.map(o => `<div class="ig-dr"><span><b>${esc(o.l.nome)}</b><small>${o.L.length} ${o.L.length === 1 ? 'produto' : 'produtos'}${o.ess ? `, ${o.ess} não pode faltar` : ''}</small></span><span class="row" style="gap:6px"><button class="btn sm" data-dv="${o.l.id}">Ver</button><button class="btn sm" data-da="${o.l.id}">Abastecer</button></span></div>`).join('') : ''}</div>
+      <div class="ig-dc-a"><button class="btn sm pri" data-da="${top.l.id}">Montar abastecimento ${porLoja.length > 1 ? 'da ' + esc(top.l.nome) : ''} (${top.L.length} ${top.L.length === 1 ? 'produto' : 'produtos'})</button>${porLoja.length === 1 ? `<button class="btn sm" data-dv="${top.l.id}">Ver os ${top.L.length}</button>` : ''}<button class="btn sm" data-dess>Não pode faltar</button></div>` });
+  }
+  // comprar para o CD
+  if (R.compraItens) cards.push({ peso: (R.compraUrgente ? 20 : 3) + R.compraUrgente, nivel: R.compraUrgente ? 'warn' : 'info', html: `<div class="ig-dc-h"><i class="${R.compraUrgente ? 'warn' : 'info'}"></i><div><h3>Comprar para o CD: ${nf(R.compraItens)} ${R.compraItens === 1 ? 'produto' : 'produtos'}${R.compraUrgente ? `, ${nf(R.compraUrgente)} urgentes` : ''}</h3><p>Quantidade para durar até a próxima entrega, na embalagem do fornecedor.</p></div><div class="ig-dc-n num">${brl(Math.round(R.compraValor)).replace(/,\d\d$/, '')}<small>pedido sugerido</small></div></div>
+    <div class="ig-dc-a"><button class="btn sm pri" data-dc="forn">Gerar pedidos por fornecedor</button><button class="btn sm" data-dc="agenda">Ver lista de compras</button><button class="btn sm" data-dnf>Chegou mercadoria? Lançar nota</button></div>` });
+  // preço e margem: abaixo do custo (um por produto) e custo que subiu na nota
+  const ab = A.abaixoProd || [];
+  if (ab.length || A.custoSubiu.length) {
+    const linhas = ab.slice(0, 5).map(x => { const d = x.diag || {}, pode = d.sugerido && (d.tipo === 'subiu' || d.tipo === 'preco');
+      return `<div class="ig-dr"><span>${esc(C.bonito(x.p.nome))}<small>${esc(d.texto || '')}</small></span><span class="q num">${brl(x.preco)} · custo ${brl(x.custo)}</span>${pode ? `<button class="btn sm" data-dp="${x.p.id}">Aplicar ${brl(d.sugerido)}</button>` : `<button class="btn sm" data-dpc="${x.p.id}">Corrigir cadastro</button>`}</div>`; }).join('');
+    cards.push({ peso: ab.length ? 25 + ab.reduce((s, x) => s + Math.max(0, x.perdaMes), 0) / 100 : 2, nivel: ab.length ? 'bad' : 'warn', html: `<div class="ig-dc-h"><i class="${ab.length ? 'bad' : 'warn'}"></i><div><h3>${ab.length ? `Preço: ${nf(ab.length)} ${ab.length === 1 ? 'produto vende' : 'produtos vendem'} abaixo do custo` : `Custo subiu em ${nf(A.custoSubiu.length)} ${A.custoSubiu.length === 1 ? 'produto' : 'produtos'}`}</h3><p>${ab.length ? 'Quando o custo parece certo, o botão aplica o preço da sua margem nas lojas. Quando parece custo de fardo ou trocado, corrija o cadastro.' : 'A última nota veio mais cara e o preço pode estar com o custo antigo.'}${ab.length && A.custoSubiu.length ? ` Também: custo subiu em ${A.custoSubiu.length}.` : ''}</p></div><div class="ig-dc-n num">${nf(ab.length || A.custoSubiu.length)}<small>${(ab.length || A.custoSubiu.length) === 1 ? 'produto' : 'produtos'}</small></div></div>
+      ${linhas ? `<div class="ig-dc-r">${linhas}</div>` : ''}
+      <div class="ig-dc-a"><button class="btn sm${ab.length ? '' : ' pri'}" data-dm>Ver margem e preços</button>${G.desfazPreco ? `<button class="btn sm" data-dpu>Desfazer último preço</button>` : ''}</div>` });
+  }
+  // parados: sugestão de inativar (você aprova cada um) e dinheiro parado na prateleira
+  const SI = sugerirInativar(C);
+  if (SI.L.length || R.paradoItens) cards.push({ peso: 1 + R.parado / 1e4, nivel: 'info', html: `<div class="ig-dc-h"><i class="info"></i><div><h3>Parados: ${SI.L.length ? `${nf(SI.L.length)} para inativar` : ''}${SI.L.length && R.paradoItens ? ' e ' : ''}${R.paradoItens ? `${nf(R.paradoItens)} sem venda na prateleira` : ''}</h3><p>${R.paradoItens ? `${brl(Math.round(R.parado))} parados há ${A.cfg.parado_dias}+ dias. ` : ''}${SI.L.length ? `Sem venda há ${SI.dias}+ dias e sem estoque: saem da venda, das compras e das análises. Você marca um a um.` : 'Vale promoção ou levar para a loja onde vende.'}</p></div><div class="ig-dc-n num">${nf(SI.L.length + R.paradoItens)}<small>produtos</small></div></div>
+    <div class="ig-dc-a"><button class="btn sm pri" data-dpa>${SI.L.length ? 'Revisar e inativar' : 'Ver parados'}</button></div>` });
+  // mínimo e máximo
+  if (A.ajustes.length) { const n = new Set(A.ajustes.map(x => x.p.id)).size; cards.push({ peso: 1.5, nivel: 'info', html: `<div class="ig-dc-h"><i class="ok"></i><div><h3>Mínimo e máximo: ${nf(n)} ${n === 1 ? 'produto' : 'produtos'} para ajustar</h3><p>Com o máximo atual, acabam antes do próximo abastecimento ou sobram por mais de um mês.</p></div><div class="ig-dc-n num">${nf(n)}<small>${n === 1 ? 'produto' : 'produtos'}</small></div></div>
+    <div class="ig-dc-a"><button class="btn sm pri" data-dmm>Revisar e aplicar</button></div>` }); }
+  cards.sort((a, b) => b.peso - a.peso);
+  const emDia = [!porLoja.length && 'lojas abastecidas', !R.compraItens && 'CD coberto', !ab.length && !A.custoSubiu.length && 'preços acima do custo', !A.ajustes.length && 'mínimo e máximo certos'].filter(Boolean);
+  return `${cards.map(c => `<article class="ig-dc ${c.nivel}">${c.html}</article>`).join('') || `<div class="tudo"><span class="dot">${svg('star', 18)}</span><div><b>Nada para decidir agora</b><p class="mu sm">Sigo de olho nas vendas, no estoque e nos preços de cada loja.</p></div></div>`}
+    <div class="ig-acomp">${emDia.length ? `<span class="ig-ok">${svg('ok', 14)}Em dia: ${emDia.join(', ')}</span>` : ''}<span class="sp"></span><button class="lnk" data-dmeta>Metas do dia</button><button class="lnk" data-dess>Não pode faltar</button><button class="lnk" data-dm>Margem por loja</button><button class="lnk" data-dlj>Produtos por loja</button></div>`;
+}
+function ligarDecisoes(C) {
+  const el = C.$('#igDec'); if (!el) return;
+  const on = (sel, f) => el.querySelectorAll(sel).forEach(b => b.onclick = () => f(b));
+  on('[data-da]', b => { C.setLojaAbs?.(b.dataset.da); G.loja = b.dataset.da; C.ir('abs'); });
+  on('[data-dv]', b => abrirDet(C, 'loja', { loja: b.dataset.dv }));
+  on('[data-dlj]', () => abrirDet(C, 'loja'));
+  on('[data-dess]', () => abrirDet(C, 'essencial'));
+  on('[data-dmeta]', () => abrirDet(C, 'meta'));
+  on('[data-dm]', () => abrirDet(C, 'margem'));
+  on('[data-dpa]', () => abrirDet(C, 'parado'));
+  on('[data-dc]', b => { G.compraModo = b.dataset.dc; C.ir('comp'); });
+  on('[data-dnf]', () => C.ir('nf'));
+  on('[data-dmm]', () => { C.verSugestoesMM?.(); C.ir('mm'); });
+  on('[data-dpc]', b => C.editarProduto?.(b.dataset.dpc));
+  on('[data-dp]', b => aplicarPreco(C, b.dataset.dp));
+  on('[data-dpu]', () => desfazerPreco(C));
+}
+function pintarDecisoes(C) { const el = C.$('#igDec'); if (!el) return; el.innerHTML = decisoes(C); ligarDecisoes(C); }
+
+// aplica o preço sugerido nas lojas em que o produto vende abaixo do custo; guarda o antes para desfazer
+function aplicarPreco(C, pid) {
+  const { esc, brl, modal, fechar, toast, sb, S } = C, A = G.A;
+  const x = (A.abaixoProd || []).find(y => y.p.id === pid); if (!x?.diag?.sugerido) return;
+  const novo = x.diag.sugerido, linhas = A.abaixoCusto.filter(y => y.p.id === pid);
+  modal(`<h2>Aplicar ${brl(novo)}?</h2><p class="mu">${esc(C.bonito(x.p.nome))}: custo ${brl(x.custo)}. ${esc(x.diag.texto)}</p>
+    <div class="ig-envl" style="margin-top:12px">${linhas.map(y => `<div class="ig-envi"><span>${esc(y.loja.nome)}</span><small>${brl(y.preco)} → <b>${brl(novo)}</b></small></div>`).join('')}</div>
+    <p class="mu sm" style="margin-top:10px">Os caixas pegam o preço novo em até 10 minutos. Dá para desfazer pela própria decisão.</p>
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" id="igPrN">Cancelar</button><button class="btn pri" id="igPrS">Aplicar nas ${linhas.length} ${linhas.length === 1 ? 'loja' : 'lojas'}</button></div>`);
+  document.getElementById('igPrN').onclick = fechar;
+  document.getElementById('igPrS').onclick = async e => {
+    e.target.disabled = true; e.target.textContent = 'Aplicando…';
+    const agora = new Date().toISOString();
+    const r = await sb.from('precos_local').upsert(linhas.map(y => ({ empresa_id: S.emp.id, produto_id: pid, local_id: y.loja.id, preco: novo, atualizado_em: agora })), { onConflict: 'produto_id,local_id' }).select('local_id');
+    if (r.error || !r.data?.length) { e.target.disabled = false; e.target.textContent = 'Aplicar'; toast('Não foi possível salvar: ' + (r.error?.message || 'sem permissão')); return; }
+    G.desfazPreco = { pid, nome: C.bonito(x.p.nome), antes: linhas.map(y => ({ local_id: y.loja.id, preco: y.preco })) };
+    fechar(); toast(`${C.bonito(x.p.nome)}: ${brl(novo)} em ${r.data.length} ${r.data.length === 1 ? 'loja' : 'lojas'}`);
+    await recarregarPrecos(C);
+  };
+}
+async function desfazerPreco(C) {
+  const u = G.desfazPreco; if (!u) return;
+  const r = await C.sb.from('precos_local').upsert(u.antes.map(a => ({ empresa_id: C.S.emp.id, produto_id: u.pid, local_id: a.local_id, preco: a.preco, atualizado_em: new Date().toISOString() })), { onConflict: 'produto_id,local_id' }).select('local_id');
+  if (r.error) { C.toast('Não foi possível desfazer: ' + r.error.message); return; }
+  G.desfazPreco = null; C.toast(`Preço de ${u.nome} voltou ao anterior`);
+  await recarregarPrecos(C);
+}
+async function recarregarPrecos(C) {
+  try { await C.carregar?.(); } catch (e) { /* segue com a análise */ }
+  try { await carregarJa(C); } catch (e) { /* recarrega na próxima abertura */ }
+  if (C.S.tela === 'int' && C.$('#igDec')) { G.ins = insights(G.A, C.brl, C.bonito); pintarDecisoes(C); feed(C); if (G.det) aba(C); }
 }
 
 function irPara(C, x) {
@@ -632,11 +755,17 @@ function irPara(C, x) {
   if (x.ir === 'compra') { C.ir('comp'); return; }
   if (x.ir === 'minmax') { C.verSugestoesMM?.(); C.ir('mm'); return; }
   const mapa = { loja: 'loja', falta: 'loja', parado: 'parado', margem: 'margem' };
-  G.aba = mapa[x.ir] || 'loja';
-  if (x.loja) G.loja = x.loja;
-  if (x.ir === 'falta' || x.ir === 'loja') G.filtro = 'atencao';
-  desenhar(C);
-  C.$('#igAbas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  abrirDet(C, mapa[x.ir] || 'loja', { loja: x.loja });
+}
+// botão que executa a ideia do "Pensando agora"
+function acaoDe(x) {
+  if (!x) return null;
+  if ((x.tipo === 'falta' || x.tipo === 'acaba') && x.loja) return 'Abastecer a loja';
+  return { compra: 'Ver pedido', minmax: 'Revisar mínimo e máximo', margem: 'Corrigir preço', parado: 'Revisar parados', portfolio: 'Revisar parados', falta: 'Ver faltas' }[x.tipo] || null;
+}
+function executar(C, x) {
+  if ((x.tipo === 'falta' || x.tipo === 'acaba') && x.loja) { C.setLojaAbs?.(x.loja); G.loja = x.loja; C.ir('abs'); return; }
+  irPara(C, x);
 }
 
 // ordem do plano: abre a tela ou a aba certa
@@ -647,11 +776,10 @@ function irOrdem(C, ir) {
   if (ir.tela) { C.ir(ir.tela); return; }
   const t = TELA_DE[ir.aba];
   if (t) { if (t === 'mm') C.verSugestoesMM?.(); C.ir(t); return; }
-  G.aba = ir.aba || 'loja';
+  G.aba = ir.aba || 'loja'; G.det = true;
   if (G.aba === 'loja') G.filtro = 'atencao';
   if (C.S.tela !== 'int') { G.rolar = true; C.ir('int'); return; }
-  desenhar(C);
-  C.$('#igAbas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  abrirDet(C, G.aba, { loja: ir.loja });
 }
 
 // ---------------- comando do dia ----------------
@@ -823,7 +951,9 @@ function feed(C) {
   const mostra = () => {
     const x = ins[i];
     now.onclick = () => irPara(C, x);
-    now.innerHTML = `<div class="ig-k ${x.nivel}">${svg(x.nivel, 14)}${rot[x.nivel]}</div><h3><span id="igTit"></span><span class="ig-car"></span></h3><p id="igTx" style="opacity:0;transition:opacity .4s">${esc(x.texto)}</p>`;
+    const ac = acaoDe(x);
+    now.innerHTML = `<div class="ig-k ${x.nivel}">${svg(x.nivel, 14)}${rot[x.nivel]}</div><h3><span id="igTit"></span><span class="ig-car"></span></h3><p id="igTx" style="opacity:0;transition:opacity .4s">${esc(x.texto)}</p>${ac ? `<button class="btn sm pri ig-now-b" id="igNowB">${esc(ac)}</button>` : ''}`;
+    const nb = now.querySelector('#igNowB'); if (nb) nb.onclick = ev => { ev.stopPropagation(); executar(C, x); };
     const tit = now.querySelector('#igTit'), alvo = x.titulo, reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let k = reduz ? alvo.length : 0;
     clearInterval(tTyping);
@@ -1450,7 +1580,7 @@ async function salvarIntel(C, novo) {
   if (r.error || !r.data?.length) throw new Error(r.error?.message || 'sem permissão (só dono ou gerente)');
 }
 async function salvarEssenciais(C, lista) {
-  try { await salvarIntel(C, { essenciais: lista }); C.toast('Salvo'); G.aba = 'essencial'; telaInteligencia(C); }
+  try { await salvarIntel(C, { essenciais: lista }); C.toast('Salvo'); G.aba = 'essencial'; G.det = true; telaInteligencia(C); }
   catch (e) { C.toast('Não foi possível salvar: ' + e.message); }
 }
 
@@ -1494,7 +1624,7 @@ function sugerirInativar(C) {
 // pedido feito à Inteligência ("inativar coca lata", "reativar bis") ou botão "Inativar outro produto"
 function abrirInativar(C, termo, modo) {
   const { esc, modal, fechar } = C, ativar = modo === 'ativar';
-  if (!ativar && !termo) { G.aba = 'parado'; if (C.S.tela === 'int') aba(C); }
+  if (!ativar && !termo && C.S.tela === 'int') abrirDet(C, 'parado');
   modal(`<h2>${ativar ? 'Reativar produto' : 'Inativar produto'}</h2><p class="mu">${ativar ? 'Volta para a venda, o abastecimento e as compras.' : 'Continua no cadastro, mas sai da venda, do abastecimento, das compras e das análises. Dá para reativar no cadastro ou na entrada de nota.'}</p>
     <input type="search" id="igInaQ" placeholder="Nome ou código de barras" value="${esc(termo)}" style="margin-top:12px" autocomplete="off">
     <div id="igInaR" class="ig-envl" style="margin-top:10px"></div>
