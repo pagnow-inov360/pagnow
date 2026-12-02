@@ -120,6 +120,7 @@ async function conferirCaixas(empId: string): Promise<Aviso | null> {
   if (!caixas.length) return null;
   const desde = new Date(Date.now() - 86400000).toISOString();
   const { data: sinais } = await db.from("point_sinais").select("dispositivo_id,chegou").in("dispositivo_id", caixas.map((d: any) => d.id)).gte("criado_em", desde).not("mp_order_id", "is", null);
+  const { data: semResp } = await db.from("cobrancas_cartao").select("dispositivo_id").in("dispositivo_id", caixas.map((d: any) => d.id)).gte("criado_em", desde).like("erro", "Maquininha não respondeu%");
   const ult = await versoesAtuais();
   const linhas: string[] = [];
   for (const d of caixas as any[]) {
@@ -138,6 +139,8 @@ async function conferirCaixas(empId: string): Promise<Aviso | null> {
     if (!d.mp_terminal_id) p.push("sem maquininha ligada");
     const falhas = (sinais || []).filter((x: any) => x.dispositivo_id === d.id && !x.chegou).length;
     if (falhas) p.push(`maquininha não respondeu ${falhas} ${falhas === 1 ? "vez" : "vezes"} nas últimas 24 h`);
+    const semR = (semResp || []).filter((x: any) => x.dispositivo_id === d.id).length;
+    if (semR) p.push(`maquininha não pegou ${semR} ${semR === 1 ? "compra" : "compras"} em 20 s nas últimas 24 h`);
     if (p.length) linhas.push(`${d.locais.nome}: ${p.join(", ")}.`);
   }
   return linhas.length
@@ -157,7 +160,7 @@ function duracao(ms: number) {
 async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: string, reaberto: boolean) {
   const evento = eventoIn === "fora" ? "internet" : eventoIn;
   const tipo = tipoIn === "sistema" ? "sistema" : "internet";
-  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
+  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou", "maquininha"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
   const { data: d } = await db.from("dispositivos").select("id,nome,empresa_id,local_id").eq("id", dispId).maybeSingle();
   if (!d) return { enviados: 0 };
   const { data: emp } = await db.from("empresas").select("id,inteligencia").eq("id", d.empresa_id).maybeSingle();
@@ -169,6 +172,7 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
   const chave = "caixa-" + d.id;
   let av: { titulo: string; texto: string; tela: string; chave: string };
   if (evento === "internet") av = { titulo: `Loja sem internet: ${nome}`, texto: `O caixa parou de mandar sinal às ${quando}. Confira a internet da loja e se o tablet está ligado.`, tela: "cx", chave };
+  else if (evento === "maquininha") av = { titulo: `Maquininha não respondeu: ${nome}`, texto: `Uma compra no cartão às ${quando} não chegou na maquininha em 20 s. O cliente foi orientado a apertar o botão do lado dela ou pagar com Pix. Confira se a maquininha está ligada, acesa e com internet.`, tela: "cx", chave: "maquininha-" + d.id };
   else if (evento === "sistema") av = { titulo: `Sistema fora do ar: ${nome}`, texto: `O PagNow saiu da tela às ${quando} e o tablet está liberado. Confira a câmera da loja e volte o PagNow para a tela.`, tela: "cx", chave };
   else av = {
     titulo: `${tipo === "sistema" ? "Sistema de volta" : reaberto ? "Sistema de volta" : "Internet de volta"}: ${nome}`,

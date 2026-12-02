@@ -18,6 +18,8 @@ const TERMINAL_VIRTUAL = "NEWLAND_N950__SBX0000001";
 // sinal que mantém a Point acordada (ação "acordar")
 const PASSO_SINAL = 20; // minutos (decisão de Tom em 02/12; a Point respondeu bem com até 45 min parada)
 const EXPIRA = "PT3M"; // a maquininha desiste sozinha depois de 3 minutos
+// marca da cobrança que não chegou na maquininha em 20 s (o caixa avisa); também aparece na conferência das 8h
+const SEM_RESPOSTA = "Maquininha não respondeu em 20 s";
 // Pix: o Mercado Pago exige no mínimo 30 minutos de validade. O caixa desiste antes (5 min) e cancela o pedido,
 // e um pedido cancelado não aceita mais pagamento.
 const EXPIRA_PIX = "PT30M";
@@ -553,6 +555,31 @@ Deno.serve(async (req) => {
       return erro("O Mercado Pago não devolveu o QR do Pix. Tente de novo.", 502);
     }
     return json({ ...resposta(fim), pix_qr: pix.qr, pix_qr_img: pix.img });
+  }
+
+  // 1b) a cobrança não chegou na maquininha em 20 s (tela apagada, desligada ou sem internet): o caixa já orientou o cliente;
+  // aqui marca a cobrança e avisa o dono/gerente no celular, no máximo 1 aviso por caixa a cada 30 min
+  if (acao === "sem_resposta") {
+    if (!uuidOk(b.cobranca)) return erro("cobrança inválida");
+    const { data: c } = await db.from("cobrancas_cartao").select("id, status, forma, criado_em, erro").eq("id", b.cobranca).eq("dispositivo_id", d.id).maybeSingle();
+    if (!c || c.forma === "pix" || !["criando", "aguardando"].includes(c.status) || Date.now() - Date.parse(c.criado_em) < 15_000) return json({ ok: false });
+    if (String(c.erro ?? "").startsWith(SEM_RESPOSTA)) return json({ ok: true, repetido: true });
+    const { count } = await db.from("cobrancas_cartao").select("id", { count: "exact", head: true }).eq("dispositivo_id", d.id)
+      .like("erro", SEM_RESPOSTA + "%").gte("criado_em", new Date(Date.now() - 30 * 60_000).toISOString());
+    await db.from("cobrancas_cartao").update({ erro: SEM_RESPOSTA }).eq("id", c.id);
+    let avisou = false;
+    if (!count) {
+      try {
+        const { data: chave } = await db.rpc("fiscal_chave_interna");
+        const r = await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/avisos", {
+          method: "POST", signal: AbortSignal.timeout(15_000),
+          headers: { "Content-Type": "application/json", "x-beep-interno": String(chave ?? "") },
+          body: JSON.stringify({ acao: "caixa", dispositivo: d.id, evento: "maquininha", desde: c.criado_em }),
+        });
+        avisou = r.ok;
+      } catch { /* aviso é extra: nunca atrapalha a venda */ }
+    }
+    return json({ ok: true, avisou });
   }
 
   // 2) o caixa acompanha o pagamento
