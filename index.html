@@ -61,6 +61,27 @@ input{font:inherit}
 .voz-fala.ia.pausa .voz-mic svg{opacity:1;color:#fff}
 .voz-fala.ia.tem .voz-mic{width:88px;height:88px}.voz-fala.ia.tem .voz-anel{inset:-18px}
 @media (prefers-reduced-motion:reduce){.voz-orbe,.voz-orbe::before,.voz-orbe::after,.voz-fala.ia .voz-anel{animation:none!important}}
+/* mascote da loja no atendimento com IA (Painel › Caixas): flutua na tela e as ondas em volta da cabeça pulsam quando ela fala */
+.voz-masc{display:none;position:relative;height:min(340px,32vh);--cx:50%;--cy:22%;transition:height .35s cubic-bezier(.2,.8,.2,1)}
+.voz-masc img{height:100%;width:auto;display:block;position:relative;z-index:1;filter:drop-shadow(0 18px 30px rgba(0,0,0,.55)) drop-shadow(0 0 22px rgba(var(--yr),.18));animation:mascFlutua 3.8s ease-in-out infinite}
+.voz-mic .voz-ondas{position:absolute;z-index:0;left:var(--cx);top:var(--cy);width:150%;transform:translate(-50%,-50%) scale(calc(1 + var(--nv)*.12));overflow:visible;fill:none;stroke:var(--y);stroke-width:4.2;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(var(--yr),.9)) drop-shadow(0 0 12px rgba(var(--yr),.55));animation:mascFlutua 3.8s ease-in-out infinite;pointer-events:none}
+.voz-ondas path{opacity:.16;transition:opacity .25s}
+.voz-fala.ia.masc .voz-orbe,.voz-fala.ia.masc .voz-anel{display:none}
+.voz-fala.ia.masc .voz-masc{display:block}
+.voz-fala.ia.masc .voz-mic,.voz-fala.ia.masc.falando .voz-mic,.voz-fala.ia.masc.pausa .voz-mic{width:auto;height:auto;border-radius:0;box-shadow:none;margin-top:18px}
+.voz-fala.ia.masc.tem .voz-mic{width:auto;height:auto}.voz-fala.ia.masc.tem .voz-masc{height:min(200px,19vh)}
+.voz-fala.ia.masc.ouvindo .voz-ondas path{opacity:calc(.28 + var(--nv)*.7)}
+.voz-fala.ia.masc.falando .voz-ondas path{animation:ondaPulsa 1.1s ease-in-out infinite}
+.voz-fala.ia.masc.falando .voz-ondas .o2{animation-delay:.14s}.voz-fala.ia.masc.falando .voz-ondas .o3{animation-delay:.28s}
+.voz-fala.ia.masc.pensando .voz-ondas path{animation:ondaPensa 1.4s ease-in-out infinite}
+.voz-fala.ia.masc.pensando .voz-ondas .o2{animation-delay:.2s}.voz-fala.ia.masc.pensando .voz-ondas .o3{animation-delay:.4s}
+.voz-fala.ia.masc.pausa .voz-masc img{filter:grayscale(.75) brightness(.6);animation-play-state:paused}
+.voz-fala.ia.masc.pausa .voz-ondas{opacity:0}
+.voz-fala.ia.masc .voz-mic svg:not(.voz-ondas){display:none}.voz-fala.ia.masc .voz-mic svg.voz-ondas{opacity:1}.voz-fala.ia.masc.pausa .voz-mic svg.voz-ondas{opacity:0}
+@keyframes mascFlutua{0%,100%{translate:0 0}50%{translate:0 -12px}}
+@keyframes ondaPulsa{0%,100%{opacity:.18}35%{opacity:1}}
+@keyframes ondaPensa{0%,100%{opacity:.12}50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.voz-masc img,.voz-ondas{animation:none!important}}
 .voz-estado{font:700 13px Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);min-height:18px;margin:0;display:flex;align-items:center;gap:8px}
 .voz-fala.ouvindo .voz-estado{color:var(--y)}
 .voz-fala.ouvindo .voz-estado::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:vozPensa 1.2s infinite}
@@ -478,7 +499,7 @@ html.claro .c-card,html.claro .vit,html.claro .lista{box-shadow:0 1px 2px rgba(0
   <div class="topo"><button class="voltar-grande" id="vozVoltar" aria-label="Voltar para o início"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Início</button><span class="pill" id="vozPill">Pedido por voz</span></div>
   <div id="vozFala" class="voz-fala">
     <div class="voz-palco">
-      <button class="voz-mic" id="vozMic" aria-label="Tocar para falar"><span class="voz-anel" aria-hidden="true"></span><span class="voz-orbe" aria-hidden="true"></span><svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <button class="voz-mic" id="vozMic" aria-label="Tocar para falar"><span class="voz-anel" aria-hidden="true"></span><span class="voz-orbe" aria-hidden="true"></span><span class="voz-masc" id="vozMasc" aria-hidden="true"><svg class="voz-ondas" viewBox="0 0 200 100" aria-hidden="true"><path class="o1" d="M43.5 20.0A64 64 0 0 0 43.5 80.0"/><path class="o2" d="M32.9 14.3A76 76 0 0 0 32.9 85.7"/><path class="o3" d="M22.3 8.7A88 88 0 0 0 22.3 91.3"/><path class="o1" d="M156.5 20.0A64 64 0 0 1 156.5 80.0"/><path class="o2" d="M167.1 14.3A76 76 0 0 1 167.1 85.7"/><path class="o3" d="M177.7 8.7A88 88 0 0 1 177.7 91.3"/></svg><img id="vozMascImg" alt=""></span><svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
       <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><p class="voz-estado" id="vozEstado"></p><h2 class="voz-tit" id="vozPergunta">O que você quer levar?</h2></div>
     </div>
     <p class="voz-ouvido" id="vozOuvido" aria-live="polite"></p>
@@ -583,8 +604,14 @@ async function audioFala(t,v){const k=v+'|'+t;if(falaCache.has(k))return falaCac
  catch(e){if(++falaFalhas>=3){falaPausaAte=Date.now()+5*60000;falaFalhas=0}return null}finally{clearTimeout(to)}}
 function tocarFala(u,t){return new Promise(ok=>{let feito=false;const fim=r=>{if(feito)return;feito=true;if(falaAudio===a)falaAudio=null;if(!falaCache.has(t))URL.revokeObjectURL(u);ok(r)};
  const a=new Audio(u);falaAudio=a;a.onended=()=>fim(true);a.onerror=()=>fim(false);a.onpause=()=>fim(true);setTimeout(()=>fim(true),20000);a.play().catch(()=>fim(false))})}
-async function vozDaLojaFala(){try{const r=await fetch(API.replace(/\/pdv$/,'/fala'),{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({consulta:true})});if(!r.ok)return;const j=await r.json();if(!cat)return;cat.voz={...(cat.voz||{}),fala:j.voz||null};ls.set('bp-cat',cat);setTimeout(preCarregarFala,2000)}catch(e){}}
-function preCarregarFala(){const v=vozPremium();if(!v)return;['Oi, eu sou a Bip! Pode falar o que você quer levar.','Pode falar o que você quer levar.','Diga o nome do produto.','Olá! Passe o código de barras dos seus produtos.','Compra finalizada. Obrigado e volte sempre!','Pague na maquininha ao lado. Aproxime ou insira o cartão.','Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!','Não entendi. Toque na foto, ou diga o número.'].forEach((t,i)=>setTimeout(()=>audioFala(t,v),i*700))}
+function nomeAgente(){return String(cat?.voz?.mascote?.nome||'').trim().slice(0,30)}
+function artAgente(){return cat?.voz?.mascote?.m?'o':'a'}
+function saudacaoIA(){const n=nomeAgente();return n?'Oi, eu sou '+artAgente()+' '+n+'! Pode falar o que você quer levar.':'Oi! Pode falar o que você quer levar.'}
+function mascoteSrc(){const m=cat?.voz?.mascote;if(!m?.url)return null;const g=ls.get('bp-masc',null);return g&&g.v===m.v&&g.data?g.data:m.url}
+async function guardarMascote(m){if(!m?.url){ls.del('bp-masc');return}const g=ls.get('bp-masc',null);if(g&&g.v===m.v&&g.data)return;
+ try{const r=await fetch(m.url);if(!r.ok)return;const b=await r.blob();if(b.size>900000)return;const d=await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)});ls.set('bp-masc',{v:m.v,data:d})}catch(e){}}
+async function vozDaLojaFala(){try{const r=await fetch(API.replace(/\/pdv$/,'/fala'),{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({consulta:true})});if(!r.ok)return;const j=await r.json();if(!cat)return;cat.voz={...(cat.voz||{}),fala:j.voz||null,mascote:j.mascote||null};guardarMascote(j.mascote);aplicarVozLoja();ls.set('bp-cat',cat);setTimeout(preCarregarFala,2000)}catch(e){}}
+function preCarregarFala(){const v=vozPremium();if(!v)return;[saudacaoIA(),'Pode falar o que você quer levar.','Diga o nome do produto.','Olá! Passe o código de barras dos seus produtos.','Compra finalizada. Obrigado e volte sempre!','Pague na maquininha ao lado. Aproxime ou insira o cartão.','Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!','Não entendi. Toque na foto, ou diga o número.'].forEach((t,i)=>setTimeout(()=>audioFala(t,v),i*700))}
 function calarVoz(){try{if(falaAudio){const a=falaAudio;falaAudio=null;a.pause()}}catch(e){}try{if(NATIVO)NATIVO.calar();else if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}}
 const falarTablet=t=>{if(!voz)return;if(NATIVO){try{NATIVO.falar(String(t))}catch(e){}return}if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}};
 const falar=t=>{if(!voz)return;const v=vozPremium();if(!v)return falarTablet(t);t=String(t);calarVoz();audioFala(t,v).then(u=>u?tocarFala(u,v+'|'+t):false).then(ok=>{if(!ok)falarTablet(t)})};
@@ -1086,8 +1113,8 @@ async function escolherEntre(ps,vivo){vozOpc=ps.slice(0,6).map(p=>({p}));desenha
  const p=await Promise.race([escolha,porVoz]);escolhaRes=null;vozOpc=[];desenharVoz();return p}
 const listaFrase=a=>a.length>1?a.slice(0,-1).join(', ')+' e '+a.at(-1):a[0]||'';
 async function tratar(o,vivo){try{return await tratar1(o,vivo)}finally{if(vozOn()&&$('#vozFala').classList.contains('pensando'))vozEstado('')}}
-const BIP=/^\s*(?:(?:oi|ei|olá|ola|ô|alô|alo)\s+)?(?:a\s+)?(?:bip|beep|bipe|bib|bibi|bipi)\b[\s,!.?]*/i;
-async function tratar1(o,vivo){if(vozCfg().ia&&BIP.test(o.txt)){const r=o.txt.replace(BIP,'');if(!r.trim()){await falarE('Oi! Tô aqui. O que você vai levar?');return}o={...o,txt:r}}
+function chamadoAgente(){const n=semAc(nomeAgente()).toLowerCase().replace(/[^a-z0-9 ]/g,'').trim();if(!n)return null;const alt=n==='bip'?'bip|beep|bipe|bib|bibi|bipi':n.replace(/\s+/g,'\\s+');return new RegExp('^\\s*(?:(?:oi|ei|ola|o|alo)\\s+)?(?:a\\s+|o\\s+)?(?:'+alt+')\\b[\\s,!.?]*','i')}
+async function tratar1(o,vivo){const BIP=vozCfg().ia&&chamadoAgente();const mB=BIP&&semAc(o.txt).match(BIP);if(mB){const r=o.txt.slice(mB[0].length);if(!r.trim()){await falarE('Oi! Tô aqui. O que você vai levar?');return}o={...o,txt:r}}
  const f=o.txt,s=semAc(f).trim().replace(/[.,!?]/g,'');
  if(ajuda(f)){chamarAjuda();return}
  const rem=s.match(/^(?:tira|tirar|tire|remove|remover|retira|retirar|cancela|cancelar)\s+(?:o|a|os|as|um|uma)?\s*(.+)$/);
@@ -1107,7 +1134,7 @@ async function tratar1(o,vivo){if(vozCfg().ia&&BIP.test(o.txt)){const r=o.txt.re
 // ---------- atendimento por áudio com IA (Painel › Caixas, por loja) ----------
 const API_VOZ=API.replace(/\/pdv$/,'/voz');
 function vozCfg(){return {ligado:cat?.voz?.ligado!==false,ia:!!cat?.voz?.ia}}
-function aplicarVozLoja(){const b=$('#esperaVoz');if(!b)return;b.style.display=vozCfg().ligado&&!vozOffAte()?'':'none';const t=$('#esperaVozTxt');if(t)t.innerHTML=vozCfg().ia?'Atendimento por voz com agente de IA<small>Fale com a Bip</small>':'Atendimento por voz'}
+function aplicarVozLoja(){const b=$('#esperaVoz');if(!b)return;b.style.display=vozCfg().ligado&&!vozOffAte()?'':'none';const t=$('#esperaVozTxt');if(t)t.innerHTML=vozCfg().ia?'Atendimento por voz com agente de IA'+(nomeAgente()?'<small>Fale com '+artAgente()+' '+esc(nomeAgente())+'</small>':''):'Atendimento por voz'}
 let iaFalhas=0,iaPausa=0,vozFora=0;
 const VOZ_OFF_MS=15*60*1000;
 function vozOffAte(){const t=+ls.get('bp-voz-off',0)||0,n=Date.now();if(!t)return 0;if(t<=n||t>n+VOZ_OFF_MS+60000){ls.del('bp-voz-off');return 0}return t}
@@ -1143,10 +1170,10 @@ async function sessaoVoz(){const id=++vozSess;vozPausa=false;let mudo=0;const vi
 function pausarVoz(tit,sub){vozSess++;vozPausa=true;pararEscuta();vozEstado('pausa');if(tit){pergunta(tit);mostrarOuvido('');$('#vozOuvido').textContent=sub||'';$('#vozOuvido').classList.add('tem')}else pergunta(vozItens.length?'Mais alguma coisa?':'O que você quer levar?')}
 function retomarVoz(){if(!vozOn())return;mostrarOuvido('');pergunta(vozItens.length?'Mais alguma coisa?':'O que você quer levar?');sessaoVoz()}
 function sairVoz(){vozSess++;pararEscuta();cortarFala();vozItens=[];vozOpc=[];escolhaRes=null;clearTimeout(vozTimer);mostrar(carrinho.length?'carrinho':'espera')}
-async function abrirVoz(){if(!vozCfg().ligado||vozOffAte())return;vozFora=0;const comIA=vozCfg().ia;$('#vozFala').classList.toggle('ia',comIA);$('#vozPill').textContent=comIA?'Agente de IA · Bip':'Atendimento por voz';vozSess++;vozItens=[];vozOpc=[];vozUltimo=null;escolhaRes=null;mostrarOuvido('');pergunta('O que você quer levar?');desenharVoz();vozEstado('');mostrar('vozT');armarVozInativo();
+async function abrirVoz(){if(!vozCfg().ligado||vozOffAte())return;vozFora=0;const comIA=vozCfg().ia;$('#vozFala').classList.toggle('ia',comIA);$('#vozPill').textContent=comIA?'Agente de IA'+(nomeAgente()?' · '+nomeAgente():''):'Atendimento por voz';const mi=comIA&&mascoteSrc();$('#vozFala').classList.toggle('masc',!!mi);if(mi){const m=cat.voz.mascote,el=$('#vozMasc');$('#vozMascImg').src=mi;el.style.setProperty('--cx',(m.cx??50)+'%');el.style.setProperty('--cy',(m.cy??22)+'%')}vozSess++;vozItens=[];vozOpc=[];vozUltimo=null;escolhaRes=null;mostrarOuvido('');pergunta('O que você quer levar?');desenharVoz();vozEstado('');mostrar('vozT');armarVozInativo();
  if(!temOuvido()){pausarVoz('Este aparelho não tem reconhecimento de voz','Use o leitor de código de barras ou escolha os produtos na tela.');return}
  if(!VOZ_NATIVA&&!navigator.onLine){pausarVoz('Sem internet para o pedido por voz','Use o leitor de código de barras ou escolha na tela.');return}
- const id=vozSess;await falarE(vozCfg().ia?'Oi, eu sou a Bip! Pode falar o que você quer levar.':'Pode falar o que você quer levar.');if(id===vozSess&&vozOn())sessaoVoz()}
+ const id=vozSess;await falarE(vozCfg().ia?saudacaoIA():'Pode falar o que você quer levar.');if(id===vozSess&&vozOn())sessaoVoz()}
 function confirmarVoz(calado){if(!vozItens.length)return;vozSess++;pararEscuta();cortarFala();const itens=vozItens.slice();vozItens=[];vozOpc=[];clearTimeout(vozTimer);
  let pulou=null;for(const it of itens){const p=it.p;if(p.maior18&&!maior18Em){pulou=p;continue}if(!vendaId){vendaId=uuid();iniciada=new Date().toISOString()}const x=carrinho.find(i=>i.id===p.id);if(x)x.q=Math.min(99,x.q+it.q);else carrinho.push({id:p.id,nome:p.nome,preco:p.preco,q:it.q});vitrine(p)}
  mostrar('carrinho');desenhar();iniciarGravacao();if(pulou){adicionar(pulou);return}if(calado===true)return;falar('Pronto. Total: '+valorFalado(totalC())+'. Toque em pagar quando quiser.')}

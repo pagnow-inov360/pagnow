@@ -418,7 +418,7 @@ async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)|
  const {data:{session}}=await sb.auth.getSession();if(!session){telaLogin('entrar',RECUPERAR?'O link expirou ou já foi usado. Peça outro em "Esqueci minha senha".':'');RECUPERAR=false;return}if(RECUPERAR){telaNovaSenha();return}S.user=session.user;
  const {data:m}=await sb.from('membros').select('empresa_id,papel').eq('user_id',S.user.id).eq('ativo',true).in('papel',['dono','gerente']).limit(1);
  if(!m?.length){await sb.auth.signOut();telaLogin('entrar','Este login não tem acesso de dono ou gerente.');return}
- S.papel=m[0].papel;const {data:emp}=await sb.from('empresas').select('id,nome_exibicao,razao_social,cnpj,regra_preco,gravacao,dias_video,logo_path').eq('id',m[0].empresa_id).single();S.emp=emp;
+ S.papel=m[0].papel;const {data:emp}=await sb.from('empresas').select('id,nome_exibicao,razao_social,cnpj,regra_preco,gravacao,dias_video,logo_path,mascote,mascote_nome,mascote_path').eq('id',m[0].empresa_id).single();S.emp=emp;
  try{await carregar()}catch(e){$('#raiz').innerHTML=`<div class="login"><div class="card"><h2>Não foi possível carregar</h2><p class="mu">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Tentar de novo</button></div></div>`;return}
  shell()}
 function shell(){$('#raiz').innerHTML=`<div class="app"><aside class="side"><img class="logo pnlogo" src="${logoPN()}" alt="PagNow">
@@ -1333,9 +1333,9 @@ async function telaCx(){const M=$('#main');
  const st=d=>{if(!d.ativo)return '<span class="pill">Desativado</span>';const m=d.ultimo_sinal?(agora-new Date(d.ultimo_sinal))/6e4:1e9;return m<3?'<span class="pill ok">Online</span>':m<1440?'<span class="pill warn">Sem sinal há '+(m<60?Math.round(m)+' min':Math.round(m/60)+' h')+'</span>':'<span class="pill bad">Offline</span>'};
  C.innerHTML=`<div id="cxLista"></div>
   <p class="mu sm" style="margin-top:12px">Desativar corta o acesso do aparelho na hora (por exemplo, se o celular for perdido). Para voltar a usar, ative de novo com um código novo. O modo quiosque vale para tablets com o app Android do PagNow: prende o tablet no caixa, abre sozinho ao ligar e só sai com o PIN.</p>
-  <div class="head" style="margin:30px 0 12px"><div><h2 style="font-size:20px">Atendimento por áudio</h2><p>O cliente fala o que quer levar e o caixa monta o carrinho. Escolha em cada loja.</p></div></div><div id="cVoz"><p class="vazio">Carregando…</p></div>
+  <div class="head" style="margin:30px 0 12px"><div><h2 style="font-size:20px">Atendimento por voz</h2><p>O cliente fala o que quer levar e o caixa monta o carrinho. Escolha em cada loja.</p></div></div><div id="cVoz"><p class="vazio">Carregando…</p></div><div id="cMasc" style="margin-top:14px"></div>
   <div class="head" style="margin:30px 0 12px"><div><h2 style="font-size:20px">Quando o caixa ficou sem internet</h2><p>Nas lojas com "Aceita pagamento com sistema offline", o app do cliente assume a compra com Pix enquanto o caixa está fora do ar.</p></div></div><div id="cCont" class="tblwrap"><p class="vazio">Carregando…</p></div>`;
- listaContingencias();vozLojas();
+ listaContingencias();vozLojas();cartaoMascote();
  const sitCx=d=>{if(!d.ativo)return 'des';const m=d.ultimo_sinal?(agora-new Date(d.ultimo_sinal))/6e4:1e9;return m<3?'on':m<1440?'sem':'off'};
  lista($('#cxLista'),{id:'cx',itens:data,ph:'Buscar por nome do aparelho ou loja',unidade:'caixas',nome:d=>d.nome,busca:d=>d.nome+' '+nome(d.local_id)+' '+(d.tipo||''),
   chips:[{v:'todos',t:'Todos'},{v:'on',t:'Online',f:d=>sitCx(d)==='on'},{v:'sem',t:'Sem sinal',f:d=>sitCx(d)==='sem'||sitCx(d)==='off'},{v:'des',t:'Desativados',f:d=>!d.ativo,ocultarVazio:true}],
@@ -1375,6 +1375,32 @@ async function vozLojas(){const C=$('#cVoz');if(!C)return;const dono=S.papel==='
   toast(c.dataset.col==='voz_ia'?(c.checked?'IA ligada no atendimento por áudio':'IA desligada: o caixa entende sozinho'):(c.checked?'Atendimento por áudio ligado':'Atendimento por áudio desligado'));vozLojas()});
  C.querySelectorAll('[data-vozfala]').forEach(c=>c.onchange=async()=>{const r=await sb.from('locais').update({voz_fala:c.value||null}).eq('id',c.dataset.vozfala).select('id');if(r.error||!r.data?.length){toast('Não foi possível salvar'+(r.error?': '+r.error.message:''));return vozLojas()}
   toast(c.value?'Voz '+c.selectedOptions[0].text+' no caixa':'Caixa com a voz do tablet')})}
+// ---------- mascote da agente de IA (atendimento por voz com IA): do sistema ou enviado pela empresa ----------
+const MASC_PUB=SB_URL+'/storage/v1/object/public/mascotes/';
+const MASC_SIS=[['nina','Nina',MASC_PUB+'nina.webp'],['teo','Teo',MASC_PUB+'teo.webp'],['lumi','Lumi',MASC_PUB+'lumi.webp']];
+async function cartaoMascote(){const C=$('#cMasc');if(!C)return;const dono=S.papel==='dono',e=S.emp,atual=e.mascote||'';
+ let proprio='';if(e.mascote_path){const {data}=await sb.storage.from('marca').createSignedUrl(e.mascote_path,3600);proprio=data?.signedUrl||''}
+ const ops=[['','Bola de luz',''],...(atual==='bip'?[['bip','Bip','../mascotes/bip.webp']]:[]),...MASC_SIS,['proprio','Meu mascote',proprio]];
+ const nomePad={bip:'Bip',nina:'Nina',teo:'Teo',lumi:'Lumi'}[atual]||'';
+ C.innerHTML=`<div class="card" style="display:grid;gap:14px"><div><h3 style="font-size:18px">Mascote da agente de IA</h3><p class="mu sm">Aparece flutuando no caixa quando o atendimento por voz com IA está ligado. Vale para todas as lojas.</p></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px">${ops.map(([k,n,u])=>`<button type="button" class="opt" data-masc="${k}" ${dono?'':'disabled'} style="display:grid;justify-items:center;gap:6px;padding:10px;${atual===k?'outline:2px solid var(--y);outline-offset:-2px':''}">
+   <span style="height:110px;width:100%;display:grid;place-items:center;background:#15151c;border-radius:12px;overflow:hidden">${u?`<img src="${esc(u)}" alt="" style="max-height:100px;max-width:100%;object-fit:contain">`:k==='proprio'?'<span class="mu sm">Enviar PNG</span>':'<span style="width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff7cc,#ffd400 40%,#b86f00);box-shadow:0 0 24px rgba(255,212,0,.5)"></span>'}</span>
+   <b style="font-size:14px">${esc(n)}</b></button>`).join('')}</div>
+  <label style="display:grid;gap:6px;max-width:340px"><span class="sm"><b>Nome do agente</b> <span class="mu">(é por ele que o cliente chama)</span></span><input type="text" id="mascNome" maxlength="30" value="${esc(e.mascote_nome||'')}" placeholder="${esc(nomePad||'Ex.: Bia')}" ${dono&&atual?'':'disabled'}></label>
+  <input type="file" id="mascArq" accept="image/png,image/webp" hidden>
+  <p class="mu sm">Meu mascote: imagem PNG com fundo transparente, de corpo inteiro, de pé. Os caixas trocam em até 10 minutos.${dono?'':' Só o dono muda esta configuração.'}</p></div>`;
+ const salvar=async v=>{const r=await sb.from('empresas').update(v).eq('id',e.id).select('id');if(r.error||!r.data?.length){toast('Não foi possível salvar'+(r.error?': '+r.error.message:''));return false}Object.assign(S.emp,v);return true};
+ const arq=$('#mascArq');
+ C.querySelectorAll('[data-masc]').forEach(b=>b.onclick=async()=>{const k=b.dataset.masc;if(k==='proprio'&&!e.mascote_path){arq.click();return}
+  if(await salvar({mascote:k||null})){toast(k?'Mascote escolhido':'Caixa com a bola de luz');cartaoMascote()}});
+ if(e.mascote==='proprio'||e.mascote_path){const t=document.createElement('button');t.className='btn';t.textContent='Trocar meu mascote';t.onclick=()=>arq.click();if(dono)C.querySelector('.card').appendChild(t)}
+ const nm=$('#mascNome');if(nm)nm.onchange=async()=>{if(await salvar({mascote_nome:nm.value.trim()||null}))toast('Nome salvo')};
+ arq.onchange=async()=>{const f=arq.files[0];arq.value='';if(!f)return;if(f.size>8e6)return toast('Arquivo maior que 8 MB');
+  try{const url=URL.createObjectURL(f),img=new Image();await new Promise((ok,er)=>{img.onload=ok;img.onerror=()=>er(new Error('Não consegui abrir esta imagem'));img.src=url});
+   const w=img.naturalWidth,h=img.naturalHeight,k=Math.min(1,900/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+   const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));if(!blob)throw new Error('Não consegui converter a imagem');
+   const path=`${e.id}/mascote-${Date.now()}.png`;const up=await sb.storage.from('marca').upload(path,blob,{contentType:'image/png'});if(up.error)throw new Error(up.error.message);
+   if(await salvar({mascote:'proprio',mascote_path:path})){toast('Mascote enviado. Os caixas trocam em até 10 minutos.');cartaoMascote()}}catch(er){toast('Erro: '+er.message)}}}
 async function listaContingencias(){const C=$('#cCont');if(!C)return;const {data,error}=await sb.from('contingencias').select('id,local_id,inicio,fim,dispositivo_id,dispositivos(nome)').eq('empresa_id',S.emp.id).order('inicio',{ascending:false}).limit(50);
  if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}
  let vendas=[];if(data.length){const ini=data[data.length-1].inicio;const r=await sb.from('vendas').select('local_id,total,finalizada_em').eq('empresa_id',S.emp.id).eq('contingencia',true).eq('status','paga').gte('finalizada_em',ini).limit(5000);vendas=r.data||[]}
