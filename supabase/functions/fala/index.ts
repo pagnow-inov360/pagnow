@@ -17,7 +17,7 @@ async function sha256(t: string) {
 async function aparelho(req: Request) {
   const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (tok.length < 40) return null;
-  const { data } = await db.from("dispositivos").select("id, empresa_id, ativo").eq("token_hash", await sha256(tok)).maybeSingle();
+  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, ativo").eq("token_hash", await sha256(tok)).maybeSingle();
   return data && data.ativo ? data : null;
 }
 
@@ -26,10 +26,16 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ codigo: "metodo" }, 405);
   const ap = await aparelho(req);
   if (!ap) return json({ codigo: "aparelho" }, 401);
+  let b: { texto?: string; voz?: string; b64?: boolean; jeito?: string; amostra?: boolean; consulta?: boolean } = {};
+  try { b = await req.json(); } catch { return json({ codigo: "formato" }, 400); }
+  // o caixa pergunta, ao sincronizar, qual voz a loja escolheu (Painel › Caixas › Voz do caixa); null = voz do tablet
+  if (b.consulta) {
+    const { data: l } = await db.from("locais").select("voz_audio, voz_fala").eq("id", ap.local_id).maybeSingle();
+    const v = l && l.voz_audio !== false && VOZES.includes(String(l.voz_fala)) ? l.voz_fala : null;
+    return json({ voz: Deno.env.get("OPENAI_API_KEY") ? v : null });
+  }
   const chave = Deno.env.get("OPENAI_API_KEY");
   if (!chave) return json({ codigo: "sem_chave" }, 503);
-  let b: { texto?: string; voz?: string; b64?: boolean; jeito?: string; amostra?: boolean } = {};
-  try { b = await req.json(); } catch { return json({ codigo: "formato" }, 400); }
   const texto = String(b.texto ?? "").trim().slice(0, 400);
   if (!texto) return json({ codigo: "formato" }, 400);
   const voz = VOZES.includes(String(b.voz)) ? String(b.voz) : "nova";
