@@ -8,7 +8,7 @@ export const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipo
 const TIPOS = [['estrategico', 'Estratégicos', 'Produtos em falta ou que pararam de vender, margem, parados e portfólio.'],
   ['vencimentos', 'Vencimentos', 'Contas a pagar vencidas, de hoje e dos próximos dias.'],
   ['abastecimento', 'Abastecimento e compras', 'O que levar às lojas e o que comprar para o CD.'],
-  ['caixa', 'Caixa fora do ar', 'Na hora, quando um caixa da loja fica 3 minutos sem sinal e quando volta.']];
+  ['caixa', 'Loja sem internet e sistema fora do ar', 'Na hora, quando o caixa da loja fica 3 minutos sem sinal, quando o PagNow sai da tela do tablet e quando cada um volta.']];
 const V = { lista: [], timer: null, aberto: false };
 const IC = {
   sino: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -65,11 +65,12 @@ async function montar(C, cfg) {
   const out = [];
   if (cfg.tipos.caixa) {
     try {
-      const { data } = await C.sb.from('dispositivos').select('id,nome,alerta_fora_desde,locais(nome)').eq('empresa_id', C.S.emp.id).eq('ativo', true).not('alerta_fora_desde', 'is', null);
+      const { data } = await C.sb.from('dispositivos').select('id,nome,alerta_fora_desde,alerta_tipo,locais(nome)').eq('empresa_id', C.S.emp.id).eq('ativo', true).not('alerta_fora_desde', 'is', null);
       for (const d of data || []) {
         const t = new Date(d.alerta_fora_desde), hoje = t.toDateString() === new Date().toDateString();
         const h = t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + (hoje ? '' : ' de ' + t.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }));
-        out.push({ id: 'cx-' + d.id + '-' + d.alerta_fora_desde, tipo: 'caixa', nivel: 'bad', titulo: `Caixa fora do ar: ${d.locais?.nome || d.nome}`, texto: `Sem sinal desde ${h}. Confira se o tablet está ligado, com internet e com o PagNow aberto.`, tela: 'cx' });
+        const sis = d.alerta_tipo === 'sistema', nm = d.locais?.nome || d.nome;
+        out.push({ id: 'cx-' + d.id + '-' + d.alerta_fora_desde, tipo: 'caixa', nivel: 'bad', titulo: `${sis ? 'Sistema fora do ar' : 'Loja sem internet'}: ${nm}`, texto: sis ? `O PagNow saiu da tela às ${h} e o tablet está liberado.` : `O caixa parou de mandar sinal às ${h}. Confira a internet da loja e se o tablet está ligado.`, tela: 'cx' });
       }
     } catch (e) { /* sem acesso aos caixas: segue */ }
   }

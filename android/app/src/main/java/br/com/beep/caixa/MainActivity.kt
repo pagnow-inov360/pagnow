@@ -207,7 +207,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun abrirQuiosque() = startActivity(Intent(this, QuiosqueActivity::class.java))
-    override fun onPause() { web.onPause(); super.onPause() }
+    // avisa o servidor que o PagNow saiu da tela ("Sistema fora do ar"); a volta é avisada pelo beepNativoVoltou no onResume
+    override fun onPause() { web.evaluateJavascript("window.beepSaiuTela&&window.beepSaiuTela()", null); web.onPause(); super.onPause() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web.saveState(outState) }
     override fun onDestroy() { tts?.shutdown(); reconhecedor?.destroy(); web.destroy(); super.onDestroy() }
 
@@ -301,6 +302,9 @@ class MainActivity : AppCompatActivity() {
     inner class Ponte {
         @JavascriptInterface fun disponivel(): Boolean = true
         @JavascriptInterface fun versao(): String = BuildConfig.VERSION_NAME
+        /** true = o Android não restringe a bateria do PagNow (não fecha o app de madrugada). */
+        @JavascriptInterface fun bateriaLivre(): Boolean =
+            (getSystemService(POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(packageName)
 
         @JavascriptInterface fun status(): String {
             val o = JSONObject()

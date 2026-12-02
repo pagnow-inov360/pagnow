@@ -2,6 +2,7 @@
 // - "diario": chamado pelo banco todo dia às 8h de Fortaleza. Para cada empresa com aparelhos cadastrados,
 //   manda o resumo da inteligência (última análise salva pelo Painel), compras e contas que vencem.
 // - "teste": a própria pessoa logada pede um aviso de teste nos aparelhos dela.
+// - "diario" inclui a conferência dos caixas (quiosque, bateria, maquininha, sinal).
 // - "caixa": chamado pelo banco (caixas_alerta, a cada minuto) quando um caixa da loja fica 3 min sem sinal e quando volta.
 // O dono decide em Configurações › Avisos se a empresa recebe, quem recebe (dono, gerente) e quais tipos.
 // A chave privada das notificações fica só no servidor (segredo VAPID_PRIVATE ou cofre do banco).
@@ -25,7 +26,7 @@ const hojeFortaleza = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString()
 const somaDias = (d: string, n: number) => new Date(new Date(d + "T12:00:00Z").getTime() + n * 86400000).toISOString().slice(0, 10);
 const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
-type Aviso = { chave: string; tipo: "estrategico" | "vencimentos" | "abastecimento"; titulo: string; texto: string; tela: string };
+type Aviso = { chave: string; tipo: "estrategico" | "vencimentos" | "abastecimento" | "caixa"; titulo: string; texto: string; tela: string };
 type Assin = { id: string; empresa_id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
 
 async function configurar() {
@@ -74,7 +75,40 @@ async function avisosDaEmpresa(emp: { id: string; inteligencia: Record<string, u
       out.push({ chave: "abastecimento", tipo: "abastecimento", titulo: "Abastecimento e compras", texto: t.join(" e ") + ".", tela: "ini" });
     }
   }
+  // conferência diária dos caixas das lojas: está tudo ligado?
+  const cx = await conferirCaixas(emp.id);
+  if (cx) out.push(cx);
   return out;
+}
+
+// Conferência dos caixas (todo dia às 8h): sinal, modo quiosque, bateria do Android, maquininha e app atualizado.
+async function conferirCaixas(empId: string): Promise<Aviso | null> {
+  const { data: ds } = await db.from("dispositivos").select("id,nome,ultimo_sinal,mp_terminal_id,tela,locais!inner(nome,ativo,tipo,teste)")
+    .eq("empresa_id", empId).eq("ativo", true).gt("ultimo_sinal", new Date(Date.now() - 7 * 86400000).toISOString());
+  const caixas = (ds || []).filter((d: any) => d.locais?.ativo && d.locais?.tipo === "loja" && !d.locais?.teste);
+  if (!caixas.length) return null;
+  const desde = new Date(Date.now() - 86400000).toISOString();
+  const { data: sinais } = await db.from("point_sinais").select("dispositivo_id,chegou").in("dispositivo_id", caixas.map((d: any) => d.id)).gte("criado_em", desde).not("mp_order_id", "is", null);
+  const linhas: string[] = [];
+  for (const d of caixas as any[]) {
+    const p: string[] = [];
+    const info = d.tela?.info || null;
+    if (Date.now() - Date.parse(d.ultimo_sinal) > 3 * 60000) p.push(`sem sinal desde ${dia(d.ultimo_sinal)} ${hora(d.ultimo_sinal)}`);
+    if (!info || !info.q) p.push("não informou o modo quiosque (atualize o app do PagNow)");
+    else {
+      if (!info.q.ligado) p.push("modo quiosque desligado");
+      else if (info.q.protecao !== "total") p.push("quiosque só na proteção básica");
+      if (info.q.pausa) p.push("quiosque pausado");
+    }
+    if (info && info.bat === false) p.push("bateria do Android com restrição (pode fechar o app)");
+    if (!d.mp_terminal_id) p.push("sem maquininha ligada");
+    const falhas = (sinais || []).filter((x: any) => x.dispositivo_id === d.id && !x.chegou).length;
+    if (falhas) p.push(`maquininha não respondeu ${falhas} ${falhas === 1 ? "vez" : "vezes"} nas últimas 24 h`);
+    if (p.length) linhas.push(`${d.locais.nome}: ${p.join(", ")}.`);
+  }
+  return linhas.length
+    ? { chave: "conferencia-caixas", tipo: "caixa", titulo: `Conferência dos caixas: ${linhas.length} com pendência`, texto: linhas.join(" "), tela: "cx" }
+    : { chave: "conferencia-caixas", tipo: "caixa", titulo: "Conferência dos caixas: tudo ligado", texto: `${caixas.length} ${caixas.length === 1 ? "caixa conferido" : "caixas conferidos"}: sinal, quiosque, bateria e maquininha em ordem.`, tela: "cx" };
 }
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Fortaleza", hour: "2-digit", minute: "2-digit" });
@@ -84,9 +118,12 @@ function duracao(ms: number) {
   return h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
 }
 
-// caixa da loja saiu do ar (3 min sem sinal) ou voltou: avisa na hora, sem limite por dia
-async function caixa(dispId: string, evento: string, desde: string) {
-  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["fora", "voltou"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
+// caixa da loja: "Loja sem internet" (3 min sem sinal), "Sistema fora do ar" (o PagNow saiu da tela e o tablet ficou liberado)
+// e o aviso de volta de cada um. Avisa na hora, sem limite por dia.
+async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: string, reaberto: boolean) {
+  const evento = eventoIn === "fora" ? "internet" : eventoIn;
+  const tipo = tipoIn === "sistema" ? "sistema" : "internet";
+  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
   const { data: d } = await db.from("dispositivos").select("id,nome,empresa_id,local_id").eq("id", dispId).maybeSingle();
   if (!d) return { enviados: 0 };
   const { data: emp } = await db.from("empresas").select("id,inteligencia").eq("id", d.empresa_id).maybeSingle();
@@ -94,10 +131,17 @@ async function caixa(dispId: string, evento: string, desde: string) {
   if (!cfg.ativo || (cfg.tipos as Record<string, boolean>)?.caixa === false) return { enviados: 0 };
   const { data: loja } = await db.from("locais").select("nome").eq("id", d.local_id).maybeSingle();
   const nome = loja?.nome || d.nome || "Caixa";
-  const quando = dia(desde) === dia(new Date().toISOString()) ? `às ${hora(desde)}` : `em ${dia(desde)} às ${hora(desde)}`;
-  const av = evento === "fora"
-    ? { titulo: `Caixa fora do ar: ${nome}`, texto: `Sem sinal desde ${quando.replace(/^às /, "")}. Confira se o tablet está ligado, com internet e com o PagNow aberto.`, tela: "cx", chave: "caixa-" + d.id }
-    : { titulo: `Caixa de volta: ${nome}`, texto: `Voltou às ${hora(new Date().toISOString())}. Ficou ${duracao(Date.now() - Date.parse(desde))} fora do ar (sem sinal desde ${quando.replace(/^às /, "")}).`, tela: "cx", chave: "caixa-" + d.id };
+  const quando = dia(desde) === dia(new Date().toISOString()) ? hora(desde) : `${dia(desde)} às ${hora(desde)}`;
+  const chave = "caixa-" + d.id;
+  let av: { titulo: string; texto: string; tela: string; chave: string };
+  if (evento === "internet") av = { titulo: `Loja sem internet: ${nome}`, texto: `O caixa parou de mandar sinal às ${quando}. Confira a internet da loja e se o tablet está ligado.`, tela: "cx", chave };
+  else if (evento === "sistema") av = { titulo: `Sistema fora do ar: ${nome}`, texto: `O PagNow saiu da tela às ${quando} e o tablet está liberado. Confira a câmera da loja e volte o PagNow para a tela.`, tela: "cx", chave };
+  else av = {
+    titulo: `${tipo === "sistema" ? "Sistema de volta" : reaberto ? "Sistema de volta" : "Internet de volta"}: ${nome}`,
+    texto: `Voltou às ${hora(new Date().toISOString())}, depois de ${duracao(Date.now() - Date.parse(desde))} fora (desde ${quando}).` +
+      (tipo === "internet" && reaberto ? " O PagNow foi aberto de novo: ele estava fechado ou o tablet reiniciou, não era a internet." : ""),
+    tela: "cx", chave,
+  };
   await configurar();
   const { data: assins } = await db.from("push_assinaturas").select("id,empresa_id,user_id,endpoint,p256dh,auth").eq("empresa_id", d.empresa_id);
   const { data: membros } = await db.from("membros").select("user_id,papel").eq("empresa_id", d.empresa_id).eq("ativo", true);
@@ -151,7 +195,7 @@ Deno.serve(async (req) => {
       const { data: chave } = await db.rpc("fiscal_chave_interna");
       if (!chave || !igual(interno, String(chave))) return json({ erro: "Não autorizado" }, 401);
       if (corpo.acao === "diario") return json(await diario());
-      if (corpo.acao === "caixa") { const c = corpo as { dispositivo?: string; evento?: string; desde?: string }; return json(await caixa(String(c.dispositivo || ""), String(c.evento || ""), String(c.desde || ""))); }
+      if (corpo.acao === "caixa") { const c = corpo as { dispositivo?: string; evento?: string; desde?: string; tipo?: string; reaberto?: boolean }; return json(await caixa(String(c.dispositivo || ""), String(c.evento || ""), String(c.desde || ""), String(c.tipo || ""), c.reaberto === true)); }
       return json({ erro: "Ação desconhecida" }, 400);
     }
     // pessoa logada: só o teste nos próprios aparelhos
