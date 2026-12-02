@@ -1057,10 +1057,10 @@ function nivel(v){$('#vozMic').style.setProperty('--nv',v)}
 let falaSeq=0,falaRes=null;
 window.beepFalaFim=id=>{if(falaRes&&(id==null||falaRes.id===id)){const r=falaRes.res;falaRes=null;r()}};
 function falarE(t){t=String(t||'');return new Promise(res=>{
- if(!voz||!t){res();return}vozEstado('falando');
+ if(!voz||!t){res();return}vozEstado('falando');vadEco(true);
  if(falaRes){const r=falaRes.res;falaRes=null;r()}const g=++falaGen;calarVoz();
  const v=vozPremium();if(v){const id='p'+(++falaSeq);falaRes={id,res};audioFala(t,v).then(u=>{if(!falaRes||falaRes.id!==id)return null;if(g!==falaGen){window.beepFalaFim(id);return null}calarVoz();return u?tocarFala(u,v+'|'+t):false}).then(ok=>{if(ok===null||!falaRes||falaRes.id!==id)return;if(ok||g!==falaGen)window.beepFalaFim(id);else{falaRes=null;falarTablet2(t,res)}});return}
- falarTablet2(t,res)}).then(()=>{if(vozOn()&&$('#vozFala').classList.contains('falando'))vozEstado('')})}
+ falarTablet2(t,res)}).then(()=>{vadEco(false);if(vozOn()&&$('#vozFala').classList.contains('falando'))vozEstado('')})}
 function falarTablet2(t,res){
  if(FALA_NATIVA){const id='v'+(++falaSeq);falaRes={id,res};setTimeout(()=>window.beepFalaFim(id),Math.min(20000,2500+t.length*90));try{NATIVO.falarId(t,id)}catch(e){window.beepFalaFim(id)}return}
  if(NATIVO){try{NATIVO.falar(t)}catch(e){}falaRes={id:'est',res};setTimeout(()=>window.beepFalaFim('est'),Math.min(14000,900+t.length*80));return}
@@ -1079,44 +1079,63 @@ async function abrirMic(){if(micNv&&micNv.stream.active&&micNv.ctx.state!=='clos
  fecharMic();const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
  const ctx=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state!=='running')await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,400))]).catch(()=>{});
  const src=ctx.createMediaStreamSource(stream),proc=ctx.createScriptProcessor(2048,1,1),mudo=ctx.createGain();mudo.gain.value=0;src.connect(proc);proc.connect(mudo);mudo.connect(ctx.destination);
- const m={ctx,stream,src,proc,on:null};proc.onaudioprocess=e=>{if(m.on)m.on(e.inputBuffer.getChannelData(0))};micNv=m;return m}
-function fecharMic(){const m=micNv;micNv=null;if(!m)return;m.on=null;try{m.stream.getTracks().forEach(t=>t.stop())}catch(e){}try{m.proc.disconnect();m.src.disconnect()}catch(e){}try{m.ctx.close()}catch(e){}}
+ const m={ctx,stream,src,proc,on:d=>vadPasso(d,ctx.sampleRate)};proc.onaudioprocess=e=>{if(m.on)m.on(e.inputBuffer.getChannelData(0))};micNv=m;return m}
+function fecharMic(){const m=micNv;micNv=null;vadZerar();Object.assign(vad,{modo:'',pre:[],preMs:0,pronto:null,cb:null,ev:[]});if(!m)return;m.on=null;try{m.stream.getTracks().forEach(t=>t.stop())}catch(e){}try{m.proc.disconnect();m.src.disconnect()}catch(e){}try{m.ctx.close()}catch(e){}}
 function wavB64(partes,sr){const n=partes.reduce((s,p)=>s+p.length,0),todo=new Float32Array(n);let o=0;for(const p of partes){todo.set(p,o);o+=p.length}
  const r=sr/16000,m=Math.floor(n/r),buf=new ArrayBuffer(44+m*2),v=new DataView(buf);const tx=(k,t)=>{for(let i=0;i<t.length;i++)v.setUint8(k+i,t.charCodeAt(i))};
  tx(0,'RIFF');v.setUint32(4,36+m*2,true);tx(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);tx(36,'data');v.setUint32(40,m*2,true);
  for(let i=0;i<m;i++){const a=Math.floor(i*r),b=Math.max(a+1,Math.floor((i+1)*r));let s=0;for(let k=a;k<b;k++)s+=todo[k];s/=(b-a);v.setInt16(44+i*2,Math.max(-1,Math.min(1,s))*32767,true)}
  const u=new Uint8Array(buf);let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode(...u.subarray(i,i+0x8000));return btoa(t)}
+// detector de fala contínuo enquanto a tela de voz está aberta. Regra do Tom (02/12): a prioridade é o cliente;
+// se ele começa a falar enquanto a atendente fala, ela para na hora e escuta (o que ele disse desde o início é aproveitado).
+const vad={modo:'',ruido:null,pre:[],preMs:0,fala:false,cal:0,partes:[],falaMs:0,sil:0,pico:0,eco0:0,ecoPk:0,pronto:null,cb:null,ev:[]};
+function vadZerar(){Object.assign(vad,{fala:false,cal:0,partes:[],falaMs:0,sil:0,pico:0})}
+function vadEco(on){if(on){if(usaNuvem()&&vozOn()&&!vad.fala){vad.modo='eco';vad.eco0=Date.now();vad.ecoPk=0;vad.cal=0}}else if(vad.modo==='eco')vad.modo=vad.cb?'ouvir':''}
+function vadPasso(d,sr){let q=0;for(let i=0;i<d.length;i++)q+=d[i]*d[i];const rms=Math.sqrt(q/d.length),ms=d.length/sr*1000,c=new Float32Array(d);
+ // ruído de fundo: segue rápido para baixo e devagar para cima (fica perto do silêncio da loja)
+ if(!vad.fala&&vad.modo!=='eco'){if(vad.ruido===null||rms<vad.ruido)vad.ruido=vad.ruido===null?rms:vad.ruido*.7+rms*.3;else vad.ruido=vad.ruido*.995+rms*.005}
+ const lim=Math.max(.008,(vad.ruido||0)*3.5);
+ if(!vad.fala){vad.pre.push(c);vad.preMs+=ms;while(vad.preMs>600&&vad.pre.length>1)vad.preMs-=vad.pre.shift().length/sr*1000}
+ if(vad.modo==='eco'){
+  // enquanto ela fala, o microfone ouve um resto da própria voz: aprende esse nível nos primeiros 0,6 s e só corta com voz bem acima dele
+  const t=Date.now()-vad.eco0;if(t<600){vad.ecoPk=Math.max(rms,vad.ecoPk);return}
+  const thr=Math.max(lim*3,vad.ecoPk*1.8,.03);if(rms<thr)vad.ecoPk=Math.max(rms,vad.ecoPk*.999);
+  if(rms>thr){if(++vad.cal>=7){vad.fala=true;vad.partes=vad.pre.slice(-12);vad.falaMs=0;vad.sil=0;vad.pico=rms;vad.modo='ouvir';vad.ev.push('interrompeu');cortarFala();vozEstado('ouvindo')}}else vad.cal=0;return}
+ if(vad.modo!=='ouvir')return;
+ nivel(Math.min(1,rms/(lim*2.5)));
+ if(!vad.fala){if(rms>lim){if(++vad.cal>=2){vad.fala=true;vad.partes=vad.pre.slice();vad.falaMs=0;vad.sil=0;vad.pico=rms;vad.ev.push('fala')}}else vad.cal=0;return}
+ vad.partes.push(c);vad.falaMs+=ms;if(rms>vad.pico)vad.pico=rms;
+ // fim da fala: volta para perto do silêncio (relativo ao pico da própria fala) por 0,7 s; no máximo 8 s
+ if(rms>Math.max(lim*.8,vad.pico*.18))vad.sil=0;else vad.sil+=ms;
+ if(vad.sil>700||vad.falaMs>8000){
+  if(vad.falaMs-vad.sil<350){vad.ev.push('ruido');vadZerar();vad.pre=[];vad.preMs=0;return}
+  const p=vad.partes,dur=vad.falaMs;vadZerar();vad.pre=[];vad.preMs=0;if(vad.cb)vad.cb(p,dur);else vad.pronto={p,dur,em:Date.now()}}}
 function ouvirNuvem(){return new Promise(async res=>{
  if(!vozOn()){res(null);return}
- const t0=Date.now(),ev=[];let m,feito=false,fala=false,cal=0,ruido=null,pre=[],preMs=0,partes=[],falaMs=0,sil=0,nvMax=0,guarda=null;
- const acabar=v=>{if(feito)return;feito=true;if(m)m.on=null;clearTimeout(guarda);vozRec=null;nivel(0);
-  if(v===null&&ev.length)logVoz('nuvem sem pedido: '+ev.join(' ')+' nivel '+nvMax.toFixed(3)+' fim '+(Date.now()-t0)+'ms');
+ const t0=Date.now();let m,feito=false,guarda=null;
+ const acabar=v=>{if(feito)return;feito=true;vad.cb=null;if(!vad.fala)vad.modo='';clearTimeout(guarda);vozRec=null;nivel(0);
+  if(v===null&&vad.ev.length)logVoz('nuvem sem pedido: '+vad.ev.join(' ')+' fim '+(Date.now()-t0)+'ms');vad.ev=[];
   if(vozOn()&&/ouvindo|pensando/.test($('#vozFala').className))vozEstado('');res(v)};
- vozRec={parar:()=>acabar(null)};
+ vozRec={parar:()=>{vadZerar();vad.modo='';acabar(null)}};
  try{m=await abrirMic()}catch(e){nuvemPausa=Date.now()+6e5;logVoz('nuvem: microfone '+(e?.name||e));if(!feito){feito=true;vozRec=null;res('tablet')}return}
  if(feito)return;
- const sr=m.ctx.sampleRate;vozEstado('ouvindo');ev.push('pronto@'+(Date.now()-t0));
- // ninguém falou em 15 s: devolve vazio (o laço conta e, depois de algumas vezes, pausa)
- guarda=setTimeout(()=>{if(!fala)acabar(null)},15000);
- const enviar=async()=>{m.on=null;clearTimeout(guarda);vozEstado('pensando');const ini=Date.now(),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),7000);
+ const sr=m.ctx.sampleRate;vozEstado('ouvindo');
+ const enviar=async(partes,dur)=>{vad.cb=null;vad.modo='';clearTimeout(guarda);vozEstado('pensando');const ini=Date.now(),ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),7000);
   try{const r=await fetch(API.replace(/\/pdv$/,'/fala'),{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({ouvir:wavB64(partes,sr),nome:nomeAgente()})});
    const j=await r.json().catch(()=>null);if(!r.ok||!j)throw new Error(j?.codigo||('http '+r.status));nuvemFalhas=0;
-   let txt=String(j.texto||'').trim().replace(/^[\s.,!?…-]+|[\s.,!?…-]+$/g,'');
-   // ruído vira "Obrigado." ou repete a dica: descarta
-   if(/produtos:|mercadinho|atendente|legenda|^(obrigad[oa]|tchau|hum+|ah+|é+)$/i.test(txt)||(txt.match(/,/g)||[]).length>8)txt='';
-   ev.push('texto='+txt.length+'@'+(Date.now()-ini)+'ms');
-   if(!txt){acabar(null);return}mostrarOuvido(txt);armarInatividade('vozT');armarVozInativo();if(nuvemFalhas===0&&Math.random()<.2)logVoz('nuvem ok: fala '+Math.round(falaMs)+'ms, texto em '+(Date.now()-ini)+'ms');acabar({txt,alt:[txt]})}
-  catch(e){ev.push('falhou '+(e?.message||e));if(++nuvemFalhas>=2){nuvemFalhas=0;nuvemPausa=Date.now()+3e5}acabar(null)}finally{clearTimeout(t)}};
- m.on=d=>{let q=0;for(let i=0;i<d.length;i++)q+=d[i]*d[i];const rms=Math.sqrt(q/d.length),ms=d.length/sr*1000;if(rms>nvMax)nvMax=rms;
-  if(ruido===null)ruido=rms;if(!fala)ruido=ruido*.95+rms*.05;const lim=Math.max(.01,ruido*3);nivel(Math.min(1,rms/(lim*2.5)));
-  const c=new Float32Array(d);
-  if(!fala){pre.push(c);preMs+=ms;while(preMs>500&&pre.length>1)preMs-=pre.shift().length/sr*1000;
-   if(Date.now()-t0>200&&rms>lim){if(++cal>=2){fala=true;partes=pre.slice();falaMs=0;sil=0;ev.push('fala@'+(Date.now()-t0));clearTimeout(guarda)}}else cal=0;return}
-  partes.push(c);falaMs+=ms;if(rms>lim*.7)sil=0;else sil+=ms;
-  if(sil>900||falaMs>12000){
-   // barulho curto (porta, sacola): ignora e continua ouvindo
-   if(falaMs-sil<350){fala=false;cal=0;pre=[];preMs=0;partes=[];ev.push('ruido');guarda=setTimeout(()=>{if(!fala)acabar(null)},15000);return}
-   enviar()}};
+   const bruto=String(j.texto||'').trim();let txt=bruto.replace(/^[\s.,!?…-]+|[\s.,!?…-]+$/g,'');
+   // ruído vira "Obrigado." ou repete a dica de produtos: descarta
+   if(/produtos:|legenda|^(obrigad[oa]|tchau|hum+|ah+|é+)$/i.test(txt)||(txt.match(/,/g)||[]).length>8)txt='';
+   vad.ev.push('fala '+(dur/1000).toFixed(1)+'s texto em '+(Date.now()-ini)+'ms'+(txt?'':' vazio ['+bruto.slice(0,50)+']'));
+   if(!txt){acabar(null);return}
+   if(Math.random()<.3)logVoz('nuvem ok: '+vad.ev.join(' '));vad.ev=[];
+   mostrarOuvido(txt);armarInatividade('vozT');armarVozInativo();acabar({txt,alt:[txt]})}
+  catch(e){vad.ev.push('falhou '+(e?.message||e));if(++nuvemFalhas>=2){nuvemFalhas=0;nuvemPausa=Date.now()+3e5}acabar(null)}finally{clearTimeout(t)}};
+ // o cliente já tinha falado por cima da atendente: manda direto
+ if(vad.pronto&&Date.now()-vad.pronto.em<4000){const p=vad.pronto;vad.pronto=null;enviar(p.p,p.dur);return}
+ vad.pronto=null;vad.cb=enviar;vad.modo='ouvir';
+ // ninguém falou em 15 s: devolve vazio (o laço conta e, depois de algumas vezes, pausa)
+ guarda=setTimeout(()=>{if(!vad.fala)acabar(null)},15000);
 })}
 function ouvir(){if(usaNuvem())return ouvirNuvem().then(r=>r==='tablet'?ouvirTablet():r);return ouvirTablet()}
 function ouvirTablet(){return new Promise(res=>{
@@ -1246,7 +1265,7 @@ function sairVoz(){vozSess++;pararEscuta();fecharMic();cortarFala();vozItens=[];
 async function abrirVoz(){if(!vozCfg().ligado||vozOffAte())return;if(vozCfg().fala!==undefined||cat?.voz?.fala)ctxFala();vozFora=0;const comIA=vozCfg().ia;$('#vozFala').classList.toggle('ia',comIA);$('#vozPill').textContent=comIA?'Agente de IA'+(nomeAgente()?' · '+nomeAgente():''):'Atendimento por voz';const mi=comIA&&mascoteSrc();$('#vozFala').classList.toggle('masc',!!mi);if(mi){const m=cat.voz.mascote,el=$('#vozMasc');$('#vozMascImg').src=mi;el.style.setProperty('--cx',(m.cx??50)+'%');el.style.setProperty('--cy',(m.cy??22)+'%')}vozSess++;vozItens=[];vozOpc=[];vozUltimo=null;escolhaRes=null;mostrarOuvido('');pergunta('O que você quer levar?');desenharVoz();vozEstado('');mostrar('vozT');armarVozInativo();
  if(!temOuvido()){pausarVoz('Este aparelho não tem reconhecimento de voz','Use o leitor de código de barras ou escolha os produtos na tela.');return}
  if(!VOZ_NATIVA&&!navigator.onLine){pausarVoz('Sem internet para o pedido por voz','Use o leitor de código de barras ou escolha na tela.');return}
- const id=vozSess;await falarE(vozCfg().ia?saudacaoIA():'Pode falar o que você quer levar.');if(id===vozSess&&vozOn())sessaoVoz()}
+ if(usaNuvem())abrirMic().catch(()=>{});const id=vozSess;await falarE(vozCfg().ia?saudacaoIA():'Pode falar o que você quer levar.');if(id===vozSess&&vozOn())sessaoVoz()}
 function confirmarVoz(calado){if(!vozItens.length)return;vozSess++;pararEscuta();fecharMic();cortarFala();const itens=vozItens.slice();vozItens=[];vozOpc=[];clearTimeout(vozTimer);
  let pulou=null;for(const it of itens){const p=it.p;if(p.maior18&&!maior18Em){pulou=p;continue}if(!vendaId){vendaId=uuid();iniciada=new Date().toISOString()}const x=carrinho.find(i=>i.id===p.id);if(x)x.q=Math.min(99,x.q+it.q);else carrinho.push({id:p.id,nome:p.nome,preco:p.preco,q:it.q});vitrine(p)}
  mostrar('carrinho');desenhar();iniciarGravacao();if(pulou){adicionar(pulou);return}if(calado===true)return;falar('Pronto. Total: '+valorFalado(totalC())+'. Toque em pagar quando quiser.')}
