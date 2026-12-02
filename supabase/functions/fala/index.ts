@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
   if (!ap) return json({ codigo: "aparelho" }, 401);
   const chave = Deno.env.get("OPENAI_API_KEY");
   if (!chave) return json({ codigo: "sem_chave" }, 503);
-  let b: { texto?: string; voz?: string; b64?: boolean; jeito?: string } = {};
+  let b: { texto?: string; voz?: string; b64?: boolean; jeito?: string; amostra?: boolean } = {};
   try { b = await req.json(); } catch { return json({ codigo: "formato" }, 400); }
   const texto = String(b.texto ?? "").trim().slice(0, 400);
   if (!texto) return json({ codigo: "formato" }, 400);
@@ -45,6 +45,14 @@ Deno.serve(async (req) => {
     if (!r.ok) return json({ codigo: "openai", status: r.status, detalhe: (await r.text()).slice(0, 300) }, 502);
     const audio = new Uint8Array(await r.arrayBuffer());
     db.from("ia_uso").insert({ empresa_id: ap.empresa_id, acao: "voz_fala", provedor: "openai", modelo: "gpt-4o-mini-tts", tokens_in: texto.length, tokens_out: 0, custo_centavos: 0 }).then(() => {}, () => {});
+    if (b.amostra) {
+      // prévia para o dono ouvir as vozes: guarda o mp3 e devolve um link temporário (7 dias)
+      const nome = `amostras/${voz}.mp3`;
+      const up = await db.storage.from("voz").upload(nome, audio, { contentType: "audio/mpeg", upsert: true });
+      if (up.error) return json({ codigo: "storage", detalhe: up.error.message }, 500);
+      const { data } = await db.storage.from("voz").createSignedUrl(nome, 7 * 24 * 3600);
+      return json({ voz, ms: Date.now() - ini, url: data?.signedUrl });
+    }
     if (b.b64) {
       let s = ""; for (let i = 0; i < audio.length; i += 0x8000) s += String.fromCharCode(...audio.subarray(i, i + 0x8000));
       return json({ voz, ms: Date.now() - ini, mp3: btoa(s) });
