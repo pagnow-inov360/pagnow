@@ -181,6 +181,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume(); web.onResume()
         abrirPaginaCerta()
+        Quiosque.voltouATela()
+        Quiosque.religarSeHora()
         Quiosque.garantir(this)
         js("window.beepNativoVoltou&&window.beepNativoVoltou()")
     }
@@ -188,6 +190,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra("recarregar", false)) web.reload()
+        Quiosque.garantir(this)
     }
 
     private fun abrirPaginaCerta() {
@@ -209,6 +212,8 @@ class MainActivity : AppCompatActivity() {
     private fun abrirQuiosque() = startActivity(Intent(this, QuiosqueActivity::class.java))
     // avisa o servidor que o PagNow saiu da tela ("Sistema fora do ar"); a volta é avisada pelo beepNativoVoltou no onResume
     override fun onPause() { web.evaluateJavascript("window.beepSaiuTela&&window.beepSaiuTela()", null); web.onPause(); super.onPause() }
+    // fora da tela (Início, outro app, app fechado): com o quiosque ligado, o caixa volta sozinho em 5 min
+    override fun onStop() { Quiosque.saiuDaTela(); super.onStop() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web.saveState(outState) }
     override fun onDestroy() { tts?.shutdown(); reconhecedor?.destroy(); web.destroy(); super.onDestroy() }
 

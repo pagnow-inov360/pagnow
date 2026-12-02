@@ -40,6 +40,8 @@ object Quiosque {
     const val PAGINA_VENDEDOR = "vendedor"
     private const val BASE = "https://app.pagnow.com.br/"
     const val PAUSA_MIN = 5
+    /** Quiosque desligado no tablet ou PagNow fora da tela: volta sozinho depois deste tempo. */
+    const val VOLTA_MIN = 5
     private const val MAX_ERROS = 5
     private const val ESPERA_ERROS_MS = 60_000L
 
@@ -104,16 +106,68 @@ object Quiosque {
         if (!temPin) return
         prefs.edit().putBoolean("ligado", true).apply()
         encerrarPausa()
+        cancelarReligar()
         Diag.log("quiosque: ligado (${if (protecaoTotal()) "total" else "básica"})")
         // quem trava é o caixa, quando volta para a frente (MainActivity.onResume)
         habilitarInicio(true)
     }
 
-    fun desligar(a: Activity) {
+    /**
+     * Desliga o quiosque. Pelo tablet (com PIN), é temporário: depois de VOLTA_MIN minutos ele liga de novo
+     * sozinho, mesmo com o tablet ligado o tempo todo. Só fica desligado de vez quando o Painel manda
+     * desligar ou quando o tablet é liberado (definitivo = true).
+     */
+    fun desligar(a: Activity, definitivo: Boolean = false) {
         prefs.edit().putBoolean("ligado", false).apply()
         encerrarPausa()
         soltar(a)
-        Diag.log("quiosque: desligado")
+        if (definitivo || !temPin) { cancelarReligar(); Diag.log("quiosque: desligado") }
+        else {
+            val fim = System.currentTimeMillis() + VOLTA_MIN * 60_000L
+            prefs.edit().putLong("religar_em", fim).apply()
+            alarme(AlarmManager.RTC_WAKEUP, fim + 500, RELIGAR, 8)
+            ui.postDelayed({ religarSeHora() }, VOLTA_MIN * 60_000L + 1_000)
+            Diag.log("quiosque: desligado no tablet, liga de novo sozinho em $VOLTA_MIN min")
+        }
+    }
+
+    /** Hora marcada para o quiosque ligar de novo sozinho (0 = nenhuma). */
+    val religarEm get() = prefs.getLong("religar_em", 0L)
+
+    /** Se já passou a hora marcada, liga o quiosque de novo e traz o caixa para a frente. Devolve true se ligou. */
+    fun religarSeHora(forcar: Boolean = false): Boolean {
+        val em = religarEm
+        if (em == 0L || (!forcar && System.currentTimeMillis() < em)) return false
+        cancelarReligar()
+        if (ligado || !temPin) return false
+        ligar()
+        Diag.log("quiosque: ligado de novo sozinho ($VOLTA_MIN min depois de desligado)")
+        voltarParaFrente()
+        return true
+    }
+
+    private fun cancelarReligar() {
+        prefs.edit().remove("religar_em").apply()
+        cancelarAlarme(RELIGAR, 8)
+    }
+
+    // ---------- PagNow fora da tela ----------
+    /** O caixa saiu da tela (botão Início, outro app, app fechado): com o quiosque ligado, volta sozinho em VOLTA_MIN min. */
+    fun saiuDaTela() {
+        if (!ligado || emPausa()) return
+        alarme(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + VOLTA_MIN * 60_000L, VOLTAR, 9)
+    }
+    /** O caixa voltou para a frente: não precisa mais trazer de volta. */
+    fun voltouATela() = cancelarAlarme(VOLTAR, 9)
+
+    private fun intencao(acao: String, cod: Int): PendingIntent = PendingIntent.getBroadcast(app, cod,
+        Intent(app, InicioReceiver::class.java).setAction(acao), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun alarme(tipo: Int, quando: Long, acao: String, cod: Int) {
+        try { (app.getSystemService(Context.ALARM_SERVICE) as AlarmManager).set(tipo, quando, intencao(acao, cod)) }
+        catch (e: Throwable) { Diag.log("quiosque: alarme falhou: ${e.message}") }
+    }
+    private fun cancelarAlarme(acao: String, cod: Int) {
+        try { (app.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(intencao(acao, cod)) } catch (_: Throwable) {}
     }
 
     /**
@@ -132,7 +186,8 @@ object Quiosque {
         o.optString("pagina", "").takeIf { it == PAGINA_CAIXA || it == PAGINA_VENDEDOR }?.let { e.putString("pagina", it) }
         // ligar exige um PIN conhecido, senão ninguém sairia do quiosque
         val podeLigar = querLigado && (hash.length == 64 || temPin)
-        e.putBoolean("ligado", podeLigar).remove("pausa_ate").apply()
+        e.putBoolean("ligado", podeLigar).remove("pausa_ate").remove("religar_em").apply()
+        cancelarAlarme(RELIGAR, 8)
         Diag.log("quiosque: configuração do Painel aplicada (ligado=$podeLigar)")
         if (a != null) { if (podeLigar) garantir(a) else soltar(a) }
         return true
@@ -141,6 +196,7 @@ object Quiosque {
     fun estado(): JSONObject = JSONObject()
         .put("ligado", ligado).put("pin", temPin).put("pagina", pagina)
         .put("protecao", if (protecaoTotal()) "total" else "basica").put("pausa", emPausa())
+        .put("religa", religarEm > 0L)
         .put("painel", doPainelEm ?: JSONObject.NULL)
 
     // ---------- travar e soltar ----------
@@ -160,6 +216,7 @@ object Quiosque {
         val fim = SystemClock.elapsedRealtime() + PAUSA_MIN * 60_000L
         prefs.edit().putLong("pausa_ate", fim).apply()
         soltar(a, manterInicio = true)
+        voltouATela()
         Diag.log("quiosque: pausado por $PAUSA_MIN min")
         // alarme do sistema: traz o caixa de volta mesmo se o app tiver sido fechado durante a pausa
         try {
@@ -178,6 +235,8 @@ object Quiosque {
     private fun alarmePausa(): PendingIntent = PendingIntent.getBroadcast(app, 7,
         Intent(app, InicioReceiver::class.java).setAction(FIM_PAUSA), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     const val FIM_PAUSA = "br.com.beep.caixa.FIM_PAUSA"
+    const val RELIGAR = "br.com.beep.caixa.RELIGAR"
+    const val VOLTAR = "br.com.beep.caixa.VOLTAR"
 
     private fun soltar(a: Activity, manterInicio: Boolean = false) {
         if (travado(a)) try { a.stopLockTask() } catch (_: Throwable) {}
@@ -235,7 +294,7 @@ object Quiosque {
      * para outra coisa). Para voltar à proteção total é preciso preparar o tablet de novo.
      */
     fun liberarAparelho(a: Activity) {
-        desligar(a)
+        desligar(a, definitivo = true)
         try {
             val d = dpm
             if (Build.VERSION.SDK_INT >= 23) { d.setKeyguardDisabled(admin, false); d.setStatusBarDisabled(admin, false) }
@@ -253,7 +312,12 @@ class AdminQuiosque : DeviceAdminReceiver()
 class InicioReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Quiosque.iniciar(ctx)
-        Quiosque.encerrarPausa()
+        // caixa fora da tela há 5 min: durante a pausa de ajustes não traz de volta (o fim da pausa traz)
+        if (intent.action == Quiosque.VOLTAR && Quiosque.emPausa()) return
+        if (intent.action != Quiosque.VOLTAR) Quiosque.encerrarPausa()
+        // quiosque desligado no tablet: na hora marcada liga de novo; se o tablet reiniciou nesse meio tempo, liga na hora
+        if (Quiosque.religarSeHora(forcar = intent.action == Intent.ACTION_BOOT_COMPLETED)) return
+        if (intent.action == Quiosque.RELIGAR) return
         if (Quiosque.ligado) {
             Diag.log("quiosque: ${intent.action?.substringAfterLast('.')} → abrindo o caixa")
             Quiosque.voltarParaFrente()
