@@ -77,6 +77,7 @@ input{font:inherit}
 .voz-fala.ia.masc.pensando .voz-ondas .o2{animation-delay:.2s}.voz-fala.ia.masc.pensando .voz-ondas .o3{animation-delay:.4s}
 .voz-fala.ia.masc.pausa .voz-masc img{filter:grayscale(.75) brightness(.6);animation-play-state:paused}
 .voz-fala.ia.masc.pausa .voz-ondas{opacity:0}
+.voz-fala.ia.masc .voz-mic svg.voz-ondas{transform:translate(-50%,-50%) scale(calc(1 + var(--nv)*.12))}.voz-fala.ia.masc.tem .voz-masc{margin:0 52px 0 30px}
 .voz-fala.ia.masc .voz-mic svg:not(.voz-ondas){display:none}.voz-fala.ia.masc .voz-mic svg.voz-ondas{opacity:1}.voz-fala.ia.masc.pausa .voz-mic svg.voz-ondas{opacity:0}
 @keyframes mascFlutua{0%,100%{translate:0 0}50%{translate:0 -12px}}
 @keyframes ondaPulsa{0%,100%{opacity:.18}35%{opacity:1}}
@@ -602,8 +603,11 @@ async function audioFala(t,v){const k=v+'|'+t;if(falaCache.has(k))return falaCac
   if(!r.ok)throw new Error(r.status);const u=URL.createObjectURL(await r.blob());falaFalhas=0;
   if(t.length<=120){falaCache.set(k,u);if(falaCache.size>80){const [k0,u0]=falaCache.entries().next().value;falaCache.delete(k0);URL.revokeObjectURL(u0)}}return u}
  catch(e){if(++falaFalhas>=3){falaPausaAte=Date.now()+5*60000;falaFalhas=0}return null}finally{clearTimeout(to)}}
-function tocarFala(u,t){return new Promise(ok=>{let feito=false;const fim=r=>{if(feito)return;feito=true;if(falaAudio===a)falaAudio=null;if(!falaCache.has(t))URL.revokeObjectURL(u);ok(r)};
- const a=new Audio(u);falaAudio=a;a.onended=()=>fim(true);a.onerror=()=>fim(false);a.onpause=()=>fim(true);setTimeout(()=>fim(true),20000);a.play().catch(()=>fim(false))})}
+// "ended" chega antes de o alto-falante soltar o fim da frase: espera um pouco e solta o áudio antes de abrir o microfone,
+// senão o reconhecedor do tablet ouve o finalzinho da própria fala e perde a primeira coisa que o cliente diz
+function tocarFala(u,t){return new Promise(ok=>{let feito=false;const fim=(r,esp)=>{if(feito)return;feito=true;if(falaAudio===a)falaAudio=null;a.onpause=a.onended=a.onerror=null;
+  const sai=()=>{try{a.removeAttribute('src');a.load()}catch(e){}if(!falaCache.has(t))URL.revokeObjectURL(u);ok(r)};esp?setTimeout(sai,esp):sai()};
+ const a=new Audio(u);falaAudio=a;a.onended=()=>fim(true,450);a.onerror=()=>fim(false);a.onpause=()=>fim(true);setTimeout(()=>fim(true),20000);a.play().catch(()=>fim(false))})}
 function nomeAgente(){return String(cat?.voz?.mascote?.nome||'').trim().slice(0,30)}
 function artAgente(){return cat?.voz?.mascote?.m?'o':'a'}
 function saudacaoIA(){const n=nomeAgente();return n?'Oi, eu sou '+artAgente()+' '+n+'! Pode falar o que você quer levar.':'Oi! Pode falar o que você quer levar.'}
