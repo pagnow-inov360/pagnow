@@ -94,7 +94,7 @@ input{font:inherit}
 .voz-fala.tem .voz-palco{flex-direction:row;justify-content:center;gap:14px;padding:0}
 .voz-fala.tem .voz-mic{width:68px;height:68px}.voz-fala.tem .voz-mic svg{transform:scale(.7)}
 .voz-fala.tem .voz-tit{font-size:22px}.voz-fala.tem .voz-dicas{display:none}
-.voz-opcoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.voz-opcoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;overflow-y:auto;min-height:0;flex:0 1 auto;max-height:62vh;padding:2px 2px 4px;overscroll-behavior:contain}
 .voz-opcoes:empty{display:none}
 .voz-opcoes button{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 10px 12px;border-radius:18px;background:var(--k2);border:2px solid var(--line);color:var(--w);text-align:center;font:600 15px/1.25 Inter;animation:vozEntra .3s cubic-bezier(.2,.8,.2,1) both}
 .voz-opcoes button:active{border-color:var(--y)}
@@ -1190,7 +1190,7 @@ $('#vozLista').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)retu
 $('#vozOpcoes').onclick=e=>{const b=e.target.closest('button[data-o]');if(!b)return;escolherOpcao(+b.dataset.o)};
 let escolhaRes=null;function escolherOpcao(k){const o=vozOpc[k];if(!o||!escolhaRes)return;const r=escolhaRes;escolhaRes=null;cortarFala();pararEscuta();r(o.p)}
 // escolha entre opções parecidas: aceita número ("dois", "o segundo", "número 3", "2."), ou a marca/sabor ("pilão", "integral")
-const ORD={primeiro:0,primeira:0,um:0,uma:0,'1':0,segundo:1,segunda:1,dois:1,duas:1,'2':1,terceiro:2,terceira:2,tres:2,'3':2,quarto:3,quarta:3,quatro:3,'4':3,quinto:4,quinta:4,cinco:4,'5':4,sexto:5,sexta:5,seis:5,'6':5};
+const ORD={primeiro:0,primeira:0,um:0,uma:0,segundo:1,segunda:1,dois:1,duas:1,terceiro:2,terceira:2,tres:2,quarto:3,quarta:3,quatro:3,quinto:4,quinta:4,cinco:4,sexto:5,sexta:5,seis:5,sete:6,oito:7,nove:8,dez:9,onze:10,doze:11,treze:12,quatorze:13,catorze:13,quinze:14,dezesseis:15,dezessete:16,dezoito:17,dezenove:18,vinte:19};for(let i=1;i<=24;i++)ORD[String(i)]=i-1;
 function qualOpcao(f){const ws=semAc(f).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
  // primeiro tenta pelo nome: só vale se uma opção ficar claramente na frente
  const m=procurar(f,vozOpc.map(o=>o.p));if(m.length&&(m.length===1||m[0].s-m[1].s>=.1)){const k=vozOpc.findIndex(o=>o.p.id===m[0].p.id);if(k>=0)return k}
@@ -1201,9 +1201,16 @@ function rotulosOpc(ps){const tk=ps.map(p=>curto(p.nome).split(/\s+/));const com
  return tk.map(t=>t.filter(w=>!comum.has(w)&&!/^\d/.test(w)).slice(0,2).join(' ')||t.filter(w=>!comum.has(w)).slice(0,3).join(' '))}
 // resolve um pedaço do pedido: produto certo, null (não achou) ou undefined (a pessoa desistiu)
 async function resolver(txt,vivo){const m=procurar(txt);if(!m.length)return null;if(m.length===1||m[0].s-m[1].s>=.15||m[0].s>=.99&&m[1].s<.99)return m[0].p;
- return escolherEntre(m.filter(x=>m[0].s-x.s<.15).slice(0,6).map(x=>x.p),vivo)}
-// mostra até 6 produtos parecidos e espera o toque, a marca ou o número; undefined se a pessoa desistir
-async function escolherEntre(ps,vivo){vozOpc=ps.slice(0,6).map(p=>({p}));desenharVoz();pergunta('Qual destes? Toque ou diga o número');
+ return escolherEntre(ampliarOpcoes(m.filter(x=>m[0].s-x.s<.15).map(x=>x.p)),vivo)}
+// pedido genérico ("um picolé"): mostra TODOS os produtos com a mesma palavra no nome, com ou sem acento
+// (PICOLE e Picolé), e não só os primeiros que a IA ou a busca escolheram. Até 24.
+const OPC_MAX=24;
+function ampliarOpcoes(ps){if(ps.length<2)return ps;const tks=ps.map(p=>new Set(tok(p.nome).filter(w=>w.length>=4&&!/\d/.test(w))));
+ const comuns=[...tks[0]].filter(w=>tks.every(t=>t.has(w)));if(!comuns.length)return ps.slice(0,OPC_MAX);
+ const ja=new Set(ps.map(p=>p.id)),mais=(cat?.produtos||[]).filter(p=>!ja.has(p.id)&&comuns.every(w=>tok(p.nome).includes(w)));
+ return [...ps,...mais.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'))].slice(0,OPC_MAX)}
+// mostra os produtos parecidos e espera o toque, a marca ou o número; undefined se a pessoa desistir
+async function escolherEntre(ps,vivo){vozOpc=ps.slice(0,OPC_MAX).map(p=>({p}));desenharVoz();pergunta('Qual destes? Toque ou diga o número');
  const rot=rotulosOpc(vozOpc.map(o=>o.p));const lista=rot.every(Boolean)&&vozOpc.length<=4?unidFalada(listaFrase(rot).replace(/ e ([^,]*)$/,' ou $1'))+'?':'Qual deles? Toque na foto, ou diga a marca ou o número.';
  const escolha=new Promise(r=>escolhaRes=r);
  const porVoz=(async()=>{await falarE(lista);for(let t=0;t<3&&vivo()&&escolhaRes;t++){const o=await ouvir();if(!escolhaRes||!vivo())return;
@@ -1252,7 +1259,7 @@ async function aplicarIA(r,vivo){const porId=id=>(cat?.produtos||[]).find(p=>p.i
  if(r.acoes.some(a=>a.t==='fora')){if(++vozFora>=2){await vozForaDoAr();return true}await falarE(r.resposta||'Fui programada só para o atendimento da loja. O que você vai levar?');return true}
  for(const a of r.acoes){if(!vivo())return true;
   if(a.t==='add'){const p=porId(a.id);if(p){somar(p,a.q||1);add.push((a.q>1?a.q+' ':'')+unidFalada(nomeCurto(p)));usou=true}}
-  else if(a.t==='opcoes'){const ps=(a.ids||[]).map(porId).filter(Boolean);if(ps.length){usou=true;const p=ps.length===1?ps[0]:await escolherEntre(ps,vivo);if(p){somar(p,a.q||1);add.push((a.q>1?a.q+' ':'')+unidFalada(nomeCurto(p)))}}}
+  else if(a.t==='opcoes'){const ps=ampliarOpcoes((a.ids||[]).map(porId).filter(Boolean));if(ps.length){usou=true;const p=ps.length===1?ps[0]:await escolherEntre(ps,vivo);if(p){somar(p,a.q||1);add.push((a.q>1?a.q+' ':'')+unidFalada(nomeCurto(p)))}}}
   else if(a.t==='tirar'){const k=vozItens.findIndex(i=>i.p.id===a.id);if(k>=0){tirou.push(unidFalada(nomeCurto(vozItens[k].p)));vozItens.splice(k,1);desenharVoz();usou=true}}
   else if(a.t==='fim'){fim=true;usou=true}else if(a.t==='fora'){usou=true}else if(a.t==='ajuda'){ajudaPedida=true;usou=true}}
  if(!usou&&!r.resposta)return false;
