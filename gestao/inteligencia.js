@@ -4,12 +4,15 @@
 import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=12';
 import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=12';
 import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor, fatorDaNota, raizCnpj } from './logistica-agenda.js?v=5';
-import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=1';
+import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=2';
+import { pacoteDados } from './inteligencia-ia.js?v=2';
 import { montarLista, lojasDeHoje } from './lista-abs.js?v=3';
 
-const ABAS = [['loja', 'Lojas'], ['meta', 'Metas do dia'], ['margem', 'Margem'], ['essencial', 'Não pode faltar'], ['parado', 'Parados'], ['seg', 'Caixas e segurança']];
 // listas para executar moram em telas próprias do menu Mercadoria (abrem pela mesma análise)
-const TELA_DE = { abs: 'abs', compra: 'comp', minmax: 'mm' };
+// a IA externa (ChatGPT ou Claude), quando conectada: análises prontas dentro de cada tela
+const iaX = () => import('./ia-externa.js?v=3');
+const IA_CHIPS = ['resumo', 'comparar', 'demanda', 'preco', 'vencer', 'mes', 'planograma', 'alerta'];
+const TELA_DE = { abs: 'abs', compra: 'comp', minmax: 'mm', seg: 'seg' };
 const AREAS2 = { ...AREAS, sis: 'Sistema e fiscal' };
 const G = { area: '', resp: null, aba: 'loja', loja: '', filtro: 'atencao', q: '', A: null, base: null, cfg: null, timer: null, feedI: 0 };
 const hojeD = () => new Date((G.base?.hoje || new Date().toISOString().slice(0, 10)) + 'T12:00:00');
@@ -22,6 +25,7 @@ const IC = {
   sefaz: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
   forn: '<path d="M1 7h13v10H1zM14 10h4l3 3v4h-7"/><circle cx="5" cy="18.5" r="1.8"/><circle cx="17" cy="18.5" r="1.8"/>',
   fin: '<path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/>',
+  ia: '<path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>',
   cx: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
   cfg: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   bad: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
@@ -59,8 +63,38 @@ const CSS = `
 .ig-beam{fill:none;stroke:#ffe866;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:22 300;stroke-dashoffset:22;opacity:0;animation:igBeam 4.4s cubic-bezier(.35,0,.55,1) infinite}
 .ig-beam.fio{stroke:#fffbe0;stroke-width:1.2;stroke-dasharray:6 300}
 .ig-beam.in{stroke:#38bdf8}.ig-beam.in.fio{stroke:#e0f6ff}
-.ig-kl{text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color .15s}.ig-kl:hover{border-color:var(--y)}
-.ig-kl em{display:block;margin-top:6px;font-style:normal;font-size:12.5px;font-weight:600;color:var(--yt)}
+.ig-dq{display:block;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--p1);font-size:13.5px;margin:0 0 18px;color:var(--mu)}
+.ig-dq summary svg{vertical-align:-3px;margin-right:8px;color:var(--warnt)}
+.ig-dq summary{cursor:pointer;list-style:none;color:var(--ink)}.ig-dq summary::-webkit-details-marker{display:none}
+.ig-dq summary span{color:var(--yt);font-weight:600;margin-left:6px;white-space:nowrap}
+.ig-dq p{margin:8px 0 0 24px}
+.ig-dh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:6px 0 10px}.ig-dh h2{font-size:19px;margin:0}
+.ig-dc{border:1px solid var(--line);border-radius:14px;background:var(--p1);margin-bottom:12px;overflow:hidden}
+.ig-dc-h{display:grid;grid-template-columns:5px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px 14px 0}
+.ig-dc-h>i{align-self:stretch;border-radius:0 4px 4px 0;background:var(--blue)}
+.ig-dc-h>i.bad{background:var(--bad)}.ig-dc-h>i.warn{background:var(--warn)}.ig-dc-h>i.ok{background:var(--ok)}
+.ig-dc-h h3{margin:0;font-size:16.5px;line-height:1.3}
+.ig-dc-h p{margin:3px 0 0;color:var(--mu);font-size:13.5px}
+.ig-dc-n{font-size:24px;font-weight:800;letter-spacing:-.02em;text-align:right;white-space:nowrap;line-height:1.1}
+.ig-dc-n small{display:block;font-size:12px;font-weight:500;color:var(--mu);letter-spacing:0}
+.ig-dc-r{border-top:1px solid var(--line)}
+.ig-dr{display:flex;gap:12px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.ig-dr:last-child{border-bottom:0}
+.ig-dr>span:first-child{flex:1;min-width:0}
+.ig-dr small{display:block;color:var(--mu);font-size:12.5px;margin-top:1px}
+.ig-dr .q{color:var(--mu);white-space:nowrap;font-size:13px}.ig-dr .q b{color:var(--ink)}
+.ig-dr .ig-st{margin-right:4px;vertical-align:-2px}
+.ig-dc-a{display:flex;gap:8px;flex-wrap:wrap;padding:11px 16px;border-top:1px solid var(--line);background:var(--p2)}
+.ig-acomp{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap;margin:4px 0 20px;font-size:13.5px}
+.ig-acomp .lnk{font-size:13.5px}
+.ig-ok{display:inline-flex;gap:6px;align-items:center;color:var(--okt)}
+.ig-det{scroll-margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+.ig-det-h{display:flex;align-items:center;gap:10px;margin-bottom:4px}.ig-det-h h2{font-size:18px;margin:0}
+.ig-now-b{margin-top:10px}
+.ig-chips-ia{margin-top:-8px}.ig-chips-ia>span{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--yt);margin-right:2px}
+.ig-chips-ia button{border-color:rgba(255,214,10,.35)!important;color:var(--yt)!important}
+#igIAx:not(:empty){margin:0 0 18px}
+@media(max-width:600px){.ig-dc-h{grid-template-columns:5px minmax(0,1fr)}.ig-dc-n{grid-column:2;text-align:left}.ig-dr{flex-wrap:wrap}}
 .ig-cmdlink{margin:-2px 0 18px}.ig-cmdlink .lnk{font-size:inherit}
 .ig-op{margin-top:-4px}
 html[data-tema=claro] .ig-beam{stroke:#b88600}html[data-tema=claro] .ig-beam.fio{stroke:#8a6500}html[data-tema=claro] .ig-beam.in{stroke:#0369a1}html[data-tema=claro] .ig-beam.in.fio{stroke:#075985}
@@ -72,6 +106,7 @@ html[data-tema=claro] .ig-lane{stroke:rgba(138,101,0,.35)}html[data-tema=claro] 
 .ig-node .ig-sub{fill:var(--mu);font:500 11.5px Inter,sans-serif}
 .ig-node .ig-ic{color:var(--yt)}
 .ig-node .ig-led{fill:var(--ok);animation:igLed 1.8s ease-in-out infinite}
+.ig-node.ia{cursor:pointer}.ig-node.ia:hover rect,.ig-node.ia:focus-visible rect{stroke:var(--yt)}.ig-node.ia:focus{outline:none}.ig-node.pend .ig-led{fill:var(--yt)}
 .ig-esf{fill:url(#igEsfG);stroke:rgba(255,214,10,.4);stroke-width:1.2}
 .ig-halo{fill:none;stroke:rgba(255,214,10,.3);stroke-width:1}
 .ig-ring{fill:none;stroke:rgba(255,214,10,.4);stroke-width:1}
@@ -231,6 +266,7 @@ input.inp-s.ig-min{width:64px;min-width:0;text-align:right;height:32px}
 .ig-resp ul.ig-an li{position:relative;padding-left:16px;font-size:13.5px;line-height:1.45}
 .ig-resp ul.ig-an li::before{content:'';position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--y)}
 .ig-resp .ig-ctx{font-size:11px;font-weight:600;color:var(--mu2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.ig-iae{position:relative}.ig-iae-d{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--ok)}
 .ig-ia-b{height:36px;min-width:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mu);font:800 12px Manrope,Inter,sans-serif;letter-spacing:.06em;cursor:pointer}
 .ig-ia-b.on{border-color:var(--y);color:var(--yt);background:rgba(255,214,10,.08)}
 .ig-ia-r{margin:2px 0 10px;font-size:14px;line-height:1.55}.ig-ia-r p{color:var(--ink);font-size:14px;margin:0 0 6px}
@@ -267,7 +303,12 @@ function rede(st, cp) {
     { k: 'loja', t: 'Lojas', x: 122, y: 72 }, { k: 'cd', t: 'CD', x: 122, y: 308 }, { k: 'fin', t: 'Financeiro', x: 122, y: 190 },
     { k: 'sefaz', t: 'SEFAZ', x: 878, y: 112 }, { k: 'forn', t: 'Fornecedores', x: 878, y: 268 },
   ];
-  nos.forEach(n => { n.s = st[{ loja: 'lojas', cd: 'cd', fin: 'fin', sefaz: 'sefaz', forn: 'forn' }[n.k]]; });
+  // IA externa conectada: entra um 6º cartão, "Agente de IA" (embaixo no modo compacto; no meio da direita no largo)
+  if (st.ia) {
+    if (cp) nos.push({ k: 'ia', t: 'Agente de IA', x: 280, y: 272 });
+    else { nos.find(n => n.k === 'sefaz').y = 72; nos.find(n => n.k === 'forn').y = 308; nos.push({ k: 'ia', t: 'Agente de IA', x: 878, y: 190 }); }
+  }
+  nos.forEach(n => { n.s = st[{ loja: 'lojas', cd: 'cd', fin: 'fin', sefaz: 'sefaz', forn: 'forn', ia: 'ia' }[n.k]]; });
   const naBorda = (y, lado) => cx + lado * Math.sqrt(Math.max(RR * RR - (y - cy) ** 2, 0));
   // trilha de circuito: sai da borda, anda reto, dobra a 45° e segue reto até o cartão
   const trilha = (yAlvo, xFim, lado, off) => {
@@ -296,7 +337,7 @@ function rede(st, cp) {
       ${feixe(dO, '', atraso(i))}${feixe(dI, ' in', volta(i))}`;
   }).join('');
   // trilhas decorativas entre os cartões, como numa placa de circuito
-  const dec = cp ? '' : [[-1, 131], [-1, 249], [1, 34], [1, 190], [1, 346]].map(([lado, y], k) => {
+  const dec = cp ? '' : (st.ia ? [[-1, 131], [-1, 249], [1, 131], [1, 249]] : [[-1, 131], [-1, 249], [1, 34], [1, 190], [1, 346]]).map(([lado, y], k) => {
     const pts = trilha(y, lado < 0 ? 26 : W - 26, lado, 0), d = 'M' + pts.map(q => f(q[0]) + ' ' + f(q[1])).join('L'), e = pts[3];
     const tr = [0, 1, 2, 3].map(j => `<rect x="${f(e[0] - lado * (18 + j * 7) - 1.5)}" y="${f(e[1] - 1)}" width="3" height="2" class="ig-dec-d" opacity="${(0.25 + j * 0.15).toFixed(2)}"/>`).join('');
     return `<path class="ig-dec" d="${d}"/><circle class="ig-dec-p" cx="${f(e[0])}" cy="${f(e[1])}" r="3"/>${tr}
@@ -304,7 +345,7 @@ function rede(st, cp) {
   }).join('');
   const caixas = nos.map((n, i) => {
     const x = n.x - cw / 2, y = n.y - ch / 2, ty = (ch - 30) / 2;
-    return `<g class="ig-node"><rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="12" style="animation-delay:${atraso(i)}"/>
+    return `<g class="ig-node${n.k === 'ia' ? ' ia' + (st.iaOk ? '' : ' pend') : ''}" data-k="${n.k}"${n.k === 'ia' ? ' role="link" tabindex="0"' : ''}><rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="12" style="animation-delay:${atraso(i)}"/>
       <g class="ig-ic" transform="translate(${x + 12} ${y + ch / 2 - 9}) scale(.75)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${IC[n.k]}</svg></g>
       <text x="${x + 40}" y="${y + ty + 12}">${n.t}</text><text class="ig-sub" x="${x + 40}" y="${y + ty + 27}">${n.s}</text>
       <circle class="ig-led" cx="${x + cw - 12}" cy="${y + 12}" r="3"/></g>`;
@@ -338,13 +379,22 @@ function rede(st, cp) {
     <circle class="ig-esf" cx="${cx}" cy="${cy}" r="${R}"/>
     <circle class="ig-core" cx="${cx}" cy="${cy}" r="${f(R * 0.55)}" fill="url(#igCoreG)" style="${org}"/>
     <g filter="url(#igGlow)"><g class="ig-clu" style="${org}">${sin}${neu}${fogo}</g></g>`;
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Núcleo da inteligência trocando dados com lojas, CD, financeiro, SEFAZ e fornecedores">
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Núcleo da inteligência trocando dados com lojas, CD, financeiro, SEFAZ e fornecedores${st.ia ? ' e com o agente de IA' : ''}">
     ${halo}${dec}${linhas}${B}${caixas}</svg>`;
+}
+// cartão "Agente de IA" no núcleo: só aparece com ChatGPT ou Claude conectado em Inteligência › IA externa
+function agenteIA() {
+  const ia = G.intel?.ia;
+  if (!ia?.ativo || !['anthropic', 'openai'].includes(ia.provedor)) return {};
+  const nome = ia.provedor === 'openai' ? 'ChatGPT' : 'Claude';
+  return { ia: ia.ok ? `${nome} conectado` : `${nome}: falta testar`, iaOk: !!ia.ok };
 }
 // desenha a rede no tamanho certo e redesenha só se a tela mudar de largo para estreito (ou o contrário)
 function pintarRede(C, st) {
   const el = C.$('#igNet'); if (!el) return;
   G.st = st; const cp = el.clientWidth < 760; el.classList.toggle('cp', cp); G.cp = cp; el.innerHTML = rede(st, cp);
+  const ia = el.querySelector('[data-k="ia"]');
+  if (ia) { ia.onclick = () => C.ir('iae'); ia.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); C.ir('iae'); } }; }
   if (!G.rz) { G.rz = true; addEventListener('resize', () => { const e = document.getElementById('igNet'); if (!e || !G.st) return; if ((e.clientWidth < 760) !== G.cp) pintarRede(C, G.st); }); }
 }
 
@@ -400,7 +450,7 @@ async function carregarOperacao(C, hoje) {
     seguro(sb.from('contingencias').select('id,local_id,inicio,fim').eq('empresa_id', e).is('fim', null).then(r => r.data || [])),
     seguro(import('./contas.js?v=2').then(m => m.avisosContas(C))),
     seguro(sb.from('nfe_recebidas').select('id', { count: 'exact', head: true }).eq('empresa_id', e).eq('status', 'xml').then(r => r.count || 0)),
-    seguro(import('./movimentos.js?v=3').then(m => Promise.all([m.resumoMovimentos(C, 30), m.resumoMovimentos(C, 90)]))),
+    seguro(import('./movimentos.js?v=4').then(m => Promise.all([m.resumoMovimentos(C, 30), m.resumoMovimentos(C, 90)]))),
   ]);
   return { hoje, hist: hist || [], pdv: pdv || [], diario: montarDiario(hist, pdv), disp: disp || [], ev: ev || [], cont: cont || [], contas, notas: notas || 0, mov: mov?.[0] || null, mov90: mov?.[1] || null, taxasSalvas: G.taxasSalvas, base: G.base };
 }
@@ -423,20 +473,37 @@ export async function telaInteligencia(C) {
   estilo();
   const { $, esc } = C, M = $('#main');
   clearInterval(G.timer);
-  try { const a = sessionStorage.getItem('igAba'); if (a) { G.aba = a; sessionStorage.removeItem('igAba'); } } catch (e) { /* sem sessionStorage */ }
-  if (TELA_DE[G.aba]) { const t = TELA_DE[G.aba]; G.aba = 'loja'; C.ir(t); return; }
+  try { const a = sessionStorage.getItem('igAba'); if (a) { G.aba = a; G.det = true; sessionStorage.removeItem('igAba'); } } catch (e) { /* sem sessionStorage */ }
+  if (TELA_DE[G.aba]) { const t = TELA_DE[G.aba]; G.aba = 'loja'; G.det = false; C.ir(t); return; }
   G.modo = null;
   M.innerHTML = `<div class="head"><div><h1>Inteligência</h1><p>O cérebro do negócio: cruza vendas, estoque, compras e margem de todas as lojas e diz o que fazer.</p></div>
-    <div class="row"><button class="btn sm" id="igCfg">${svg('cfg', 16)}Ajustes</button></div></div>
+    <div class="row"><button class="btn sm ig-iae" id="igIAE" title="Configurar inteligência artificial externa (ChatGPT ou Claude)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>IA externa<i class="ig-iae-d" id="igIAEd" hidden></i></button><button class="btn sm" id="igCfg">${svg('cfg', 16)}Ajustes</button></div></div>
     <section class="ig-hero"><div class="ig-net" id="igNet"></div><div class="ig-feed"><div class="ig-feed-h"><b>Pensando agora</b><span class="ig-live"><i></i>ao vivo</span></div><div class="ig-pens"><i></i><i></i><i></i>Lendo vendas, estoque e notas…</div></div></section>
     <div id="igCorpo"></div>`;
   pintarRede(C, { lojas: '…', cd: '…', fin: '…', sefaz: '…', forn: '…' });
   $('#igCfg').onclick = () => ajustes(C);
+  $('#igIAE').onclick = () => C.ir('iae');
   try { await carregarJa(C); }
   catch (e) { $('#igCorpo').innerHTML = `<p class="vazio">Não foi possível montar a inteligência: ${esc(e.message)}</p>`; return; }
   if (C.S.tela !== 'int') return;
+  { const d = $('#igIAEd'); if (d && G.intel?.ia?.ativo) { d.hidden = false; d.title = 'Conectada'; } }
   desenhar(C);
-  if (G.rolar) { G.rolar = false; C.$('#igAbas')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  if (G.rolar) { G.rolar = false; C.$('#igDet')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+}
+
+// números já calculados pela inteligência, no formato que a IA externa lê (Inteligência › IA externa)
+export async function pacoteIA(C, opt = {}) {
+  await garantir(C, 10 * 60e3);
+  if (!G.M || !G.V) calcularPlano(C);
+  const p = pacoteDados(G);
+  // para a análise de furto e erro: cada ocorrência dos últimos 7 dias (loja, tipo, dia e hora), sem dado de cliente
+  if (opt.eventos) {
+    const desde = Date.now() - 7 * 864e5, nome = id => G.A.lojas.find(l => l.id === id)?.nome || 'Loja';
+    const fmt = iso => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    p.ocorrencias_7d = (G.X.ev || []).filter(e => new Date(e.ocorrido_em).getTime() >= desde).slice(-400).map(e => [nome(e.local_id), e.tipo, fmt(e.ocorrido_em)]);
+    p.legenda_ocorrencias = '[loja, tipo (venda_cancelada = compra não finalizada; item_removido = item tirado do carrinho; pagamento_negado), dia e hora]';
+  }
+  return p;
 }
 
 // carrega a análise uma vez só, mesmo com Início, avisos e telas pedindo ao mesmo tempo
@@ -476,10 +543,11 @@ export async function telaOperacao(C, qual, opt = {}) {
   if (opt.el) opt.el.innerHTML = corpo;
   else {
     const [t, d] = OP[qual];
-    $('#main').innerHTML = `<div class="head"><div><h1>${t}</h1><p>${d}</p></div><div class="row">${qual === 'compra' ? `<button class="btn" id="opNf">Chegou a mercadoria? Lançar nota</button>` : ''}<button class="btn sm" id="opLog">${svg('cal', 16)}Agenda</button><button class="btn sm" id="opCfg">${svg('cfg', 16)}Prazos</button></div></div>${corpo}`;
+    $('#main').innerHTML = `<div class="head"><div><h1>${t}</h1><p>${d}</p></div><div class="row"><button class="btn sm" id="opIA" hidden>${svg('ia', 16)}${qual === 'compra' ? 'Mensagem ao fornecedor com IA' : 'Roteiro do abastecedor com IA'}</button>${qual === 'compra' ? `<button class="btn" id="opNf">Chegou a mercadoria? Lançar nota</button>` : ''}<button class="btn sm" id="opLog">${svg('cal', 16)}Agenda</button><button class="btn sm" id="opCfg">${svg('cfg', 16)}Prazos</button></div></div>${corpo}`;
     $('#opCfg').onclick = () => ajustes(C);
     $('#opLog').onclick = () => { try { sessionStorage.setItem('logAba', 'agenda'); } catch (e) { /* sem sessionStorage */ } C.ir('log'); };
     if ($('#opNf')) $('#opNf').onclick = () => C.ir('nf');
+    iaX().then(async m => { const b = $('#opIA'); if (!b || !(await m.iaLigada(C))) return; b.hidden = false; b.onclick = () => { let el = $('#opIAx'); if (!el) { $('#main').insertAdjacentHTML('beforeend', '<section class="card" id="opIAx" style="margin-top:18px"></section>'); el = $('#opIAx'); } m.analiseEm(C, el, qual === 'compra' ? 'pedido' : 'abastecedor'); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; }).catch(() => {});
   }
   try { await carregarJa(C); }
   catch (e) { const a = $('#igAba'); if (a) a.innerHTML = `<p class="vazio">Não foi possível calcular: ${esc(e.message)}</p>`; return; }
@@ -547,6 +615,7 @@ function desenhar(C) {
     fin: `${brl(R.bruto90).replace(/,\d\d$/, '')} em 90 dias`,
     sefaz: G.cont.notas != null ? `${nf(G.cont.notas)} notas lidas` : 'notas de compra',
     forn: A.compra.length ? `${A.compra.length} itens a pedir` : 'nada a pedir',
+    ...agenteIA(),
   });
   void cdSaldo;
 
@@ -555,39 +624,138 @@ function desenhar(C) {
 
   const aviso = [];
   if (!R.lojasComDados) aviso.push('Ainda não há vendas para aprender. Assim que as lojas venderem pelo PagNow (ou o histórico for importado), as previsões aparecem aqui.');
-  if (R.incerto.length) aviso.push(`Estoque sem controle em ${R.incerto.map(x => x.nome).join(', ')}: menos da metade dos produtos que vendem ali tem saldo positivo${R.fonteSac ? ' (foto do SAC Varejo, que só baixava as vendas)' : ''}. Nesses locais a previsão usa o ritmo de venda e avisa quando um produto para de vender de repente. Fica exata quando a loja começar a conferir o estoque pelo PagNow.`);
+  if (R.incerto.length) aviso.push(`Estoque sem controle em ${R.incerto.map(x => x.nome).join(', ')}: menos da metade dos produtos que vendem ali tem saldo positivo${R.fonteSac ? ' (foto do SAC Varejo, que só baixava as vendas)' : ''}. Nesses locais a previsão usa o ritmo de venda e avisa quando um produto para de vender de repente.`);
   else if (R.fonteSac) aviso.push(`Parte do estoque vem da foto do SAC Varejo de ${R.fonteSac.split('-').reverse().join('/')}. Saldo negativo no SAC conta como zero.`);
-  if (R.desatualizadas.length) aviso.push(`Vendas de ${R.desatualizadas.map(x => `${x.nome} até ${x.ate.split('-').reverse().slice(0, 2).join('/')}`).join(', ')} (essas lojas ainda não vendem pelo PagNow). O ritmo é medido até o último dia com dados, para não parecer que tudo parou de vender.`);
+  if (R.desatualizadas.length) aviso.push(`Vendas de ${R.desatualizadas.map(x => `${x.nome} até ${x.ate.split('-').reverse().slice(0, 2).join('/')}`).join(', ')} (ainda não vendem pelo PagNow). O ritmo é medido até o último dia com dados.`);
   if (R.semSaldo.length) aviso.push(`Sem saldo de estoque para: ${R.semSaldo.join(', ')}. Para essas lojas a previsão mostra só o ritmo de venda.`);
+  // os avisos sobre os dados viram uma linha só (o detalhe abre se quiser)
+  const resumoAviso = !R.lojasComDados ? aviso[0] : R.incerto.length ? `Previsão aproximada em ${R.incerto.length} ${R.incerto.length === 1 ? 'loja' : 'lojas'}: estoque ainda não conferido pelo PagNow.` : aviso.length ? 'Alguns dados ainda vêm do sistema antigo.' : '';
 
-  $('#igCorpo').innerHTML = `<form class="ig-ask" id="igAsk" autocomplete="off">${svg('ask', 20)}<input id="igQ" placeholder="Pergunte sobre vendas, faltas, metas, margem…" aria-label="Pergunte à inteligência" enterkeyhint="send"><button type="button" class="ig-ib" id="igFala" title="Responder falando" aria-pressed="${G.falar ? 'true' : 'false'}">${svg(G.falar ? 'som' : 'mudo', 18)}</button>${iaDisponivel(G.intel) ? `<button type="button" class="ig-ia-b${usarIA() ? ' on' : ''}" id="igIA" title="Responder com IA (cruza todos os dados)" aria-pressed="${usarIA()}">IA</button>` : ''}<button type="button" class="ig-ib" id="igMic" title="Conversar por voz">${svg('mic', 18)}</button><button class="btn sm pri" type="submit">Perguntar</button></form>
-    <div class="ig-chips" id="igChips">${SUGESTOES.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div><div id="igResp"></div>
-    ${aviso.map(t => `<div class="ig-aviso">${svg('bad', 18)}<div>${esc(t)}</div></div>`).join('')}
-    <div class="grid4 ig-kpi">
-      <button class="kpi ig-kl" data-kl="falta"><span>Em falta agora</span><b class="num" style="color:${R.falta ? 'var(--badt)' : 'inherit'}">${nf(R.falta)}</b><small>${R.falta ? `${R.sumiu ? `${nf(R.sumiu)} pararam de vender · ` : ''}~${brl(Math.round(R.perdaDia))} por dia` : 'nenhum produto que vende está zerado'}</small><em>Ver produtos</em></button>
-      <button class="kpi ig-kl" data-kl="abs"><span>Acabam até o abastecimento</span><b class="num" style="color:${R.acaba ? 'var(--warnt)' : 'inherit'}">${nf(R.acaba)}</b><small>${R.acabaEssencial ? `${R.acabaEssencial} são "não pode faltar"` : `nos próximos ${A.cfg.ciclo_abastecimento} dias`}</small><em>Montar abastecimento</em></button>
-      <button class="kpi ig-kl" data-kl="comp"><span>Pedido de compra sugerido</span><b class="num">${brl(Math.round(R.compraValor))}</b><small>${R.compraItens ? `${R.compraItens} produtos, ${R.compraUrgente} urgentes` : 'o CD está coberto'}</small><em>Ver pedido</em></button>
-      <button class="kpi ig-kl" data-kl="parado"><span>Dinheiro parado</span><b class="num">${brl(Math.round(R.parado))}</b><small>${R.paradoItens ? `${R.paradoItens} produtos sem venda há ${A.cfg.parado_dias}+ dias` : 'nenhum produto parado'}</small><em>Ver parados</em></button>
-    </div>
-    <p class="mu sm ig-cmdlink">As ordens do dia ficam na <button class="lnk" id="igIni">Central de ações, no Início</button>. As listas para executar ficam em Mercadoria: <button class="lnk" data-kl="abs">Abastecimento</button>, <button class="lnk" data-kl="comp">Compras</button> e <button class="lnk" data-kl="mm">Mínimo e máximo</button>.</p>
-    <div class="ig-tab"><div class="fnseg" id="igAbas">${ABAS.map(([k, t]) => `<button data-a="${k}" class="${G.aba === k ? 'on' : ''}">${t}</button>`).join('')}</div><span class="sp"></span><div id="igCtl" class="row"></div></div>
-    <div id="igAba"></div>`;
+  $('#igCorpo').innerHTML = `<form class="ig-ask" id="igAsk" autocomplete="off">${svg('ask', 20)}<input id="igQ" placeholder="Pergunte ou peça: o que falta no Benvinda? inativar coca lata…" aria-label="Pergunte à inteligência" enterkeyhint="send"><button type="button" class="ig-ib" id="igFala" title="Responder falando" aria-pressed="${G.falar ? 'true' : 'false'}">${svg(G.falar ? 'som' : 'mudo', 18)}</button>${iaDisponivel(G.intel) ? `<button type="button" class="ig-ia-b${usarIA() ? ' on' : ''}" id="igIA" title="Responder com IA (cruza todos os dados)" aria-pressed="${usarIA()}">IA</button>` : ''}<button type="button" class="ig-ib" id="igMic" title="Conversar por voz">${svg('mic', 18)}</button><button class="btn sm pri" type="submit">Perguntar</button></form>
+    <div class="ig-chips" id="igChips">${SUGESTOES.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div>
+    ${iaDisponivel(G.intel) ? `<div class="ig-chips ig-chips-ia" id="igChipsIA"><span>${svg('ia', 14)}Com IA</span>${IA_CHIPS.map(k => `<button type="button" data-iax="${k}">…</button>`).join('')}</div><div id="igIAx"></div>` : ''}<div id="igResp"></div>
+    ${resumoAviso ? `<details class="ig-dq"><summary>${svg('bad', 16)}${esc(resumoAviso)} <span>Ver por quê</span></summary>${aviso.map(t => `<p>${esc(t)}</p>`).join('')}</details>` : ''}
+    <div class="ig-dh"><h2>Decisões de hoje</h2><span class="mu sm">Da que mais custa para a que menos. O botão de cada uma já faz no sistema; nada é gravado sem você conferir.</span></div>
+    <div id="igDec">${decisoes(C)}</div>
+    <section class="ig-det" id="igDet" ${G.det ? '' : 'hidden'}><div class="ig-det-h"><h2 id="igDetT">${esc(DET[G.aba] || '')}</h2><span class="sp"></span><button class="btn sm" id="igDetX">Fechar lista</button></div>
+    <div class="ig-tab"><span class="sp"></span><div id="igCtl" class="row"></div></div><div id="igAba"></div></section>`;
   $('#igAsk').onsubmit = ev => { ev.preventDefault(); perguntar(C, $('#igQ').value); };
   if ($('#igIA')) $('#igIA').onclick = () => { const v = !usarIA(); try { localStorage.setItem('igIA', v ? '1' : '0'); } catch (e) { /* sem storage */ } const b = $('#igIA'); b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); C.toast(v ? 'Respostas com IA: cruza todos os dados' : 'Respostas só pelo motor interno'); };
   $('#igMic').onclick = () => (G.voz ? pararVoz(C) : iniciarVoz(C));
   $('#igFala').onclick = () => { G.falar = !G.falar; try { localStorage.setItem('igFalar', G.falar ? '1' : '0'); } catch (e) { /* sem storage */ } if (!G.falar) speechSynthesis?.cancel?.(); const b = $('#igFala'); b.innerHTML = svg(G.falar ? 'som' : 'mudo', 18); b.setAttribute('aria-pressed', G.falar); C.toast(G.falar ? 'Vou responder falando' : 'Respostas só por escrito'); };
   if (!RecVoz) { $('#igMic').disabled = true; $('#igMic').title = 'Este navegador não ouve voz. Use o Chrome ou o Edge.'; }
   $('#igChips').querySelectorAll('button').forEach(b => b.onclick = () => { $('#igQ').value = b.textContent; perguntar(C, b.textContent); });
+  if ($('#igChipsIA')) iaX().then(m => { const nomes = new Map(m.analisesIA().map(a => [a.k, a])); $('#igChipsIA')?.querySelectorAll('[data-iax]').forEach(b => { const a = nomes.get(b.dataset.iax); if (!a) { b.remove(); return; } b.textContent = a.t; b.title = a.d; b.onclick = () => { const el = $('#igIAx'); m.analiseEm(C, el, a.k); el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }; }); }).catch(() => $('#igChipsIA')?.remove());
   if (G.chat?.length) pintarResp(C);
-  $('#igIni').onclick = () => C.ir('ini');
-  $('#igCorpo').querySelectorAll('[data-kl]').forEach(b => b.onclick = () => {
-    const k = b.dataset.kl;
-    if (k === 'falta' || k === 'parado') { G.aba = k === 'falta' ? 'loja' : 'parado'; if (k === 'falta') G.filtro = 'atencao'; desenhar(C); C.$('#igAbas')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-    if (k === 'mm') C.verSugestoesMM?.();
-    C.ir(k);
-  });
-  $('#igAbas').querySelectorAll('button').forEach(b => b.onclick = () => { G.aba = b.dataset.a; desenhar(C); });
+  $('#igDetX').onclick = () => { G.det = false; $('#igDet').hidden = true; $('#igDec')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  ligarDecisoes(C);
+  if (G.det) aba(C);
+}
+
+// ---------------- decisões ----------------
+// Cada análise vira uma decisão com o botão que executa no sistema. A lista completa abre logo abaixo.
+const DET = { loja: 'Produtos por loja', margem: 'Margem e preços', parado: 'Parados e inativar', essencial: 'Não pode faltar', meta: 'Metas do dia' };
+function abrirDet(C, k, extra = {}) {
+  G.aba = k; G.det = true;
+  if (extra.loja) G.loja = extra.loja;
+  if (k === 'loja') G.filtro = extra.filtro || 'atencao';
+  const d = C.$('#igDet'); if (!d) return;
+  d.hidden = false; C.$('#igDetT').textContent = DET[k] || '';
   aba(C);
+  d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function decisoes(C) {
+  const { esc, brl } = C, A = G.A, R = A.resumo;
+  const cards = [];
+  const qtd = (q, un) => `${nf(q)} ${un || 'un'}`;
+  // repor nas lojas: falta, parou de vender e acaba antes do abastecimento, por loja
+  const porLoja = A.lojas.map(l => {
+    const L = A.itensLoja.filter(x => x.loja.id === l.id && ['falta', 'sumiu', 'acaba'].includes(x.status));
+    const perda = L.reduce((s, x) => s + (x.status === 'sumiu' ? x.rPrev : x.status === 'falta' ? x.r : 0) * x.preco, 0);
+    return { l, L, perda, sumiu: L.filter(x => x.status === 'sumiu').length, ess: L.filter(x => x.essencial).length };
+  }).filter(o => o.L.length).sort((a, b) => b.perda - a.perda || b.L.length - a.L.length);
+  if (porLoja.length) {
+    const top = porLoja[0], nP = new Set(porLoja.flatMap(o => o.L.map(x => x.p.id))).size, perda = porLoja.reduce((s, o) => s + o.perda, 0);
+    const prim = top.L.slice().sort((a, b) => (b.essencial - a.essencial) || ((b.status === 'sumiu' ? b.rPrev : b.r) - (a.status === 'sumiu' ? a.rPrev : a.r))).slice(0, 3);
+    cards.push({ peso: perda * 30 + 2, nivel: 'bad', html: `<div class="ig-dc-h"><i class="bad"></i><div><h3>Repor nas lojas: ${nf(nP)} ${nP === 1 ? 'produto' : 'produtos'} em falta ou acabando</h3><p>${porLoja.length === 1 ? esc(top.l.nome) : `${porLoja.length} lojas`}${top.sumiu ? `. ${top.sumiu} pararam de vender de repente (provável prateleira vazia)` : ''}${perda >= 1 ? `. Deixa de vender cerca de ${brl(Math.round(perda))} por dia` : ''}.</p></div><div class="ig-dc-n num">${nf(nP)}<small>${nP === 1 ? 'produto' : 'produtos'}</small></div></div>
+      <div class="ig-dc-r">${prim.map(x => `<div class="ig-dr"><span>${x.essencial ? `<span class="ig-st" title="Não pode faltar">${svg('star', 13)}</span>` : ''}${esc(C.bonito(x.p.nome))}<small>${esc(x.loja.nome)} · ${x.status === 'sumiu' ? 'parou de vender' : x.status === 'falta' ? 'em falta' : 'acaba ' + quandoTxt(x.dias, A.hoje)}</small></span><span class="q">levar <b>${qtd(x.levar)}</b></span></div>`).join('')}
+      ${porLoja.length > 1 ? porLoja.map(o => `<div class="ig-dr"><span><b>${esc(o.l.nome)}</b><small>${o.L.length} ${o.L.length === 1 ? 'produto' : 'produtos'}${o.ess ? `, ${o.ess} não pode faltar` : ''}</small></span><span class="row" style="gap:6px"><button class="btn sm" data-dv="${o.l.id}">Ver</button><button class="btn sm" data-da="${o.l.id}">Abastecer</button></span></div>`).join('') : ''}</div>
+      <div class="ig-dc-a"><button class="btn sm pri" data-da="${top.l.id}">Montar abastecimento ${porLoja.length > 1 ? 'da ' + esc(top.l.nome) : ''} (${top.L.length} ${top.L.length === 1 ? 'produto' : 'produtos'})</button>${porLoja.length === 1 ? `<button class="btn sm" data-dv="${top.l.id}">Ver os ${top.L.length}</button>` : ''}<button class="btn sm" data-dess>Não pode faltar</button></div>` });
+  }
+  // comprar para o CD
+  if (R.compraItens) cards.push({ peso: (R.compraUrgente ? 20 : 3) + R.compraUrgente, nivel: R.compraUrgente ? 'warn' : 'info', html: `<div class="ig-dc-h"><i class="${R.compraUrgente ? 'warn' : 'info'}"></i><div><h3>Comprar para o CD: ${nf(R.compraItens)} ${R.compraItens === 1 ? 'produto' : 'produtos'}${R.compraUrgente ? `, ${nf(R.compraUrgente)} urgentes` : ''}</h3><p>Quantidade para durar até a próxima entrega, na embalagem do fornecedor.</p></div><div class="ig-dc-n num">${brl(Math.round(R.compraValor)).replace(/,\d\d$/, '')}<small>pedido sugerido</small></div></div>
+    <div class="ig-dc-a"><button class="btn sm pri" data-dc="forn">Gerar pedidos por fornecedor</button><button class="btn sm" data-dc="agenda">Ver lista de compras</button><button class="btn sm" data-dnf>Chegou mercadoria? Lançar nota</button></div>` });
+  // preço e margem: abaixo do custo (um por produto) e custo que subiu na nota
+  const ab = A.abaixoProd || [];
+  if (ab.length || A.custoSubiu.length) {
+    const linhas = ab.slice(0, 5).map(x => { const d = x.diag || {}, pode = d.sugerido && (d.tipo === 'subiu' || d.tipo === 'preco');
+      return `<div class="ig-dr"><span>${esc(C.bonito(x.p.nome))}<small>${esc(d.texto || '')}</small></span><span class="q num">${brl(x.preco)} · custo ${brl(x.custo)}</span>${pode ? `<button class="btn sm" data-dp="${x.p.id}">Aplicar ${brl(d.sugerido)}</button>` : `<button class="btn sm" data-dpc="${x.p.id}">Corrigir cadastro</button>`}</div>`; }).join('');
+    cards.push({ peso: ab.length ? 25 + ab.reduce((s, x) => s + Math.max(0, x.perdaMes), 0) / 100 : 2, nivel: ab.length ? 'bad' : 'warn', html: `<div class="ig-dc-h"><i class="${ab.length ? 'bad' : 'warn'}"></i><div><h3>${ab.length ? `Preço: ${nf(ab.length)} ${ab.length === 1 ? 'produto vende' : 'produtos vendem'} abaixo do custo` : `Custo subiu em ${nf(A.custoSubiu.length)} ${A.custoSubiu.length === 1 ? 'produto' : 'produtos'}`}</h3><p>${ab.length ? 'Quando o custo parece certo, o botão aplica o preço da sua margem nas lojas. Quando parece custo de fardo ou trocado, corrija o cadastro.' : 'A última nota veio mais cara e o preço pode estar com o custo antigo.'}${ab.length && A.custoSubiu.length ? ` Também: custo subiu em ${A.custoSubiu.length}.` : ''}</p></div><div class="ig-dc-n num">${nf(ab.length || A.custoSubiu.length)}<small>${(ab.length || A.custoSubiu.length) === 1 ? 'produto' : 'produtos'}</small></div></div>
+      ${linhas ? `<div class="ig-dc-r">${linhas}</div>` : ''}
+      <div class="ig-dc-a"><button class="btn sm${ab.length ? '' : ' pri'}" data-dm>Ver margem e preços</button>${G.desfazPreco ? `<button class="btn sm" data-dpu>Desfazer último preço</button>` : ''}</div>` });
+  }
+  // parados: sugestão de inativar (você aprova cada um) e dinheiro parado na prateleira
+  const SI = sugerirInativar(C);
+  if (SI.L.length || R.paradoItens) cards.push({ peso: 1 + R.parado / 1e4, nivel: 'info', html: `<div class="ig-dc-h"><i class="info"></i><div><h3>Parados: ${SI.L.length ? `${nf(SI.L.length)} para inativar` : ''}${SI.L.length && R.paradoItens ? ' e ' : ''}${R.paradoItens ? `${nf(R.paradoItens)} sem venda na prateleira` : ''}</h3><p>${R.paradoItens ? `${brl(Math.round(R.parado))} parados há ${A.cfg.parado_dias}+ dias. ` : ''}${SI.L.length ? `Sem venda há ${SI.dias}+ dias e sem estoque: saem da venda, das compras e das análises. Você marca um a um.` : 'Vale promoção ou levar para a loja onde vende.'}</p></div><div class="ig-dc-n num">${nf(SI.L.length + R.paradoItens)}<small>produtos</small></div></div>
+    <div class="ig-dc-a"><button class="btn sm pri" data-dpa>${SI.L.length ? 'Revisar e inativar' : 'Ver parados'}</button></div>` });
+  // mínimo e máximo
+  if (A.ajustes.length) { const n = new Set(A.ajustes.map(x => x.p.id)).size; cards.push({ peso: 1.5, nivel: 'info', html: `<div class="ig-dc-h"><i class="ok"></i><div><h3>Mínimo e máximo: ${nf(n)} ${n === 1 ? 'produto' : 'produtos'} para ajustar</h3><p>Com o máximo atual, acabam antes do próximo abastecimento ou sobram por mais de um mês.</p></div><div class="ig-dc-n num">${nf(n)}<small>${n === 1 ? 'produto' : 'produtos'}</small></div></div>
+    <div class="ig-dc-a"><button class="btn sm pri" data-dmm>Revisar e aplicar</button></div>` }); }
+  cards.sort((a, b) => b.peso - a.peso);
+  const emDia = [!porLoja.length && 'lojas abastecidas', !R.compraItens && 'CD coberto', !ab.length && !A.custoSubiu.length && 'preços acima do custo', !A.ajustes.length && 'mínimo e máximo certos'].filter(Boolean);
+  return `${cards.map(c => `<article class="ig-dc ${c.nivel}">${c.html}</article>`).join('') || `<div class="tudo"><span class="dot">${svg('star', 18)}</span><div><b>Nada para decidir agora</b><p class="mu sm">Sigo de olho nas vendas, no estoque e nos preços de cada loja.</p></div></div>`}
+    <div class="ig-acomp">${emDia.length ? `<span class="ig-ok">${svg('ok', 14)}Em dia: ${emDia.join(', ')}</span>` : ''}<span class="sp"></span><button class="lnk" data-dmeta>Metas do dia</button><button class="lnk" data-dess>Não pode faltar</button><button class="lnk" data-dm>Margem por loja</button><button class="lnk" data-dlj>Produtos por loja</button></div>`;
+}
+function ligarDecisoes(C) {
+  const el = C.$('#igDec'); if (!el) return;
+  const on = (sel, f) => el.querySelectorAll(sel).forEach(b => b.onclick = () => f(b));
+  on('[data-da]', b => { C.setLojaAbs?.(b.dataset.da); G.loja = b.dataset.da; C.ir('abs'); });
+  on('[data-dv]', b => abrirDet(C, 'loja', { loja: b.dataset.dv }));
+  on('[data-dlj]', () => abrirDet(C, 'loja'));
+  on('[data-dess]', () => abrirDet(C, 'essencial'));
+  on('[data-dmeta]', () => abrirDet(C, 'meta'));
+  on('[data-dm]', () => abrirDet(C, 'margem'));
+  on('[data-dpa]', () => abrirDet(C, 'parado'));
+  on('[data-dc]', b => { G.compraModo = b.dataset.dc; C.ir('comp'); });
+  on('[data-dnf]', () => C.ir('nf'));
+  on('[data-dmm]', () => { C.verSugestoesMM?.(); C.ir('mm'); });
+  on('[data-dpc]', b => C.editarProduto?.(b.dataset.dpc));
+  on('[data-dp]', b => aplicarPreco(C, b.dataset.dp));
+  on('[data-dpu]', () => desfazerPreco(C));
+}
+function pintarDecisoes(C) { const el = C.$('#igDec'); if (!el) return; el.innerHTML = decisoes(C); ligarDecisoes(C); }
+
+// aplica o preço sugerido nas lojas em que o produto vende abaixo do custo; guarda o antes para desfazer
+function aplicarPreco(C, pid) {
+  const { esc, brl, modal, fechar, toast, sb, S } = C, A = G.A;
+  const x = (A.abaixoProd || []).find(y => y.p.id === pid); if (!x?.diag?.sugerido) return;
+  const novo = x.diag.sugerido, linhas = A.abaixoCusto.filter(y => y.p.id === pid);
+  modal(`<h2>Aplicar ${brl(novo)}?</h2><p class="mu">${esc(C.bonito(x.p.nome))}: custo ${brl(x.custo)}. ${esc(x.diag.texto)}</p>
+    <div class="ig-envl" style="margin-top:12px">${linhas.map(y => `<div class="ig-envi"><span>${esc(y.loja.nome)}</span><small>${brl(y.preco)} → <b>${brl(novo)}</b></small></div>`).join('')}</div>
+    <p class="mu sm" style="margin-top:10px">Os caixas pegam o preço novo em até 10 minutos. Dá para desfazer pela própria decisão.</p>
+    <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" id="igPrN">Cancelar</button><button class="btn pri" id="igPrS">Aplicar nas ${linhas.length} ${linhas.length === 1 ? 'loja' : 'lojas'}</button></div>`);
+  document.getElementById('igPrN').onclick = fechar;
+  document.getElementById('igPrS').onclick = async e => {
+    e.target.disabled = true; e.target.textContent = 'Aplicando…';
+    const agora = new Date().toISOString();
+    const r = await sb.from('precos_local').upsert(linhas.map(y => ({ empresa_id: S.emp.id, produto_id: pid, local_id: y.loja.id, preco: novo, atualizado_em: agora })), { onConflict: 'produto_id,local_id' }).select('local_id');
+    if (r.error || !r.data?.length) { e.target.disabled = false; e.target.textContent = 'Aplicar'; toast('Não foi possível salvar: ' + (r.error?.message || 'sem permissão')); return; }
+    G.desfazPreco = { pid, nome: C.bonito(x.p.nome), antes: linhas.map(y => ({ local_id: y.loja.id, preco: y.preco })) };
+    fechar(); toast(`${C.bonito(x.p.nome)}: ${brl(novo)} em ${r.data.length} ${r.data.length === 1 ? 'loja' : 'lojas'}`);
+    await recarregarPrecos(C);
+  };
+}
+async function desfazerPreco(C) {
+  const u = G.desfazPreco; if (!u) return;
+  const r = await C.sb.from('precos_local').upsert(u.antes.map(a => ({ empresa_id: C.S.emp.id, produto_id: u.pid, local_id: a.local_id, preco: a.preco, atualizado_em: new Date().toISOString() })), { onConflict: 'produto_id,local_id' }).select('local_id');
+  if (r.error) { C.toast('Não foi possível desfazer: ' + r.error.message); return; }
+  G.desfazPreco = null; C.toast(`Preço de ${u.nome} voltou ao anterior`);
+  await recarregarPrecos(C);
+}
+async function recarregarPrecos(C) {
+  try { await C.carregar?.(); } catch (e) { /* segue com a análise */ }
+  try { await carregarJa(C); } catch (e) { /* recarrega na próxima abertura */ }
+  if (C.S.tela === 'int' && C.$('#igDec')) { G.ins = insights(G.A, C.brl, C.bonito); pintarDecisoes(C); feed(C); if (G.det) aba(C); }
 }
 
 function irPara(C, x) {
@@ -596,11 +764,17 @@ function irPara(C, x) {
   if (x.ir === 'compra') { C.ir('comp'); return; }
   if (x.ir === 'minmax') { C.verSugestoesMM?.(); C.ir('mm'); return; }
   const mapa = { loja: 'loja', falta: 'loja', parado: 'parado', margem: 'margem' };
-  G.aba = mapa[x.ir] || 'loja';
-  if (x.loja) G.loja = x.loja;
-  if (x.ir === 'falta' || x.ir === 'loja') G.filtro = 'atencao';
-  desenhar(C);
-  C.$('#igAbas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  abrirDet(C, mapa[x.ir] || 'loja', { loja: x.loja });
+}
+// botão que executa a ideia do "Pensando agora"
+function acaoDe(x) {
+  if (!x) return null;
+  if ((x.tipo === 'falta' || x.tipo === 'acaba') && x.loja) return 'Abastecer a loja';
+  return { compra: 'Ver pedido', minmax: 'Revisar mínimo e máximo', margem: 'Corrigir preço', parado: 'Revisar parados', portfolio: 'Revisar parados', falta: 'Ver faltas' }[x.tipo] || null;
+}
+function executar(C, x) {
+  if ((x.tipo === 'falta' || x.tipo === 'acaba') && x.loja) { C.setLojaAbs?.(x.loja); G.loja = x.loja; C.ir('abs'); return; }
+  irPara(C, x);
 }
 
 // ordem do plano: abre a tela ou a aba certa
@@ -611,11 +785,10 @@ function irOrdem(C, ir) {
   if (ir.tela) { C.ir(ir.tela); return; }
   const t = TELA_DE[ir.aba];
   if (t) { if (t === 'mm') C.verSugestoesMM?.(); C.ir(t); return; }
-  G.aba = ir.aba || 'loja';
+  G.aba = ir.aba || 'loja'; G.det = true;
   if (G.aba === 'loja') G.filtro = 'atencao';
   if (C.S.tela !== 'int') { G.rolar = true; C.ir('int'); return; }
-  desenhar(C);
-  C.$('#igAbas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  abrirDet(C, G.aba, { loja: ir.loja });
 }
 
 // ---------------- comando do dia ----------------
@@ -787,7 +960,9 @@ function feed(C) {
   const mostra = () => {
     const x = ins[i];
     now.onclick = () => irPara(C, x);
-    now.innerHTML = `<div class="ig-k ${x.nivel}">${svg(x.nivel, 14)}${rot[x.nivel]}</div><h3><span id="igTit"></span><span class="ig-car"></span></h3><p id="igTx" style="opacity:0;transition:opacity .4s">${esc(x.texto)}</p>`;
+    const ac = acaoDe(x);
+    now.innerHTML = `<div class="ig-k ${x.nivel}">${svg(x.nivel, 14)}${rot[x.nivel]}</div><h3><span id="igTit"></span><span class="ig-car"></span></h3><p id="igTx" style="opacity:0;transition:opacity .4s">${esc(x.texto)}</p>${ac ? `<button class="btn sm pri ig-now-b" id="igNowB">${esc(ac)}</button>` : ''}`;
+    const nb = now.querySelector('#igNowB'); if (nb) nb.onclick = ev => { ev.stopPropagation(); executar(C, x); };
     const tit = now.querySelector('#igTit'), alvo = x.titulo, reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let k = reduz ? alvo.length : 0;
     clearInterval(tTyping);
@@ -958,8 +1133,9 @@ function abaLoja(C) {
   const { $, esc } = C, A = G.A;
   if (!A.lojas.some(l => l.id === G.loja)) G.loja = (A.lojas.find(l => A.infoLoja.has(l.id)) || A.lojas[0])?.id || '';
   $('#igCtl').innerHTML = `<select id="igLoja" style="width:240px">${A.lojas.map(l => `<option value="${l.id}" ${l.id === G.loja ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>
-    <div class="fnseg fnseg-s" id="igFil">${[['atencao', 'Atenção'], ['vende', 'Com venda'], ['todos', 'Todos']].map(([k, t]) => `<button data-f="${k}" class="${G.filtro === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    <div class="fnseg fnseg-s" id="igFil">${[['atencao', 'Atenção'], ['vende', 'Com venda'], ['todos', 'Todos']].map(([k, t]) => `<button data-f="${k}" class="${G.filtro === k ? 'on' : ''}">${t}</button>`).join('')}</div><button class="btn sm pri" id="igLojaAbs">Abastecer esta loja</button>`;
   $('#igLoja').onchange = e => { G.loja = e.target.value; aba(C); };
+  $('#igLojaAbs').onclick = () => { C.setLojaAbs?.(G.loja); C.ir('abs'); };
   $('#igFil').querySelectorAll('button').forEach(b => b.onclick = () => { G.filtro = b.dataset.f; aba(C); });
   let L = A.itensLoja.filter(x => x.loja.id === G.loja);
   if (G.filtro === 'atencao') L = L.filter(x => x.status === 'falta' || x.status === 'sumiu' || x.status === 'acaba');
@@ -1344,7 +1520,7 @@ async function abaCompraForn(C) {
   };
   $('#igGerar').onclick = gerar;
   const cf = $('#igCadForn');
-  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=14'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
+  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=17'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
   // orçamento: produtos com mais de um fornecedor nas notas e sem escolha; uma cotação por fornecedor
   const orc = $('#igOrc');
   if (orc) orc.onclick = () => {
@@ -1414,7 +1590,7 @@ async function salvarIntel(C, novo) {
   if (r.error || !r.data?.length) throw new Error(r.error?.message || 'sem permissão (só dono ou gerente)');
 }
 async function salvarEssenciais(C, lista) {
-  try { await salvarIntel(C, { essenciais: lista }); C.toast('Salvo'); G.aba = 'essencial'; telaInteligencia(C); }
+  try { await salvarIntel(C, { essenciais: lista }); C.toast('Salvo'); G.aba = 'essencial'; G.det = true; telaInteligencia(C); }
   catch (e) { C.toast('Não foi possível salvar: ' + e.message); }
 }
 
@@ -1458,7 +1634,7 @@ function sugerirInativar(C) {
 // pedido feito à Inteligência ("inativar coca lata", "reativar bis") ou botão "Inativar outro produto"
 function abrirInativar(C, termo, modo) {
   const { esc, modal, fechar } = C, ativar = modo === 'ativar';
-  if (!ativar && !termo) { G.aba = 'parado'; if (C.S.tela === 'int') aba(C); }
+  if (!ativar && !termo && C.S.tela === 'int') abrirDet(C, 'parado');
   modal(`<h2>${ativar ? 'Reativar produto' : 'Inativar produto'}</h2><p class="mu">${ativar ? 'Volta para a venda, o abastecimento e as compras.' : 'Continua no cadastro, mas sai da venda, do abastecimento, das compras e das análises. Dá para reativar no cadastro ou na entrada de nota.'}</p>
     <input type="search" id="igInaQ" placeholder="Nome ou código de barras" value="${esc(termo)}" style="margin-top:12px" autocomplete="off">
     <div id="igInaR" class="ig-envl" style="margin-top:10px"></div>
@@ -1558,8 +1734,9 @@ function abaSeg(C) {
   const st = { on: ['Online', 'on'], oscila: ['Oscilando', 'oscila'], off: ['Sem sinal', 'off'], velho: ['Parado há +1 dia', 'velho'] };
   const tempo = m => (m === Infinity ? 'nunca' : m < 1 ? 'agora' : m < 60 ? Math.round(m) + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' dias');
   const on = V.caixas.filter(c => c.st === 'on').length;
-  $('#igCtl').innerHTML = `<button class="btn sm" id="igVid">Ver gravações</button>`;
+  $('#igCtl').innerHTML = `${iaDisponivel(G.intel) ? `<button class="btn sm" id="igFurto">${svg('ia', 16)}Alerta de furto com IA</button>` : ''}<button class="btn sm" id="igVid">Ver gravações</button>`;
   $('#igVid').onclick = () => C.ir('vid');
+  if ($('#igFurto')) $('#igFurto').onclick = () => iaX().then(m => { let el = $('#igFurtoX'); if (!el) { $('#igAba').insertAdjacentHTML('afterbegin', '<section class="card" id="igFurtoX" style="margin-bottom:16px"></section>'); el = $('#igFurtoX'); } m.analiseEm(C, el, 'furto'); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('#igAba').innerHTML = `<div class="grid4 ig-kpi">
       <div class="kpi"><span>Caixas no ar</span><b class="num" style="color:${on < V.caixas.length ? 'var(--warnt)' : 'inherit'}">${on} de ${V.caixas.length}</b><small>sinal a cada 30 segundos</small></div>
       <div class="kpi"><span>Contingência agora</span><b class="num" style="color:${V.abertas.length ? 'var(--warnt)' : 'inherit'}">${V.abertas.length}</b><small>${V.abertas.length ? 'vendendo pelo app do cliente' : 'nenhuma loja sem internet'}</small></div>
@@ -1574,6 +1751,18 @@ function abaSeg(C) {
     <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Loja</th><th class="n">Hoje</th><th class="n">Canceladas (7d)</th><th class="n">Itens tirados (7d)</th><th class="n">Recusados (7d)</th><th class="n ig-hm">Cancelamento (30d)</th></tr></thead><tbody>
     ${V.porLoja.map(x => `<tr class="${x.fora ? 'ig-x' : ''}"><td><b>${esc(x.loja.nome)}</b>${x.fora ? ' <span class="pill bad">fora do normal</span>' : ''}</td><td class="n num">${x.totHoje}</td><td class="n num">${x.s7.venda_cancelada}</td><td class="n num">${x.s7.item_removido}</td><td class="n num">${x.s7.pagamento_negado}</td><td class="n num ig-hm">${x.taxaCancel == null ? '—' : nf(x.taxaCancel * 100, 1) + '% das compras'}</td></tr>`).join('') || vazio('Nenhuma ocorrência nos últimos 30 dias.')}
     </tbody></table></div></section>`;
+}
+
+// Caixas e segurança › Segurança: mesma vigilância da Inteligência, na tela dos caixas
+export async function telaSeguranca(C) {
+  estilo();
+  const { $, esc } = C, M = $('#main');
+  M.innerHTML = `<div class="head"><div><h1>Segurança</h1><p>Sinal de cada caixa e ocorrências por loja: compras canceladas, itens tirados do carrinho e pagamentos recusados.</p></div><div class="row" id="igCtl"></div></div>
+    <div id="igAba"><p class="vazio">Carregando…</p></div>`;
+  try { await carregarJa(C); }
+  catch (e) { const el = $('#igAba'); if (el) el.innerHTML = `<p class="vazio">Não foi possível carregar: ${esc(e.message)}</p>`; return; }
+  if (C.S.tela !== 'seg' || !$('#igAba')) return;
+  abaSeg(C);
 }
 
 // ---------------- ajustes ----------------

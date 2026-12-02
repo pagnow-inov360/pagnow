@@ -8,7 +8,13 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -27,6 +33,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
@@ -45,6 +52,13 @@ class MainActivity : AppCompatActivity() {
     private var tts: TextToSpeech? = null
     private var ttsPronto = false
     private var pedidoWeb: PermissionRequest? = null
+    /** Reconhecimento de voz do próprio Android: o do WebView falha ou corta a fala dentro do app. */
+    private var reconhecedor: SpeechRecognizer? = null
+    private var ultimoNivel = 0L
+    private var escutando = false
+    private var escutaPronta = false
+    private var tentativaEscuta = 0
+    private val mao = Handler(Looper.getMainLooper())
     /** Página que está aberta (autoatendimento ou vendedor), para recarregar se o quiosque trocar. */
     private var paginaAberta = ""
     // 5 toques seguidos no canto superior esquerdo abrem a área do responsável (PIN do quiosque)
@@ -105,11 +119,22 @@ class MainActivity : AppCompatActivity() {
         tts = TextToSpeech(this) { st ->
             if (st == TextToSpeech.SUCCESS) {
                 tts?.language = Locale("pt", "BR")
+                escolherVoz()
+                // avisa o site quando a fala termina de verdade: só então o caixa abre o microfone
+                // (antes o fim era estimado e o caixa ouvia a própria voz)
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) { fimFala(id) }
+                    @Deprecated("API antiga") override fun onError(id: String?) { fimFala(id) }
+                    override fun onError(id: String?, codigo: Int) { fimFala(id) }
+                    override fun onStop(id: String?, interrompida: Boolean) { fimFala(id) }
+                })
                 ttsPronto = true
             }
         }
 
         pedirPermissoesIniciais()
+        prepararEscuta()
         paginaAberta = Quiosque.pagina
         if (savedInstanceState == null) web.loadUrl(Quiosque.url) else web.restoreState(savedInstanceState)
 
@@ -156,6 +181,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume(); web.onResume()
         abrirPaginaCerta()
+        Quiosque.voltouATela()
+        Quiosque.religarSeHora()
         Quiosque.garantir(this)
         js("window.beepNativoVoltou&&window.beepNativoVoltou()")
     }
@@ -163,6 +190,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra("recarregar", false)) web.reload()
+        Quiosque.garantir(this)
     }
 
     private fun abrirPaginaCerta() {
@@ -182,9 +210,96 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun abrirQuiosque() = startActivity(Intent(this, QuiosqueActivity::class.java))
-    override fun onPause() { web.onPause(); super.onPause() }
+    // avisa o servidor que o PagNow saiu da tela ("Sistema fora do ar"); a volta é avisada pelo beepNativoVoltou no onResume
+    override fun onPause() { web.evaluateJavascript("window.beepSaiuTela&&window.beepSaiuTela()", null); web.onPause(); super.onPause() }
+    // fora da tela (Início, outro app, app fechado): com o quiosque ligado, o caixa volta sozinho em 5 min
+    override fun onStop() { Quiosque.saiuDaTela(); super.onStop() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web.saveState(outState) }
-    override fun onDestroy() { tts?.shutdown(); web.destroy(); super.onDestroy() }
+    override fun onDestroy() { tts?.shutdown(); reconhecedor?.destroy(); web.destroy(); super.onDestroy() }
+
+    // voz mais natural em português do Brasil instalada no tablet: só vozes que funcionam sem internet
+    // (a internet da loja é instável), maior qualidade e menor atraso; se nada servir, fica a voz padrão
+    private fun escolherVoz() {
+        try {
+            val t = tts ?: return
+            val opcoes = (t.voices ?: emptySet()).filter {
+                it.locale.language == "pt" && (it.locale.country == "BR" || it.locale.country.isEmpty()) &&
+                    !it.isNetworkConnectionRequired && !(it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) ?: false)
+            }
+            val melhor = opcoes.sortedWith(compareByDescending<android.speech.tts.Voice> { it.quality }.thenBy { it.latency }.thenBy { it.name }).firstOrNull()
+            if (melhor != null) t.voice = melhor
+            t.setSpeechRate(1.05f)
+            t.setPitch(1.0f)
+        } catch (e: Exception) { }
+    }
+
+    private fun fimFala(id: String?) { if (id != null && id != "beep") js("window.beepFalaFim&&window.beepFalaFim(${q(id)})") }
+
+    /** Resultado da escuta volta em window.beepVoz(tipo, dado): pronto, nivel, parcial, final (lista de frases), erro (código), fim. */
+    private fun voz(tipo: String, dado: String = "null") = js("window.beepVoz&&window.beepVoz(${q(tipo)},$dado)")
+
+    private val ouvinte = object : RecognitionListener {
+        override fun onReadyForSpeech(p: Bundle?) { escutaPronta = true; voz("pronto") }
+        override fun onBeginningOfSpeech() {}
+        override fun onRmsChanged(rms: Float) {
+            val agora = SystemClock.elapsedRealtime()
+            if (agora - ultimoNivel > 110) { ultimoNivel = agora; voz("nivel", rms.toString()) }
+        }
+        override fun onBufferReceived(b: ByteArray?) {}
+        override fun onEndOfSpeech() {}
+        override fun onError(codigo: Int) {
+            // ocupado, cliente ou serviço caiu: o reconhecedor fica ruim; recria na próxima escuta
+            if (codigo == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || codigo == SpeechRecognizer.ERROR_CLIENT || codigo == 11) descartarReconhecedor()
+            // o 1º start de um reconhecedor recém-criado às vezes falha calado ou com erro: tenta de novo sozinho, uma vez
+            if (!escutaPronta && tentativaEscuta == 1 && (codigo == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || codigo == SpeechRecognizer.ERROR_CLIENT || codigo == 11)) { mao.postDelayed({ iniciarEscuta(2) }, 250); return }
+            escutando = false; voz("erro", codigo.toString())
+        }
+        override fun onResults(r: Bundle?) {
+            escutando = false
+            val l = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) ?: arrayListOf()
+            voz("final", JSONArray(l).toString())
+        }
+        override fun onPartialResults(r: Bundle?) {
+            val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
+            if (t.isNotBlank()) voz("parcial", q(t))
+        }
+        override fun onEvent(t: Int, p: Bundle?) {}
+    }
+
+    private fun novoReconhecedor(): SpeechRecognizer =
+        reconhecedor ?: SpeechRecognizer.createSpeechRecognizer(this).also { reconhecedor = it; it.setRecognitionListener(ouvinte) }
+
+    private fun descartarReconhecedor() { try { reconhecedor?.destroy() } catch (e: Exception) {}; reconhecedor = null }
+
+    /** Cria o reconhecedor antes da primeira escuta (o 1º uso era o que travava). */
+    private fun prepararEscuta() {
+        if (reconhecedor == null && tem(Manifest.permission.RECORD_AUDIO) && SpeechRecognizer.isRecognitionAvailable(this)) novoReconhecedor()
+    }
+
+    private fun iniciarEscuta(tentativa: Int = 1) {
+        if (!tem(Manifest.permission.RECORD_AUDIO)) { voz("erro", SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS.toString()); return }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { voz("erro", "-1"); return }
+        tts?.stop()
+        mao.removeCallbacksAndMessages(null)
+        if (escutando) reconhecedor?.cancel()
+        if (tentativa > 1) descartarReconhecedor()
+        tentativaEscuta = tentativa; escutaPronta = false; escutando = true
+        val r = novoReconhecedor()
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-BR")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            // espera a pessoa terminar a lista ("duas coca... e um fini") sem cortar no meio
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+        }
+        try { r.startListening(i) } catch (e: Exception) { escutando = false; descartarReconhecedor(); voz("erro", "-1"); return }
+        // se em 3 s o microfone não abriu, recria o reconhecedor e tenta de novo (uma vez)
+        if (tentativa == 1) mao.postDelayed({ if (escutando && !escutaPronta) iniciarEscuta(2) }, 3000)
+    }
 
     private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
     private fun q(s: String) = JSONObject.quote(s)
@@ -192,6 +307,9 @@ class MainActivity : AppCompatActivity() {
     inner class Ponte {
         @JavascriptInterface fun disponivel(): Boolean = true
         @JavascriptInterface fun versao(): String = BuildConfig.VERSION_NAME
+        /** true = o Android não restringe a bateria do PagNow (não fecha o app de madrugada). */
+        @JavascriptInterface fun bateriaLivre(): Boolean =
+            (getSystemService(POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(packageName)
 
         @JavascriptInterface fun status(): String {
             val o = JSONObject()
@@ -229,5 +347,15 @@ class MainActivity : AppCompatActivity() {
             if (ttsPronto) tts?.speak(texto.take(400), TextToSpeech.QUEUE_FLUSH, null, "beep")
         }
         @JavascriptInterface fun calar() { tts?.stop() }
+        /** Fala e avisa o fim em window.beepFalaFim(id). */
+        @JavascriptInterface fun falarId(texto: String, id: String) {
+            if (ttsPronto) tts?.speak(texto.take(400), TextToSpeech.QUEUE_FLUSH, null, id) else fimFala(id)
+        }
+        @JavascriptInterface fun ouvirDisponivel(): Boolean {
+            runOnUiThread { prepararEscuta() }
+            return SpeechRecognizer.isRecognitionAvailable(this@MainActivity)
+        }
+        @JavascriptInterface fun ouvir() { runOnUiThread { iniciarEscuta() } }
+        @JavascriptInterface fun pararOuvir() { runOnUiThread { mao.removeCallbacksAndMessages(null); if (escutando) reconhecedor?.cancel(); escutando = false } }
     }
 }

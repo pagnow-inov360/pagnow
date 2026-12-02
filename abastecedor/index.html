@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#0b0c0e">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="../site/marca/simbolo.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="../site/marca/icone-192.png">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Abastecedor">
 <title>PagNow · Abastecedor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -104,6 +104,9 @@ select:focus,input:focus,textarea:focus{border-color:var(--y);box-shadow:0 0 0 3
 .btn:disabled{opacity:.4}
 .btn.sm{min-height:42px;font-size:14px;border-radius:12px;width:auto;padding:0 16px}
 .lnk{color:var(--y);font-weight:600;font-size:14px}
+.lnk.bad{color:var(--bad)}
+.btn.dang{background:rgba(239,68,68,.12);color:var(--bad);border-color:rgba(239,68,68,.45)}
+.lfim{display:flex;justify-content:flex-end;margin:10px 2px 0}
 
 /* feito */
 .feito{text-align:center;padding:30px 6px 10px}
@@ -136,6 +139,32 @@ select:focus,input:focus,textarea:focus{border-color:var(--y);box-shadow:0 0 0 3
 .pill.ok{background:rgba(34,197,94,.13);color:var(--ok)}.pill.warn{background:rgba(245,158,11,.14);color:var(--warn)}.pill.bad{background:rgba(239,68,68,.14);color:var(--bad)}
 
 /* câmera */
+.bip.v3{grid-template-columns:1fr 54px 54px}
+.bip .mic{height:50px;border-radius:14px;background:var(--p3);border:1px solid var(--line);color:var(--ink);display:grid;place-items:center}
+.dit{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
+.dit .cab{display:flex;align-items:center;gap:12px;padding:max(14px,env(safe-area-inset-top)) var(--g) 10px;max-width:560px;width:100%;margin:0 auto}
+.dit .cab h2{font:800 20px Manrope,Inter,sans-serif;flex:1;margin:0}
+.dit .corpo{flex:1;overflow:auto;padding:0 var(--g) 16px;max-width:560px;width:100%;margin:0 auto}
+.dit .ouv{display:flex;align-items:center;gap:14px;padding:14px;border-radius:16px;background:var(--p1);border:1px solid var(--line);margin-bottom:10px}
+.dit .bola{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--p3);color:var(--mu);transition:box-shadow .12s}
+.dit .ouv.on .bola{background:var(--y);color:#111}
+.dit .ouv.ent .bola{background:var(--blue);color:#111}
+.dit .ouv.cheio .bola{background:var(--ok);color:#111}
+.dit .ouv b{display:block;font-size:15px}.dit .ouv small{display:block;color:var(--mu);font-size:12.5px;margin-top:2px}
+.dit .disse{font-size:13px;color:var(--mu);padding:2px 4px 10px;min-height:18px}
+.dit .lin{display:grid;grid-template-columns:24px 1fr auto 30px;gap:10px;align-items:center;padding:11px 12px;border-radius:14px;background:var(--p1);border:1px solid var(--line)}
+.dit .lin.cf{border-color:rgba(245,158,11,.45)}.dit .lin.na{border-color:rgba(239,68,68,.45)}
+.dit .lin .n{font:800 14px Manrope,Inter;color:var(--mu2);text-align:center}
+.dit .lin button.nm{text-align:left}.dit .lin b{display:block;font-weight:600;font-size:14.5px;line-height:1.3}
+.dit .lin small{display:block;color:var(--mu);font-size:12px;margin-top:2px}.dit .lin small em{font-style:normal;color:var(--warn)}.dit .lin.na b{color:var(--bad)}
+.dit .lin .x{width:30px;height:40px;display:grid;place-items:center;color:var(--mu2);font-size:18px;border-radius:10px}.dit .lin.na .x{color:var(--bad)}
+.dit .bip{position:static;padding:0 0 8px}.dit .sug{margin-bottom:6px}
+.dit .esc{grid-column:1/-1;display:grid;gap:6px;padding-top:4px}
+.dit .esc button{text-align:left;padding:10px 12px;border-radius:12px;background:var(--p2);border:1px solid var(--line);font-size:14px}
+.dit .esc input{height:44px}
+.dit .pe{padding:10px var(--g) calc(12px + env(safe-area-inset-bottom));max-width:560px;width:100%;margin:0 auto;display:grid;gap:8px}
+.dit .pe .par{grid-template-columns:auto 1fr}
+.dit .pe .btn.sm{min-height:56px;border-radius:16px}
 .camtela{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column}
 .camtela video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .camtela .mira{position:absolute;left:6%;right:6%;top:34%;height:22%;border:2px solid var(--y);border-radius:16px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
@@ -194,6 +223,9 @@ const I={
  ok:'<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
  nuvem:'<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19z"/><path d="M12 12v4M12 18.5v.01"/></svg>',
  lista:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>',
+ contar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v2h6V3"/><path d="M9 11l2 2 4-4"/><path d="M9 17h6"/></svg>',
+ mic:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+ zerar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 9v6M9.5 12h5" transform="rotate(45 12 12)"/></svg>',
  i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>',
 };
 
@@ -204,9 +236,12 @@ const TIPOS={
  vencido:{nome:'Produto vencido',curto:'Vencido',cor:'var(--bad)',ic:I.relogio,txt:'Sai do estoque e entra como perda (vencido), pelo custo.',de:'qualquer'},
  avariado:{nome:'Produto avariado',curto:'Avariado',cor:'var(--warn)',ic:I.avaria,txt:'Sai do estoque e entra como perda (avaria), pelo custo.',de:'qualquer'},
  consumo:{nome:'Consumo de colaborador',curto:'Consumo',cor:'var(--vi)',ic:I.pessoa,txt:'Sai do estoque e fica no nome de quem consumiu, com o desconto dele, para descontar.',de:'qualquer'},
+ contagem:{nome:'Contagem de estoque',curto:'Contagem',cor:'var(--blue)',ic:I.contar,txt:'Bipe e informe quanto tem de cada produto: o saldo passa a ser o contado.',de:'qualquer',ger:true},
  transferencia:{nome:'Trocar de loja',curto:'Troca de loja',cor:'var(--ok)',ic:I.troca,txt:'Sai de uma loja e entra em outra.',de:'loja',para:'loja'},
 };
 const ORDEM_MOV=['retorno','vencido','avariado','consumo','transferencia'];
+// zerar estoque: só dono ou gerente, fora do formulário (não bipa produto)
+const TZ={nome:'Zerar estoque',curto:'Estoque zerado',cor:'var(--bad)'};
 
 // ---------- estado ----------
 const D={user:null,emp:null,papel:null,gera:false,listas:null,locais:[],prod:[],porCod:new Map(),preco:new Map(),mm:new Map(),colab:[],saldo:new Map()};
@@ -290,12 +325,13 @@ async function iniciar(){
 
 // ---------- navegação ----------
 function ir(t,arg){tela=t;window.scrollTo(0,0);
- ({ini:telaIni,abs:telaAbs,lista:telaLista,mov:telaMov,form:telaForm,hist:telaHist,cons:telaCons,feito:()=>telaFeito(arg)})[t]();
+ ({ini:telaIni,abs:telaAbs,lista:telaLista,mov:telaMov,form:telaForm,hist:telaHist,cons:telaCons,zerar:telaZerar,feito:()=>telaFeito(arg)})[t]();
  if(t!=='ini')history.pushState({t},'')}
 // botão Voltar do celular: volta um nível (form → card do assunto → início)
 addEventListener('popstate',()=>{if(camAberta){fecharCam();history.pushState({t:tela},'');return}
+ if(DT.aberto){fecharDitado();history.pushState({t:tela},'');return}
  if(tela==='form'&&F?.itens.length&&!confirm('Sair sem registrar? Os produtos bipados se perdem.')){history.pushState({t:tela},'');return}
- const pai={form:F?.lista?'lista':F?.tipo==='abastecimento'?'abs':'mov',cons:'abs',lista:'abs'}[tela]||'ini';F=null;tela=pai;window.scrollTo(0,0);({ini:telaIni,abs:telaAbs,mov:telaMov,lista:telaLista})[pai]()});
+ const pai={form:F?.lista?'lista':F?.tipo==='abastecimento'?'abs':'mov',cons:'abs',lista:'abs',zerar:'mov'}[tela]||'ini';F=null;tela=pai;window.scrollTo(0,0);({ini:telaIni,abs:telaAbs,mov:telaMov,lista:telaLista})[pai]()});
 const topo=(t,s,bv=true)=>`<div class="top">${bv?`<button class="voltar" data-voltar aria-label="Voltar">${I.voltar}</button>`:''}<div class="tit"><h1>${t}</h1>${s?`<p>${s}</p>`:''}</div>${pillSync()}</div>`;
 function pillSync(){const n=fila().length,off=!navigator.onLine;return `<span class="sync ${off?'off':n?'fila':''}" id="sync"><i></i>${off?'Sem internet':n?`${n} para enviar`:'Em dia'}</span>`}
 function ligarVoltar(){document.querySelectorAll('[data-voltar]').forEach(b=>b.onclick=()=>history.back())}
@@ -359,7 +395,9 @@ function desenharListas(){const el=$('#lCorpo');if(!el)return;const L=listasHoje
   const quem=x.origem==='app'?(x.criado_por===D.user.id?'Gerada por você':'Gerada no celular'):'Enviada pelo Painel';
   return `<div class="secao" style="display:flex;justify-content:space-between;gap:10px"><span>${quem}${x.criado_em?' · '+new Date(x.criado_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}</span><span>${feitas} de ${n} ${n===1?'loja':'lojas'}</span></div>
   <div class="cards">${x.lojas.slice().sort((a,b)=>a.ordem-b.ordem).map(l=>{const ok=feitaLoja(x,l.local_id),u=l.itens.filter(i=>i.urgente).length;
-   return `<button class="card lj${ok?' ok':''}" data-l="${x.id}|${l.local_id}" style="--c:${ok?'var(--ok)':'var(--y)'}"><span class="ic num">${ok?I.ok.replace(/width="44" height="44"/,'width="24" height="24"'):l.ordem}</span><span><b>${esc(l.nome)}</b><small>${l.itens.length} ${l.itens.length===1?'produto':'produtos'}${u?` · <em>${u} ${u===1?'urgente':'urgentes'}</em>`:''}${ok?' · feito':''}</small></span><span class="seta">${I.seta}</span></button>`}).join('')}</div>`}).join('');
+   return `<button class="card lj${ok?' ok':''}" data-l="${x.id}|${l.local_id}" style="--c:${ok?'var(--ok)':'var(--y)'}"><span class="ic num">${ok?I.ok.replace(/width="44" height="44"/,'width="24" height="24"'):l.ordem}</span><span><b>${esc(l.nome)}</b><small>${l.itens.length} ${l.itens.length===1?'produto':'produtos'}${u?` · <em>${u} ${u===1?'urgente':'urgentes'}</em>`:''}${ok?' · feito':''}</small></span><span class="seta">${I.seta}</span></button>`}).join('')}</div>
+  ${x.criado_por===D.user.id||D.papel!=='repositor'?`<div class="lfim"><button class="lnk sm bad" data-exc="${x.id}">Excluir esta lista</button></div>`:''}`}).join('');
+ el.querySelectorAll('[data-exc]').forEach(b=>b.onclick=()=>excluirLista(L.find(x=>x.id===b.dataset.exc)));
  el.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const [lid,loc]=b.dataset.l.split('|');abrirLista(L.find(x=>x.id===lid),loc)});
 }
 function abrirLista(x,localId){const l=x.lojas.find(y=>y.local_id===localId);if(!l)return;
@@ -369,6 +407,15 @@ function abrirLista(x,localId){const l=x.lojas.find(y=>y.local_id===localId);if(
   lista:{id:x.id,local_id:localId,nome:l.nome,itens:l.itens.map(i=>({...i,p:D.porId.get(i.produto_id)}))}};
  ir('form');
 }
+// excluir lista: sai da tela de todos (status cancelada); o que já foi registrado no estoque continua
+async function excluirLista(x){if(!x)return;if(!navigator.onLine){toast('Precisa de internet para excluir a lista');return}
+ const feitas=x.lojas.filter(l=>feitaLoja(x,l.local_id)).length;
+ if(!confirm(`Excluir esta lista (${x.lojas.length} ${x.lojas.length===1?'loja':'lojas'})?${feitas?`\n\nO que já foi levado (${feitas} ${feitas===1?'loja':'lojas'}) continua registrado no estoque.`:''}${D.gera?'\n\nDepois você pode gerar outra.':''}`))return;
+ const r=await sb.from('listas_abastecimento').update({status:'cancelada'}).eq('id',x.id).select('id');
+ if(r.error||!r.data?.length){toast(r.error?.message||'Não foi possível excluir esta lista');return}
+ D.listas=listasHoje().filter(y=>y.id!==x.id);ls(()=>localStorage.setItem(LIST_K+':'+D.emp.id,JSON.stringify({dia:hojeISO(),L:D.listas})));
+ const m=marcas();if(m[x.id]){delete m[x.id];gravarMarcas(m)}
+ toast('Lista excluída');desenharListas()}
 // o que falta pegar desta loja: some quando a quantidade bipada chega na da lista
 function desenharFalta(){const el=$('#fLista');if(!el||!F?.lista)return;
  const tem=new Map(F.itens.map(x=>[x.p.id,x.q]));
@@ -407,8 +454,37 @@ async function gerarMinha(){const b=$('#lGerar');if(!navigator.onLine){toast('Pr
 // ---------- card: movimentação de produto ----------
 function telaMov(){
  $('#app').innerHTML=`<div class="wrap">${topo('Movimentação de produto','Escolha o tipo')}
-  <div class="cards">${ORDEM_MOV.map(k=>card(k,TIPOS[k].nome,TIPOS[k].txt,TIPOS[k].ic,TIPOS[k].cor)).join('')}</div></div>`;
+  <div class="cards">${ORDEM_MOV.map(k=>card(k,TIPOS[k].nome,TIPOS[k].txt,TIPOS[k].ic,TIPOS[k].cor)).join('')}</div>
+  ${D.papel==='dono'||D.papel==='gerente'?`<div class="secao">Gerência</div><div class="cards">${card('contagem','Contagem de estoque','Conte os produtos de uma loja ou do CD: o saldo de cada um passa a ser o que você contou',I.contar,'var(--blue)')}${card('zerar','Zerar estoque','Deixa todos os produtos de uma loja ou do CD com saldo zero, para começar a contar do início',I.zerar,'var(--bad)')}</div>`:''}</div>`;
  ligarVoltar();ligarCards();
+}
+
+// ---------- zerar estoque de um local (dono/gerente) ----------
+const ZR={loc:null,res:null};
+function telaZerar(){if(!(D.papel==='dono'||D.papel==='gerente')){ir('mov');return}
+ if(!D.locais.some(l=>l.id===ZR.loc))ZR.loc=(lojas()[0]||D.locais[0])?.id;
+ $('#app').innerHTML=`<div class="wrap">${topo('Zerar estoque','Para começar a contar do início')}
+  <label class="campo"><span>Loja ou CD</span><select id="zLoc">${opcoes(D.locais,ZR.loc)}</select></label>
+  <div id="zRes"><p class="mu sm" style="padding:8px 2px">Buscando o saldo…</p></div></div>`;
+ ligarVoltar();$('#zLoc').onchange=e=>{ZR.loc=e.target.value;desenharZerar()};desenharZerar()}
+async function desenharZerar(){const el=$('#zRes'),loc=ZR.loc,nome=nomeLocal(loc);if(!el)return;
+ if(!navigator.onLine){el.innerHTML='<div class="vazio">Precisa de internet para zerar o estoque.</div>';return}
+ el.innerHTML='<p class="mu sm" style="padding:8px 2px">Buscando o saldo…</p>';
+ const {data,error}=await sb.from('saldos_estoque').select('produto_id,saldo').eq('empresa_id',D.emp.id).eq('local_id',loc).neq('saldo',0);
+ if(tela!=='zerar'||ZR.loc!==loc)return;
+ if(error){el.innerHTML=`<div class="vazio">${esc(error.message)}</div>`;return}
+ const pos=data.filter(x=>+x.saldo>0),neg=data.filter(x=>+x.saldo<0);
+ if(!data.length){el.innerHTML=`<div class="info" style="--c:var(--ok)">${I.ok.replace(/width="44" height="44"/,'width="18" height="18"')}<div><b>${esc(nome)} já está com o estoque zerado.</b> Nenhum produto com saldo.</div></div>`;return}
+ el.innerHTML=`<div class="cards"><div class="loc"><b>Produtos com saldo</b><span class="s num">${data.length}</span><small>${pos.length} com saldo positivo (${nf(pos.reduce((s,x)=>s+ +x.saldo,0))} un.)${neg.length?` · ${neg.length} negativos (${nf(neg.reduce((s,x)=>s+ +x.saldo,0))} un.)`:''}</small></div></div>
+  <div class="info bad" style="margin-top:14px">${I.i}<div>Todos os ${data.length} produtos de <b>${esc(nome)}</b> ficam com saldo zero. As vendas e movimentações antigas não são apagadas. Se precisar, o dono ou o gerente desfaz em Painel › Movimentações.</div></div>
+  <button class="btn dang" id="zBtn">${I.zerar.replace('<svg','<svg width="22" height="22"')}Zerar estoque de ${esc(nome)}</button>`;
+ $('#zBtn').onclick=async()=>{if(!confirm(`Zerar o estoque de ${nome}?\n\n${data.length} produtos vão ficar com saldo zero.`))return;
+  const b=$('#zBtn');b.disabled=true;b.textContent='Zerando…';
+  const r=await sb.rpc('zerar_estoque_local',{p_id:uuid(),p_local:loc,p_motivo:'Zerado pelo app do abastecedor'});
+  if(r.error){toast(r.error.message);b.disabled=false;b.textContent='Zerar estoque de '+nome;return}
+  D.saldo.delete(loc);
+  el.innerHTML=`<div class="info" style="--c:var(--ok)">${I.ok.replace(/width="44" height="44"/,'width="18" height="18"')}<div><b>Estoque de ${esc(nome)} zerado.</b> ${r.data?.n??data.length} produtos agora estão com saldo zero. A partir de agora, o que entrar e sair conta do zero.</div></div><button class="btn" id="zIni">Voltar ao início</button>`;
+  $('#zIni').onclick=()=>ir('ini')};
 }
 
 // ---------- formulário único das movimentações ----------
@@ -433,14 +509,15 @@ function telaForm(){
  $('#app').innerHTML=`<div class="wrap">${topo(T.nome,F.lista?'Lista do dia · '+esc(F.lista.nome):T.txt)}
   ${aviso?`<div class="info bad">${I.i}<div>${aviso}</div></div>`:''}
   ${T.para?`<div class="rota"><label class="campo"><span>De</span><select id="fOri">${opcoes(deLista,F.origem)}</select></label><span class="fl">${I.dir}</span><label class="campo"><span>Para</span><select id="fDes">${opcoes(paraLista,F.destino,paraLista.length?'':'Nenhum')}</select></label></div>`
-   :`<label class="campo"><span>${F.tipo==='consumo'?'Saiu de':'Onde está o produto'}</span><select id="fOri">${opcoes(deLista,F.origem)}</select></label>`}
+   :`<label class="campo"><span>${F.tipo==='consumo'?'Saiu de':F.tipo==='contagem'?'Onde está contando':'Onde está o produto'}</span><select id="fOri">${opcoes(deLista,F.origem)}</select></label>`}
   ${F.tipo==='consumo'?`<label class="campo"><span>Quem consumiu</span><select id="fCol">${D.colab.length?`<option value="">Escolha o colaborador</option>`+D.colab.map(c=>`<option value="${c.id}" ${c.id===F.colab?'selected':''}>${esc(c.nome)}${c.funcao?' · '+esc(c.funcao):''}</option>`).join(''):'<option value="">Nenhum colaborador cadastrado</option>'}</select></label>
    ${D.colab.length?(col?`<div class="info" style="--c:var(--vi)">${I.pessoa.replace('<svg','<svg width="18" height="18"')}<div><b>${esc(col.nome)}</b> tem <b>${nf(col.desconto_pct)}% de desconto</b>. O valor já sai calculado para descontar dele.</div></div>`:''):`<div class="info warn">${I.i}<div>Cadastre os colaboradores no Painel, em Movimentações › Colaboradores, com o desconto de cada um.</div></div>`}`:''}
-  <div class="bip"><div class="in">${I.lupa}<input type="search" id="fBusca" placeholder="Bipe ou digite o nome" autocomplete="off" enterkeyhint="search" value="${esc(F.busca)}"></div><button class="cam" id="fCam" aria-label="Ler com a câmera">${I.cam}</button></div>
+  <div class="bip v3"><div class="in">${I.lupa}<input type="search" id="fBusca" placeholder="Bipe ou digite o nome" autocomplete="off" enterkeyhint="search" value="${esc(F.busca)}"></div><button class="mic" id="fMic" aria-label="Falar produtos e quantidades">${I.mic}</button><button class="cam" id="fCam" aria-label="Ler com a câmera">${I.cam}</button></div>
   <div class="sug" id="fSug"></div>
+  ${F.tipo==='contagem'?`<div class="info" style="--c:var(--blue)">${I.i}<div>Cada bipe soma 1. Ajuste o número se precisar. Só os produtos desta lista mudam; os outros ficam como estão.</div></div>`:''}
   ${F.lista?'<div id="fLista"></div>':''}
   <div class="itens" id="fItens"></div>
-  <label class="campo" style="margin-top:16px"><span>Observação (opcional)</span><textarea id="fObs" maxlength="300" placeholder="${F.tipo==='avariado'?'Ex.: caixa amassada na entrega':F.tipo==='vencido'?'Ex.: lote venceu dia 28':'Ex.: pedido do gerente'}">${esc(F.obs)}</textarea></label>
+  <label class="campo" style="margin-top:16px"><span>Observação (opcional)</span><textarea id="fObs" maxlength="300" placeholder="${F.tipo==='contagem'?'Ex.: contagem inicial da loja':F.tipo==='avariado'?'Ex.: caixa amassada na entrega':F.tipo==='vencido'?'Ex.: lote venceu dia 28':'Ex.: pedido do gerente'}">${esc(F.obs)}</textarea></label>
   </div>
   <div class="barra"><div class="in"><div class="resumo" id="fRes"></div><button class="btn pri" id="fOk" disabled>Registrar</button></div></div>`;
  ligarVoltar();
@@ -453,6 +530,7 @@ function telaForm(){
  bi.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=bi.value.trim();if(!v)return;
   const p=acharCodigo(v);if(p){adicionar(p);bi.value='';F.busca='';sugerir()}else if(/^\d{6,14}$/.test(soNum(v))&&soNum(v)===v){vibra([80,60,80]);toast('Código '+v+' não cadastrado');bi.select()}else{const L=buscar(v);if(L.length===1){adicionar(L[0]);bi.value='';F.busca='';sugerir()}}}};
  $('#fCam').onclick=()=>abrirCam(p=>adicionar(p,true));
+ $('#fMic').onclick=abrirDitado;
  $('#fOk').onclick=confirmar;
  carregarSaldos();sugerir();desenharItens();
  if(!F.itens.length&&matchMedia('(pointer:fine)').matches)bi.focus();
@@ -470,7 +548,8 @@ function adicionar(p,daCam){if(!p)return;vibra(35);const it=F.itens.find(x=>x.p.
  return F.itens.find(x=>x.p.id===p.id).q}
 const custoDe=p=>p.custo_medio||p.custo||0;
 const precoDe=(lid,p)=>D.preco.get(lid+'|'+p.id)||Math.max(0,...lojas().map(l=>D.preco.get(l.id+'|'+p.id)||0));
-function linhaInfo(x){const T=TIPOS[F.tipo],o=D.saldo.get(F.origem)?.get(x.p.id),d=F.destino?D.saldo.get(F.destino)?.get(x.p.id):undefined;
+function linhaInfo(x){if(F.tipo==='contagem'){if(!D.saldo.has(F.origem))return 'buscando saldo…';const s=D.saldo.get(F.origem).get(x.p.id)||0,d=x.q-s;return `no sistema ${nf(s)} · contado ${nf(x.q)} · ${d===0?'confere':`<em>${d>0?'+':''}${nf(d)}</em>`}`}
+ const T=TIPOS[F.tipo],o=D.saldo.get(F.origem)?.get(x.p.id),d=F.destino?D.saldo.get(F.destino)?.get(x.p.id):undefined;
  const partes=[];
  if(o!==undefined||D.saldo.has(F.origem)){const s=o||0;partes.push(`${esc(nomeLocal(F.origem))}: ${nf(s)}${s-x.q<0?` <em>(fica ${nf(s-x.q)})</em>`:''}`)}
  if(F.destino&&D.saldo.has(F.destino)){const s=d||0,mm=D.mm.get(F.destino+'|'+x.p.id);partes.push(`${esc(nomeLocal(F.destino))}: ${nf(s)} → ${nf(s+x.q)}${mm&&mm.max?` · ideal ${nf(mm.max)}`:''}`)}
@@ -483,8 +562,8 @@ function desenharItens(){const el=$('#fItens');if(!el)return;
   :F.lista?'':`<div class="vazio">Bipe o código de barras com o leitor ou a câmera,<br>ou digite o nome do produto.</div>`;
  F.ultimo=null;desenharFalta();
  el.querySelectorAll('.it').forEach(r=>{const x=F.itens.find(i=>i.p.id===r.dataset.i),inp=r.querySelector('input');
-  r.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const n=Math.max(0,x.q+ +b.dataset.m);if(n===0){if(!confirm('Tirar '+bonito(x.p.nome)+'?'))return;F.itens=F.itens.filter(i=>i!==x)}else x.q=n;desenharItens()});
-  inp.onchange=()=>{const n=Math.round(parseFloat(String(inp.value).replace(',','.'))*1000)/1000;if(!(n>0)){inp.value=nf(x.q);return}x.q=Math.min(n,100000);desenharItens()};
+  r.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const n=Math.max(0,x.q+ +b.dataset.m);if(n===0&&F.tipo==='contagem'){x.q=0;desenharItens();return}if(n===0){if(!confirm('Tirar '+bonito(x.p.nome)+'?'))return;F.itens=F.itens.filter(i=>i!==x)}else x.q=n;desenharItens()});
+  inp.onchange=()=>{const n=Math.round(parseFloat(String(inp.value).replace(',','.'))*1000)/1000;if(!(n>0||(n===0&&F.tipo==='contagem'))){inp.value=nf(x.q);return}x.q=Math.min(n,100000);desenharItens()};
   inp.onfocus=()=>inp.select();
   r.querySelector('[data-tira]').onclick=()=>{F.itens=F.itens.filter(i=>i!==x);desenharItens()}});
  resumo()}
@@ -494,11 +573,83 @@ function resumo(){const r=$('#fRes'),b=$('#fOk');if(!r)return;const n=F.itens.le
  const prod=`<b>${n} ${n===1?'produto':'produtos'}</b>`;
  let dir='';
  if(F.tipo==='vencido'||F.tipo==='avariado')dir=`perda de <b>${brl(v.custo)}</b>`;
+ else if(F.tipo==='contagem'){const sm=D.saldo.get(F.origem),dif=sm?F.itens.filter(x=>x.q!==(sm.get(x.p.id)||0)).length:0;dir=sm?(dif?`<b>${dif}</b> com diferença`:'tudo confere'):''}
  else if(F.tipo==='consumo')dir=F.colab?`descontar <b>${brl(v.cobrar)}</b>${v.d?` (${nf(v.d)}% off)`:''}`:'escolha quem consumiu';
  else dir=F.destino?`para ${esc(nomeLocal(F.destino))}`:'escolha o destino';
  r.innerHTML=`<span>${prod}</span><span>${dir}</span>`;
  const ok=n>0&&F.origem&&(!T.para||F.destino)&&(F.tipo!=='consumo'||F.colab);
  b.disabled=!ok;b.textContent=n?`Registrar: ${T.curto}`:'Registrar'}
+
+// ---------- ditado: fala "pipoca bacon 5, fofura 3" em blocos de 10 ----------
+const DT={aberto:false,itens:[],ouv:null,est:'parado',msg:'',disse:'',esc:null,mod:null,seq:0};
+async function abrirDitado(){if(DT.aberto)return;
+ try{DT.mod=DT.mod||await import('./ditado.js?v=1')}catch(e){toast('Sem internet para abrir o ditado');return}
+ DT.aberto=true;DT.itens=[];DT.disse='';DT.esc=null;
+ const el=document.createElement('div');el.className='dit';el.id='dit';document.body.appendChild(el);document.body.style.overflow='hidden';
+ DT.ouv=DT.ouv||DT.mod.criarOuvinte(sb,D.emp.id,{texto:ouviuDitado,estado:(e,m)=>{DT.est=e==='aviso'?(DT.ouv?.ativo?'ouvindo':DT.est):e;DT.msg=m||'';if(e==='aviso')toast(m);pintarOuv()},nivel:v=>{const b=document.querySelector('#dit .bola');if(b)b.style.boxShadow=`0 0 0 ${Math.round(v*14)}px rgba(255,214,10,.22)`}});
+ DT.est='abrindo';desenharDitado();DT.ouv.iniciar()}
+window.pnDitadoTeste=t=>ouviuDitado(t); // teste: simula uma fala com o ditado aberto
+function fecharDitado(){if(!DT.aberto)return;DT.ouv?.parar();DT.aberto=false;document.getElementById('dit')?.remove();document.body.style.overflow='';if(tela==='form')desenharItens()}
+function ouviuDitado(txt){if(!DT.aberto)return;DT.disse=txt;
+ const {entender,achar,BLOCO}=DT.mod;const L=entender(txt);
+ if(!L.length){pintarOuv();return}
+ const mix=p=>D.preco.has(F.origem+'|'+p.id)||(D.saldo.get(F.origem)?.get(p.id)||0)!==0;
+ for(const x of L){const r=achar(x.fala,D.prod,mix);DT.itens.push({id:++DT.seq,fala:x.fala,qtd:x.qtd??1,semQ:x.qtd==null,p:r.p,alt:r.alt,certo:r.certo})}
+ vibra(30);
+ if(DT.itens.length>=BLOCO){DT.ouv.parar();DT.est='cheio';vibra([60,60,120])}
+ desenharDitado();const c=document.querySelector('#dit .corpo');if(c)c.scrollTop=c.scrollHeight}
+function pintarOuv(){const o=document.querySelector('#dit .ouv');if(!o)return;const n=DT.itens.length,B=DT.mod.BLOCO;
+ const [t,sub]={abrindo:['Abrindo o microfone…','Se o celular perguntar, toque em Permitir'],ouvindo:['Ouvindo…','Fale o produto e a quantidade. Ex.: “Pipoca bacon 5, Fofura queijo 3”'],entendendo:['Entendendo…','Pode continuar falando'],cheio:[`Bloco de ${B} completo`,'Confira e toque em Subir para a lista'],parado:[n?'Voz pausada':'Toque em Continuar para falar',n?'Bipe ou confira; toque em Continuar para voltar a falar':''],erro:[DT.msg||'Não entendi','Toque em Continuar e fale de novo']}[DT.est]||['',''];
+ o.className='ouv '+({abrindo:'on',ouvindo:'on',entendendo:'ent',cheio:'cheio'}[DT.est]||'');
+ o.querySelector('b').textContent=t;o.querySelector('small').textContent=sub;
+ const d=document.querySelector('#dit .disse');if(d)d.textContent=DT.disse?'Ouvi: “'+DT.disse+'”':'';
+ const pb=document.getElementById('dPausa');if(pb)pb.textContent=DT.ouv?.ativo?'Pausar':'Continuar'}
+function desenharDitado(){const el=document.getElementById('dit');if(!el)return;const n=DT.itens.length,B=DT.mod.BLOCO,ok=DT.itens.filter(x=>x.p).length,cf=DT.itens.filter(x=>x.p&&!x.certo).length;
+ const cont=F.tipo==='contagem';
+ el.innerHTML=`<div class="cab"><button class="voltar" id="dFecha" aria-label="Fechar">${I.voltar}</button><h2>Falar produtos</h2><span class="sync"><i style="background:var(--y)"></i>${Math.min(n,B)} de ${B}</span></div>
+ <div class="corpo"><div class="ouv"><span class="bola">${I.mic}</span><div><b></b><small></small></div></div><div class="disse"></div>
+ <div class="bip"><div class="in">${I.lupa}<input type="search" id="dBusca" placeholder="Bipe ou digite o nome" autocomplete="off" enterkeyhint="search"></div><button class="cam" id="dCam" aria-label="Ler com a câmera">${I.cam}</button></div><div class="sug" id="dSug"></div>
+ <div class="itens">${DT.itens.map((x,i)=>{const sal=x.p&&cont?(D.saldo.get(F.origem)?.get(x.p.id)||0):null;
+  return `<div class="lin ${!x.p?'na':!x.certo?'cf':''}" data-d="${x.id}"><span class="n num">${i+1}</span><button class="nm" data-e="${x.id}"><b>${x.p?esc(bonito(x.p.nome)):'Não achei “'+esc(x.fala)+'”'}</b><small>${x.p?(x.bip?'bipado':`você disse “${esc(x.fala)}”`)+(!x.certo?' · <em>confira</em>':''):'Toque para escolher o produto ou ✕ para excluir'}${x.semQ?' · <em>sem quantidade, ficou 1</em>':''}${sal!==null?` · no sistema ${nf(sal)}`:''}</small></button>
+   <div class="qt"><button data-m="-1" aria-label="Menos">−</button><input inputmode="decimal" value="${nf(x.qtd)}" aria-label="Quantidade"><button data-m="1" aria-label="Mais">+</button></div><button class="x" data-x aria-label="Excluir da lista">✕</button>
+   ${DT.esc===x.id?`<div class="esc">${x.alt.map(p=>`<button data-alt="${p.id}">${esc(bonito(p.nome))}</button>`).join('')}<input type="search" data-bs placeholder="Buscar outro produto" autocomplete="off"><div data-bsr class="esc" style="padding:0"></div><button data-rm style="color:var(--bad)">Tirar da lista</button></div>`:''}</div>`}).join('')}</div>
+ ${n?'':'<p class="mu sm" style="text-align:center;margin-top:18px">Fale um produto por vez ou vários seguidos.<br>A cada '+B+' produtos o app para para você conferir.</p>'}</div>
+ <div class="pe">${cf?`<p class="mu sm" style="margin:0 4px"><span style="color:var(--warn)">${cf} para conferir.</span> Toque no nome para trocar.</p>`:''}<div class="par"><button class="btn sm" id="dPausa"></button><button class="btn pri" id="dSobe" ${ok?'':'disabled'}>Subir ${ok} para a lista</button></div></div>`;
+ pintarOuv();
+ $('#dFecha').onclick=()=>history.back();
+ $('#dPausa').onclick=()=>{if(DT.ouv.ativo){DT.ouv.parar()}else{if(DT.itens.length>=B){toast('Suba este bloco antes de continuar');return}DT.est='abrindo';DT.ouv.iniciar()}pintarOuv()};
+ $('#dSobe').onclick=subirDitado;
+ el.querySelectorAll('.lin').forEach(r=>{const x=DT.itens.find(i=>i.id===+r.dataset.d),inp=r.querySelector('.qt input');
+  r.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{x.qtd=Math.max(0,x.qtd+ +b.dataset.m);x.semQ=false;inp.value=nf(x.qtd)});
+  inp.onchange=()=>{const v=Math.round(parseFloat(String(inp.value).replace(',','.'))*1000)/1000;if(v>=0){x.qtd=Math.min(v,100000);x.semQ=false}inp.value=nf(x.qtd)};inp.onfocus=()=>inp.select();
+  r.querySelector('[data-e]').onclick=()=>{DT.esc=DT.esc===x.id?null:x.id;desenharDitado();if(DT.esc&&!x.alt.length)document.querySelector('#dit [data-bs]')?.focus()};
+  const escolhe=p=>{x.p=p;x.certo=true;DT.mod.aprender(x.fala,p.id);DT.esc=null;desenharDitado()};
+  r.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>escolhe(D.porId.get(b.dataset.alt)));
+  const bs=r.querySelector('[data-bs]');if(bs)bs.oninput=()=>{const box=r.querySelector('[data-bsr]');box.innerHTML=buscar(bs.value).map(p=>`<button data-alt2="${p.id}">${esc(bonito(p.nome))}</button>`).join('');box.querySelectorAll('[data-alt2]').forEach(b=>b.onclick=()=>escolhe(D.porId.get(b.dataset.alt2)))};
+  const rm=r.querySelector('[data-rm]');if(rm)rm.onclick=()=>{DT.itens=DT.itens.filter(i=>i!==x);DT.esc=null;desenharDitado()};
+  r.querySelector('[data-x]').onclick=()=>{DT.itens=DT.itens.filter(i=>i!==x);if(DT.esc===x.id)DT.esc=null;desenharDitado()}});
+ // bipar no meio do ditado: pausa a voz e o produto entra na mesma lista, na sequência
+ const bi=$('#dBusca'),sg=$('#dSug');
+ const pausaVoz=()=>{if(DT.ouv.ativo){DT.retoma=true;DT.ouv.parar();pintarOuv()}};
+ bi.onfocus=pausaVoz;
+ bi.oninput=()=>{const v=bi.value.trim();if(!v||acharCodigo(v)){sg.innerHTML='';return}sg.innerHTML=buscar(v).map(p=>`<button data-p="${p.id}"><span>${esc(bonito(p.nome))}</span><small>${esc(p.ean||'')}</small></button>`).join('');sg.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{bi.value='';sg.innerHTML='';bipDitado(D.porId.get(b.dataset.p))})};
+ bi.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const v=bi.value.trim();if(!v)return;const p=acharCodigo(v);
+  if(p){bi.value='';sg.innerHTML='';bipDitado(p)}else if(soNum(v)===v){vibra([80,60,80]);toast('Código '+v+' não cadastrado');bi.select()}else{const L=buscar(v);if(L.length===1){bi.value='';sg.innerHTML='';bipDitado(L[0])}}};
+ $('#dCam').onclick=()=>{pausaVoz();abrirCam(p=>bipDitado(p,true))};
+ if(DT.foco){DT.foco=false;bi.focus()}
+}
+function bipDitado(p,daCam){if(!p||!DT.aberto)return;vibra(35);const B=DT.mod.BLOCO;
+ const x=DT.itens.find(i=>i.p&&i.p.id===p.id);if(x)x.qtd+=1;else DT.itens.push({id:++DT.seq,fala:'',qtd:1,p,alt:[],certo:true,bip:true});
+ if(DT.itens.length>=B){DT.est='cheio';DT.retoma=false;if(daCam)fecharCam()}
+ if(!daCam)DT.foco=true;desenharDitado();const c=document.querySelector('#dit .corpo');if(c&&!daCam)c.scrollTop=c.scrollHeight;
+ return DT.itens.find(i=>i.p&&i.p.id===p.id)?.qtd}
+function subirDitado(){const sobe=DT.itens.filter(x=>x.p);if(!sobe.length)return;
+ for(const x of sobe){const it=F.itens.find(y=>y.p.id===x.p.id);if(it)it.q+=x.qtd;else F.itens.unshift({p:x.p,q:x.qtd})}
+ F.itens=F.itens.filter(x=>x.q>0||F.tipo==='contagem');
+ DT.itens=DT.itens.filter(x=>!x.p);DT.disse='';DT.esc=null;vibra(40);
+ toast(`${sobe.length} ${sobe.length===1?'produto subiu':'produtos subiram'} para a lista`);
+ if(!DT.itens.length){DT.est='abrindo';DT.ouv.iniciar()}
+ desenharDitado()}
 
 // ---------- registrar (direto ou pela fila do aparelho) ----------
 function montarP(){return {id:F.id,tipo:F.tipo,origem_id:F.origem,destino_id:F.destino||null,colaborador_id:F.colab||null,obs:F.obs.trim()||null,feito_em:new Date().toISOString(),itens:F.itens.map(x=>({produto_id:x.p.id,qtd:x.q}))}}
@@ -508,9 +659,10 @@ async function confirmar(){const b=$('#fOk');if(b.disabled)return;b.disabled=tru
  ls(()=>localStorage.setItem('pn-abs-loja',TIPOS[F.tipo].para==='loja'?F.destino:F.origem));
  const lst=F.lista;if(lst)info.lista=lst;
  try{const r=await enviar(p);info.r=r;F=null;if(lst)marcarLoja(lst,p.id);ir('feito',info)}
- catch(e){if(erroDeRede(e)){const f=fila();f.push({...info,em:Date.now()});gravarFila(f);F=null;if(lst)marcarLoja(lst,p.id);info.fila=true;ir('feito',info)}
+ catch(e){if(erroDeRede(e)&&p.tipo==='contagem'){b.disabled=false;resumo();toast('Sem internet. A contagem precisa de internet para comparar com o sistema; tente de novo.');return}
+  if(erroDeRede(e)){const f=fila();f.push({...info,em:Date.now()});gravarFila(f);F=null;if(lst)marcarLoja(lst,p.id);info.fila=true;ir('feito',info)}
   else{b.disabled=false;resumo();toast(e.message||'Não foi possível registrar')}}}
-async function enviar(p){const {data,error}=await sb.rpc('registrar_movimentacao',{p});if(error)throw new Error(error.message);return data}
+async function enviar(p){const {data,error}=await sb.rpc(p.tipo==='contagem'?'contar_estoque':'registrar_movimentacao',{p});if(error)throw new Error(error.message);return data}
 let enviando=false;
 async function enviarFila(){if(enviando||!navigator.onLine)return;const f=fila();if(!f.length)return;enviando=true;
  try{for(const it of f){if(it.erro)continue;try{await enviar(it.p);gravarFila(fila().filter(x=>x.p.id!==it.p.id))}catch(e){if(erroDeRede(e))break;const g=fila();const k=g.find(x=>x.p.id===it.p.id);if(k)k.erro=e.message;gravarFila(g)}}}
@@ -524,12 +676,13 @@ function telaFeito(info){const T=TIPOS[info.p.tipo],v=info.r||{};
  if(info.colab)linhas.push(['Colaborador',info.colab]);
  linhas.push(['Produtos',`${info.n} ${info.n===1?'produto':'produtos'}`]);
  if(info.p.tipo==='vencido'||info.p.tipo==='avariado')linhas.push(['Perda (custo)',brl(v.valor_custo??info.v.custo)]);
+ if(info.p.tipo==='contagem'&&v.ajustados!==undefined)linhas.push(['Saldo ajustado',`${v.ajustados} ${v.ajustados===1?'produto':'produtos'}${v.valor_custo?` · ${v.valor_custo<0?'falta':'sobra'} de ${brl(Math.abs(v.valor_custo))} no custo`:''}`]);
  if(info.p.tipo==='consumo')linhas.push(['A descontar',brl(v.valor_cobrar??info.v.cobrar)+((v.desconto_pct??info.v.d)?` (${nf(v.desconto_pct??info.v.d)}% de desconto)`:'')]);
  $('#app').innerHTML=`<div class="wrap"><div class="feito"><div class="ok ${info.fila?'fila':''}">${info.fila?I.nuvem:I.ok}</div>
   <h2>${info.fila?'Guardado no aparelho':'Registrado'}</h2><p>${info.fila?'Sem internet agora. Vai sozinho para o sistema quando a conexão voltar.':'O estoque já foi atualizado no sistema.'}</p></div>
   <div class="quadro">${linhas.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
   <p class="mu sm" style="padding:0 4px">${info.itens.slice(0,6).map(x=>`${esc(bonito(x.nome))}: ${nf(x.q)}`).join(' · ')}${info.itens.length>6?' e outros':''}</p></div>
-  <div class="barra"><div class="in">${info.lista?'<button class="btn pri" id="fLst">Voltar para a lista do dia</button>':'<button class="btn pri" id="fNova">Nova movimentação deste tipo</button>'}<button class="btn" id="fIni">Voltar ao início</button></div></div>`;
+  <div class="barra"><div class="in">${info.lista?'<button class="btn pri" id="fLst">Voltar para a lista do dia</button>':`<button class="btn pri" id="fNova">${info.p.tipo==='contagem'?'Contar mais produtos':'Nova movimentação deste tipo'}</button>`}<button class="btn" id="fIni">Voltar ao início</button></div></div>`;
  if(info.lista)$('#fLst').onclick=()=>{tela='lista';telaLista();history.replaceState({t:'lista'},'')};else $('#fNova').onclick=()=>abrirForm(info.p.tipo);$('#fIni').onclick=()=>{tela='ini';telaIni();history.replaceState({t:'ini'},'')};
 }
 
@@ -554,7 +707,7 @@ function desenharHist(){const el=$('#hLista');if(!el||!H.dados)return;
  let L=H.dados.filter(m=>(!H.tipo||m.tipo===H.tipo)&&(!H.loc||m.origem_id===H.loc||m.destino_id===H.loc));
  const val=m=>m.tipo==='consumo'?m.valor_cobrar:m.valor_custo;
  L.sort({rec:(a,b)=>b.criado_em.localeCompare(a.criado_em),ant:(a,b)=>a.criado_em.localeCompare(b.criado_em),val:(a,b)=>val(b)-val(a),prod:(a,b)=>b.qtd_produtos-a.qtd_produtos}[H.ord]);
- el.innerHTML=L.map(m=>{const T=TIPOS[m.tipo],it=(m.itens||[]);return `<div class="h ${m.desfeita_em?'des':''}"><div class="l1"><span class="tag" style="--c:${T.cor}"><i></i>${T.curto}${m.desfeita_em?' · desfeita':''}</span><span>${new Date(m.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></div>
+ el.innerHTML=L.map(m=>{const T=TIPOS[m.tipo]||TZ,it=(m.itens||[]);return `<div class="h ${m.desfeita_em?'des':''}"><div class="l1"><span class="tag" style="--c:${T.cor}"><i></i>${T.curto}${m.desfeita_em?' · desfeita':''}</span><span>${new Date(m.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></div>
   <b style="font-size:14px">${esc(nomeLocal(m.origem_id))}${m.destino_id?' → '+esc(nomeLocal(m.destino_id)):''}${m.colaborador_nome?' · '+esc(m.colaborador_nome):''}</b>
   <small>${it.slice(0,3).map(x=>`${esc(bonito(x.nome))}: ${nf(x.qtd)}`).join(' · ')}${it.length>3?` e mais ${it.length-3}`:''}</small>
   <small>${m.qtd_produtos} ${m.qtd_produtos===1?'produto':'produtos'}${m.tipo==='vencido'||m.tipo==='avariado'?' · perda '+brl(m.valor_custo):''}${m.tipo==='consumo'?` · descontar ${brl(m.valor_cobrar)}${m.descontado_em?' (já descontado)':''}`:''}${D.papel!=='repositor'&&m.usuario_email?' · '+esc(m.usuario_email.split('@')[0]):''}</small></div>`}).join('')||'<div class="vazio">Nada registrado com esses filtros.</div>'}

@@ -45,6 +45,18 @@ async function quiosqueDoCaixa(d: any) {
   return { ligado: !!q.ligado, pin_hash: q.pin_hash ?? null, sal: d.id, pagina: q.pagina === "vendedor" ? "vendedor" : "caixa", atualizado: q.atualizado ?? null };
 }
 
+// atendimento por áudio da loja (Painel › Caixas): botão ligado/desligado e, se ligado, entendimento pela IA externa.
+// Lido à parte e sem derrubar o catálogo: se a leitura falhar, o caixa segue como antes (áudio ligado, sem IA).
+async function vozDaLoja(d: any) {
+  const [{ data: l, error }, { data: e }] = await Promise.all([
+    db.from("locais").select("voz_audio, voz_ia").eq("id", d.local_id).maybeSingle(),
+    db.from("empresas").select("ia:inteligencia->ia").eq("id", d.empresa_id).maybeSingle(),
+  ]);
+  if (error) { console.error("catalogo: voz", error.message); return { ligado: true, ia: false }; }
+  const ia: any = (e as any)?.ia;
+  return { ligado: l?.voz_audio !== false, ia: l?.voz_audio !== false && !!l?.voz_ia && !!ia?.ativo && ["anthropic", "openai"].includes(ia?.provedor) };
+}
+
 // anúncios com canal "caixa" para a loja do aparelho, em ordem fixa (pagos primeiro, ofertas da loja depois)
 async function midiaCaixa(d: any) {
   const br = new Date(Date.now() - 3 * 3600 * 1000), hoje = br.toISOString().slice(0, 10);
@@ -109,10 +121,11 @@ Deno.serve(async (req) => {
   if (!d) return erro("Aparelho não autorizado. Ative de novo.", 401);
 
   if (acao === "catalogo") {
-    const [{ data: precos }, { data: emp }, { data: loja }] = await Promise.all([
+    const [{ data: precos }, { data: emp }, { data: loja }, { data: saldos }] = await Promise.all([
       db.from("precos_local").select("preco, ativo_no_mix, produtos!inner(id, nome, ean, unidade, ativo, idade_minima, categoria_id, esconder_lista, produto_codigos(ean, quantidade))").eq("local_id", d.local_id).eq("ativo_no_mix", true),
       db.from("empresas").select("nome_exibicao, cores, gravacao, dias_video, logo_path").eq("id", d.empresa_id).single(),
-      db.from("locais").select("nome, teste").eq("id", d.local_id).single(),
+      db.from("locais").select("nome, teste, sem_estoque").eq("id", d.local_id).single(),
+      db.from("saldos_estoque").select("produto_id, saldo").eq("local_id", d.local_id),
     ]);
     await db.from("dispositivos").update({ ultimo_sinal: new Date().toISOString() }).eq("id", d.id);
     const ativos = (precos ?? []).filter((p: any) => p.produtos.ativo);
@@ -139,6 +152,11 @@ Deno.serve(async (req) => {
       }
       for (const [pid, path] of primeira) if (porPath.has(path)) fotos.set(pid, porPath.get(path)!);
     }
+    // estoque da loja: só vale se a loja já lança estoque (30% dos produtos com saldo); senão vai null e o caixa mostra tudo
+    const saldo = new Map<string, number>();
+    for (const m of saldos ?? []) saldo.set(m.produto_id, Number(m.saldo));
+    const comSaldo = ativos.filter((p: any) => (saldo.get(p.produtos.id) ?? 0) > 0).length;
+    const controla = comSaldo >= Math.max(5, ativos.length * 0.3);
     const produtos = ativos.map((p: any) => ({
       id: p.produtos.id, nome: p.produtos.nome, preco: p.preco, unidade: p.produtos.unidade, maior18: p.produtos.idade_minima === 18, foto: fotos.get(p.produtos.id) ?? null,
       // código de caixa/pack (quantidade > 1) é só de compra: entra na nota fiscal, mas o bip dele no caixa não vende 1 unidade
@@ -146,13 +164,15 @@ Deno.serve(async (req) => {
       categoria: p.produtos.categoria_id ?? null,
       // "esconder da lista": fora da lista e dos cards, mas vende pelo bip e aparece quando o cliente digita na busca
       oculto: !!p.produtos.esconder_lista,
+      // saldo na loja (null = loja sem controle de estoque). Sem estoque: some ou fica apagado na tela, conforme a loja; o bipe vende sempre
+      estoque: controla ? (saldo.get(p.produtos.id) ?? 0) : null,
     }));
     // categorias principais da empresa (cards da tela "Escolha os produtos"); se a leitura falhar, o caixa só não mostra os cards
     const { data: cats, error: eCats } = await db.from("categorias").select("id, nome, ordem").eq("empresa_id", d.empresa_id).is("pai_id", null).order("ordem", { ascending: true, nullsFirst: false }).order("nome");
     if (eCats) console.error("catalogo: categorias", eCats.message);
     const categorias = (cats ?? []).map((c: any) => ({ id: c.id, nome: c.nome }));
     const gravacao = { modo: emp?.gravacao ?? "intercorrencias", dias: emp?.dias_video ?? 3 };
-    return json({ empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, aparelho: d.nome, gravacao, produtos, categorias, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), atualizado: new Date().toISOString() });
+    return json({ empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, sem_estoque: loja?.sem_estoque === "esconder" ? "esconder" : "apagado", controla_estoque: controla, aparelho: d.nome, gravacao, produtos, categorias, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), atualizado: new Date().toISOString() });
   }
 
   // preços sempre daqui: o aparelho nunca define o valor
