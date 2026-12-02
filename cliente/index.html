@@ -180,12 +180,18 @@ function pintarCor(){const claro=loja?.tema==='claro',c=corDaMarca(loja?.cor,cla
  const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=claro?'#f5f5f3':'#0b0b0b';
  if(c){r.setProperty('--y',c.hex);r.setProperty('--yr',c.rgb);r.setProperty('--yt',c.texto)}else{r.removeProperty('--y');r.removeProperty('--yr');r.removeProperty('--yt')}if(loja?.empresa)document.title=loja.empresa}
 const m=location.hash.match(/l=([0-9a-f-]{36})/i);if(m){loja={id:m[1]};ls.set('bc-loja',loja);ls.set('bc-loja-qr',{id:m[1],em:Date.now()});const cx=location.hash.match(/c=([0-9a-f-]{36})/i);if(cx)ls.set('bc-caixa',{id:cx[1],em:Date.now()});else ls.del('bc-caixa');history.replaceState(null,'',location.pathname)}
+// app instalado no celular com o nome e o ícone da empresa da loja (white label): manifest e ícone vêm da função app-marca
+const MARCA=API.replace(/\/cliente$/,'/app-marca');
+function marcaDoApp(){if(!loja?.id)return;const q='&loja='+encodeURIComponent(loja.id),man=MARCA+'?manifest=1'+q+'&o='+encodeURIComponent(location.origin+location.pathname),ic=MARCA+'?icone=180'+q;
+ const l=document.querySelector('link[rel=manifest]');if(l&&l.href!==man)l.href=man;const a=document.querySelector('link[rel=apple-touch-icon]');if(a&&a.href!==ic)a.href=ic;
+ if(loja.empresa){document.title=loja.empresa;let t=document.querySelector('meta[name=apple-mobile-web-app-title]');if(!t){t=document.createElement('meta');t.name='apple-mobile-web-app-title';document.head.appendChild(t)}t.content=loja.empresa}}
+marcaDoApp();
 
 // ---------- entrada: cadastro ou login ----------
 function cpfFmt(v){v=v.replace(/\D/g,'').slice(0,11);return v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2')}
 async function telaEntrada(modo,msg=''){$('#nav').style.display='none';
  if(!loja){$('#app').innerHTML=`<div class="ok-tela"><div>${logoImg('style="height:44px"')}<h1 style="margin-top:24px;font-size:24px">Leia o QR code da sua loja</h1><p class="mu" style="margin-top:8px">O QR fica colado na loja do seu condomínio. Ele abre o app já na sua unidade.</p></div></div>`;return}
- if(!loja.nome||!telaEntrada.vista){telaEntrada.vista=true;try{const r=await api('loja',{loja:loja.id});loja={id:loja.id,nome:r.loja.nome,empresa:r.empresa,logo:r.logo||null,cor:r.cor||null,tema:r.tema||null};telaEntrada.cont=!!r.contingencia;ls.set('bc-loja',loja)}catch(e){$('#app').innerHTML=`<div class="ok-tela"><div><h1 style="font-size:22px">${esc(e.message)}</h1><p class="mu" style="margin-top:8px">Fale com o responsável pela loja.</p></div></div>`;return}}
+ if(!loja.nome||!telaEntrada.vista){telaEntrada.vista=true;try{const r=await api('loja',{loja:loja.id});loja={id:loja.id,nome:r.loja.nome,empresa:r.empresa,logo:r.logo||null,cor:r.cor||null,tema:r.tema||null};telaEntrada.cont=!!r.contingencia;ls.set('bc-loja',loja);marcaDoApp()}catch(e){$('#app').innerHTML=`<div class="ok-tela"><div><h1 style="font-size:22px">${esc(e.message)}</h1><p class="mu" style="margin-top:8px">Fale com o responsável pela loja.</p></div></div>`;return}}
  $('#app').innerHTML=`${logoImg()}<div style="margin:22px 0 18px"><h1 style="font-size:26px">${modo==='cadastrar'?'Crie seu acesso':'Bem-vindo de volta'}</h1><p class="mu">${/^loja\b/i.test(loja.nome||"")?"":"Loja "}${esc(loja.nome)}</p></div>${telaEntrada.cont?`<div class="cont"><span class="ic">${ICON.wifi}</span><span><b>O caixa da loja está sem internet</b><span>Crie seu acesso em menos de um minuto e faça a compra por aqui: leia o código de barras e pague no Pix.</span></span></div>`:''}
   <div class="tabs2" style="margin-bottom:16px"><button class="${modo==='cadastrar'?'on':''}" data-m="cadastrar">Primeiro acesso</button><button class="${modo==='entrar'?'on':''}" data-m="entrar">Já tenho cadastro</button></div>
   <form id="fEnt" class="card" style="display:grid;gap:14px">
@@ -205,7 +211,7 @@ async function telaEntrada(modo,msg=''){$('#nav').style.display='none';
 
 // ---------- app ----------
 async function iniciar(){if(!token){telaEntrada(ls.get('bc-ja',false)?'entrar':'cadastrar');return}
- try{me=await api('me');ls.set('bc-ja',true);loja={...loja,id:me.loja.id,nome:me.loja.nome,logo:me.loja.logo||null,cor:me.loja.cor??loja.cor??null,tema:me.loja.tema??loja.tema??null,empresa:me.loja.empresa||loja.empresa};ls.set('bc-loja',loja)}catch(e){if(e.message!=='sessão')telaErro(e.message);return}
+ try{me=await api('me');ls.set('bc-ja',true);loja={...loja,id:me.loja.id,nome:me.loja.nome,logo:me.loja.logo||null,cor:me.loja.cor??loja.cor??null,tema:me.loja.tema??loja.tema??null,empresa:me.loja.empresa||loja.empresa};ls.set('bc-loja',loja);marcaDoApp()}catch(e){if(e.message!=='sessão')telaErro(e.message);return}
  if(!me.termos_ok){telaTermos();return}
  if(me.perm.contingencia)aba='ler';const px=ls.get('bc-pix',null);if(px){await carregarCat();telaPix(px);return}if(cat)render();await Promise.all([carregarCat(),carregarPend(),carregarAds()]);render()}
 function telaTermos(){$('#nav').style.display='none';$('#app').innerHTML=`${logoImg()}<div class="card" style="margin-top:24px;display:grid;gap:14px"><h1 style="font-size:22px">Atualizamos nossos termos</h1><p class="mu">Para continuar usando o app, confira e aceite os Termos de uso e a Política de privacidade. Em resumo: usamos só o necessário para suas compras, não vendemos seus dados e a câmera do caixa grava apenas para segurança.</p>
