@@ -115,12 +115,38 @@ export async function telaIAExterna(C) {
   if (S.tela !== 'iae') return;
   H.intel = intel;
   const ativo = !!intel.ia?.ativo && ['openai', 'anthropic'].includes(intel.ia.provedor);
-  if (!H.aba) H.aba = ativo ? 'ass' : 'cfg';
+  if (!H.aba || H.aba === 'ate') H.aba = ativo ? 'ass' : 'cfg';
   abas(C);
 }
+
+// a mesma IA aberta dentro de outro menu: 'cad' = Produtos › Organizar com IA; 'ate' = App do cliente › Atendente
+export async function telaIAEm(C, foco) {
+  estilo();
+  const { $, S } = C, tela = S.tela;
+  const [t, d] = foco === 'ate' ? ['Atendente com IA', 'Um atendente com o nome e o jeito da loja, que responde clientes sobre preços, pagamento e problemas no caixa. Teste aqui antes de ligar.'] : ['Organizar com IA', 'A IA prepara as mudanças de cadastro e você confere antes de gravar. Tudo fica no histórico com desfazer.'];
+  $('#main').innerHTML = `<div class="head"><div><h1>${t}</h1><p>${d}</p></div><div class="row"><button class="btn sm" id="iaeCfgL">Conexão com a IA</button></div></div><div id="iaeCorpo"><p class="vazio">Carregando…</p></div>`;
+  $('#iaeCfgL').onclick = () => { H.aba = 'cfg'; C.ir('iae'); };
+  const intel = await lerIntel(C);
+  if (S.tela !== tela) return;
+  H.intel = intel;
+  if (foco === 'ate') abaAtendente(C); else abaAssistente(C, 'cad');
+}
+// análise pronta da IA desenhada dentro de outra tela (Inteligência, Compras, Abastecimento, Segurança)
+export async function analiseEm(C, el, chave) {
+  estilo();
+  const a = ANALISES.find(x => x[0] === chave); if (!a || !el) return;
+  if (!H.intel) H.intel = await lerIntel(C);
+  if (!H.intel.ia?.ativo || !PROV[H.intel.ia.provedor]) { el.innerHTML = '<p class="mu sm">Conecte o ChatGPT ou o Claude em Inteligência › IA externa para usar esta análise.</p>'; return; }
+  if (H.ocupado) return;
+  el.innerHTML = '<div class="iae-chat" id="iaeChat"></div>';
+  H.chat = [];
+  await perguntar(C, a[3], { rotulo: a[1], eventos: a[4], extra: a[5], acoes: a[6] });
+}
+export const analisesIA = () => ANALISES.map(([k, t, d]) => ({ k, t, d }));
+export async function iaLigada(C) { if (!H.intel) H.intel = await lerIntel(C).catch(() => ({})); return !!H.intel?.ia?.ativo && !!PROV[H.intel.ia?.provedor]; }
 function abas(C) {
   const { $ } = C;
-  $('#iaeAbas').innerHTML = [['ass', 'Assistente'], ['ate', 'Atendente'], ['cfg', 'Configurar'], ['hist', 'Histórico e gasto']].map(([k, t]) => `<button data-a="${k}" class="${H.aba === k ? 'on' : ''}">${t}</button>`).join('');
+  $('#iaeAbas').innerHTML = [['ass', 'Assistente'], ['cfg', 'Configurar'], ['hist', 'Histórico e gasto']].map(([k, t]) => `<button data-a="${k}" class="${H.aba === k ? 'on' : ''}">${t}</button>`).join('');
   $('#iaeAbas').querySelectorAll('button').forEach(b => b.onclick = () => { H.aba = b.dataset.a; abas(C); });
   ({ ass: abaAssistente, ate: abaAtendente, cfg: abaConfig, hist: abaHist })[H.aba](C);
 }
@@ -188,32 +214,36 @@ async function abaConfig(C) {
 }
 
 // ---------------- Assistente ----------------
-function abaAssistente(C) {
-  const { $, esc } = C, el = $('#iaeCorpo'), ia = H.intel.ia || {};
+function abaAssistente(C, modo) {
+  const { $, esc } = C, el = $('#iaeCorpo'), ia = H.intel.ia || {}, cad = modo === 'cad';
   if (!ia.ativo || !PROV[ia.provedor]) {
     el.innerHTML = `<div class="card" style="display:grid;gap:12px;max-width:640px"><h2 style="font-size:18px">Conecte uma IA para usar o Assistente</h2><p class="mu">Com o ChatGPT ou o Claude conectado, você pergunta qualquer coisa sobre vendas, faltas, margem e furtos, e pede tarefas como preencher NCM, organizar categorias e colocar fotos nos produtos.</p><div><button class="btn pri" id="iaeIrCfg">Conectar agora</button></div></div>`;
-    $('#iaeIrCfg').onclick = () => { H.aba = 'cfg'; abas(C); };
+    $('#iaeIrCfg').onclick = () => { H.aba = 'cfg'; if (cad) C.ir('iae'); else abas(C); };
     return;
   }
   const P = PROV[ia.provedor];
   el.innerHTML = `<div style="display:grid;gap:16px">
-    <div><p class="iae-sec">Análises prontas</p><div class="iae-tk">${ANALISES.map(([k, t, d]) => `<button class="iae-t" data-an="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>
-    <div><p class="iae-sec">Tarefas de cadastro</p><div class="iae-tk">${TAREFAS.map(([k, t, d]) => `<button class="iae-t" data-t="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>
+    ${cad ? `<div><p class="iae-sec">Tarefas de cadastro</p><div class="iae-tk">${TAREFAS.map(([k, t, d]) => `<button class="iae-t" data-t="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>`
+    : `<div><p class="iae-sec">Análises prontas</p><div class="iae-tk">${ANALISES.map(([k, t, d]) => `<button class="iae-t" data-an="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>
+    <p class="mu sm">Tarefas de cadastro (NCM, categorias, fotos) ficam em <button class="lnk" id="iaeIrCad">Produtos › Organizar com IA</button>. O atendente fica em <button class="lnk" id="iaeIrAte">App do cliente › Atendente</button>.</p>`}
     <input type="file" id="iaeFotos" accept="image/jpeg,image/png,image/webp" multiple hidden>
     <input type="file" id="iaeNovo" accept="image/*" capture="environment" multiple hidden>
     <input type="file" id="iaePrat" accept="image/jpeg,image/png,image/webp" multiple hidden>
     <div class="iae-chat" id="iaeChat"></div>
     <div id="iaeProp"></div>
-    <div class="fnseg" style="justify-self:start">${[['lojas', 'Sobre as lojas'], ['ajuda', 'Como usar o sistema']].map(([k, t]) => `<button data-modo="${k}" class="${(H.modo || 'lojas') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+    ${cad ? `<form class="iae-ask" id="iaeAsk" autocomplete="off"><input id="iaeQ" placeholder="Ex.: preencha o NCM que falta, organize as categorias" enterkeyhint="send" maxlength="800"><button class="btn pri sm" type="submit">Pedir</button></form>`
+    : `<div class="fnseg" style="justify-self:start">${[['lojas', 'Sobre as lojas'], ['ajuda', 'Como usar o sistema']].map(([k, t]) => `<button data-modo="${k}" class="${(H.modo || 'lojas') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <form class="iae-ask" id="iaeAsk" autocomplete="off"><input id="iaeQ" placeholder="${H.modo === 'ajuda' ? 'Ex.: como faço o pedido ao fornecedor pelo WhatsApp?' : `Pergunte ao ${P.nome} sobre as suas lojas`}" enterkeyhint="send" maxlength="800"><button class="btn pri sm" type="submit">Perguntar</button></form>
-    <div class="iae-chips">${SUG.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div>
+    <div class="iae-chips">${SUG.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div>`}
   </div>`;
   pintarChat(C); pintarProp(C);
+  if ($('#iaeIrCad')) $('#iaeIrCad').onclick = () => C.ir('iac');
+  if ($('#iaeIrAte')) $('#iaeIrAte').onclick = () => C.ir('iat');
   $('#iaeAsk').onsubmit = ev => { ev.preventDefault(); const q = $('#iaeQ').value.trim(); if (q) { $('#iaeQ').value = ''; rotear(C, q); } };
   el.querySelectorAll('.iae-chips button').forEach(b => b.onclick = () => rotear(C, b.textContent));
   el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => tarefa(C, b.dataset.t));
   el.querySelectorAll('[data-an]').forEach(b => b.onclick = () => { const a = ANALISES.find(x => x[0] === b.dataset.an); perguntar(C, a[3], { rotulo: a[1], eventos: a[4], extra: a[5], acoes: a[6], ouvir: a[0] === 'resumo' }); });
-  el.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { H.modo = b.dataset.modo; abaAssistente(C); });
+  el.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { H.modo = b.dataset.modo; abaAssistente(C, modo); });
   $('#iaePrat').onchange = e => { const fs = [...e.target.files].slice(0, 6); e.target.value = ''; if (fs.length) tarefaPrateleira(C, fs); };
   $('#iaeNovo').onchange = e => { const fs = [...e.target.files].slice(0, 3); e.target.value = ''; if (fs.length) tarefaNovo(C, fs); };
   $('#iaeFotos').onchange = e => { const fs = [...e.target.files].slice(0, 8); e.target.value = ''; if (fs.length) tarefaFotos(C, fs); };
@@ -276,7 +306,7 @@ async function perguntar(C, q, o = {}) {
   const hist = H.chat.filter(m => m.par).slice(-6).map(m => m.par);
   H.chat.push({ eu: true, t: o.rotulo || q }, { pensando: true, t: 'Lendo os números da Inteligência…' }); pintarChat(C);
   try {
-    const m = await import('./inteligencia.js?v=31');
+    const m = await import('./inteligencia.js?v=32');
     let dados = await m.pacoteIA(C, { eventos: !!o.eventos });
     if (o.extra === 'calendario') dados.calendario_14d = calendario();
     if (o.extra === 'vencimentos') dados.vencimentos_45d = await vencimentos(C);

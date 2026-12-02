@@ -333,10 +333,10 @@ const ICON={qr:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
  up:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'};
 
 // ---------- estado ----------
-const TELAS=['ini','ag','int','iae','comp','ped','nf','abs','est','mov','mm','log','vend','fin','cp','prod','pf','forn','eq','eqab','cx','seg','app','ads','vid','cfg'];
+const TELAS=['ini','ag','int','iae','iac','iat','comp','ped','nf','abs','est','mov','mm','log','vend','fin','cp','prod','pf','forn','eq','eqab','cx','seg','app','ads','vid','cfg'];
 // Menu pela ordem do dia (01/12): cada item do menu pode ter abas que abrem telas já existentes.
 // GRUPOS: item do menu -> abas [tela, nome]. VISTAS: recorte de telas com abas internas (Logística e Movimentações).
-const GRUPOS={comp:[['comp','Lista de compras'],['ped','Pedidos feitos']],est:[['est','Saldos'],['mm','Mínimo e máximo'],['mov','Movimentações']],vend:[['vend','Vendas'],['vid','Vídeos']],cx:[['cx','Aparelhos'],['seg','Segurança']],app:[['app','Lojas e clientes'],['ads','Anúncios']],prod:[['prod','Produtos'],['ag','Importar e organizar']],eq:[['eq','Colaboradores'],['eqab','Abastecedores']]};
+const GRUPOS={comp:[['comp','Lista de compras'],['ped','Pedidos feitos']],est:[['est','Saldos'],['mm','Mínimo e máximo'],['mov','Movimentações']],vend:[['vend','Vendas'],['vid','Vídeos']],cx:[['cx','Aparelhos'],['seg','Segurança']],app:[['app','Lojas e clientes'],['iat','Atendente'],['ads','Anúncios']],prod:[['prod','Produtos'],['ag','Importar e organizar'],['iac','Organizar com IA']],eq:[['eq','Colaboradores'],['eqab','Abastecedores']]};
 const MENU_DE={};for(const [g,ts] of Object.entries(GRUPOS))for(const [t] of ts)MENU_DE[t]=g;MENU_DE.iae='int';
 const VISTAS={log:{abas:['agenda','rota','enderecos'],h1:'Agenda e rota',p:'Dias de compra, entrega e abastecimento de cada loja, e a rota do carro. A Inteligência usa essas datas para calcular o que comprar e o que levar.'},
  ped:{abas:['pedidos'],h1:'Pedidos feitos',p:'Pedidos aos fornecedores que estão a caminho, com a data prevista de chegada. Ao lançar a nota, o pedido sai daqui.'},
@@ -344,7 +344,7 @@ const VISTAS={log:{abas:['agenda','rota','enderecos'],h1:'Agenda e rota',p:'Dias
  mov:{abas:['mov','cons']},
  eq:{abas:['col'],h1:'Equipe',p:'Quem trabalha com você e o desconto de cada um no consumo.'},
  eqab:{abas:['abs'],h1:'Equipe',p:'Quem abastece as lojas: link do app, convites e quem pode montar a lista no celular.'}};
-const INT_V='31';
+const INT_V='32';
 // fator de compra pela unidade da nota (CX010, FD12…) e código de embalagem; carrega junto com o painel
 let LAG=null;import('./logistica-agenda.js?v=5').then(m=>LAG=m).catch(()=>{});
 const UN_LIKE=/^(U|UN|UND|UNID|UNIDADE|UNI|KG|KGS|G|GR|L|LT|ML|M|MT|M2|M3|PAR|PR)$/;
@@ -451,7 +451,7 @@ function navegar(t){if(S.tela==='mm'&&t!=='mm'&&AB.ed.size){if(!confirmar('Há a
 function abasGrupo(){const el=$('#gnav');if(!el)return;const g=MENU_DE[S.tela],ts=g&&GRUPOS[g];el.hidden=!ts;if(!ts){el.innerHTML='';return}
  el.innerHTML=ts.map(([t,n])=>`<button type="button" data-g="${t}" class="${t===S.tela?'on':''}" ${t===S.tela?'aria-current="page"':''}>${n}</button>`).join('');
  el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{if(b.dataset.g!==S.tela)navegar(b.dataset.g)})}
-function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,fin:telaFin,cp:telaCp,prod:telaProd,est:telaEst,mov:telaMov,eq:telaMov,eqab:telaMov,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
+function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,iac:telaIAC,iat:telaIAT,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,fin:telaFin,cp:telaCp,prod:telaProd,est:telaEst,mov:telaMov,eq:telaMov,eqab:telaMov,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
 
 // ---------- agente "Configurar minha loja" (arquivo próprio, carregado só quando abre a tela) ----------
 const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,precoSugerido,regra,lojas,carregar,render,
@@ -1195,7 +1195,9 @@ async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();const conf
 
 // ---------- tela: financeiro (arquivo próprio, carregado só quando abre a tela) ----------
 async function telaCp(){const t0=S.tela;try{const m=await import('./contas.js?v=2');if(S.tela!==t0)return;await m.telaContas(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
-async function telaIAE(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=2');if(S.tela!==t0)return;await m.telaIAExterna(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaIAC(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=3');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'cad')}catch(e){telaErro(e)}}
+async function telaIAT(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=3');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'ate')}catch(e){telaErro(e)}}
+async function telaIAE(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=3');if(S.tela!==t0)return;await m.telaIAExterna(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaInt(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaInteligencia(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaFin(){const t0=S.tela;try{const m=await import('./financeiro.js?v=4');if(S.tela!==t0)return;await m.telaFinanceiro(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 
