@@ -16,8 +16,7 @@ const TESTE = () => Deno.env.get("MP_POINT_TEST_MODE") === "true";
 const GLOBAL = () => Deno.env.get("MP_PERMITIR_CREDENCIAL_GLOBAL") === "true";
 const TERMINAL_VIRTUAL = "NEWLAND_N950__SBX0000001";
 // sinal que mantém a Point acordada (ação "acordar")
-const PASSO_SINAL = 15; // minutos
-const TESTE_NOITE = { ini: Date.parse("2026-12-02T00:00:00-03:00"), fim: Date.parse("2026-12-02T05:30:00-03:00") }; // horário de Fortaleza
+const PASSO_SINAL = 20; // minutos (decisão de Tom em 02/12; a Point respondeu bem com até 45 min parada)
 const EXPIRA = "PT3M"; // a maquininha desiste sozinha depois de 3 minutos
 // Pix: o Mercado Pago exige no mínimo 30 minutos de validade. O caixa desiste antes (5 min) e cancela o pedido,
 // e um pedido cancelado não aceita mais pagamento.
@@ -448,22 +447,16 @@ Deno.serve(async (req) => {
     return json({ ok: true, terminal: id, aviso, reiniciar: !aviso && id !== TERMINAL_VIRTUAL });
   }
 
-  // sinal para a maquininha não entrar em descanso: o caixa parado chama a cada 15 min.
+  // sinal para a maquininha não entrar em descanso: o caixa parado pergunta a cada 5 min e o servidor manda a cada PASSO_SINAL min.
   // Manda um pedido de R$ 1,00 ("teste de conexão"), espera aparecer na maquininha e cancela na hora.
   // Nunca vira venda; se alguém pagar por engano nesses segundos, estorna na hora.
   if (acao === "acordar") {
     if (!terminal || terminal === TERMINAL_VIRTUAL) return json({ ok: false, motivo: "sem_maquininha" });
     const { data: aberta } = await db.from("cobrancas_cartao").select("id").eq("dispositivo_id", d.id).in("status", ABERTOS).limit(1);
     if (aberta?.length) return json({ ok: false, motivo: "cobranca_aberta" });
-    // intervalo: 15 min (o caixa pergunta a cada 5 min e o servidor decide).
-    // Teste da madrugada (TESTE_NOITE): o intervalo cresce 15, 30, 45, 60... min a cada sinal que chega, para medir
-    // com quanto tempo parada a Point entra em descanso. Na primeira falha, o teste acaba e volta a 15 min.
-    let gapMin = PASSO_SINAL - 1;
+    // intervalo: PASSO_SINAL min (o caixa pergunta a cada 5 min e o servidor decide)
+    const gapMin = PASSO_SINAL - 1;
     const agoraMs = Date.now();
-    if (agoraMs >= TESTE_NOITE.ini && agoraMs < TESTE_NOITE.fim) {
-      const { data: noite } = await db.from("point_sinais").select("chegou").eq("dispositivo_id", d.id).gte("criado_em", new Date(TESTE_NOITE.ini).toISOString()).not("mp_order_id", "is", null);
-      if (!(noite ?? []).some((x: any) => !x.chegou)) gapMin = PASSO_SINAL * ((noite ?? []).length + 1) - 1;
-    }
     // última vez que a Point trabalhou: último sinal ou última cobrança no cartão deste caixa
     const { data: us } = await db.from("point_sinais").select("criado_em").eq("dispositivo_id", d.id).order("criado_em", { ascending: false }).limit(1);
     const { data: uc } = await db.from("cobrancas_cartao").select("criado_em").eq("dispositivo_id", d.id).neq("forma", "pix").order("criado_em", { ascending: false }).limit(1);
