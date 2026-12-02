@@ -11,7 +11,7 @@ set search_path = ''
 as $$
 declare
   -- funções que o caixa chama sem login, de propósito
-  liberadas_anon constant text[] := array['caixa_sinal'];
+  liberadas_anon constant text[] := array['caixa_sinal', 'caixa_tela'];
   -- buckets públicos de propósito
   buckets_publicos constant text[] := array['mascotes'];
   r record;
