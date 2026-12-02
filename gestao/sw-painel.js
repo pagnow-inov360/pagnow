@@ -7,7 +7,7 @@ self.addEventListener('push', e => {
   try { d = e.data ? e.data.json() : {}; } catch (er) { d = { title: 'PagNow', body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'PagNow', {
     body: d.body || '', tag: d.tag || 'pagnow', renotify: true,
-    icon: '../site/marca/icone-192.png', badge: '../site/marca/icone-192.png', data: { url: d.url || './' },
+    icon: 'icone-192.png', badge: '../site/marca/icone-192.png', data: { url: d.url || './' },
   }));
 });
 self.addEventListener('notificationclick', e => {
