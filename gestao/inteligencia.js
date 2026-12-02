@@ -1124,8 +1124,9 @@ function abaLoja(C) {
   const { $, esc } = C, A = G.A;
   if (!A.lojas.some(l => l.id === G.loja)) G.loja = (A.lojas.find(l => A.infoLoja.has(l.id)) || A.lojas[0])?.id || '';
   $('#igCtl').innerHTML = `<select id="igLoja" style="width:240px">${A.lojas.map(l => `<option value="${l.id}" ${l.id === G.loja ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>
-    <div class="fnseg fnseg-s" id="igFil">${[['atencao', 'Atenção'], ['vende', 'Com venda'], ['todos', 'Todos']].map(([k, t]) => `<button data-f="${k}" class="${G.filtro === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    <div class="fnseg fnseg-s" id="igFil">${[['atencao', 'Atenção'], ['vende', 'Com venda'], ['todos', 'Todos']].map(([k, t]) => `<button data-f="${k}" class="${G.filtro === k ? 'on' : ''}">${t}</button>`).join('')}</div><button class="btn sm pri" id="igLojaAbs">Abastecer esta loja</button>`;
   $('#igLoja').onchange = e => { G.loja = e.target.value; aba(C); };
+  $('#igLojaAbs').onclick = () => { C.setLojaAbs?.(G.loja); C.ir('abs'); };
   $('#igFil').querySelectorAll('button').forEach(b => b.onclick = () => { G.filtro = b.dataset.f; aba(C); });
   let L = A.itensLoja.filter(x => x.loja.id === G.loja);
   if (G.filtro === 'atencao') L = L.filter(x => x.status === 'falta' || x.status === 'sumiu' || x.status === 'acaba');
