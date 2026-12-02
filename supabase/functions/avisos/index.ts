@@ -81,6 +81,25 @@ async function avisosDaEmpresa(emp: { id: string; inteligencia: Record<string, u
   return out;
 }
 
+// versão mais nova do app Android (release android-teste) e do sistema do caixa (sw.js publicado)
+async function versoesAtuais(): Promise<{ app: string | null; sw: number | null }> {
+  const r = { app: null as string | null, sw: null as number | null };
+  try {
+    const g = await fetch("https://api.github.com/repos/pagnow-inov360/pagnow/releases/tags/android-teste", { headers: { "User-Agent": "pagnow-avisos" }, signal: AbortSignal.timeout(8000) });
+    if (g.ok) { const j = await g.json(); const m = /Vers[aã]o (\d+\.\d+\.\d+)/.exec(String(j?.body || "")); if (m) r.app = m[1]; }
+  } catch { /* sem resposta: não confere a versão do app hoje */ }
+  try {
+    const w = await fetch("https://app.pagnow.com.br/sw.js", { signal: AbortSignal.timeout(8000) });
+    if (w.ok) { const m = /beep-caixa-v(\d+)/.exec(await w.text()); if (m) r.sw = Number(m[1]); }
+  } catch { /* idem */ }
+  return r;
+}
+function cmpVersao(a: string, b: string) {
+  const x = a.split(".").map(Number), y = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
+  return 0;
+}
+
 // Conferência dos caixas (todo dia às 8h): sinal, modo quiosque, bateria do Android, maquininha e app atualizado.
 async function conferirCaixas(empId: string): Promise<Aviso | null> {
   const { data: ds } = await db.from("dispositivos").select("id,nome,ultimo_sinal,mp_terminal_id,tela,locais!inner(nome,ativo,tipo,teste)")
@@ -89,6 +108,7 @@ async function conferirCaixas(empId: string): Promise<Aviso | null> {
   if (!caixas.length) return null;
   const desde = new Date(Date.now() - 86400000).toISOString();
   const { data: sinais } = await db.from("point_sinais").select("dispositivo_id,chegou").in("dispositivo_id", caixas.map((d: any) => d.id)).gte("criado_em", desde).not("mp_order_id", "is", null);
+  const ult = await versoesAtuais();
   const linhas: string[] = [];
   for (const d of caixas as any[]) {
     const p: string[] = [];
@@ -101,6 +121,8 @@ async function conferirCaixas(empId: string): Promise<Aviso | null> {
       if (info.q.pausa) p.push("quiosque pausado");
     }
     if (info && info.bat === false) p.push("bateria do Android com restrição (pode fechar o app)");
+    if (info?.v && ult.app && cmpVersao(info.v, ult.app) < 0) p.push(`app desatualizado (${info.v}, a atual é ${ult.app})`);
+    if (info?.sw && ult.sw && info.sw < ult.sw && Date.now() - Date.parse(d.tela?.info_em || 0) < 2 * 3600000) p.push("sistema do caixa desatualizado (não recarregou a versão nova)");
     if (!d.mp_terminal_id) p.push("sem maquininha ligada");
     const falhas = (sinais || []).filter((x: any) => x.dispositivo_id === d.id && !x.chegou).length;
     if (falhas) p.push(`maquininha não respondeu ${falhas} ${falhas === 1 ? "vez" : "vezes"} nas últimas 24 h`);
@@ -108,7 +130,7 @@ async function conferirCaixas(empId: string): Promise<Aviso | null> {
   }
   return linhas.length
     ? { chave: "conferencia-caixas", tipo: "caixa", titulo: `Conferência dos caixas: ${linhas.length} com pendência`, texto: linhas.join(" "), tela: "cx" }
-    : { chave: "conferencia-caixas", tipo: "caixa", titulo: "Conferência dos caixas: tudo ligado", texto: `${caixas.length} ${caixas.length === 1 ? "caixa conferido" : "caixas conferidos"}: sinal, quiosque, bateria e maquininha em ordem.`, tela: "cx" };
+    : { chave: "conferencia-caixas", tipo: "caixa", titulo: "Conferência dos caixas: tudo ligado", texto: `${caixas.length} ${caixas.length === 1 ? "caixa conferido" : "caixas conferidos"}: sinal, quiosque, bateria, maquininha e versão em ordem.`, tela: "cx" };
 }
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Fortaleza", hour: "2-digit", minute: "2-digit" });
