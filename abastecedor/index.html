@@ -197,6 +197,7 @@ const I={
  ok:'<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
  nuvem:'<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12 3.5 3.5 0 0 0 6 19z"/><path d="M12 12v4M12 18.5v.01"/></svg>',
  lista:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>',
+ contar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v2h6V3"/><path d="M9 11l2 2 4-4"/><path d="M9 17h6"/></svg>',
  zerar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 9v6M9.5 12h5" transform="rotate(45 12 12)"/></svg>',
  i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>',
 };
@@ -208,6 +209,7 @@ const TIPOS={
  vencido:{nome:'Produto vencido',curto:'Vencido',cor:'var(--bad)',ic:I.relogio,txt:'Sai do estoque e entra como perda (vencido), pelo custo.',de:'qualquer'},
  avariado:{nome:'Produto avariado',curto:'Avariado',cor:'var(--warn)',ic:I.avaria,txt:'Sai do estoque e entra como perda (avaria), pelo custo.',de:'qualquer'},
  consumo:{nome:'Consumo de colaborador',curto:'Consumo',cor:'var(--vi)',ic:I.pessoa,txt:'Sai do estoque e fica no nome de quem consumiu, com o desconto dele, para descontar.',de:'qualquer'},
+ contagem:{nome:'Contagem de estoque',curto:'Contagem',cor:'var(--blue)',ic:I.contar,txt:'Bipe e informe quanto tem de cada produto: o saldo passa a ser o contado.',de:'qualquer',ger:true},
  transferencia:{nome:'Trocar de loja',curto:'Troca de loja',cor:'var(--ok)',ic:I.troca,txt:'Sai de uma loja e entra em outra.',de:'loja',para:'loja'},
 };
 const ORDEM_MOV=['retorno','vencido','avariado','consumo','transferencia'];
@@ -425,7 +427,7 @@ async function gerarMinha(){const b=$('#lGerar');if(!navigator.onLine){toast('Pr
 function telaMov(){
  $('#app').innerHTML=`<div class="wrap">${topo('Movimentação de produto','Escolha o tipo')}
   <div class="cards">${ORDEM_MOV.map(k=>card(k,TIPOS[k].nome,TIPOS[k].txt,TIPOS[k].ic,TIPOS[k].cor)).join('')}</div>
-  ${D.papel==='dono'||D.papel==='gerente'?`<div class="secao">Gerência</div><div class="cards">${card('zerar','Zerar estoque','Deixa todos os produtos de uma loja ou do CD com saldo zero, para começar a contar do início',I.zerar,'var(--bad)')}</div>`:''}</div>`;
+  ${D.papel==='dono'||D.papel==='gerente'?`<div class="secao">Gerência</div><div class="cards">${card('contagem','Contagem de estoque','Conte os produtos de uma loja ou do CD: o saldo de cada um passa a ser o que você contou',I.contar,'var(--blue)')}${card('zerar','Zerar estoque','Deixa todos os produtos de uma loja ou do CD com saldo zero, para começar a contar do início',I.zerar,'var(--bad)')}</div>`:''}</div>`;
  ligarVoltar();ligarCards();
 }
 
@@ -479,14 +481,15 @@ function telaForm(){
  $('#app').innerHTML=`<div class="wrap">${topo(T.nome,F.lista?'Lista do dia · '+esc(F.lista.nome):T.txt)}
   ${aviso?`<div class="info bad">${I.i}<div>${aviso}</div></div>`:''}
   ${T.para?`<div class="rota"><label class="campo"><span>De</span><select id="fOri">${opcoes(deLista,F.origem)}</select></label><span class="fl">${I.dir}</span><label class="campo"><span>Para</span><select id="fDes">${opcoes(paraLista,F.destino,paraLista.length?'':'Nenhum')}</select></label></div>`
-   :`<label class="campo"><span>${F.tipo==='consumo'?'Saiu de':'Onde está o produto'}</span><select id="fOri">${opcoes(deLista,F.origem)}</select></label>`}
+   :`<label class="campo"><span>${F.tipo==='consumo'?'Saiu de':F.tipo==='contagem'?'Onde está contando':'Onde está o produto'}</span><select id="fOri">${opcoes(deLista,F.origem)}</select></label>`}
   ${F.tipo==='consumo'?`<label class="campo"><span>Quem consumiu</span><select id="fCol">${D.colab.length?`<option value="">Escolha o colaborador</option>`+D.colab.map(c=>`<option value="${c.id}" ${c.id===F.colab?'selected':''}>${esc(c.nome)}${c.funcao?' · '+esc(c.funcao):''}</option>`).join(''):'<option value="">Nenhum colaborador cadastrado</option>'}</select></label>
    ${D.colab.length?(col?`<div class="info" style="--c:var(--vi)">${I.pessoa.replace('<svg','<svg width="18" height="18"')}<div><b>${esc(col.nome)}</b> tem <b>${nf(col.desconto_pct)}% de desconto</b>. O valor já sai calculado para descontar dele.</div></div>`:''):`<div class="info warn">${I.i}<div>Cadastre os colaboradores no Painel, em Movimentações › Colaboradores, com o desconto de cada um.</div></div>`}`:''}
   <div class="bip"><div class="in">${I.lupa}<input type="search" id="fBusca" placeholder="Bipe ou digite o nome" autocomplete="off" enterkeyhint="search" value="${esc(F.busca)}"></div><button class="cam" id="fCam" aria-label="Ler com a câmera">${I.cam}</button></div>
   <div class="sug" id="fSug"></div>
+  ${F.tipo==='contagem'?`<div class="info" style="--c:var(--blue)">${I.i}<div>Cada bipe soma 1. Ajuste o número se precisar. Só os produtos desta lista mudam; os outros ficam como estão.</div></div>`:''}
   ${F.lista?'<div id="fLista"></div>':''}
   <div class="itens" id="fItens"></div>
-  <label class="campo" style="margin-top:16px"><span>Observação (opcional)</span><textarea id="fObs" maxlength="300" placeholder="${F.tipo==='avariado'?'Ex.: caixa amassada na entrega':F.tipo==='vencido'?'Ex.: lote venceu dia 28':'Ex.: pedido do gerente'}">${esc(F.obs)}</textarea></label>
+  <label class="campo" style="margin-top:16px"><span>Observação (opcional)</span><textarea id="fObs" maxlength="300" placeholder="${F.tipo==='contagem'?'Ex.: contagem inicial da loja':F.tipo==='avariado'?'Ex.: caixa amassada na entrega':F.tipo==='vencido'?'Ex.: lote venceu dia 28':'Ex.: pedido do gerente'}">${esc(F.obs)}</textarea></label>
   </div>
   <div class="barra"><div class="in"><div class="resumo" id="fRes"></div><button class="btn pri" id="fOk" disabled>Registrar</button></div></div>`;
  ligarVoltar();
@@ -516,7 +519,8 @@ function adicionar(p,daCam){if(!p)return;vibra(35);const it=F.itens.find(x=>x.p.
  return F.itens.find(x=>x.p.id===p.id).q}
 const custoDe=p=>p.custo_medio||p.custo||0;
 const precoDe=(lid,p)=>D.preco.get(lid+'|'+p.id)||Math.max(0,...lojas().map(l=>D.preco.get(l.id+'|'+p.id)||0));
-function linhaInfo(x){const T=TIPOS[F.tipo],o=D.saldo.get(F.origem)?.get(x.p.id),d=F.destino?D.saldo.get(F.destino)?.get(x.p.id):undefined;
+function linhaInfo(x){if(F.tipo==='contagem'){if(!D.saldo.has(F.origem))return 'buscando saldo…';const s=D.saldo.get(F.origem).get(x.p.id)||0,d=x.q-s;return `no sistema ${nf(s)} · contado ${nf(x.q)} · ${d===0?'confere':`<em>${d>0?'+':''}${nf(d)}</em>`}`}
+ const T=TIPOS[F.tipo],o=D.saldo.get(F.origem)?.get(x.p.id),d=F.destino?D.saldo.get(F.destino)?.get(x.p.id):undefined;
  const partes=[];
  if(o!==undefined||D.saldo.has(F.origem)){const s=o||0;partes.push(`${esc(nomeLocal(F.origem))}: ${nf(s)}${s-x.q<0?` <em>(fica ${nf(s-x.q)})</em>`:''}`)}
  if(F.destino&&D.saldo.has(F.destino)){const s=d||0,mm=D.mm.get(F.destino+'|'+x.p.id);partes.push(`${esc(nomeLocal(F.destino))}: ${nf(s)} → ${nf(s+x.q)}${mm&&mm.max?` · ideal ${nf(mm.max)}`:''}`)}
@@ -529,8 +533,8 @@ function desenharItens(){const el=$('#fItens');if(!el)return;
   :F.lista?'':`<div class="vazio">Bipe o código de barras com o leitor ou a câmera,<br>ou digite o nome do produto.</div>`;
  F.ultimo=null;desenharFalta();
  el.querySelectorAll('.it').forEach(r=>{const x=F.itens.find(i=>i.p.id===r.dataset.i),inp=r.querySelector('input');
-  r.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const n=Math.max(0,x.q+ +b.dataset.m);if(n===0){if(!confirm('Tirar '+bonito(x.p.nome)+'?'))return;F.itens=F.itens.filter(i=>i!==x)}else x.q=n;desenharItens()});
-  inp.onchange=()=>{const n=Math.round(parseFloat(String(inp.value).replace(',','.'))*1000)/1000;if(!(n>0)){inp.value=nf(x.q);return}x.q=Math.min(n,100000);desenharItens()};
+  r.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const n=Math.max(0,x.q+ +b.dataset.m);if(n===0&&F.tipo==='contagem'){x.q=0;desenharItens();return}if(n===0){if(!confirm('Tirar '+bonito(x.p.nome)+'?'))return;F.itens=F.itens.filter(i=>i!==x)}else x.q=n;desenharItens()});
+  inp.onchange=()=>{const n=Math.round(parseFloat(String(inp.value).replace(',','.'))*1000)/1000;if(!(n>0||(n===0&&F.tipo==='contagem'))){inp.value=nf(x.q);return}x.q=Math.min(n,100000);desenharItens()};
   inp.onfocus=()=>inp.select();
   r.querySelector('[data-tira]').onclick=()=>{F.itens=F.itens.filter(i=>i!==x);desenharItens()}});
  resumo()}
@@ -540,6 +544,7 @@ function resumo(){const r=$('#fRes'),b=$('#fOk');if(!r)return;const n=F.itens.le
  const prod=`<b>${n} ${n===1?'produto':'produtos'}</b>`;
  let dir='';
  if(F.tipo==='vencido'||F.tipo==='avariado')dir=`perda de <b>${brl(v.custo)}</b>`;
+ else if(F.tipo==='contagem'){const sm=D.saldo.get(F.origem),dif=sm?F.itens.filter(x=>x.q!==(sm.get(x.p.id)||0)).length:0;dir=sm?(dif?`<b>${dif}</b> com diferença`:'tudo confere'):''}
  else if(F.tipo==='consumo')dir=F.colab?`descontar <b>${brl(v.cobrar)}</b>${v.d?` (${nf(v.d)}% off)`:''}`:'escolha quem consumiu';
  else dir=F.destino?`para ${esc(nomeLocal(F.destino))}`:'escolha o destino';
  r.innerHTML=`<span>${prod}</span><span>${dir}</span>`;
@@ -554,9 +559,10 @@ async function confirmar(){const b=$('#fOk');if(b.disabled)return;b.disabled=tru
  ls(()=>localStorage.setItem('pn-abs-loja',TIPOS[F.tipo].para==='loja'?F.destino:F.origem));
  const lst=F.lista;if(lst)info.lista=lst;
  try{const r=await enviar(p);info.r=r;F=null;if(lst)marcarLoja(lst,p.id);ir('feito',info)}
- catch(e){if(erroDeRede(e)){const f=fila();f.push({...info,em:Date.now()});gravarFila(f);F=null;if(lst)marcarLoja(lst,p.id);info.fila=true;ir('feito',info)}
+ catch(e){if(erroDeRede(e)&&p.tipo==='contagem'){b.disabled=false;resumo();toast('Sem internet. A contagem precisa de internet para comparar com o sistema; tente de novo.');return}
+  if(erroDeRede(e)){const f=fila();f.push({...info,em:Date.now()});gravarFila(f);F=null;if(lst)marcarLoja(lst,p.id);info.fila=true;ir('feito',info)}
   else{b.disabled=false;resumo();toast(e.message||'Não foi possível registrar')}}}
-async function enviar(p){const {data,error}=await sb.rpc('registrar_movimentacao',{p});if(error)throw new Error(error.message);return data}
+async function enviar(p){const {data,error}=await sb.rpc(p.tipo==='contagem'?'contar_estoque':'registrar_movimentacao',{p});if(error)throw new Error(error.message);return data}
 let enviando=false;
 async function enviarFila(){if(enviando||!navigator.onLine)return;const f=fila();if(!f.length)return;enviando=true;
  try{for(const it of f){if(it.erro)continue;try{await enviar(it.p);gravarFila(fila().filter(x=>x.p.id!==it.p.id))}catch(e){if(erroDeRede(e))break;const g=fila();const k=g.find(x=>x.p.id===it.p.id);if(k)k.erro=e.message;gravarFila(g)}}}
@@ -570,12 +576,13 @@ function telaFeito(info){const T=TIPOS[info.p.tipo],v=info.r||{};
  if(info.colab)linhas.push(['Colaborador',info.colab]);
  linhas.push(['Produtos',`${info.n} ${info.n===1?'produto':'produtos'}`]);
  if(info.p.tipo==='vencido'||info.p.tipo==='avariado')linhas.push(['Perda (custo)',brl(v.valor_custo??info.v.custo)]);
+ if(info.p.tipo==='contagem'&&v.ajustados!==undefined)linhas.push(['Saldo ajustado',`${v.ajustados} ${v.ajustados===1?'produto':'produtos'}${v.valor_custo?` · ${v.valor_custo<0?'falta':'sobra'} de ${brl(Math.abs(v.valor_custo))} no custo`:''}`]);
  if(info.p.tipo==='consumo')linhas.push(['A descontar',brl(v.valor_cobrar??info.v.cobrar)+((v.desconto_pct??info.v.d)?` (${nf(v.desconto_pct??info.v.d)}% de desconto)`:'')]);
  $('#app').innerHTML=`<div class="wrap"><div class="feito"><div class="ok ${info.fila?'fila':''}">${info.fila?I.nuvem:I.ok}</div>
   <h2>${info.fila?'Guardado no aparelho':'Registrado'}</h2><p>${info.fila?'Sem internet agora. Vai sozinho para o sistema quando a conexão voltar.':'O estoque já foi atualizado no sistema.'}</p></div>
   <div class="quadro">${linhas.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
   <p class="mu sm" style="padding:0 4px">${info.itens.slice(0,6).map(x=>`${esc(bonito(x.nome))}: ${nf(x.q)}`).join(' · ')}${info.itens.length>6?' e outros':''}</p></div>
-  <div class="barra"><div class="in">${info.lista?'<button class="btn pri" id="fLst">Voltar para a lista do dia</button>':'<button class="btn pri" id="fNova">Nova movimentação deste tipo</button>'}<button class="btn" id="fIni">Voltar ao início</button></div></div>`;
+  <div class="barra"><div class="in">${info.lista?'<button class="btn pri" id="fLst">Voltar para a lista do dia</button>':`<button class="btn pri" id="fNova">${info.p.tipo==='contagem'?'Contar mais produtos':'Nova movimentação deste tipo'}</button>`}<button class="btn" id="fIni">Voltar ao início</button></div></div>`;
  if(info.lista)$('#fLst').onclick=()=>{tela='lista';telaLista();history.replaceState({t:'lista'},'')};else $('#fNova').onclick=()=>abrirForm(info.p.tipo);$('#fIni').onclick=()=>{tela='ini';telaIni();history.replaceState({t:'ini'},'')};
 }
 

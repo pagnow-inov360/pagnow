@@ -10,6 +10,7 @@ export const TIPOS = {
   vencido: { n: 'Vencido', p: 'bad', txt: 'perda pelo custo' },
   avariado: { n: 'Avariado', p: 'warn', txt: 'perda pelo custo' },
   consumo: { n: 'Consumo', p: 'vi', txt: 'colaborador, para descontar' },
+  contagem: { n: 'Contagem', p: 'new', txt: 'saldo passou a ser o contado' },
   zerar: { n: 'Estoque zerado', p: 'bad', txt: 'saldo do local levado a zero' },
 };
 const PERDA = new Set(['vencido', 'avariado']);
