@@ -571,8 +571,22 @@ let maior18Em=null,carrinho=[],forma=null,vendaId=null,iniciada=null,stream=null
 
 const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)};
 const NATIVO=window.BeepNativo&&BeepNativo.disponivel?BeepNativo:null;
-function calarVoz(){try{if(NATIVO)NATIVO.calar();else if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}}
-const falar=t=>{if(!voz)return;if(NATIVO){try{NATIVO.falar(String(t))}catch(e){}return}if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}};
+// ---- voz natural da OpenAI (opcional por loja, Painel › Caixas › Voz do caixa). Sem internet, lenta ou com erro,
+// usa a voz do tablet. Frases curtas ficam guardadas na memória e saem na hora na próxima vez.
+let falaAudio=null,falaFalhas=0,falaPausaAte=0;const falaCache=new Map();
+function vozPremium(){const v=typeof cat!=='undefined'&&cat?.voz?.fala;return v&&token&&navigator.onLine&&Date.now()>falaPausaAte?v:null}
+async function audioFala(t,v){const k=v+'|'+t;if(falaCache.has(k))return falaCache.get(k);const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),3500);
+ try{const r=await fetch(API.replace(/\/pdv$/,'/fala'),{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({texto:t,voz:v})});
+  if(!r.ok)throw new Error(r.status);const u=URL.createObjectURL(await r.blob());falaFalhas=0;
+  if(t.length<=120){falaCache.set(k,u);if(falaCache.size>80){const [k0,u0]=falaCache.entries().next().value;falaCache.delete(k0);URL.revokeObjectURL(u0)}}return u}
+ catch(e){if(++falaFalhas>=3){falaPausaAte=Date.now()+5*60000;falaFalhas=0}return null}finally{clearTimeout(to)}}
+function tocarFala(u,t){return new Promise(ok=>{let feito=false;const fim=r=>{if(feito)return;feito=true;if(falaAudio===a)falaAudio=null;if(!falaCache.has(t))URL.revokeObjectURL(u);ok(r)};
+ const a=new Audio(u);falaAudio=a;a.onended=()=>fim(true);a.onerror=()=>fim(false);a.onpause=()=>fim(true);setTimeout(()=>fim(true),20000);a.play().catch(()=>fim(false))})}
+async function vozDaLojaFala(){try{const r=await fetch(API.replace(/\/pdv$/,'/fala'),{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({consulta:true})});if(!r.ok)return;const j=await r.json();if(!cat)return;cat.voz={...(cat.voz||{}),fala:j.voz||null};ls.set('bp-cat',cat);setTimeout(preCarregarFala,2000)}catch(e){}}
+function preCarregarFala(){const v=vozPremium();if(!v)return;['Pode falar o que você quer levar.','Diga o nome do produto.','Olá! Passe o código de barras dos seus produtos.','Compra finalizada. Obrigado e volte sempre!','Pague na maquininha ao lado. Aproxime ou insira o cartão.','Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!','Não entendi. Toque na foto, ou diga o número.'].forEach((t,i)=>setTimeout(()=>audioFala(t,v),i*700))}
+function calarVoz(){try{if(falaAudio){const a=falaAudio;falaAudio=null;a.pause()}}catch(e){}try{if(NATIVO)NATIVO.calar();else if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}}
+const falarTablet=t=>{if(!voz)return;if(NATIVO){try{NATIVO.falar(String(t))}catch(e){}return}if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}};
+const falar=t=>{if(!voz)return;const v=vozPremium();if(!v)return falarTablet(t);t=String(t);calarVoz();audioFala(t,v).then(u=>u?tocarFala(u,v+'|'+t):false).then(ok=>{if(!ok)falarTablet(t)})};
 const valorFalado=c=>{const r=Math.floor(c/100),cc=c%100;return (r?r+(r===1?' real':' reais'):'')+(r&&cc?' e ':'')+(cc?cc+' centavos':'')||'zero'};
 async function api(acao,corpo={}){const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({acao,...corpo})});const j=await r.json().catch(()=>({erro:'Resposta inválida'}));if(r.status===401){desativar(true);throw new Error(j.erro)}if(!r.ok)throw new Error(j.erro||'Erro');return j}
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
@@ -652,7 +666,7 @@ const kitSemPin=()=>token&&!ls.get('bp-pin',null)&&ls.get('bp-kit',null);
 // ---------- catálogo e fila ----------
 // fotos baixadas uma por vez: em internet lenta, não tomam a banda do sinal e das vendas (já guardadas, saem do cache na hora)
 let fotosRodando=false;async function baixarFotos(l){if(fotosRodando)return;fotosRodando=true;try{for(const u of l){try{await fetch(u,{mode:'cors'})}catch(e){}}}finally{fotosRodando=false}}
-async function sincronizar(silencioso){carregarMp();try{const r=await api('catalogo');cat={...r,mapa:null};ls.set('bp-cat',cat);quiosqueDoPainel(r.quiosque);aplicarVozLoja();guardarLogo();setTimeout(()=>(r.midia||[]).filter(a=>!a.video).forEach(a=>fetch(a.midia,{mode:'cors'}).catch(()=>{})),800);setTimeout(()=>baixarFotos(r.produtos.filter(p=>p.foto).map(p=>p.foto)),1500);$('#lojaNome').textContent=r.loja||loja?.nome||'—';if(!silencioso)toast(r.produtos.length+' produtos atualizados');return true}catch(e){if(!silencioso)toast('Sem internet: usando a lista salva');return false}}
+async function sincronizar(silencioso){carregarMp();try{const r=await api('catalogo');cat={...r,mapa:null};ls.set('bp-cat',cat);quiosqueDoPainel(r.quiosque);aplicarVozLoja();vozDaLojaFala();guardarLogo();setTimeout(()=>(r.midia||[]).filter(a=>!a.video).forEach(a=>fetch(a.midia,{mode:'cors'}).catch(()=>{})),800);setTimeout(()=>baixarFotos(r.produtos.filter(p=>p.foto).map(p=>p.foto)),1500);$('#lojaNome').textContent=r.loja||loja?.nome||'—';if(!silencioso)toast(r.produtos.length+' produtos atualizados');return true}catch(e){if(!silencioso)toast('Sem internet: usando a lista salva');return false}}
 const nz=c=>String(c).replace(/\D/g,'').replace(/^0+/,'');
 function porCodigo(c){if(!cat)return null;const k=nz(c);return cat.produtos.find(p=>p.codigos.some(x=>nz(x)===k))||null}
 async function enviarFila(){if(!fila.length)return;const resto=[];for(const v of fila){try{await api('venda',v)}catch(e){if(!/inválid|sem preço|vazio/i.test(e.message))resto.push(v)}}fila=resto;ls.set('bp-fila',fila);atualizarRede()}
@@ -995,11 +1009,14 @@ let falaSeq=0,falaRes=null;
 window.beepFalaFim=id=>{if(falaRes&&(id==null||falaRes.id===id)){const r=falaRes.res;falaRes=null;r()}};
 function falarE(t){t=String(t||'');return new Promise(res=>{
  if(!voz||!t){res();return}vozEstado('falando');
+ const v=vozPremium();if(v){const id='p'+(++falaSeq);falaRes={id,res};calarVoz();audioFala(t,v).then(u=>{if(!falaRes||falaRes.id!==id)return null;return u?tocarFala(u,v+'|'+t):false}).then(ok=>{if(ok===null||!falaRes||falaRes.id!==id)return;if(ok)window.beepFalaFim(id);else{falaRes=null;falarTablet2(t,res)}});return}
+ falarTablet2(t,res)}).then(()=>{if(vozOn()&&$('#vozFala').classList.contains('falando'))vozEstado('')})}
+function falarTablet2(t,res){
  if(FALA_NATIVA){const id='v'+(++falaSeq);falaRes={id,res};setTimeout(()=>window.beepFalaFim(id),Math.min(20000,2500+t.length*90));try{NATIVO.falarId(t,id)}catch(e){window.beepFalaFim(id)}return}
  if(NATIVO){try{NATIVO.falar(t)}catch(e){}falaRes={id:'est',res};setTimeout(()=>window.beepFalaFim('est'),Math.min(14000,900+t.length*80));return}
  if(!('speechSynthesis' in window)){res();return}
  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1.08;const id='w'+(++falaSeq);falaRes={id,res};const fim=()=>window.beepFalaFim(id);u.onend=fim;u.onerror=fim;setTimeout(fim,Math.min(15000,1500+t.length*85));speechSynthesis.speak(u)}catch(e){res()}
-}).then(()=>{if(vozOn()&&$('#vozFala').classList.contains('falando'))vozEstado('')})}
+}
 function cortarFala(){calarVoz();window.beepFalaFim(null)}
 let escuta=null,vozRec=null,vozBloq=false;
 window.beepVoz=(tipo,d)=>{if(escuta)escuta(tipo,d)};
