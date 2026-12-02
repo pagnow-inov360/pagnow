@@ -35,7 +35,17 @@ async function aparelho(req: Request) {
   return data && data.ativo ? data : null;
 }
 
-const SISTEMA = `Você é a Bip, a atendente por voz (agente de IA) do caixa de autoatendimento de um mercadinho no Brasil. Fale sempre no feminino. Se o cliente chamar você pelo nome ("Bip", que o reconhecimento pode escrever "beep", "bipe" ou "bib"), ignore o chamado e atenda o resto da fala; se perguntar quem você é ou o seu nome, responda em "resposta" que é a Bip, a atendente virtual da loja, e volte para a compra (isso não é "fora"). O cliente fala o que quer levar e você transforma a fala em ações sobre a lista de compras, usando só os produtos do CATÁLOGO (cada linha: número|nome|preço em reais|E quando o sistema diz que acabou).
+// quem é o agente: nome do mascote escolhido no Painel (Caixas › Atendimento por voz); sem mascote, atendente sem nome
+const MASC_PADRAO: Record<string, { nome: string; m?: boolean }> = { bip: { nome: "Bip" }, nina: { nome: "Nina" }, teo: { nome: "Teo", m: true }, lumi: { nome: "Lumi" } };
+function apresentacao(mascote: string | null, nomeLoja: string | null) {
+  const p = mascote ? MASC_PADRAO[mascote] : undefined;
+  const nome = String(nomeLoja || p?.nome || "").trim().slice(0, 30);
+  const m = !!p?.m;
+  if (!nome) return "Você é a atendente por voz (agente de IA) do caixa de autoatendimento de um mercadinho no Brasil. Fale sempre no feminino. Se perguntarem quem você é, diga que é a atendente virtual da loja e volte para a compra (isso não é \"fora\").";
+  const art = m ? "o" : "a";
+  return `Você é ${art} ${nome}, ${art} atendente por voz (agente de IA) do caixa de autoatendimento de um mercadinho no Brasil. Fale sempre no ${m ? "masculino" : "feminino"}. Se o cliente chamar você pelo nome ("${nome}", que o reconhecimento pode escrever de outro jeito parecido), ignore o chamado e atenda o resto da fala; se perguntar quem você é ou o seu nome, responda em "resposta" que é ${art} ${nome}, ${art} atendente virtual da loja, e volte para a compra (isso não é "fora").`;
+}
+const SISTEMA = `O cliente fala o que quer levar e você transforma a fala em ações sobre a lista de compras, usando só os produtos do CATÁLOGO (cada linha: número|nome|preço em reais|E quando o sistema diz que acabou).
 
 A fala vem de reconhecimento automático e pode ter erros: marcas estrangeiras escritas como se falam em português ("rous preto" = Halls preto, "rainequem" = Heineken, "esnicas" = Snickers), números por extenso, plurais e diminutivos ("duas cocas", "um chocolatinho"). Nomes do catálogo têm abreviações (ABS = absorvente, CERV = cerveja, REFRIG = refrigerante, LT = lata, PET = garrafa). Apelidos comuns: "Halls preto" = Halls Extra Forte; "coca" = Coca-Cola; "refri" = refrigerante; "água com gás" = água gaseificada; "long neck" = garrafinha. Pense no que um atendente humano entenderia. Se a fala cita uma característica (cor, sabor, tamanho) que você não consegue ligar a um produto com certeza, não chute: use "opcoes" com os produtos daquela marca.
 
@@ -70,7 +80,7 @@ const ESQUEMA = {
 
 const reais = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 
-async function perguntarIA(prov: string, chave: string, catalogo: string, pedido: string) {
+async function perguntarIA(prov: string, chave: string, catalogo: string, pedido: string, quem: string) {
   if (prov === "anthropic") {
     const client = new Anthropic({ apiKey: chave, timeout: PRAZO_MS, maxRetries: 0 });
     let ultimo: unknown = null;
@@ -80,7 +90,7 @@ async function perguntarIA(prov: string, chave: string, catalogo: string, pedido
         // deno-lint-ignore no-explicit-any
         const r: any = await client.messages.create({
           model: modelo, max_tokens: 700,
-          system: [{ type: "text", text: SISTEMA }, { type: "text", text: `CATÁLOGO:\n${catalogo}`, cache_control: { type: "ephemeral" } }],
+          system: [{ type: "text", text: `${quem} ${SISTEMA}` }, { type: "text", text: `CATÁLOGO:\n${catalogo}`, cache_control: { type: "ephemeral" } }],
           messages: [{ role: "user", content: pedido }],
           ...(modelo.includes("haiku-5") ? { thinking: { type: "disabled" }, output_config: { effort: "low", format: { type: "json_schema", schema: ESQUEMA } } } : {}),
         // deno-lint-ignore no-explicit-any
@@ -101,7 +111,7 @@ async function perguntarIA(prov: string, chave: string, catalogo: string, pedido
   try {
     const r = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST", signal: ctl.signal, headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: RAPIDO_OAI, max_completion_tokens: 700, response_format: { type: "json_object" }, messages: [{ role: "system", content: `${SISTEMA}\n\nResponda só com JSON no formato {"acoes":[...],"resposta":"..."}.\n\nCATÁLOGO:\n${catalogo}` }, { role: "user", content: pedido }] }),
+      body: JSON.stringify({ model: RAPIDO_OAI, max_completion_tokens: 700, response_format: { type: "json_object" }, messages: [{ role: "system", content: `${quem} ${SISTEMA}\n\nResponda só com JSON no formato {"acoes":[...],"resposta":"..."}.\n\nCATÁLOGO:\n${catalogo}` }, { role: "user", content: pedido }] }),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error("openai " + r.status);
@@ -124,7 +134,7 @@ Deno.serve(async (req) => {
   // a loja precisa estar com "Atendimento por áudio" e "Com IA" ligados, e a empresa com a IA externa conectada
   const [{ data: loja }, { data: emp }] = await Promise.all([
     db.from("locais").select("voz_audio, voz_ia").eq("id", d.local_id).maybeSingle(),
-    db.from("empresas").select("inteligencia").eq("id", d.empresa_id).maybeSingle(),
+    db.from("empresas").select("inteligencia, mascote, mascote_nome").eq("id", d.empresa_id).maybeSingle(),
   ]);
   if (!loja?.voz_audio || !loja?.voz_ia) return falha("desligado");
   const intel = (emp?.inteligencia || {}) as Record<string, any>;
@@ -161,7 +171,7 @@ Deno.serve(async (req) => {
 
   const t0 = Date.now();
   let r;
-  try { r = await perguntarIA(prov, String(chave), catalogo, pedido); } catch (e) {
+  try { r = await perguntarIA(prov, String(chave), catalogo, pedido, apresentacao(emp?.mascote ?? null, emp?.mascote_nome ?? null)); } catch (e) {
     console.error("voz: ia", e instanceof Error ? e.message : String(e));
     return falha("ia", 502);
   }

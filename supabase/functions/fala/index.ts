@@ -21,6 +21,27 @@ async function aparelho(req: Request) {
   return data && data.ativo ? data : null;
 }
 
+// mascotes do sistema (Painel › Caixas › Atendimento por voz). cx/cy: centro da cabeça em % da imagem, para as ondas.
+const PUB = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/mascotes`;
+const MASCOTES: Record<string, { url: string; nome: string; cx: number; cy: number; m?: boolean }> = {
+  bip: { url: "mascotes/bip.webp", nome: "Bip", cx: 61, cy: 21 },
+  nina: { url: `${PUB}/nina.webp`, nome: "Nina", cx: 60, cy: 15 },
+  teo: { url: `${PUB}/teo.webp`, nome: "Teo", cx: 38, cy: 17, m: true },
+  lumi: { url: `${PUB}/lumi.webp`, nome: "Lumi", cx: 52, cy: 37 },
+};
+async function mascoteDa(empresa: string) {
+  const { data: e } = await db.from("empresas").select("mascote, mascote_nome, mascote_path").eq("id", empresa).maybeSingle();
+  if (!e?.mascote) return null;
+  const nome = String(e.mascote_nome || "").trim().slice(0, 30);
+  if (e.mascote === "proprio") {
+    if (!e.mascote_path) return null;
+    const { data } = await db.storage.from("marca").createSignedUrl(e.mascote_path, 60 * 60 * 24 * 30);
+    return data?.signedUrl ? { url: data.signedUrl, nome, cx: 50, cy: 22, v: e.mascote_path } : null;
+  }
+  const m = MASCOTES[e.mascote];
+  return m ? { url: m.url, nome: nome || m.nome, cx: m.cx, cy: m.cy, m: m.m || undefined, v: e.mascote + ":4" } : null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ codigo: "metodo" }, 405);
@@ -32,7 +53,7 @@ Deno.serve(async (req) => {
   if (b.consulta) {
     const { data: l } = await db.from("locais").select("voz_audio, voz_fala").eq("id", ap.local_id).maybeSingle();
     const v = l && l.voz_audio !== false && VOZES.includes(String(l.voz_fala)) ? l.voz_fala : null;
-    return json({ voz: Deno.env.get("OPENAI_API_KEY") ? v : null });
+    return json({ voz: Deno.env.get("OPENAI_API_KEY") ? v : null, mascote: await mascoteDa(ap.empresa_id) });
   }
   const chave = Deno.env.get("OPENAI_API_KEY");
   if (!chave) return json({ codigo: "sem_chave" }, 503);
