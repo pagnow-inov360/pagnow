@@ -9,6 +9,9 @@ import { pacoteDados } from './inteligencia-ia.js?v=2';
 import { montarLista, lojasDeHoje } from './lista-abs.js?v=3';
 
 // listas para executar moram em telas próprias do menu Mercadoria (abrem pela mesma análise)
+// a IA externa (ChatGPT ou Claude), quando conectada: análises prontas dentro de cada tela
+const iaX = () => import('./ia-externa.js?v=3');
+const IA_CHIPS = ['resumo', 'comparar', 'demanda', 'preco', 'vencer', 'mes', 'planograma', 'alerta'];
 const TELA_DE = { abs: 'abs', compra: 'comp', minmax: 'mm', seg: 'seg' };
 const AREAS2 = { ...AREAS, sis: 'Sistema e fiscal' };
 const G = { area: '', resp: null, aba: 'loja', loja: '', filtro: 'atencao', q: '', A: null, base: null, cfg: null, timer: null, feedI: 0 };
@@ -88,6 +91,9 @@ const CSS = `
 .ig-det{scroll-margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
 .ig-det-h{display:flex;align-items:center;gap:10px;margin-bottom:4px}.ig-det-h h2{font-size:18px;margin:0}
 .ig-now-b{margin-top:10px}
+.ig-chips-ia{margin-top:-8px}.ig-chips-ia>span{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--yt);margin-right:2px}
+.ig-chips-ia button{border-color:rgba(255,214,10,.35)!important;color:var(--yt)!important}
+#igIAx:not(:empty){margin:0 0 18px}
 @media(max-width:600px){.ig-dc-h{grid-template-columns:5px minmax(0,1fr)}.ig-dc-n{grid-column:2;text-align:left}.ig-dr{flex-wrap:wrap}}
 .ig-cmdlink{margin:-2px 0 18px}.ig-cmdlink .lnk{font-size:inherit}
 .ig-op{margin-top:-4px}
@@ -537,10 +543,11 @@ export async function telaOperacao(C, qual, opt = {}) {
   if (opt.el) opt.el.innerHTML = corpo;
   else {
     const [t, d] = OP[qual];
-    $('#main').innerHTML = `<div class="head"><div><h1>${t}</h1><p>${d}</p></div><div class="row">${qual === 'compra' ? `<button class="btn" id="opNf">Chegou a mercadoria? Lançar nota</button>` : ''}<button class="btn sm" id="opLog">${svg('cal', 16)}Agenda</button><button class="btn sm" id="opCfg">${svg('cfg', 16)}Prazos</button></div></div>${corpo}`;
+    $('#main').innerHTML = `<div class="head"><div><h1>${t}</h1><p>${d}</p></div><div class="row"><button class="btn sm" id="opIA" hidden>${svg('ia', 16)}${qual === 'compra' ? 'Mensagem ao fornecedor com IA' : 'Roteiro do abastecedor com IA'}</button>${qual === 'compra' ? `<button class="btn" id="opNf">Chegou a mercadoria? Lançar nota</button>` : ''}<button class="btn sm" id="opLog">${svg('cal', 16)}Agenda</button><button class="btn sm" id="opCfg">${svg('cfg', 16)}Prazos</button></div></div>${corpo}`;
     $('#opCfg').onclick = () => ajustes(C);
     $('#opLog').onclick = () => { try { sessionStorage.setItem('logAba', 'agenda'); } catch (e) { /* sem sessionStorage */ } C.ir('log'); };
     if ($('#opNf')) $('#opNf').onclick = () => C.ir('nf');
+    iaX().then(async m => { const b = $('#opIA'); if (!b || !(await m.iaLigada(C))) return; b.hidden = false; b.onclick = () => { let el = $('#opIAx'); if (!el) { $('#main').insertAdjacentHTML('beforeend', '<section class="card" id="opIAx" style="margin-top:18px"></section>'); el = $('#opIAx'); } m.analiseEm(C, el, qual === 'compra' ? 'pedido' : 'abastecedor'); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; }).catch(() => {});
   }
   try { await carregarJa(C); }
   catch (e) { const a = $('#igAba'); if (a) a.innerHTML = `<p class="vazio">Não foi possível calcular: ${esc(e.message)}</p>`; return; }
@@ -625,7 +632,8 @@ function desenhar(C) {
   const resumoAviso = !R.lojasComDados ? aviso[0] : R.incerto.length ? `Previsão aproximada em ${R.incerto.length} ${R.incerto.length === 1 ? 'loja' : 'lojas'}: estoque ainda não conferido pelo PagNow.` : aviso.length ? 'Alguns dados ainda vêm do sistema antigo.' : '';
 
   $('#igCorpo').innerHTML = `<form class="ig-ask" id="igAsk" autocomplete="off">${svg('ask', 20)}<input id="igQ" placeholder="Pergunte ou peça: o que falta no Benvinda? inativar coca lata…" aria-label="Pergunte à inteligência" enterkeyhint="send"><button type="button" class="ig-ib" id="igFala" title="Responder falando" aria-pressed="${G.falar ? 'true' : 'false'}">${svg(G.falar ? 'som' : 'mudo', 18)}</button>${iaDisponivel(G.intel) ? `<button type="button" class="ig-ia-b${usarIA() ? ' on' : ''}" id="igIA" title="Responder com IA (cruza todos os dados)" aria-pressed="${usarIA()}">IA</button>` : ''}<button type="button" class="ig-ib" id="igMic" title="Conversar por voz">${svg('mic', 18)}</button><button class="btn sm pri" type="submit">Perguntar</button></form>
-    <div class="ig-chips" id="igChips">${SUGESTOES.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div><div id="igResp"></div>
+    <div class="ig-chips" id="igChips">${SUGESTOES.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div>
+    ${iaDisponivel(G.intel) ? `<div class="ig-chips ig-chips-ia" id="igChipsIA"><span>${svg('ia', 14)}Com IA</span>${IA_CHIPS.map(k => `<button type="button" data-iax="${k}">…</button>`).join('')}</div><div id="igIAx"></div>` : ''}<div id="igResp"></div>
     ${resumoAviso ? `<details class="ig-dq"><summary>${svg('bad', 16)}${esc(resumoAviso)} <span>Ver por quê</span></summary>${aviso.map(t => `<p>${esc(t)}</p>`).join('')}</details>` : ''}
     <div class="ig-dh"><h2>Decisões de hoje</h2><span class="mu sm">Da que mais custa para a que menos. O botão de cada uma já faz no sistema; nada é gravado sem você conferir.</span></div>
     <div id="igDec">${decisoes(C)}</div>
@@ -637,6 +645,7 @@ function desenhar(C) {
   $('#igFala').onclick = () => { G.falar = !G.falar; try { localStorage.setItem('igFalar', G.falar ? '1' : '0'); } catch (e) { /* sem storage */ } if (!G.falar) speechSynthesis?.cancel?.(); const b = $('#igFala'); b.innerHTML = svg(G.falar ? 'som' : 'mudo', 18); b.setAttribute('aria-pressed', G.falar); C.toast(G.falar ? 'Vou responder falando' : 'Respostas só por escrito'); };
   if (!RecVoz) { $('#igMic').disabled = true; $('#igMic').title = 'Este navegador não ouve voz. Use o Chrome ou o Edge.'; }
   $('#igChips').querySelectorAll('button').forEach(b => b.onclick = () => { $('#igQ').value = b.textContent; perguntar(C, b.textContent); });
+  if ($('#igChipsIA')) iaX().then(m => { const nomes = new Map(m.analisesIA().map(a => [a.k, a])); $('#igChipsIA')?.querySelectorAll('[data-iax]').forEach(b => { const a = nomes.get(b.dataset.iax); if (!a) { b.remove(); return; } b.textContent = a.t; b.title = a.d; b.onclick = () => { const el = $('#igIAx'); m.analiseEm(C, el, a.k); el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }; }); }).catch(() => $('#igChipsIA')?.remove());
   if (G.chat?.length) pintarResp(C);
   $('#igDetX').onclick = () => { G.det = false; $('#igDet').hidden = true; $('#igDec')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   ligarDecisoes(C);
@@ -1725,8 +1734,9 @@ function abaSeg(C) {
   const st = { on: ['Online', 'on'], oscila: ['Oscilando', 'oscila'], off: ['Sem sinal', 'off'], velho: ['Parado há +1 dia', 'velho'] };
   const tempo = m => (m === Infinity ? 'nunca' : m < 1 ? 'agora' : m < 60 ? Math.round(m) + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' dias');
   const on = V.caixas.filter(c => c.st === 'on').length;
-  $('#igCtl').innerHTML = `<button class="btn sm" id="igVid">Ver gravações</button>`;
+  $('#igCtl').innerHTML = `${iaDisponivel(G.intel) ? `<button class="btn sm" id="igFurto">${svg('ia', 16)}Alerta de furto com IA</button>` : ''}<button class="btn sm" id="igVid">Ver gravações</button>`;
   $('#igVid').onclick = () => C.ir('vid');
+  if ($('#igFurto')) $('#igFurto').onclick = () => iaX().then(m => { let el = $('#igFurtoX'); if (!el) { $('#igAba').insertAdjacentHTML('afterbegin', '<section class="card" id="igFurtoX" style="margin-bottom:16px"></section>'); el = $('#igFurtoX'); } m.analiseEm(C, el, 'furto'); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('#igAba').innerHTML = `<div class="grid4 ig-kpi">
       <div class="kpi"><span>Caixas no ar</span><b class="num" style="color:${on < V.caixas.length ? 'var(--warnt)' : 'inherit'}">${on} de ${V.caixas.length}</b><small>sinal a cada 30 segundos</small></div>
       <div class="kpi"><span>Contingência agora</span><b class="num" style="color:${V.abertas.length ? 'var(--warnt)' : 'inherit'}">${V.abertas.length}</b><small>${V.abertas.length ? 'vendendo pelo app do cliente' : 'nenhuma loja sem internet'}</small></div>
