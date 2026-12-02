@@ -152,11 +152,13 @@ select:focus,input:focus,textarea:focus{border-color:var(--y);box-shadow:0 0 0 3
 .dit .ouv.cheio .bola{background:var(--ok);color:#111}
 .dit .ouv b{display:block;font-size:15px}.dit .ouv small{display:block;color:var(--mu);font-size:12.5px;margin-top:2px}
 .dit .disse{font-size:13px;color:var(--mu);padding:2px 4px 10px;min-height:18px}
-.dit .lin{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;padding:11px 12px;border-radius:14px;background:var(--p1);border:1px solid var(--line)}
+.dit .lin{display:grid;grid-template-columns:24px 1fr auto 30px;gap:10px;align-items:center;padding:11px 12px;border-radius:14px;background:var(--p1);border:1px solid var(--line)}
 .dit .lin.cf{border-color:rgba(245,158,11,.45)}.dit .lin.na{border-color:rgba(239,68,68,.45)}
 .dit .lin .n{font:800 14px Manrope,Inter;color:var(--mu2);text-align:center}
 .dit .lin button.nm{text-align:left}.dit .lin b{display:block;font-weight:600;font-size:14.5px;line-height:1.3}
 .dit .lin small{display:block;color:var(--mu);font-size:12px;margin-top:2px}.dit .lin small em{font-style:normal;color:var(--warn)}.dit .lin.na b{color:var(--bad)}
+.dit .lin .x{width:30px;height:40px;display:grid;place-items:center;color:var(--mu2);font-size:18px;border-radius:10px}.dit .lin.na .x{color:var(--bad)}
+.dit .bip{position:static;padding:0 0 8px}.dit .sug{margin-bottom:6px}
 .dit .esc{grid-column:1/-1;display:grid;gap:6px;padding-top:4px}
 .dit .esc button{text-align:left;padding:10px 12px;border-radius:12px;background:var(--p2);border:1px solid var(--line);font-size:14px}
 .dit .esc input{height:44px}
@@ -597,7 +599,7 @@ function ouviuDitado(txt){if(!DT.aberto)return;DT.disse=txt;
  if(DT.itens.length>=BLOCO){DT.ouv.parar();DT.est='cheio';vibra([60,60,120])}
  desenharDitado();const c=document.querySelector('#dit .corpo');if(c)c.scrollTop=c.scrollHeight}
 function pintarOuv(){const o=document.querySelector('#dit .ouv');if(!o)return;const n=DT.itens.length,B=DT.mod.BLOCO;
- const [t,sub]={abrindo:['Abrindo o microfone…','Se o celular perguntar, toque em Permitir'],ouvindo:['Ouvindo…','Fale o produto e a quantidade. Ex.: “Pipoca bacon 5, Fofura queijo 3”'],entendendo:['Entendendo…','Pode continuar falando'],cheio:[`Bloco de ${B} completo`,'Confira e toque em Subir para a lista'],parado:[n?'Pausado':'Toque em Continuar para falar',n?'Confira, corrija o que precisar e suba':''],erro:[DT.msg||'Não entendi','Toque em Continuar e fale de novo']}[DT.est]||['',''];
+ const [t,sub]={abrindo:['Abrindo o microfone…','Se o celular perguntar, toque em Permitir'],ouvindo:['Ouvindo…','Fale o produto e a quantidade. Ex.: “Pipoca bacon 5, Fofura queijo 3”'],entendendo:['Entendendo…','Pode continuar falando'],cheio:[`Bloco de ${B} completo`,'Confira e toque em Subir para a lista'],parado:[n?'Voz pausada':'Toque em Continuar para falar',n?'Bipe ou confira; toque em Continuar para voltar a falar':''],erro:[DT.msg||'Não entendi','Toque em Continuar e fale de novo']}[DT.est]||['',''];
  o.className='ouv '+({abrindo:'on',ouvindo:'on',entendendo:'ent',cheio:'cheio'}[DT.est]||'');
  o.querySelector('b').textContent=t;o.querySelector('small').textContent=sub;
  const d=document.querySelector('#dit .disse');if(d)d.textContent=DT.disse?'Ouvi: “'+DT.disse+'”':'';
@@ -606,9 +608,10 @@ function desenharDitado(){const el=document.getElementById('dit');if(!el)return;
  const cont=F.tipo==='contagem';
  el.innerHTML=`<div class="cab"><button class="voltar" id="dFecha" aria-label="Fechar">${I.voltar}</button><h2>Falar produtos</h2><span class="sync"><i style="background:var(--y)"></i>${Math.min(n,B)} de ${B}</span></div>
  <div class="corpo"><div class="ouv"><span class="bola">${I.mic}</span><div><b></b><small></small></div></div><div class="disse"></div>
+ <div class="bip"><div class="in">${I.lupa}<input type="search" id="dBusca" placeholder="Bipe ou digite o nome" autocomplete="off" enterkeyhint="search"></div><button class="cam" id="dCam" aria-label="Ler com a câmera">${I.cam}</button></div><div class="sug" id="dSug"></div>
  <div class="itens">${DT.itens.map((x,i)=>{const sal=x.p&&cont?(D.saldo.get(F.origem)?.get(x.p.id)||0):null;
-  return `<div class="lin ${!x.p?'na':!x.certo?'cf':''}" data-d="${x.id}"><span class="n num">${i+1}</span><button class="nm" data-e="${x.id}"><b>${x.p?esc(bonito(x.p.nome)):'Não achei “'+esc(x.fala)+'”'}</b><small>${x.p?`você disse “${esc(x.fala)}”${!x.certo?' · <em>confira</em>':''}`:'Toque para escolher o produto'}${x.semQ?' · <em>sem quantidade, ficou 1</em>':''}${sal!==null?` · no sistema ${nf(sal)}`:''}</small></button>
-   <div class="qt"><button data-m="-1" aria-label="Menos">−</button><input inputmode="decimal" value="${nf(x.qtd)}" aria-label="Quantidade"><button data-m="1" aria-label="Mais">+</button></div>
+  return `<div class="lin ${!x.p?'na':!x.certo?'cf':''}" data-d="${x.id}"><span class="n num">${i+1}</span><button class="nm" data-e="${x.id}"><b>${x.p?esc(bonito(x.p.nome)):'Não achei “'+esc(x.fala)+'”'}</b><small>${x.p?(x.bip?'bipado':`você disse “${esc(x.fala)}”`)+(!x.certo?' · <em>confira</em>':''):'Toque para escolher o produto ou ✕ para excluir'}${x.semQ?' · <em>sem quantidade, ficou 1</em>':''}${sal!==null?` · no sistema ${nf(sal)}`:''}</small></button>
+   <div class="qt"><button data-m="-1" aria-label="Menos">−</button><input inputmode="decimal" value="${nf(x.qtd)}" aria-label="Quantidade"><button data-m="1" aria-label="Mais">+</button></div><button class="x" data-x aria-label="Excluir da lista">✕</button>
    ${DT.esc===x.id?`<div class="esc">${x.alt.map(p=>`<button data-alt="${p.id}">${esc(bonito(p.nome))}</button>`).join('')}<input type="search" data-bs placeholder="Buscar outro produto" autocomplete="off"><div data-bsr class="esc" style="padding:0"></div><button data-rm style="color:var(--bad)">Tirar da lista</button></div>`:''}</div>`}).join('')}</div>
  ${n?'':'<p class="mu sm" style="text-align:center;margin-top:18px">Fale um produto por vez ou vários seguidos.<br>A cada '+B+' produtos o app para para você conferir.</p>'}</div>
  <div class="pe">${cf?`<p class="mu sm" style="margin:0 4px"><span style="color:var(--warn)">${cf} para conferir.</span> Toque no nome para trocar.</p>`:''}<div class="par"><button class="btn sm" id="dPausa"></button><button class="btn pri" id="dSobe" ${ok?'':'disabled'}>Subir ${ok} para a lista</button></div></div>`;
@@ -623,8 +626,23 @@ function desenharDitado(){const el=document.getElementById('dit');if(!el)return;
   const escolhe=p=>{x.p=p;x.certo=true;DT.mod.aprender(x.fala,p.id);DT.esc=null;desenharDitado()};
   r.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>escolhe(D.porId.get(b.dataset.alt)));
   const bs=r.querySelector('[data-bs]');if(bs)bs.oninput=()=>{const box=r.querySelector('[data-bsr]');box.innerHTML=buscar(bs.value).map(p=>`<button data-alt2="${p.id}">${esc(bonito(p.nome))}</button>`).join('');box.querySelectorAll('[data-alt2]').forEach(b=>b.onclick=()=>escolhe(D.porId.get(b.dataset.alt2)))};
-  const rm=r.querySelector('[data-rm]');if(rm)rm.onclick=()=>{DT.itens=DT.itens.filter(i=>i!==x);DT.esc=null;desenharDitado()}});
+  const rm=r.querySelector('[data-rm]');if(rm)rm.onclick=()=>{DT.itens=DT.itens.filter(i=>i!==x);DT.esc=null;desenharDitado()};
+  r.querySelector('[data-x]').onclick=()=>{DT.itens=DT.itens.filter(i=>i!==x);if(DT.esc===x.id)DT.esc=null;desenharDitado()}});
+ // bipar no meio do ditado: pausa a voz e o produto entra na mesma lista, na sequência
+ const bi=$('#dBusca'),sg=$('#dSug');
+ const pausaVoz=()=>{if(DT.ouv.ativo){DT.retoma=true;DT.ouv.parar();pintarOuv()}};
+ bi.onfocus=pausaVoz;
+ bi.oninput=()=>{const v=bi.value.trim();if(!v||acharCodigo(v)){sg.innerHTML='';return}sg.innerHTML=buscar(v).map(p=>`<button data-p="${p.id}"><span>${esc(bonito(p.nome))}</span><small>${esc(p.ean||'')}</small></button>`).join('');sg.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{bi.value='';sg.innerHTML='';bipDitado(D.porId.get(b.dataset.p))})};
+ bi.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const v=bi.value.trim();if(!v)return;const p=acharCodigo(v);
+  if(p){bi.value='';sg.innerHTML='';bipDitado(p)}else if(soNum(v)===v){vibra([80,60,80]);toast('Código '+v+' não cadastrado');bi.select()}else{const L=buscar(v);if(L.length===1){bi.value='';sg.innerHTML='';bipDitado(L[0])}}};
+ $('#dCam').onclick=()=>{pausaVoz();abrirCam(p=>bipDitado(p,true))};
+ if(DT.foco){DT.foco=false;bi.focus()}
 }
+function bipDitado(p,daCam){if(!p||!DT.aberto)return;vibra(35);const B=DT.mod.BLOCO;
+ const x=DT.itens.find(i=>i.p&&i.p.id===p.id);if(x)x.qtd+=1;else DT.itens.push({id:++DT.seq,fala:'',qtd:1,p,alt:[],certo:true,bip:true});
+ if(DT.itens.length>=B){DT.est='cheio';DT.retoma=false;if(daCam)fecharCam()}
+ if(!daCam)DT.foco=true;desenharDitado();const c=document.querySelector('#dit .corpo');if(c&&!daCam)c.scrollTop=c.scrollHeight;
+ return DT.itens.find(i=>i.p&&i.p.id===p.id)?.qtd}
 function subirDitado(){const sobe=DT.itens.filter(x=>x.p);if(!sobe.length)return;
  for(const x of sobe){const it=F.itens.find(y=>y.p.id===x.p.id);if(it)it.q+=x.qtd;else F.itens.unshift({p:x.p,q:x.qtd})}
  F.itens=F.itens.filter(x=>x.q>0||F.tipo==='contagem');
