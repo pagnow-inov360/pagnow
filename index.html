@@ -911,6 +911,7 @@ async function mpDesistir(p){let c=null;try{c=await apiCartao('cancelar',{cobran
 // maquininha não pegou a cobrança em 20 s (tela apagada/suspensa, desligada ou sem internet): avisa e oferece Pix
 function mpSemResposta(p,st){if(p.forma==='pix')return;if(st&&st!=='aguardando'&&st!=='criando'){p.viu=true;if(!p.paraPix)$('#pagParaPix')?.remove();return}
  if(p.viu||p.avisouSem||p.cancelando||Date.now()-p.inicio<20000)return;p.avisouSem=true;
+ if(p.cobranca)apiCartao('sem_resposta',{cobranca:p.cobranca}).catch(()=>{}); // avisa o dono no celular
  const m=$('#pagMsg'),sb=$('#pagSub');if(m)m.textContent='A maquininha não respondeu';if(sb)sb.textContent='Aperte o botão do lado da maquininha para acender a tela'+(pixReal()?', ou pague com Pix.':'. Se não acender, chame o responsável.');
  falar('A maquininha não respondeu. Aperte o botão do lado dela para acender a tela'+(pixReal()?', ou pague com Pix.':'.'));
  const b=$('#pagCancelar');if(pixReal()&&b&&!$('#pagParaPix')){b.insertAdjacentHTML('beforebegin','<button class="btn ok" id="pagParaPix" style="margin-top:12px">Pagar com Pix</button>');
