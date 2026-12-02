@@ -112,7 +112,6 @@ Mapa do menu (dez/2026). As seções abaixo detalham cada tela; o caminho certo 
 - **Primeiros passos** (contas novas): o que falta configurar, com "Fazer agora".
 - **Resumo financeiro:** resultado do período, ritmo de vendas, formas de pagamento, lojas, gráfico de vendas por loja (atual, período anterior e ano passado). Botão "Abrir o financeiro completo".
 - **Lojas hoje:** cada loja com o caixa (Online/Offline/Sem caixa), vendas e total do dia. Tocar numa loja abre o estoque dela.
-- **Atalhos:** Lançar nota de compra · Cadastrar produto · Ativar um caixa · QR do app do cliente.
 
 ### Inteligência
 O "cérebro do negócio" (ver Parte 12). Abas: **Lojas · Metas do dia · Margem · Não pode faltar · Parados · Caixas e segurança**. Caixa **Pergunte** (texto ou voz) e botão **Ajustes**.
@@ -163,7 +162,7 @@ Agenda que a Inteligência usa para calcular compras e abastecimento. Abas:
 ## Vendas e dinheiro
 
 ### Vendas
-- **Resumo do dia:** escolha do dia, Faturamento, Ticket médio, Itens vendidos, tabela por forma de pagamento, **Vendas do dia** (hora, loja, itens, pagamento, nota fiscal, total) e **Não pagas**. Opção "Incluir vendas de teste".
+- **Resumo do dia:** escolha do dia, Faturamento, Ticket médio, Itens vendidos, tabela por forma de pagamento, **Vendas do dia** (hora, loja, itens, pagamento, nota fiscal, total) e **Não pagas**. Opção "Incluir vendas de teste" (vem desmarcada).
   - **Estornar:** aparece em vendas pagas no cartão (débito/crédito) e Pix real. Devolve o dinheiro ao cliente e os produtos ao estoque. **Só o dono estorna.**
   - Coluna **Nota fiscal:** status (autorizada, enviando, rejeitada…), **Emitir**, **Reenviar**, **Ver na SEFAZ**.
 - **Conferir com vídeo:** para bater com a câmera da loja. Filtros por loja, caixa, pagamento, situação (pagas, não pagas, estornadas, pedem atenção). **Horário do vídeo › Achar atendimento**. Linha do tempo dos caixas (verde paga, vermelha não paga, atenção, estornada). Cada atendimento mostra produtos pagos, o que passou pelo carrinho e não foi pago, ID do Mercado Pago, vídeo. **Baixar planilha**.
@@ -216,7 +215,7 @@ Vídeos de segurança da câmera frontal do caixa. Filtros: Intercorrências, Ve
 ## Ajustes
 
 ### Configurar minha loja
-Monta o cadastro a partir das **notas de compra** (XMLs ou .zip, ou "Usar as notas recebidas da SEFAZ") ou da **planilha modelo** (Excel/CSV; só o nome é obrigatório). Nada é gravado até aprovar: revisão em tabela (Vão ser criados, Já cadastrados, Para conferir, Sem código de barras, Sem NCM), categoria pelo NCM, preço pelo markup, "Colocar à venda em" lojas, **Aprovar e gravar**. Relatório da importação, **Lista para o contador** (NCMs em planilha) e **Desfazer esta importação** (o que já teve venda/nota/estoque fica desativado, não apagado). Também: **Organizar categorias** dos produtos ativos, **Markup padrão da loja** (dono), **Dicionário de categorias** (dono salva).
+Monta o cadastro a partir das **notas de compra** (XMLs ou .zip, ou "Usar as notas recebidas da SEFAZ") ou da **planilha modelo** (Excel/CSV; só o nome é obrigatório). Nada é gravado até aprovar: revisão em tabela (Vão ser criados, Já cadastrados, Para conferir, Sem código de barras, Sem NCM), categoria pelo NCM, preço pelo markup, "Colocar à venda em" lojas, **Aprovar e gravar**. Relatório da importação, **Lista para o contador** (NCMs em planilha) e **Desfazer esta importação** (o que já teve venda/nota/estoque fica desativado, não apagado). Também: **Organizar categorias** dos produtos ativos, **Markup padrão da loja** (mostra o atual; muda em Configurações › Preço), **Dicionário de categorias** (dono salva).
 
 ### Configurações
 - **Câmera de segurança do caixa:** Só intercorrências (canceladas, abandonadas, recusadas) · Gravar tudo · Não gravar. **Guardar os vídeos por** 1 a 30 dias. (Só o dono.)
@@ -225,7 +224,7 @@ Monta o cadastro a partir das **notas de compra** (XMLs ou .zip, ou "Usar as not
 - **Maquininha de cartão · Mercado Pago:** status da conta, webhook, caixas com maquininha; Access Token + assinatura do webhook, **Salvar e validar**, Remover. (Só o dono.)
 - **Nota fiscal do consumidor · NFC-e:** ambiente, série, próximo número, certificado A1, CSC, emitente, emissão automática, testar SEFAZ, ligar produção. (Só o dono.)
 - **Avisos da inteligência** e **Conexão com IA** (ver 4.3).
-- **Regra de preço para produtos novos.**
+- **Preço sugerido para produtos novos** (aba Preço): markup em % e terminação do preço (,00 ,49 ,90 ,99), com exemplo. Só o dono muda.
 
 Mudanças de configuração: os caixas aplicam em até 10 minutos.
 

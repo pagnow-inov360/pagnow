@@ -143,15 +143,11 @@ input[type=file]{font-size:13px;color:var(--mu)}input[type=file]::file-selector-
 .at .btn{flex:none;align-self:center}
 .tudo{display:flex;gap:14px;align-items:center;padding:18px;border-radius:14px;background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.22);margin-top:12px}
 .tudo .dot{width:38px;height:38px;border-radius:12px;background:rgba(34,197,94,.16);color:var(--okt);display:grid;place-items:center;flex:none}
-.atalhos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.atalho{display:flex;gap:12px;align-items:center;text-align:left;padding:16px;border-radius:14px;background:var(--p1);border:1px solid var(--line);transition:border-color .15s,background .15s}
-.atalho:hover{border-color:var(--hl);background:var(--p2)}.atalho .ic{width:38px;height:38px;border-radius:11px;background:rgba(255,214,10,.1);color:var(--yt);display:grid;place-items:center;flex:none}
-.atalho b{display:block;font-size:14px}.atalho span{font-size:12.5px;color:var(--mu)}
 .ljrow{cursor:pointer}.ljrow:hover td{background:var(--p2)}
 .sk{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--p2),var(--p3),var(--p2));background-size:200% 100%;animation:sk 1.2s infinite}@keyframes sk{to{background-position:-200% 0}}
-@media(max-width:1100px){.ini{grid-template-columns:1fr}.atalhos{grid-template-columns:1fr 1fr}}
+@media(max-width:1100px){.ini{grid-template-columns:1fr}}
 @media(max-width:900px){.navsec{display:none}.side .nav{white-space:nowrap;flex:none}}
-@media(max-width:560px){.atalhos{grid-template-columns:1fr}.at{flex-wrap:wrap}.at .tx{flex-basis:calc(100% - 48px)}.at .btn{margin-left:48px}#iLj .tbl td,#iLj .tbl th{padding-left:10px;padding-right:10px}}
+@media(max-width:560px){.at{flex-wrap:wrap}.at .tx{flex-basis:calc(100% - 48px)}.at .btn{margin-left:48px}#iLj .tbl td,#iLj .tbl th{padding-left:10px;padding-right:10px}}
 /* abastecimento: mínimo e máximo */
 .mmtbl td{vertical-align:middle}.mmtbl tr.alt{background:rgba(255,214,10,.04)}.mmtbl tr.alt td:first-child{box-shadow:inset 3px 0 0 var(--y)}
 .mmin{min-height:38px!important;width:76px!important;text-align:center!important;font-weight:700;font-variant-numeric:tabular-nums}.mmin.err{border-color:var(--bad)!important;box-shadow:0 0 0 3px rgba(239,68,68,.15)!important}
@@ -457,7 +453,7 @@ const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
 async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=28');m.iniciarAvisos(ctxBeep())}catch(e){}}
 async function talvezAssistente(){if(S.papel!=='dono'||S.produtos.length)return;try{const c=ctxBeep(),r=await c.resumoAssistente();if(!r.concluido)c.abrirAssistente()}catch(e){}}
-async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=6');if(S.tela!==t0)return;await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=7');if(S.tela!==t0)return;await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
 async function abrirCmd(t=''){try{const m=await import('./comando.js?v=4');m.abrirComando(ctxBeep(),t)}catch(e){toast('Não foi possível abrir: '+e.message)}}
 addEventListener('keydown',e=>{if(!S.emp||!$('#main'))return;const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k==='k'){e.preventDefault();abrirCmd()}else if(k==='/'&&!/input|textarea|select/i.test(document.activeElement?.tagName||'')&&!$('#modal').classList.contains('on')){e.preventDefault();abrirCmd()}});
@@ -1068,17 +1064,9 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
   <div class="ini"><section class="card" id="iCentral"><h2>Central de ações</h2><p class="mu sm">Avisos do sistema e ordens da Inteligência num lugar só, da mais urgente para a menos. O botão de cada uma já resolve.</p><div id="iAt" style="margin-top:8px"><div class="at"><span class="dot"></span><div class="tx"><i class="sk" style="width:70%"></i><i class="sk" style="width:45%;margin-top:8px"></i></div></div></div></section>
   <section class="card" style="padding:0;overflow:hidden"><div style="padding:20px 20px 10px"><h2>Lojas hoje</h2><p class="mu sm">Toque numa loja para ver o estoque dela.</p></div><div id="iLj"><p class="vazio">Carregando…</p></div></section></div>
   <div id="iDash" class="fndash" style="margin-top:22px"></div>
-  <div id="iPassos"></div>
-  <h2 style="font-size:17px;margin:28px 0 12px">Atalhos</h2>
-  <div class="atalhos">
-   <button class="atalho" data-ir="nf"><span class="ic">${ICON.nf}</span><span><b>Lançar nota de compra</b><span>Puxar da SEFAZ e dar entrada</span></span></button>
-   <button class="atalho" data-ir="prodnovo"><span class="ic">${IC.mais}</span><span><b>Cadastrar produto</b><span>Foto, preço e dados fiscais</span></span></button>
-   <button class="atalho" data-ir="cxnovo"><span class="ic">${IC.caixa}</span><span><b>Ativar um caixa</b><span>Gera o QR para o tablet</span></span></button>
-   <button class="atalho" data-ir="app"><span class="ic">${IC.qr}</span><span><b>QR do app do cliente</b><span>Imprimir para o balcão</span></span></button>
-  </div>`;
+  <div id="iPassos"></div>`;
  $('#iAtualizar').onclick=()=>telaIni();
  import('./financeiro.js?v=4').then(m=>m.dashInicio(ctxBeep(),$('#iDash'))).catch(e=>{const d=$('#iDash');if(d)d.innerHTML=`<p class="vazio">Não foi possível abrir o resultado: ${esc(e.message)}</p>`});
- M.querySelectorAll('[data-ir]').forEach(b=>b.onclick=()=>{const t=b.dataset.ir;if(t==='prodnovo'){ir('prod');setTimeout(()=>prEditar(null),0);return}if(t==='cxnovo'){ir('cx');gerarCodigo();return}ir(t)});
  const e=S.emp.id,agora=new Date(),hoje0=inicioDia(agora),semAnt0=new Date(hoje0.getTime()-7*864e5),semAntFim=new Date(semAnt0.getTime()+864e5),mesmaHoraSemAnt=new Date(agora.getTime()-7*864e5);
  // saldos passam de 1.000 linhas (limite do servidor por consulta): busca em páginas
  const saldosTodos=async()=>{const out=[];for(let de=0;;de+=1000){const r=await sb.from('saldos_estoque').select('produto_id,local_id,saldo').eq('empresa_id',e).range(de,de+999);if(r.error)return r;out.push(...r.data);if(r.data.length<1000)return {data:out}}};
@@ -1162,7 +1150,7 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
 
 // ---------- tela: vendas ----------
 const hojeISO=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
-let VD={dia:null,teste:true};
+let VD={dia:null,teste:false};
 const FORMA={pix:'Pix',credito:'Crédito',debito:'Débito',dinheiro:'Dinheiro'};
 async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();const conf=S.tela==='vconf';
  M.innerHTML=`<div class="head"><div><h1>${conf?'Conferir com vídeo':'Vendas'}</h1><p>${conf?'Confira com o vídeo da loja o que foi pago, o que foi tentado e o que ficou sem pagar.':'Resumo do dia por loja e por forma de pagamento.'}</p></div><div class="row"><label class="chk"><input type="checkbox" id="vTeste" ${VD.teste?'checked':''}> Incluir vendas de teste</label>${conf?'':`<input type="date" id="vDia" value="${VD.dia}" style="width:170px">`}</div></div><div id="vCorpo"><p class="vazio">Carregando…</p></div>`;
@@ -1671,7 +1659,7 @@ const CFG_ABAS=[['marca','Empresa e marca'],['pag','Pagamento'],['nf','Nota fisc
 const cfgGrupo=t=>/maquininha|mercado pago|pagamento/i.test(t)?'pag':/nfc-?e|nota fiscal/i.test(t)?'nf':/câmera|camera|lgpd/i.test(t)?'cam':/preço|preco|markup/i.test(t)?'preco':/aviso|notifica|\bia\b|intelig/i.test(t)?'av':'marca';
 function cfgMostrar(){const M=$('#main');if(!M)return;let pri=true;
  M.querySelectorAll('.card').forEach(c=>{if(c.closest('#modal'))return;const h=c.querySelector('h2');if(!h)return;const g=c.dataset.cg||(c.dataset.cg=cfgGrupo(h.textContent));const v=g===CFG_ABA;c.hidden=!v;if(v){c.style.marginTop=pri?'0':'16px';c.style.marginBottom='0';pri=false}})}
-function telaCfg(){const M=$('#main'),g=S.emp.gravacao||'intercorrencias',d=S.emp.dias_video||3,dono=S.papel==='dono';
+function telaCfg(){try{const a=sessionStorage.getItem('cfgAba');if(a){CFG_ABA=a;sessionStorage.removeItem('cfgAba')}}catch(e){}const M=$('#main'),g=S.emp.gravacao||'intercorrencias',d=S.emp.dias_video||3,dono=S.papel==='dono';
  M.innerHTML=`<div class="head"><div><h1>Configurações</h1><p>Valem para todos os caixas da ${esc(S.emp.nome_exibicao||'empresa')}.</p></div></div>
   <div class="fnseg" id="cfgAbas" role="tablist" style="margin-bottom:18px">${CFG_ABAS.map(([k,n])=>`<button type="button" data-ca="${k}" class="${CFG_ABA===k?'on':''}">${n}</button>`).join('')}</div>
   <div class="card" style="display:grid;gap:14px;max-width:760px"><div><h2 style="font-size:18px">Câmera de segurança do caixa</h2><p class="mu sm">O que a câmera frontal grava em cada compra.</p></div>
@@ -1685,7 +1673,10 @@ function telaCfg(){const M=$('#main'),g=S.emp.gravacao||'intercorrencias',d=S.em
   <div class="card" id="marcaCard" style="max-width:760px;margin-top:16px;display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div id="marcaPrev" style="width:104px;height:104px;border-radius:14px;background:var(--soft,#f3f3f1);display:grid;place-items:center;overflow:hidden;flex:none"></div><div style="flex:1;min-width:240px"><h2 style="font-size:18px">Logo da loja nas telas</h2><p class="mu sm" style="margin-top:4px">Aparece no caixa de autoatendimento e no app do cliente no lugar do logo padrão. PNG, JPG, WebP ou SVG; o ideal é fundo transparente. Os caixas trocam em até 10 minutos.</p>${dono?'<div class="row" style="margin-top:10px"><input type="file" id="marcaArq" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden><button class="btn pri" id="marcaEnviar">Enviar logo</button><button class="btn" id="marcaTirar" hidden>Voltar ao padrão</button></div>':'<p class="mu sm" style="margin-top:8px">Só o dono pode trocar o logo.</p>'}</div></div>
   <div class="card" id="mpCard" style="max-width:760px;margin-top:16px;display:grid;gap:12px"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:18px">Maquininha de cartão · Mercado Pago</h2><p class="mu sm" style="margin-top:4px">Credencial da conta que recebe as vendas no cartão dos caixas. Fica guardada só no servidor, nunca no tablet.</p></div><span class="pill" id="mpEstado">Verificando…</span></div><div id="mpCorpo"></div></div>
   <div class="card" id="nfCard" style="max-width:760px;margin-top:16px;display:grid;gap:12px"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:18px">Nota fiscal do consumidor · NFC-e</h2><p class="mu sm" style="margin-top:4px">O servidor emite a nota de cada venda paga, com o certificado A1 da empresa, direto na SEFAZ.</p></div><span class="pill" id="nfEstado">Verificando…</span></div><div id="nfCorpo"></div></div>
-  <div class="card" style="max-width:760px;margin-top:16px"><h2 style="font-size:18px">Regra de preço para produtos novos</h2><p class="mu sm" style="margin-top:4px">Custo ÷ ${String(regra().divisor).replace('.',',')}, arredondado para cima terminando em ,${String(regra().terminacaoCentavos).padStart(2,'0')}. Exemplo: custo ${brl(204)} → ${brl(precoSugerido(204))}.</p></div><div id="cfgAvisos"></div>`;
+  <div class="card" id="precoCard" style="max-width:760px;margin-top:16px;display:grid;gap:14px"><div><h2 style="font-size:18px">Preço sugerido para produtos novos</h2><p class="mu sm" style="margin-top:4px">Vale no cadastro de produto, na importação e na entrada de NF-e. Não muda o preço de quem já está à venda.</p></div>
+   <div class="row" style="align-items:end;gap:12px;flex-wrap:wrap"><label class="f" style="width:150px">Markup (%)<input id="cfgMk" inputmode="decimal" value="${String(Math.round((1/(regra().divisor||.57)-1)*1000)/10).replace('.',',')}" ${dono?'':'disabled'}></label><label class="f" style="width:190px">Terminar o preço em<select id="cfgTerm" ${dono?'':'disabled'}>${[0,49,90,99].map(c=>`<option value="${c}" ${c===regra().terminacaoCentavos?'selected':''}>,${String(c).padStart(2,'0')}</option>`).join('')}</select></label><p class="mu sm" id="cfgMkEx" style="flex:1;min-width:200px;margin:0 0 10px"></p></div>
+   ${dono?'<div class="row"><span class="sp"></span><button class="btn pri" id="salvarPreco">Salvar</button></div>':'<p class="mu sm">Só o dono pode mudar o markup.</p>'}</div>
+  <div id="cfgAvisos"></div>`;
  import('./avisos.js?v=28').then(m=>{const el=$('#cfgAvisos');if(el)return m.cfgAvisos(ctxBeep(),el)}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
  M.querySelectorAll('[data-ca]').forEach(b=>b.onclick=()=>{CFG_ABA=b.dataset.ca;M.querySelectorAll('[data-ca]').forEach(x=>x.classList.toggle('on',x===b));cfgMostrar()});cfgMostrar();
  $('#cartazCam').onclick=async()=>{const dias=S.emp.dias_video||3,g=S.emp.gravacao||'intercorrencias';$('#modal').classList.add('wide');
@@ -1694,6 +1685,10 @@ function telaCfg(){const M=$('#main'),g=S.emp.gravacao||'intercorrencias',d=S.em
    <p class="mu sm">Lei nº 13.709/2018 (LGPD) · ${esc(S.emp.razao_social||'')} · Saiba mais: ${esc(location.origin+location.pathname.replace(/gestao\/?.*$/,''))}termos/#camera</p></div>
    <div class="row"><span class="sp"></span><button class="btn" data-close>Fechar</button><button class="btn pri" onclick="window.print()">Imprimir</button></div>`)};
  cartaoMp();cartaoNf();cartaoMarca();
+ const regraTela=()=>{const v=parseFloat(String($('#cfgMk').value).replace(',','.'));return v>=0&&v<=500?{...regra(),divisor:Math.round(1/(1+v/100)*10000)/10000,terminacaoCentavos:+$('#cfgTerm').value}:null};
+ const exPreco=()=>{const r=regraTela(),el=$('#cfgMkEx');if(!el)return;if(!r){el.textContent='Digite o markup em %, ex.: 75';return}const b=Math.ceil(204/r.divisor),re=Math.floor(b/100);let c=re*100+r.terminacaoCentavos;if(c<b)c+=100;el.innerHTML=`Exemplo: custo ${brl(204)} → <b style="color:var(--ink)">${brl(c)}</b>`};
+ $('#cfgMk').oninput=exPreco;$('#cfgTerm').onchange=exPreco;exPreco();
+ if(dono)$('#salvarPreco').onclick=async()=>{const r=regraTela();if(!r)return toast('Digite o markup em %, ex.: 75');const {error}=await sb.from('empresas').update({regra_preco:r}).eq('id',S.emp.id);if(error)return toast('Erro: '+error.message);S.emp.regra_preco=r;toast('Preço sugerido salvo')};
  if(dono)$('#salvarCfg').onclick=async()=>{const gv=M.querySelector('input[name=grav]:checked').value,dv=+$('#dias').value;const r=await sb.from('empresas').update({gravacao:gv,dias_video:dv}).eq('id',S.emp.id);if(r.error)return toast('Erro: '+r.error.message);S.emp.gravacao=gv;S.emp.dias_video=dv;toast('Configuração salva. Os caixas aplicam em até 10 minutos.')}}
 
 // logo da loja nos cartazes impressos (marca própria); sem logo, o nome da loja
