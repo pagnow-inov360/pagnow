@@ -276,7 +276,7 @@ async function perguntar(C, q, o = {}) {
   const hist = H.chat.filter(m => m.par).slice(-6).map(m => m.par);
   H.chat.push({ eu: true, t: o.rotulo || q }, { pensando: true, t: 'Lendo os números da Inteligência…' }); pintarChat(C);
   try {
-    const m = await import('./inteligencia.js?v=30');
+    const m = await import('./inteligencia.js?v=31');
     let dados = await m.pacoteIA(C, { eventos: !!o.eventos });
     if (o.extra === 'calendario') dados.calendario_14d = calendario();
     if (o.extra === 'vencimentos') dados.vencimentos_45d = await vencimentos(C);
