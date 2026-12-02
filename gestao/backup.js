@@ -67,7 +67,7 @@ async function desenharDrive(C, box, dono) {
   const linhas = ligado ? `<div class="stack mu sm">
       <span>Conta <b style="color:var(--ink)">${esc(d.email || 'Google')}</b>${d.pasta_nome ? ` · pasta <b style="color:var(--ink)">${esc(d.pasta_nome)}</b>` : ''}</span>
       <span>${d.ultimo_envio_em ? `Última cópia ${quando(d.ultimo_envio_em)}${d.ultimo_tamanho ? ' · ' + tam(d.ultimo_tamanho) : ''}` : 'Nenhuma cópia enviada ainda'} · toda madrugada, guarda as ${st.guardar} últimas</span>
-      ${d.ultimo_erro && (!d.ultimo_envio_em || d.ultimo_erro_em > d.ultimo_envio_em) ? `<span style="color:var(--badt)">${esc(d.ultimo_erro)}</span>` : ''}
+      ${d.ultimo_erro && (!d.ultimo_envio_em || d.ultimo_erro_em > d.ultimo_envio_em) ? `<span style="color:var(--bad)">${esc(d.ultimo_erro)}</span>` : ''}
     </div>` : `<p class="mu sm">${st.liberado ? 'Conecte uma conta Google e o PagNow grava a cópia toda madrugada numa pasta só dele no seu Drive. Ele só enxerga os arquivos que ele mesmo cria.' : 'A gravação automática no Google Drive está sendo liberada pela PagNow. Enquanto isso, use "Baixar cópia".'}</p>`;
   box.innerHTML = `<div class="row" style="gap:14px;align-items:flex-start">
       <div style="width:44px;height:44px;border-radius:12px;background:var(--p3);display:grid;place-items:center;flex:none;color:var(--ink)">${ICO_DRIVE}</div>
