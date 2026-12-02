@@ -61,7 +61,7 @@ const CSS = `
 .ig-beam.fio{stroke:#fffbe0;stroke-width:1.2;stroke-dasharray:6 300}
 .ig-beam.in{stroke:#38bdf8}.ig-beam.in.fio{stroke:#e0f6ff}
 .ig-dq{display:block;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--p1);font-size:13.5px;margin:0 0 18px;color:var(--mu)}
-.ig-dq>svg{float:left;margin:2px 8px 0 0;color:var(--warnt)}
+.ig-dq summary svg{vertical-align:-3px;margin-right:8px;color:var(--warnt)}
 .ig-dq summary{cursor:pointer;list-style:none;color:var(--ink)}.ig-dq summary::-webkit-details-marker{display:none}
 .ig-dq summary span{color:var(--yt);font-weight:600;margin-left:6px;white-space:nowrap}
 .ig-dq p{margin:8px 0 0 24px}
@@ -626,7 +626,7 @@ function desenhar(C) {
 
   $('#igCorpo').innerHTML = `<form class="ig-ask" id="igAsk" autocomplete="off">${svg('ask', 20)}<input id="igQ" placeholder="Pergunte ou peça: o que falta no Benvinda? inativar coca lata…" aria-label="Pergunte à inteligência" enterkeyhint="send"><button type="button" class="ig-ib" id="igFala" title="Responder falando" aria-pressed="${G.falar ? 'true' : 'false'}">${svg(G.falar ? 'som' : 'mudo', 18)}</button>${iaDisponivel(G.intel) ? `<button type="button" class="ig-ia-b${usarIA() ? ' on' : ''}" id="igIA" title="Responder com IA (cruza todos os dados)" aria-pressed="${usarIA()}">IA</button>` : ''}<button type="button" class="ig-ib" id="igMic" title="Conversar por voz">${svg('mic', 18)}</button><button class="btn sm pri" type="submit">Perguntar</button></form>
     <div class="ig-chips" id="igChips">${SUGESTOES.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div><div id="igResp"></div>
-    ${resumoAviso ? `<details class="ig-dq">${svg('bad', 16)}<summary>${esc(resumoAviso)} <span>Ver por quê</span></summary>${aviso.map(t => `<p>${esc(t)}</p>`).join('')}</details>` : ''}
+    ${resumoAviso ? `<details class="ig-dq"><summary>${svg('bad', 16)}${esc(resumoAviso)} <span>Ver por quê</span></summary>${aviso.map(t => `<p>${esc(t)}</p>`).join('')}</details>` : ''}
     <div class="ig-dh"><h2>Decisões de hoje</h2><span class="mu sm">Da que mais custa para a que menos. O botão de cada uma já faz no sistema; nada é gravado sem você conferir.</span></div>
     <div id="igDec">${decisoes(C)}</div>
     <section class="ig-det" id="igDet" ${G.det ? '' : 'hidden'}><div class="ig-det-h"><h2 id="igDetT">${esc(DET[G.aba] || '')}</h2><span class="sp"></span><button class="btn sm" id="igDetX">Fechar lista</button></div>
