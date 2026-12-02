@@ -45,7 +45,6 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mu);font-weight:500}
 .login img{height:56px;width:auto;justify-self:start;object-fit:contain}
 .tabs2{display:grid;grid-template-columns:1fr 1fr;background:var(--p2);border-radius:12px;padding:4px}
 .tabs2 button{min-height:38px;border-radius:9px;font-weight:600;color:var(--mu)}.tabs2 button.on{background:var(--p3);color:var(--ink)}
-.vdabas{display:inline-grid;grid-template-columns:auto auto;padding:3px;border:1px solid var(--line)}.vdabas button{min-height:36px;padding:0 14px;font-size:13.5px;white-space:nowrap}
 .erro{color:var(--badt);font-size:13px;min-height:18px}
 .lembrar{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mu,#9aa0a6);cursor:pointer;user-select:none}.lembrar input{width:18px;height:18px;accent-color:var(--y);margin:0;flex:none}
 /* app */
@@ -58,7 +57,6 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mu);font-weight:500}
 .temas{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin-top:12px;padding:3px;border-radius:10px;background:var(--p2);border:1px solid var(--line)}
 .temas button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:30px;border-radius:7px;font-size:12px;font-weight:600;color:var(--mu)}
 .temas button:hover{color:var(--ink)}.temas button.on{background:var(--p1);color:var(--ink);box-shadow:0 1px 2px var(--sombra)}
-.temacard .temas{max-width:360px;margin-top:0}.temacard .temas button{min-height:38px;font-size:13px}
 .temas i{width:10px;height:10px;border-radius:50%;flex:none;border:1px solid var(--hl)}.tm-claro{background:#f4f5f7}.tm-medio{background:#2a2f38}.tm-escuro{background:#0b0c0e}
 .navcmd{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;margin:0 0 14px;padding:0 11px;border-radius:12px;border:1px solid var(--line);background:var(--p2);color:var(--mu);font-family:inherit;font-size:14px;font-weight:500;line-height:1.2;text-align:left;white-space:nowrap;cursor:pointer;transition:border-color .15s,color .15s}
 .navcmd:hover,.navcmd:focus-visible{border-color:var(--y);color:var(--ink);outline:none}
@@ -333,10 +331,10 @@ const ICON={qr:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
  up:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'};
 
 // ---------- estado ----------
-const TELAS=['ini','ag','int','iae','comp','ped','nf','abs','est','mov','mm','log','vend','fin','cp','prod','pf','forn','eq','eqab','cx','seg','app','ads','vid','cfg'];
+const TELAS=['ini','ag','int','iae','comp','ped','nf','abs','est','mov','mm','log','vend','vconf','fin','cp','prod','pf','forn','eq','eqab','cx','seg','app','ads','vid','cfg'];
 // Menu pela ordem do dia (01/12): cada item do menu pode ter abas que abrem telas já existentes.
 // GRUPOS: item do menu -> abas [tela, nome]. VISTAS: recorte de telas com abas internas (Logística e Movimentações).
-const GRUPOS={comp:[['comp','Lista de compras'],['ped','Pedidos feitos']],est:[['est','Saldos'],['mm','Mínimo e máximo'],['mov','Movimentações']],vend:[['vend','Vendas'],['vid','Vídeos']],cx:[['cx','Aparelhos'],['seg','Segurança']],app:[['app','Lojas e clientes'],['ads','Anúncios']],prod:[['prod','Produtos'],['ag','Importar e organizar']],eq:[['eq','Colaboradores'],['eqab','Abastecedores']]};
+const GRUPOS={comp:[['comp','Lista de compras'],['ped','Pedidos feitos']],est:[['est','Saldos'],['mm','Mínimo e máximo'],['mov','Movimentações']],vend:[['vend','Resumo do dia'],['vconf','Conferir com vídeo'],['vid','Vídeos de segurança']],fin:[['fin','Resultado'],['cp','Contas a pagar']],cx:[['cx','Aparelhos'],['seg','Segurança']],app:[['app','Lojas e clientes'],['ads','Anúncios']],prod:[['prod','Produtos'],['ag','Importar e organizar']],eq:[['eq','Colaboradores'],['eqab','Abastecedores']]};
 const MENU_DE={};for(const [g,ts] of Object.entries(GRUPOS))for(const [t] of ts)MENU_DE[t]=g;MENU_DE.iae='int';
 const VISTAS={log:{abas:['agenda','rota','enderecos'],h1:'Agenda e rota',p:'Dias de compra, entrega e abastecimento de cada loja, e a rota do carro. A Inteligência usa essas datas para calcular o que comprar e o que levar.'},
  ped:{abas:['pedidos'],h1:'Pedidos feitos',p:'Pedidos aos fornecedores que estão a caminho, com a data prevista de chegada. Ao lançar a nota, o pedido sai daqui.'},
@@ -425,6 +423,7 @@ function shell(){$('#raiz').innerHTML=`<div class="app"><aside class="side"><img
   <button class="navcmd" id="navCmd" title="O que você quer fazer? (Ctrl K)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>Buscar</span><kbd>Ctrl K</kbd></button>
   <button class="nav" data-t="ini"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início<em class="navct" id="navAcoes" hidden></em></button>
   <button class="nav" data-t="int"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="5" r="1.6"/><circle cx="20" cy="5" r="1.6"/><circle cx="4" cy="19" r="1.6"/><circle cx="20" cy="19" r="1.6"/><path d="M5.3 6.1l4.4 3.7M18.7 6.1l-4.4 3.7M5.3 17.9l4.4-3.7M18.7 17.9l-4.4-3.7"/></svg>Inteligência</button>
+  <button class="nav" data-t="fin"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Financeiro</button>
   <div class="navsec">Comprar e abastecer</div>
   <button class="nav" data-t="comp"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>Compras</button>
   <button class="nav" data-t="nf">${ICON.nf}Entrada de notas</button>
@@ -435,9 +434,6 @@ function shell(){$('#raiz').innerHTML=`<div class="app"><aside class="side"><img
   <button class="nav" data-t="vend"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>Vendas</button>
   <button class="nav" data-t="cx"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>Caixas e segurança</button>
   <button class="nav" data-t="app"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>App do cliente</button>
-  <div class="navsec">Dinheiro</div>
-  <button class="nav" data-t="fin"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Financeiro</button>
-  <button class="nav" data-t="cp"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14h3M8 17h6"/></svg>Contas a pagar</button>
   <div class="navsec">Cadastros</div>
   <button class="nav" data-t="prod"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Produtos</button>
   <button class="nav" data-t="pf">${ICON.pf}Portfólios</button>
@@ -451,7 +447,7 @@ function navegar(t){if(S.tela==='mm'&&t!=='mm'&&AB.ed.size){if(!confirmar('Há a
 function abasGrupo(){const el=$('#gnav');if(!el)return;const g=MENU_DE[S.tela],ts=g&&GRUPOS[g];el.hidden=!ts;if(!ts){el.innerHTML='';return}
  el.innerHTML=ts.map(([t,n])=>`<button type="button" data-g="${t}" class="${t===S.tela?'on':''}" ${t===S.tela?'aria-current="page"':''}>${n}</button>`).join('');
  el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{if(b.dataset.g!==S.tela)navegar(b.dataset.g)})}
-function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,fin:telaFin,cp:telaCp,prod:telaProd,est:telaEst,mov:telaMov,eq:telaMov,eqab:telaMov,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
+function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,vconf:telaVend,fin:telaFin,cp:telaCp,prod:telaProd,est:telaEst,mov:telaMov,eq:telaMov,eqab:telaMov,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
 
 // ---------- agente "Configurar minha loja" (arquivo próprio, carregado só quando abre a tela) ----------
 const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,precoSugerido,regra,lojas,carregar,render,
@@ -1166,11 +1162,10 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
 
 // ---------- tela: vendas ----------
 const hojeISO=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
-let VD={dia:null,teste:true,aba:'resumo'};
+let VD={dia:null,teste:true};
 const FORMA={pix:'Pix',credito:'Crédito',debito:'Débito',dinheiro:'Dinheiro'};
-async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();const conf=VD.aba==='conf';
- M.innerHTML=`<div class="head"><div><h1>Vendas</h1><p>${conf?'Confira com o vídeo da loja o que foi pago, o que foi tentado e o que ficou sem pagar.':'Resumo do dia por loja e por forma de pagamento.'}</p></div><div class="row"><div class="tabs2 vdabas" role="tablist"><button role="tab" class="${conf?'':'on'}" data-aba="resumo">Resumo do dia</button><button role="tab" class="${conf?'on':''}" data-aba="conf">Conferir com vídeo</button></div><label class="chk"><input type="checkbox" id="vTeste" ${VD.teste?'checked':''}> Incluir vendas de teste</label>${conf?'':`<input type="date" id="vDia" value="${VD.dia}" style="width:170px">`}</div></div><div id="vCorpo"><p class="vazio">Carregando…</p></div>`;
- M.querySelectorAll('[data-aba]').forEach(b=>b.onclick=()=>{if(VD.aba===b.dataset.aba)return;VD.aba=b.dataset.aba;telaVend()});
+async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();const conf=S.tela==='vconf';
+ M.innerHTML=`<div class="head"><div><h1>${conf?'Conferir com vídeo':'Vendas'}</h1><p>${conf?'Confira com o vídeo da loja o que foi pago, o que foi tentado e o que ficou sem pagar.':'Resumo do dia por loja e por forma de pagamento.'}</p></div><div class="row"><label class="chk"><input type="checkbox" id="vTeste" ${VD.teste?'checked':''}> Incluir vendas de teste</label>${conf?'':`<input type="date" id="vDia" value="${VD.dia}" style="width:170px">`}</div></div><div id="vCorpo"><p class="vazio">Carregando…</p></div>`;
  if($('#vDia'))$('#vDia').onchange=e=>{VD.dia=e.target.value||hojeISO();telaVend()};$('#vTeste').onchange=e=>{VD.teste=e.target.checked;telaVend()};
  if(conf){const t0=S.tela;try{const m=await import('./conferencia.js?v=1');if(S.tela!==t0)return;await m.telaConferencia(ctxBeep(),$('#vCorpo'),{dia:VD.dia,teste:VD.teste})}catch(e){const C=$('#vCorpo');if(C)C.innerHTML=`<p class="vazio">Não foi possível abrir a conferência: ${esc(e.message)}</p>`}return}
  const ini=new Date(VD.dia+'T00:00:00'),fim=new Date(ini.getTime()+864e5);
@@ -1665,7 +1660,6 @@ function cfgMostrar(){const M=$('#main');if(!M)return;let pri=true;
 function telaCfg(){const M=$('#main'),g=S.emp.gravacao||'intercorrencias',d=S.emp.dias_video||3,dono=S.papel==='dono';
  M.innerHTML=`<div class="head"><div><h1>Configurações</h1><p>Valem para todos os caixas da ${esc(S.emp.nome_exibicao||'empresa')}.</p></div></div>
   <div class="fnseg" id="cfgAbas" role="tablist" style="margin-bottom:18px">${CFG_ABAS.map(([k,n])=>`<button type="button" data-ca="${k}" class="${CFG_ABA===k?'on':''}">${n}</button>`).join('')}</div>
-  <div class="card temacard" style="display:grid;gap:12px;max-width:760px;margin-bottom:16px"><div><h2 style="font-size:18px">Aparência do Painel</h2><p class="mu sm">Escolha o tema deste aparelho. Não muda os caixas nem o app do cliente.</p></div>${seletorTema()}</div>
   <div class="card" style="display:grid;gap:14px;max-width:760px"><div><h2 style="font-size:18px">Câmera de segurança do caixa</h2><p class="mu sm">O que a câmera frontal grava em cada compra.</p></div>
    <label class="opt"><input type="radio" name="grav" value="intercorrencias" ${g==='intercorrencias'?'checked':''} ${dono?'':'disabled'}><span><b>Só intercorrências</b><small>Grava compras canceladas, abandonadas ou com pagamento recusado. Gasta pouco espaço.</small></span></label>
    <label class="opt"><input type="radio" name="grav" value="tudo" ${g==='tudo'?'checked':''} ${dono?'':'disabled'}><span><b>Gravar tudo</b><small>Grava todas as compras, inclusive as pagas. Usa bem mais espaço.</small></span></label>
