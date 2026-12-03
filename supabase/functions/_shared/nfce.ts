@@ -114,6 +114,7 @@ export type Emitente = {
 export type Item = {
   codigo: string; ean?: string | null; nome: string; ncm: string; cest?: string | null; cfop: string;
   unidade: string; quantidade: number; preco_unit: number; origem: number; csosn: string; cst_pis_cofins: string;
+  desconto?: number; // centavos de desconto do cupom nesta linha (vDesc)
 };
 export type Pagamento = { forma: string; valor: number; bandeira?: string | null; autorizacao?: string | null; nsu?: string | null; provedor?: string | null };
 export type Nota = {
@@ -156,16 +157,20 @@ export function montarInfNFe(n: Nota) {
   if (!cUF) throw new Error(`UF ${e.uf} ainda não configurada para NFC-e`);
   const tpEmis = n.tpEmis ?? 1;
   const chave = montarChave({ cUF, dhEmi: n.dhEmi, cnpj: e.cnpj, serie: n.serie, numero: n.numero, tpEmis, cNF: n.cNF });
-  let vProdTot = 0;
+  let vProdTot = 0, vDescTot = 0;
   const dets = n.itens.map((i, k) => {
     const vProd = i.quantidade * i.preco_unit;
+    const vDesc = Math.max(0, Math.min(vProd, Math.round(Number(i.desconto) || 0)));
     vProdTot += vProd;
+    vDescTot += vDesc;
     const g = gtin(i.ean), q = i.quantidade.toFixed(4), vu = (i.preco_unit / 100).toFixed(10), un = esc(i.unidade || "UN", 6);
     const nome = n.tpAmb === 2 && k === 0 ? HOMOLOG : i.nome;
-    return `<det nItem="${k + 1}"><prod>${tag("cProd", i.codigo, 60)}<cEAN>${g}</cEAN>${tag("xProd", nome, 120)}<NCM>${so(i.ncm)}</NCM>${opt("CEST", so(i.cest))}<CFOP>${so(i.cfop)}</CFOP><uCom>${un}</uCom><qCom>${q}</qCom><vUnCom>${vu}</vUnCom><vProd>${dec(vProd)}</vProd><cEANTrib>${g}</cEANTrib><uTrib>${un}</uTrib><qTrib>${q}</qTrib><vUnTrib>${vu}</vUnTrib><indTot>1</indTot></prod>`
+    return `<det nItem="${k + 1}"><prod>${tag("cProd", i.codigo, 60)}<cEAN>${g}</cEAN>${tag("xProd", nome, 120)}<NCM>${so(i.ncm)}</NCM>${opt("CEST", so(i.cest))}<CFOP>${so(i.cfop)}</CFOP><uCom>${un}</uCom><qCom>${q}</qCom><vUnCom>${vu}</vUnCom><vProd>${dec(vProd)}</vProd><cEANTrib>${g}</cEANTrib><uTrib>${un}</uTrib><qTrib>${q}</qTrib><vUnTrib>${vu}</vUnTrib>${vDesc > 0 ? `<vDesc>${dec(vDesc)}</vDesc>` : ""}<indTot>1</indTot></prod>`
       + `<imposto><ICMS>${icms(i)}</ICMS>${pisCofins(i.cst_pis_cofins, dec(vProd))}</imposto></det>`;
   }).join("");
-  const vNF = dec(vProdTot);
+  // valor da nota = produtos menos o desconto do cupom
+  const vNFc = vProdTot - vDescTot;
+  const vNF = dec(vNFc);
   const pagTot = n.pagamentos.reduce((a, p) => a + p.valor, 0);
   const pags = n.pagamentos.map((p) => {
     const tPag = TPAG[p.forma] ?? "99";
@@ -176,13 +181,13 @@ export function montarInfNFe(n: Nota) {
       : "";
     return `<detPag><indPag>0</indPag><tPag>${tPag}</tPag>${tPag === "99" ? "<xPag>Outros</xPag>" : ""}<vPag>${dec(p.valor)}</vPag>${card}</detPag>`;
   }).join("");
-  const troco = pagTot > vProdTot ? `<vTroco>${dec(pagTot - vProdTot)}</vTroco>` : "";
+  const troco = pagTot > vNFc ? `<vTroco>${dec(pagTot - vNFc)}</vTroco>` : "";
   const ender = `<enderEmit>${tag("xLgr", e.logradouro, 60)}${tag("nro", e.numero || "S/N", 60)}${opt("xCpl", e.complemento, 60)}${tag("xBairro", e.bairro, 60)}<cMun>${so(e.cod_municipio)}</cMun>${tag("xMun", e.municipio, 60)}<UF>${e.uf}</UF><CEP>${so(e.cep)}</CEP><cPais>1058</cPais><xPais>BRASIL</xPais>${opt("fone", so(e.fone))}</enderEmit>`;
   const xml = `<infNFe xmlns="${NS}" Id="NFe${chave}" versao="4.00">`
     + `<ide><cUF>${cUF}</cUF><cNF>${n.cNF}</cNF><natOp>VENDA</natOp><mod>65</mod><serie>${n.serie}</serie><nNF>${n.numero}</nNF><dhEmi>${n.dhEmi}</dhEmi><tpNF>1</tpNF><idDest>1</idDest><cMunFG>${so(e.cod_municipio)}</cMunFG><tpImp>4</tpImp><tpEmis>${tpEmis}</tpEmis><cDV>${chave.slice(-1)}</cDV><tpAmb>${n.tpAmb}</tpAmb><finNFe>1</finNFe><indFinal>1</indFinal><indPres>1</indPres><procEmi>0</procEmi><verProc>Beep 1.0</verProc></ide>`
     + `<emit><CNPJ>${so(e.cnpj)}</CNPJ>${tag("xNome", e.razao, 60)}${opt("xFant", e.fantasia, 60)}${ender}<IE>${so(e.ie)}</IE><CRT>${e.crt || 1}</CRT></emit>`
     + dets
-    + `<total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>${vNF}</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>0.00</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>${vNF}</vNF></ICMSTot></total>`
+    + `<total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>${dec(vProdTot)}</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>${dec(vDescTot)}</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>${vNF}</vNF></ICMSTot></total>`
     + `<transp><modFrete>9</modFrete></transp>`
     + `<pag>${pags}${troco}</pag>`
     + (n.infCpl ? `<infAdic>${tag("infCpl", n.infCpl, 2000)}</infAdic>` : "")

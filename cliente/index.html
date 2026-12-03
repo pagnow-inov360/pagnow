@@ -103,6 +103,11 @@ h1,h2,h3{font-family:Manrope,Inter,sans-serif;letter-spacing:-.015em}
 .cont.on{background:linear-gradient(135deg,rgba(34,197,94,.16),rgba(34,197,94,.05));border-color:rgba(34,197,94,.4);align-items:flex-start}.cont.on .ic{background:var(--ok);color:#06240f}
 .cont .x{margin-left:auto;color:var(--mu);font-size:22px;line-height:1;padding:0 2px 0 8px;align-self:flex-start}
 .forma-pix{display:flex;gap:14px;align-items:center;padding:14px 16px;border-radius:16px;border:2px solid var(--y);background:rgba(var(--yr),.07);margin-bottom:12px}
+.cupom{margin:0 0 12px}.cupom-abrir{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;border-radius:16px;border:2px dashed rgba(var(--yr),.5);color:var(--y);font-weight:700;font-size:16px}
+.cupom-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}.cupom-form input{min-height:54px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--k2);font:800 19px Manrope,Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);outline:none;width:100%}.cupom-form input:focus{border-color:var(--y)}.cupom-form .btn{width:auto;padding:0 20px;min-height:54px}
+.cupom-err{color:#fca5a5;font-size:14px;font-weight:600;margin-top:8px;min-height:0}
+.cupom-ok{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:16px;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.4)}.cupom-ok svg{flex:none;color:var(--ok)}.cupom-ok span{flex:1;min-width:0}.cupom-ok b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cupom-ok small{color:var(--mu);font-size:13px}.cupom-ok .num{font:800 18px Manrope,Inter,sans-serif;color:var(--ok);white-space:nowrap}.cupom-ok button{flex:none;min-height:40px;padding:0 12px;border-radius:10px;background:var(--k3);font-size:13px;font-weight:600}
+.total s{color:var(--mu);font-size:15px;margin-right:8px}
 .forma-pix svg{flex:none;color:var(--y)}.forma-pix b{display:block;font-size:16px}.forma-pix small{color:var(--mu);font-size:13px}
 .pix{display:grid;gap:14px}
 .pix-valor{display:flex;justify-content:space-between;align-items:baseline}.pix-valor b{font:800 30px Manrope,Inter,sans-serif;color:var(--y)}
@@ -339,10 +344,35 @@ const mostrarCod=c=>aceitarCod(soNum(c),true);
 // ---------- carrinho e pagamento ----------
 let formaSel='pix';
 function telaCarrinho(){const itens=carrinho.map(i=>({...i,p:cat.find(x=>x.id===i.id)})).filter(i=>i.p);
+ const zero=!!cupomApp&&!cupomApp.total,tot=cupomApp?cupomApp.total:totCar();
  $('#app').innerHTML=cabeca('Carrinho','Pague aqui mesmo, antes de sair da loja')+faixaCont()+(itens.length?`<div class="lista">${itens.map(i=>`<div class="item">${foto(i.p,'th')}<span class="n">${esc(bonito(i.p.nome))}<small class="num">${brl(i.p.preco*i.q)}</small></span><span class="qtd"><button data-d="-1" data-id="${i.id}" aria-label="Menos">−</button><b class="num">${i.q}</b><button data-d="1" data-id="${i.id}" aria-label="Mais">+</button></span></div>`).join('')}</div>
-  <div class="total"><span class="mu">Total</span><b class="num">${brl(totCar())}</b></div>${blocoPagar()}<button class="btn y" id="pagar">Pagar ${brl(totCar())}</button>`:'<p class="vazio">Seu carrinho está vazio.<br>Adicione produtos pela lista ou lendo o código.</p>');
- document.querySelectorAll('.qtd button').forEach(b=>b.onclick=()=>{const x=carrinho.find(i=>i.id===b.dataset.id);x.q+= +b.dataset.d;if(x.q<=0)carrinho=carrinho.filter(i=>i!==x);if(!carrinho.some(i=>cat.find(p=>p.id===i.id)?.maior18))ls.del('bc-18em');salvarCar();render()});
- ligarFormas();const bp=$('#pagar');if(bp)bp.onclick=()=>pagar(null)}
+  <div class="total"><span class="mu">Total</span><span>${cupomApp?`<s class="num">${brl(totCar())}</s>`:''}<b class="num">${brl(tot)}</b></span></div><div class="cupom" id="cupomBox">${cupomHtml()}</div>${zero?'':blocoPagar()}<button class="btn y" id="pagar">${zero?'Finalizar compra':'Pagar '+brl(tot)}</button>`:'<p class="vazio">Seu carrinho está vazio.<br>Adicione produtos pela lista ou lendo o código.</p>');
+ document.querySelectorAll('.qtd button').forEach(b=>b.onclick=()=>{const x=carrinho.find(i=>i.id===b.dataset.id);x.q+= +b.dataset.d;if(x.q<=0)carrinho=carrinho.filter(i=>i!==x);if(!carrinho.some(i=>cat.find(p=>p.id===i.id)?.maior18))ls.del('bc-18em');salvarCar();if(!carrinho.length)cupomApp=null;render();if(cupomApp)conferirCupom(cupomApp.codigo,true)});
+ ligarFormas();ligarCupom();const bp=$('#pagar');if(bp)bp.onclick=()=>zero?finalizarCupom():pagar(null)}
+// ---------- cupom de desconto: o app guarda só o código; o desconto é conferido no servidor ----------
+let cupomApp=null,cupomAberto=false;
+const ICO_CUPOM='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5V9a3 3 0 0 0 0 6v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V15a3 3 0 0 0 0-6z"/><path d="M15 5v2.5M15 10.75v2.5M15 16.5V19" stroke-linecap="round"/></svg>';
+function cupomHtml(){if(cupomApp)return `<div class="cupom-ok"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span><b>${esc(cupomApp.nome)}</b><small>Cupom ${esc(cupomApp.codigo)} aplicado</small></span><b class="num">− ${brl(cupomApp.desconto)}</b><button id="cupomTirar">Tirar</button></div>`;
+ if(!cupomAberto)return `<button class="cupom-abrir" id="cupomAbrir">${ICO_CUPOM}Tenho um cupom de desconto</button>`;
+ return `<div class="cupom-form"><input id="cupomCod" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="Código do cupom" aria-label="Código do cupom"><button class="btn y" id="cupomUsar">Aplicar</button></div><p class="cupom-err" id="cupomErr" role="alert"></p>`}
+function ligarCupom(){const a=$('#cupomAbrir');if(a)a.onclick=()=>{cupomAberto=true;$('#cupomBox').innerHTML=cupomHtml();ligarCupom();$('#cupomCod').focus()};
+ const t=$('#cupomTirar');if(t)t.onclick=()=>{cupomApp=null;cupomAberto=false;render()};
+ const u=$('#cupomUsar'),i=$('#cupomCod');if(u){u.onclick=()=>conferirCupom(i.value,false);i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();conferirCupom(i.value,false)}}}}
+async function conferirCupom(cod,silencioso){cod=String(cod||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const er=$('#cupomErr'),u=$('#cupomUsar');
+ if(cod.length<4){if(er)er.textContent='Digite o código completo do cupom';return}
+ if(u){u.disabled=true;u.textContent='Conferindo…'}
+ try{const r=await apiPag('app_cupom',{cupom:cod,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))});cupomApp=r.cupom;cupomAberto=false;if(aba==='carrinho'&&!emPix)render();if(!silencioso)toast('Cupom aplicado: '+brl(r.cupom.desconto)+' de desconto')}
+ catch(e){if(e.message==='sessão')return;if(silencioso){cupomApp=null;if(aba==='carrinho'&&!emPix)render();toast('Cupom retirado: '+e.message);return}
+  if(er)er.textContent=e.message;if(u){u.disabled=false;u.textContent='Aplicar'}}}
+// compra que o cupom deixa em R$ 0,00: registra sem Pix
+async function finalizarCupom(){const bt=$('#pagar');if(!cupomApp||!me.perm.compra){toast('A compra pelo celular não está liberada agora. Pague no caixa da loja.');return}
+ const tem18=carrinho.some(i=>cat.find(p=>p.id===i.id)?.maior18);let m18=ls.get('bc-18em',null);
+ if(tem18&&!m18){if(!await pedir18(null))return;m18=new Date().toISOString();ls.set('bc-18em',m18)}
+ if(bt){bt.disabled=true;bt.textContent='Registrando…'}
+ try{let pedido=ls.get('bc-pedido',null);if(!pedido){pedido=uuid();ls.set('bc-pedido',pedido)}
+  const r=await apiPag('app_finalizar_cupom',{pedido,maior18_em:m18,cupom:cupomApp.codigo,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))});
+  pago(r.total,null,'Cupom '+cupomApp.codigo)}
+ catch(e){if(e.status===428)ls.del('bc-18em');if(e.message!=='sessão'){toast(e.message);if(e.status===409)conferirCupom(cupomApp?.codigo,true)}if(bt){bt.disabled=false;bt.textContent='Finalizar compra'}}}
 function blocoPagar(){return `<div class="forma-pix">${ICON.pix}<span><b>Pix</b><small>Pague pelo app do seu banco. A confirmação chega aqui na hora.</small></span></div>`}
 function ligarFormas(){}
 let pixLoop=null,emPix=false;
@@ -354,10 +384,10 @@ async function pagar(vendaId){const bt=vendaId?document.querySelector(`[data-pag
  if(tem18&&!m18){if(!await pedir18(null))return;m18=new Date().toISOString();if(!vendaId)ls.set('bc-18em',m18)}
  if(bt){bt.disabled=true;bt.textContent='Gerando o Pix…'}
  try{let pedido=null;if(!vendaId){pedido=ls.get('bc-pedido',null);if(!pedido){pedido=uuid();ls.set('bc-pedido',pedido)}}
-  const r=await apiPag('app_pix',vendaId?{venda_id:vendaId,maior18_em:m18}:{pedido,maior18_em:m18,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))});
+  const r=await apiPag('app_pix',vendaId?{venda_id:vendaId,maior18_em:m18}:{pedido,maior18_em:m18,cupom:cupomApp?.codigo||null,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))});
   if(r.status==='aprovado'){pago(r.total,vendaId);return}
   const px={cobranca:r.cobranca,qr:r.pix_qr||null,img:r.pix_qr_img||null,total:r.total,venda:vendaId||null,desde:Date.now()};ls.set('bc-pix',px);telaPix(px)}
- catch(e){if(e.status===428)ls.del('bc-18em');if(e.status===403)checarStatus();if(e.message!=='sessão')toast(e.message);if(bt){bt.disabled=false;bt.textContent=txt}}}
+ catch(e){if(e.status===428)ls.del('bc-18em');if(e.status===403)checarStatus();if(e.message!=='sessão')toast(e.message);if(bt){bt.disabled=false;bt.textContent=txt}if(!vendaId&&e.status===409&&cupomApp)conferirCupom(cupomApp.codigo,true)}}
 function telaPix(px){emPix=true;clearTimeout(pixLoop);$('#nav').style.display='none';window.scrollTo(0,0);
  $('#app').innerHTML=cabeca('Pague com Pix','Loja '+esc(me.loja.nome))+`<div class="pix"><div class="card pix-valor"><span class="mu">Total</span><b class="num">${brl(px.total)}</b></div>
   ${px.qr?`<button class="btn y" id="pixCopiar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copiar código Pix</button>`:''}
@@ -379,8 +409,8 @@ async function cancelarPix(px,msg){const b=$('#pixCancelar');if(b){b.disabled=tr
  try{const r=await apiPag('app_cancelar',{cobranca:px.cobranca});if(r.status==='aprovado'){if(r.venda_gravada)pago(r.total,px.venda);return}}catch(e){if(e.status!==404){toast('Não consegui cancelar agora. Tente de novo.');if(b){b.disabled=false;b.textContent='Cancelar Pix'}return}}
  fimPix(msg)}
 function fimPix(msg){emPix=false;clearTimeout(pixLoop);ls.del('bc-pix');toast(msg);render()}
-function pago(total,vendaId){emPix=false;clearTimeout(pixLoop);ls.del('bc-pix');if(!vendaId){carrinho=[];salvarCar();ls.del('bc-pedido');ls.del('bc-18em')}navigator.vibrate?.([60,40,60]);$('#nav').style.display='none';
- $('#app').innerHTML=`<div class="verde" role="status"><div class="marca"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg></div><h1>Compra paga</h1><p class="val num">${brl(total)}</p><p>${new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})} · Pix · Loja ${esc(me.loja.nome)}</p><p style="font-weight:600">Pode levar seus produtos</p><button class="btn" id="okVolta">Voltar aos produtos</button>${ads.length?adHtml(ads[0],0,'ad-ok'):''}</div>`;
+function pago(total,vendaId,formaTxt){emPix=false;clearTimeout(pixLoop);ls.del('bc-pix');if(!vendaId){carrinho=[];salvarCar();ls.del('bc-pedido');ls.del('bc-18em');cupomApp=null;cupomAberto=false}navigator.vibrate?.([60,40,60]);$('#nav').style.display='none';
+ $('#app').innerHTML=`<div class="verde" role="status"><div class="marca"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg></div><h1>Compra paga</h1><p class="val num">${brl(total)}</p><p>${new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})} · ${esc(formaTxt||'Pix')} · Loja ${esc(me.loja.nome)}</p><p style="font-weight:600">Pode levar seus produtos</p><button class="btn" id="okVolta">Voltar aos produtos</button>${ads.length?adHtml(ads[0],0,'ad-ok'):''}</div>`;
  $('#okVolta').onclick=()=>{aba='produtos';render()};ligarAds();Promise.all([carregarCat(),carregarPend()]).catch(()=>{})}
 
 // ---------- vendas travadas ----------
