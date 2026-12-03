@@ -136,7 +136,25 @@ select:focus,input:focus,textarea:focus{border-color:var(--y);box-shadow:0 0 0 3
 .loc b{font-size:14.5px}.loc .s{font:800 18px Manrope;text-align:right}
 .loc small{color:var(--mu);font-size:12.5px;grid-column:1/-1}
 .pill{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--p3);color:var(--mu)}
-.pill.ok{background:rgba(34,197,94,.13);color:var(--ok)}.pill.warn{background:rgba(245,158,11,.14);color:var(--warn)}.pill.bad{background:rgba(239,68,68,.14);color:var(--bad)}
+.pill.ok{background:rgba(34,197,94,.13);color:var(--ok)}
+/* conferência de estoque (só leitura) */
+.cfres{margin:10px 0 4px;padding:18px 18px 6px;border-radius:var(--r);background:var(--p1);border:1px solid var(--line)}
+.cfres.novo{animation:pisca .6s}
+.cfres .l1{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.cfres h2{font-size:18px;line-height:1.3}.cfres .cod{color:var(--mu);font-size:12.5px;margin-top:2px}
+.cfres .big{display:flex;align-items:baseline;gap:10px;margin:16px 0 14px}
+.cfres .big b{font:800 60px/1 Manrope,Inter,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.cfres .big span{color:var(--mu);font-size:14px;line-height:1.3}
+.cfres .grade{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
+.cfres .grade div{padding:12px 0 12px;display:grid;gap:2px}.cfres .grade div+div{padding-left:14px;border-left:1px solid var(--line)}
+.cfres .grade span{font-size:12px;color:var(--mu)}.cfres .grade b{font:700 17px Manrope,Inter,sans-serif;font-variant-numeric:tabular-nums}
+.cfbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 2px 10px}
+.cfbar .secao{margin:0}
+.cfbar select{width:auto;min-height:36px;height:36px;padding:0 34px 0 12px;border-radius:10px;font-size:13px;background-position:right 12px center}
+.cfi{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;width:100%;text-align:left;padding:12px 14px;border-radius:14px;background:var(--p1);border:1px solid var(--line)}
+.cfi.on{border-color:#4a4f5b}
+.cfi b{font-weight:600;font-size:14.5px;line-height:1.3}.cfi small{grid-column:1;color:var(--mu);font-size:12.5px}
+.cfi .s{grid-row:1/3;grid-column:2;font:800 22px Manrope,Inter,sans-serif;font-variant-numeric:tabular-nums;text-align:right}.pill.warn{background:rgba(245,158,11,.14);color:var(--warn)}.pill.bad{background:rgba(239,68,68,.14);color:var(--bad)}
 
 /* câmera */
 .bip.v3{grid-template-columns:1fr 54px 54px}
@@ -227,6 +245,7 @@ const I={
  mic:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
  zerar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 9v6M9.5 12h5" transform="rotate(45 12 12)"/></svg>',
  i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>',
+ conferir:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="11.5" cy="11.5" r="4"/><path d="M14.5 14.5l2.5 2.5"/></svg>',
 };
 
 // tipos de movimentação: o que acontece no estoque e no dinheiro
@@ -325,13 +344,13 @@ async function iniciar(){
 
 // ---------- navegação ----------
 function ir(t,arg){tela=t;window.scrollTo(0,0);
- ({ini:telaIni,abs:telaAbs,lista:telaLista,mov:telaMov,form:telaForm,hist:telaHist,cons:telaCons,zerar:telaZerar,feito:()=>telaFeito(arg)})[t]();
+ ({ini:telaIni,abs:telaAbs,lista:telaLista,mov:telaMov,form:telaForm,hist:telaHist,cons:telaCons,zerar:telaZerar,conf:telaConf,feito:()=>telaFeito(arg)})[t]();
  if(t!=='ini')history.pushState({t},'')}
 // botão Voltar do celular: volta um nível (form → card do assunto → início)
 addEventListener('popstate',()=>{if(camAberta){fecharCam();history.pushState({t:tela},'');return}
  if(DT.aberto){fecharDitado();history.pushState({t:tela},'');return}
  if(tela==='form'&&F?.itens.length&&!confirm('Sair sem registrar? Os produtos bipados se perdem.')){history.pushState({t:tela},'');return}
- const pai={form:F?.lista?'lista':F?.tipo==='abastecimento'?'abs':'mov',cons:'abs',lista:'abs',zerar:'mov'}[tela]||'ini';F=null;tela=pai;window.scrollTo(0,0);({ini:telaIni,abs:telaAbs,mov:telaMov,lista:telaLista})[pai]()});
+ const pai={form:F?.lista?'lista':F?.tipo==='abastecimento'?'abs':'mov',cons:'abs',lista:'abs',zerar:'mov',conf:'mov'}[tela]||'ini';F=null;tela=pai;window.scrollTo(0,0);({ini:telaIni,abs:telaAbs,mov:telaMov,lista:telaLista})[pai]()});
 const topo=(t,s,bv=true)=>`<div class="top">${bv?`<button class="voltar" data-voltar aria-label="Voltar">${I.voltar}</button>`:''}<div class="tit"><h1>${t}</h1>${s?`<p>${s}</p>`:''}</div>${pillSync()}</div>`;
 function pillSync(){const n=fila().length,off=!navigator.onLine;return `<span class="sync ${off?'off':n?'fila':''}" id="sync"><i></i>${off?'Sem internet':n?`${n} para enviar`:'Em dia'}</span>`}
 function ligarVoltar(){document.querySelectorAll('[data-voltar]').forEach(b=>b.onclick=()=>history.back())}
@@ -455,7 +474,7 @@ async function gerarMinha(){const b=$('#lGerar');if(!navigator.onLine){toast('Pr
 function telaMov(){
  $('#app').innerHTML=`<div class="wrap">${topo('Movimentação de produto','Escolha o tipo')}
   <div class="cards">${ORDEM_MOV.map(k=>card(k,TIPOS[k].nome,TIPOS[k].txt,TIPOS[k].ic,TIPOS[k].cor)).join('')}</div>
-  ${D.papel==='dono'||D.papel==='gerente'?`<div class="secao">Gerência</div><div class="cards">${card('contagem','Contagem de estoque','Conte os produtos de uma loja ou do CD: o saldo de cada um passa a ser o que você contou',I.contar,'var(--blue)')}${card('zerar','Zerar estoque','Deixa todos os produtos de uma loja ou do CD com saldo zero, para começar a contar do início',I.zerar,'var(--bad)')}</div>`:''}</div>`;
+  ${D.papel==='dono'||D.papel==='gerente'?`<div class="secao">Gerência</div><div class="cards">${card('conf','Conferência de estoque','Bipe o produto e veja quantos o sistema diz que tem na loja. Só consulta: nada muda no estoque',I.conferir,'var(--y)')}${card('contagem','Contagem de estoque','Conte os produtos de uma loja ou do CD: o saldo de cada um passa a ser o que você contou',I.contar,'var(--blue)')}${card('zerar','Zerar estoque','Deixa todos os produtos de uma loja ou do CD com saldo zero, para começar a contar do início',I.zerar,'var(--bad)')}</div>`:''}</div>`;
  ligarVoltar();ligarCards();
 }
 
@@ -485,6 +504,58 @@ async function desenharZerar(){const el=$('#zRes'),loc=ZR.loc,nome=nomeLocal(loc
   D.saldo.delete(loc);
   el.innerHTML=`<div class="info" style="--c:var(--ok)">${I.ok.replace(/width="44" height="44"/,'width="18" height="18"')}<div><b>Estoque de ${esc(nome)} zerado.</b> ${r.data?.n??data.length} produtos agora estão com saldo zero. A partir de agora, o que entrar e sair conta do zero.</div></div><button class="btn" id="zIni">Voltar ao início</button>`;
   $('#zIni').onclick=()=>ir('ini')};
+}
+
+// ---------- conferência de estoque (dono/gerente): só consulta, não muda saldo ----------
+const CF={loc:null,itens:[],sel:null,filtro:'todos',ord:'rec',em:null,carregando:false};
+const unid=n=>Math.abs(n)===1?'unidade':'unidades';
+function cfEstado(pid){const sm=D.saldo.get(CF.loc),s=sm?(sm.get(pid)||0):null,mm=D.mm.get(CF.loc+'|'+pid);
+ const st=s===null?null:s<0?['bad','Negativo']:s===0?['bad','Zerado']:mm&&s<mm.min?['warn','Abaixo do mínimo']:mm&&mm.max&&s>mm.max?['warn','Acima do máximo']:['ok','OK'];
+ return {s,mm,st}}
+function telaConf(){if(!(D.papel==='dono'||D.papel==='gerente')){ir('mov');return}
+ const ult=ls(()=>localStorage.getItem('pn-abs-loja'));
+ if(!D.locais.some(l=>l.id===CF.loc))CF.loc=(lojas().find(l=>l.id===ult)||lojas()[0]||D.locais[0])?.id;
+ const locs=[...lojas(),...cds()];
+ $('#app').innerHTML=`<div class="wrap">${topo('Conferência de estoque','Só consulta: nada muda no estoque')}
+  <label class="campo"><span>Loja ou CD</span><select id="cfLoc">${opcoes(locs,CF.loc)}</select></label>
+  <div class="bip"><div class="in">${I.lupa}<input type="search" id="cfBusca" placeholder="Bipe ou digite o nome" autocomplete="off" enterkeyhint="search"></div><button class="cam" id="cfCam" aria-label="Ler com a câmera">${I.cam}</button></div>
+  <div class="sug" id="cfSug"></div><div id="cfRes"></div><div id="cfLista"></div></div>`;
+ ligarVoltar();
+ $('#cfLoc').onchange=e=>{CF.loc=e.target.value;carregarConf()};
+ const bi=$('#cfBusca');
+ bi.oninput=()=>{const v=bi.value.trim(),el=$('#cfSug');if(!v||acharCodigo(v)){el.innerHTML='';return}el.innerHTML=buscar(v).map(p=>`<button data-p="${p.id}"><span>${esc(bonito(p.nome))}</span><small>${esc(p.ean||'')}</small></button>`).join('');el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{el.innerHTML='';bi.value='';conferir(D.porId.get(b.dataset.p))})};
+ bi.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const p=acharCodigo(bi.value.trim());if(p){bi.value='';$('#cfSug').innerHTML='';conferir(p)}else if(soNum(bi.value)===bi.value.trim()&&bi.value){vibra([80,60,80]);toast('Código não cadastrado')}}};
+ $('#cfCam').onclick=()=>abrirCam(p=>{conferir(p);const {s}=cfEstado(p.id);return s===null?'sem saldo':`no sistema ${nf(s)}`});
+ carregarConf();
+}
+async function carregarConf(){const loc=CF.loc;CF.carregando=true;desenharConf();
+ const r=await saldos(loc);if(CF.loc!==loc)return;CF.carregando=false;if(r)CF.em=new Date();
+ if(!r&&tela==='conf')toast('Sem internet para buscar o saldo');
+ if(tela==='conf')desenharConf()}
+function conferir(p){if(!p)return;vibra(30);CF.itens=[{pid:p.id,t:Date.now()},...CF.itens.filter(x=>x.pid!==p.id)];CF.sel=p.id;desenharConf(true)}
+function desenharConf(novo){const el=$('#cfRes'),li=$('#cfLista');if(!el||!li)return;
+ const nome=nomeLocal(CF.loc),temSaldo=D.saldo.has(CF.loc);
+ const hora=CF.em?CF.em.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
+ const p=CF.sel&&D.porId.get(CF.sel);
+ if(!p)el.innerHTML=`<div class="vazio" style="margin-top:10px">${CF.carregando&&!temSaldo?'Buscando o saldo de '+esc(nome)+'…':`Bipe um produto para ver quantos o sistema diz que tem na <b style="color:var(--ink)">${esc(nome)}</b>.`}</div>`;
+ else{const {s,mm,st}=cfEstado(p.id),cor=s===null?'var(--mu)':s<=0?'var(--bad)':st[0]==='warn'?'var(--warn)':'var(--ink)';
+  el.innerHTML=`<div class="cfres${novo?' novo':''}"><div class="l1"><div><h2>${esc(bonito(p.nome))}</h2><div class="cod">${esc(p.ean||'sem código')}</div></div>${st?`<span class="pill ${st[0]}" style="white-space:nowrap">${st[1]}</span>`:''}</div>
+   <div class="big"><b style="color:${cor}">${s===null?'—':nf(s)}</b><span>${s===null?(CF.carregando?'buscando saldo…':'sem internet para buscar o saldo'):`${unid(s)} no sistema<br>em ${esc(nome)}`}</span></div>
+   <div class="grade">${mm?`<div><span>Mínimo</span><b>${nf(mm.min)}</b></div><div><span>Máximo</span><b>${nf(mm.max)}</b></div><div><span>Para completar</span><b>${s===null?'—':nf(Math.max(0,mm.max-s))}</b></div>`:`<div style="grid-column:1/-1"><span>${CF.loc&&D.locais.find(l=>l.id===CF.loc)?.tipo==='cd'?'Estoque do CD':'Fora do mix desta loja: sem mínimo e máximo'}</span></div>`}</div></div>
+   <p class="mu sm" style="margin:10px 4px 0;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>${hora?'Saldo de '+hora:''}</span><button class="lnk sm" id="cfAtu" style="padding:0">${CF.carregando?'Atualizando…':'Atualizar saldo'}</button></p>`;
+  $('#cfAtu').onclick=()=>{if(!CF.carregando)carregarConf()}}
+ if(!CF.itens.length){li.innerHTML='';return}
+ const E=CF.itens.map(x=>({...x,p:D.porId.get(x.pid),...cfEstado(x.pid)})).filter(x=>x.p);
+ const FL={todos:['Todos',()=>true],saldo:['Com saldo',x=>x.s>0],zero:['Zerados',x=>x.s===0],neg:['Negativos',x=>x.s<0],min:['Abaixo do mínimo',x=>x.st?.[1]==='Abaixo do mínimo']};
+ const L=E.filter(FL[CF.filtro][1]).sort({rec:(a,b)=>b.t-a.t,nome:(a,b)=>a.p.nome.localeCompare(b.p.nome,'pt-BR'),mais:(a,b)=>(b.s??-1e9)-(a.s??-1e9),menos:(a,b)=>(a.s??1e9)-(b.s??1e9)}[CF.ord]);
+ li.innerHTML=`<div class="cfbar"><div class="secao">Conferidos agora · ${E.length}</div><select id="cfOrd" aria-label="Ordenar">${[['rec','Último bipado'],['nome','Nome'],['mais','Maior saldo'],['menos','Menor saldo']].map(([k,t])=>`<option value="${k}" ${CF.ord===k?'selected':''}>${t}</option>`).join('')}</select></div>
+  <div class="chips">${Object.entries(FL).map(([k,[t,f]])=>`<button data-f="${k}" class="${CF.filtro===k?'on':''}">${t} ${E.filter(f).length}</button>`).join('')}</div>
+  <div class="cards" style="gap:8px">${L.map(x=>`<button class="cfi${x.pid===CF.sel?' on':''}" data-c="${x.pid}"><b>${esc(bonito(x.p.nome))}</b><span class="s num" style="color:${x.s===null?'var(--mu)':x.s<=0?'var(--bad)':x.st?.[0]==='warn'?'var(--warn)':'inherit'}">${x.s===null?'—':nf(x.s)}</span><small>${x.mm?`mín ${nf(x.mm.min)} · máx ${nf(x.mm.max)}`:'sem padrão'}${x.st&&x.st[0]!=='ok'?` · ${x.st[1].toLowerCase()}`:''}</small></button>`).join('')||'<div class="vazio">Nenhum produto com esse filtro.</div>'}</div>
+  <div class="lfim"><button class="lnk sm" id="cfLimpa" style="color:var(--mu)">Limpar lista</button></div>`;
+ $('#cfOrd').onchange=e=>{CF.ord=e.target.value;desenharConf()};
+ li.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{CF.filtro=b.dataset.f;desenharConf()});
+ li.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{CF.sel=b.dataset.c;desenharConf();window.scrollTo({top:0,behavior:'smooth'})});
+ $('#cfLimpa').onclick=()=>{CF.itens=[];CF.sel=null;desenharConf()};
 }
 
 // ---------- formulário único das movimentações ----------
@@ -768,7 +839,7 @@ async function abrirCam(aoLer,umSo){const gen=++camGen;camAberta=true;
    if(c!==ult){if(++falta>=5)ult=''}else falta=0;
    if(c&&c!==ult){if(c===cand)vezes++;else{cand=c;vezes=1}
     if(vezes>=2){ult=c;falta=0;vezes=0;cand='';const p=D.porCod.get(nzCod(c)),u=$('#kU');
-     if(p){const q=aoLer(p);if(u){u.className='ult ok';u.innerHTML=`<b>${esc(bonito(p.nome))}</b>${q?` · ${nf(q)} ${q===1?'unidade':'unidades'}`:''}`}}
+     if(p){const q=aoLer(p);if(u){u.className='ult ok';u.innerHTML=`<b>${esc(bonito(p.nome))}</b>${typeof q==='string'?' · '+esc(q):q?` · ${nf(q)} ${q===1?'unidade':'unidades'}`:''}`}}
      else{vibra([80,60,80]);if(u){u.className='ult bad';u.textContent='Código '+c+' não cadastrado'}}}}
   }catch(e){}}
   if(gen===camGen)setTimeout(loop,90)};loop();
