@@ -17,7 +17,7 @@ const TESTE = () => Deno.env.get("MP_POINT_TEST_MODE") === "true";
 const GLOBAL = () => Deno.env.get("MP_PERMITIR_CREDENCIAL_GLOBAL") === "true";
 const TERMINAL_VIRTUAL = "NEWLAND_N950__SBX0000001";
 // sinal que mantém a Point acordada (ação "acordar")
-const PASSO_SINAL = 20; // minutos (decisão de Tom em 02/12; a Point respondeu bem com até 45 min parada)
+const PASSO_SINAL = 15; // minutos (Tom pediu 15 em 03/12, depois de a Point amanhecer fora do ar com 20)
 const EXPIRA = "PT3M"; // a maquininha desiste sozinha depois de 3 minutos
 // marca da cobrança que não chegou na maquininha em 20 s (o caixa avisa); também aparece na conferência das 8h
 const SEM_RESPOSTA = "Maquininha não respondeu em 20 s";
