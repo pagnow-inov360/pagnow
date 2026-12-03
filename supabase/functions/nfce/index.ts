@@ -177,11 +177,16 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
 
   const [{ data: v }, { data: itens }, { data: pags }] = await Promise.all([
     db.from("vendas").select("id, status, total, teste, local_id, finalizada_em").eq("id", n.venda_id).single(),
-    db.from("venda_itens").select("seq, produto_id, quantidade, preco_unit").eq("venda_id", n.venda_id).order("seq"),
+    db.from("venda_itens").select("seq, produto_id, quantidade, preco_unit, desconto").eq("venda_id", n.venda_id).order("seq"),
     db.from("pagamentos").select("forma, valor, status, nsu, autorizacao, bandeira").eq("venda_id", n.venda_id).eq("status", "aprovado"),
   ]);
   if (!v || v.status !== "paga") return rejeitar("A venda não está paga");
   if (v.teste && f.ambiente === "producao") return rejeitar("Venda de teste não gera nota em produção");
+  // compra zerada por cupom (sem pagamento): não é venda, não tem nota e não gasta número da série
+  if (!v.total) {
+    await atualizar({ status: "dispensada", ultimo_erro: "Sem nota: compra sem valor (cupom de 100%)", processando_ate: null });
+    return { status: "dispensada" };
+  }
   // venda gravada em partes (caixa antigo): os itens chegam logo depois
   if (!itens?.length) return falhaTemporaria("Venda ainda sem itens");
 
@@ -204,7 +209,7 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
     linhas.push({
       codigo: p.sku || p.ean || p.id.slice(0, 8), ean: p.ean, nome: p.nome, ncm: p.ncm, cest: p.cest, cfop: g.cfop_saida,
       unidade: p.unidade || "UN", quantidade: Number(i.quantidade), preco_unit: i.preco_unit, origem: p.origem ?? 0,
-      csosn: g.csosn, cst_pis_cofins: g.cst_pis_cofins,
+      csosn: g.csosn, cst_pis_cofins: g.cst_pis_cofins, desconto: Number(i.desconto) || 0,
     });
   }
   // todos os itens da venda estão marcados "não emite nota": nenhuma nota é emitida e nenhum número da série é usado
@@ -212,7 +217,8 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
     await atualizar({ status: "dispensada", ultimo_erro: `Sem nota: os ${foraDaNota} itens da venda estão marcados "não emite nota" no cadastro`, processando_ate: null });
     return { status: "dispensada" };
   }
-  const totalItens = linhas.reduce((a, l) => a + l.quantidade * l.preco_unit, 0);
+  // valor dos itens na nota já com o desconto do cupom (vDesc)
+  const totalItens = linhas.reduce((a, l) => a + l.quantidade * l.preco_unit - (l.desconto || 0), 0);
   let pagamentos: Pagamento[] = (pags ?? []).map((p: any) => ({ forma: p.forma, valor: p.valor, bandeira: p.bandeira, autorizacao: p.autorizacao, nsu: p.nsu, provedor: /^\d{6}$/.test(String(p.nsu ?? "")) ? "pagbank" : "mercadopago" }));
   if (!pagamentos.length) return rejeitar("Venda sem pagamento aprovado");
   // com itens fora da nota, o pagamento declarado na nota vai só até o valor dos itens que estão nela

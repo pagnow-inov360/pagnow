@@ -2,6 +2,7 @@
 // O aparelho nunca tem chave do banco: só um token aleatório, guardado como hash.
 // Preços e total são sempre calculados aqui, nunca confiados ao aparelho.
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { aplicarCupom, resumoCupom } from "../_shared/desconto.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 // logo da empresa (marca própria, bucket privado "marca"): link assinado de 30 dias; o caixa guarda uma cópia local
@@ -199,7 +200,34 @@ Deno.serve(async (req) => {
   if (acao === "total") {
     const c: any = await calcular(b.itens);
     if (c.erro) return erro(c.erro);
-    return json({ total: c.total });
+    const cp = await aplicarCupom(db, d.empresa_id, d.local_id, b.cupom, c.linhas, "caixa:" + d.id);
+    if (cp && "erro" in cp) return erro(cp.erro);
+    return json({ total: cp ? cp.total : c.total, cupom: cp ? resumoCupom(cp) : null });
+  }
+
+  // cupom de desconto: confere o código e devolve o desconto deste carrinho (nada é gravado aqui)
+  if (acao === "cupom") {
+    const c: any = await calcular(b.itens);
+    if (c.erro) return erro(c.erro);
+    const cp = await aplicarCupom(db, d.empresa_id, d.local_id, b.cupom, c.linhas, "caixa:" + d.id);
+    if (!cp) return erro("Digite o código do cupom");
+    if ("erro" in cp) return erro(cp.erro);
+    return json({ ok: true, cupom: resumoCupom(cp) });
+  }
+
+  // compra que o cupom deixa em R$ 0,00: grava sem pagamento e sem nota (tudo conferido de novo no banco)
+  if (acao === "venda_cupom") {
+    if (!uuidOk(b.id)) return erro("id da venda inválido");
+    const c: any = await calcular(b.itens);
+    if (c.erro) return erro(c.erro);
+    const { data: loc } = await db.from("locais").select("teste").eq("id", d.local_id).maybeSingle();
+    const { data: r, error } = await db.rpc("gravar_venda_cupom", {
+      p_venda: b.id, p_empresa: d.empresa_id, p_local: d.local_id, p_dispositivo: d.id, p_cliente_app: null, p_codigo: String(b.cupom ?? ""),
+      p_linhas: c.linhas, p_iniciada: typeof b.iniciada_em === "string" ? b.iniciada_em : null, p_teste: !!loc?.teste, p_contingencia: false, p_quem: "caixa:" + d.id,
+    });
+    if (error || !r) return erro("Não foi possível registrar a compra agora. Tente de novo.", 500);
+    if (r.erro) return json({ erro: r.erro, total: r.total ?? null }, 409);
+    return json({ ok: true, venda: b.id, total: 0, desconto: r.desconto ?? null, repetida: !!r.repetida });
   }
 
   if (acao === "venda") {
@@ -225,14 +253,19 @@ Deno.serve(async (req) => {
     if (ja) return json({ ok: true, venda: ja.id, total: ja.total, repetida: true });
     const c: any = await calcular(b.itens);
     if (c.erro) return erro(c.erro);
-    const total = c.total;
+    // cupom: só na venda simulada (loja de teste); a venda paga de verdade leva o cupom pela função "cartao"
+    const cp = simulado ? await aplicarCupom(db, d.empresa_id, d.local_id, b.cupom, c.linhas, "caixa:" + d.id) : null;
+    if (cp && "erro" in cp) return erro("Cupom inválido: " + cp.erro);
+    if (cp && cp.total <= 0) return erro("Cupom inválido: a compra ficou sem valor, use Finalizar com cupom");
+    if (cp) c.linhas = cp.linhas;
+    const total = cp ? cp.total : c.total;
     const pago = !simulado ? Number(cartao.valor) : total;
     // o cartão já foi cobrado: grava mesmo se o valor divergir, mas marca para conferência
     const divergente = !simulado && pago !== total;
     const linhas = c.linhas.map((l: any) => ({ ...l, venda_id: b.id, empresa_id: d.empresa_id }));
     const agora = new Date().toISOString();
     const limpo = (x: any, n = 40) => (typeof x === "string" ? x.trim().slice(0, n) : null) || null;
-    const { error: e1 } = await db.from("vendas").insert({ id: b.id, empresa_id: d.empresa_id, local_id: d.local_id, dispositivo_id: d.id, iniciada_em: b.iniciada_em ?? agora, finalizada_em: agora, status: "paga", total, origem: "telefone", teste: simulado, observacao: divergente ? `Valor cobrado na maquininha (${pago}) diferente do total (${total}) — conferir` : null });
+    const { error: e1 } = await db.from("vendas").insert({ id: b.id, empresa_id: d.empresa_id, local_id: d.local_id, dispositivo_id: d.id, iniciada_em: b.iniciada_em ?? agora, finalizada_em: agora, status: "paga", total, desconto: cp ? cp.desconto : 0, origem: "telefone", teste: simulado, observacao: divergente ? `Valor cobrado na maquininha (${pago}) diferente do total (${total}) — conferir` : null });
     if (e1) return erro("Não foi possível gravar a venda", 500);
     await db.from("venda_itens").insert(linhas);
     await db.from("pagamentos").insert({
@@ -242,6 +275,10 @@ Deno.serve(async (req) => {
       bandeira: simulado ? null : limpo(cartao.bandeira, 30),
     });
     await db.from("estoque_mov").insert(linhas.map((l: any) => ({ empresa_id: d.empresa_id, local_id: d.local_id, produto_id: l.produto_id, tipo: "venda", quantidade: -l.quantidade, custo_unit: l.custo_unit, referencia: b.id, usuario_id: null })));
+    if (cp) {
+      await db.from("cupom_usos").insert({ empresa_id: d.empresa_id, cupom_id: cp.cupom_id, venda_id: b.id, cliente_id: null, valor: cp.desconto });
+      await db.from("venda_descontos").insert({ empresa_id: d.empresa_id, venda_id: b.id, cupom_id: cp.cupom_id, valor: cp.desconto });
+    }
     return json({ ok: true, venda: b.id, total, divergente });
   }
 
