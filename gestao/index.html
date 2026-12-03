@@ -338,7 +338,7 @@ const VISTAS={log:{abas:['agenda','rota','enderecos'],h1:'Agenda e rota',p:'Dias
  mov:{abas:['mov','cons']},
  eq:{abas:['col'],h1:'Equipe',p:'Quem trabalha com você e o desconto de cada um no consumo.'},
  eqab:{abas:['abs'],h1:'Equipe',p:'Quem abastece as lojas: link do app, convites e quem pode montar a lista no celular.'}};
-const INT_V='32';
+const INT_V='33';
 // fator de compra pela unidade da nota (CX010, FD12…) e código de embalagem; carrega junto com o painel
 let LAG=null;import('./logistica-agenda.js?v=5').then(m=>LAG=m).catch(()=>{});
 const UN_LIKE=/^(U|UN|UND|UNID|UNIDADE|UNI|KG|KGS|G|GR|L|LT|ML|M|MT|M2|M3|PAR|PR)$/;
@@ -451,7 +451,7 @@ const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,
  abrirAssistente:async e=>{const m=await import('./assistente.js?v=4');m.abrirAssistente(ctxBeep(),e)},resumoAssistente:async()=>{const m=await import('./assistente.js?v=3');return m.resumoAssistente(ctxBeep())}});
 // conta nova (sem produtos): abre os primeiros passos sozinho
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
-async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=28');m.iniciarAvisos(ctxBeep())}catch(e){}}
+async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=29');m.iniciarAvisos(ctxBeep())}catch(e){}}
 async function talvezAssistente(){if(S.papel!=='dono'||S.produtos.length)return;try{const c=ctxBeep(),r=await c.resumoAssistente();if(!r.concluido)c.abrirAssistente()}catch(e){}}
 async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=7');if(S.tela!==t0)return;await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
@@ -857,11 +857,30 @@ const prPrecoMin=p=>{const v=prPrecos(p.id).filter(x=>x.preco>0).map(x=>x.preco)
 const prCusto=p=>{const c=+(PR.det?.get(p.id)?.custo??p.custo);return c>0?c:null};
 const prMargem=p=>{const c=prCusto(p),v=prPrecoMin(p);return c&&v?(v-c)/v:null};
 const prNoMix=p=>prPrecos(p.id).filter(x=>x.ativo_no_mix&&x.preco>0&&lojas().some(l=>l.id===x.local_id)).map(x=>x.local_id);
+// produtos sem foto: a IA conectada (Claude ou ChatGPT) busca na internet, confere marca/sabor/tamanho e grava sozinha
+async function iaConectada(){try{const {data}=await sb.from('empresas').select('inteligencia').eq('id',S.emp.id).maybeSingle();const ia=data?.inteligencia?.ia;return !!(ia?.ativo&&['anthropic','openai'].includes(ia.provedor))}catch(e){return false}}
+async function fotosComIA(ids,aoFim){ids=[...new Set(ids)];if(!ids.length)return toast('Nenhum produto ativo sem foto');
+ const nome=id=>bonito(S.produtos.find(p=>p.id===id)?.nome||'Produto'),res=[];let parou='';
+ const pintar=(fim)=>{const ok=res.filter(x=>x.ok),no=res.filter(x=>!x.ok);$('#mbox').innerHTML=`<h2>${fim?`${ok.length} de ${ids.length} ${ids.length===1?'produto ganhou':'produtos ganharam'} foto`:'Buscando as fotos na internet…'}</h2><p class="mu sm">${fim?(parou?esc(parou):'A IA conferiu marca, sabor e tamanho antes de gravar. O caixa mostra as fotos novas em até 10 minutos.'):`A IA procura em lojas grandes, confere cada imagem e grava a que bate com o produto. ${res.length} de ${ids.length} prontos.`}</p>
+  <div class="stack" style="margin-top:10px;max-height:46vh;overflow:auto">${res.map(x=>`<div class="row" style="gap:10px;align-items:flex-start"><span class="pill ${x.ok?'ok':'warn'}" style="flex:none">${x.ok?'Com foto':'Sem foto'}</span><div style="min-width:0"><b>${esc(bonito(x.nome))}</b><p class="mu sm" style="margin:2px 0 0">${esc(x.ok?(x.fonte?'Foto de '+x.fonte+'. ':'')+(x.motivo||''):x.motivo||'')}</p></div></div>`).join('')}</div>
+  <div class="row" style="margin-top:14px"><span class="sp"></span>${fim?`${no.length?'<button class="btn" id="fiaVer">Ver os sem foto</button>':''}<button class="btn pri" data-close>Fechar</button>`:''}</div>`;
+  const v=$('#fiaVer');if(v)v.onclick=()=>{fechar();PR.filtroPend='semfoto';PR.pag=0;if(LST.prod){LST.prod.chip='semfoto';LST.prod.q=''}ir('prod')}};
+ modal('');pintar(false);
+ const {data:{session}}=await sb.auth.getSession();
+ for(let i=0;i<ids.length;i+=3){const lote=ids.slice(i,i+3);
+  try{const r=await fetch(SB_URL+'/functions/v1/pergunte',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({empresa:S.emp.id,acao:'foto_internet',produtos:lote})});const j=await r.json().catch(()=>({erro:'Resposta inválida do servidor'}));
+   if(!r.ok||j.erro){parou=j.erro||'Não foi possível falar com a IA';lote.forEach(id=>res.push({id,nome:nome(id),ok:false,motivo:'Não buscado'}));if(['chave','limite','limite_mes','sem_ia','desligado'].includes(j.codigo))break;continue}
+   (j.resultados||[]).forEach(x=>res.push({...x,nome:x.nome||nome(x.id)}))}
+  catch(e){parou='Sem conexão com o servidor';break}
+  if($('#modal').classList.contains('on'))pintar(false)}
+ pintar(true);await prCarregarExtras(true).catch(()=>{});aoFim?.()}
 async function telaProd(){const M=$('#main');
- M.innerHTML=`<div class="head"><div><h1>Produtos</h1><p>Cadastro, fotos, dados fiscais e preço de cada loja.</p></div><button class="btn pri" id="prNovo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Novo produto</button></div><div id="prLista"><div class="vazio">Carregando produtos…</div></div>`;
+ M.innerHTML=`<div class="head"><div><h1>Produtos</h1><p>Cadastro, fotos, dados fiscais e preço de cada loja.</p></div><div class="row" style="gap:8px"><button class="btn" id="prFotosIA" hidden>Buscar fotos com a IA</button><button class="btn pri" id="prNovo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Novo produto</button></div></div><div id="prLista"><div class="vazio">Carregando produtos…</div></div>`;
  $('#prNovo').onclick=()=>prEditar(null);const t0=S.tela;
  let D;try{[D]=await Promise.all([dadosLista(),prCarregarExtras()])}catch(e){const v=M.querySelector('.vazio');if(v)v.textContent='Não foi possível carregar: '+e.message;return}
  if(S.tela!==t0||!$('#prLista'))return;
+ {const semF=()=>S.produtos.filter(p=>prAtivo(p)&&!PR.fotos?.has(p.id)).map(p=>p.id),b=$('#prFotosIA');
+  if(b&&semF().length)iaConectada().then(ok=>{if(!ok||!$('#prFotosIA'))return;b.hidden=false;b.textContent=`Buscar ${semF().length===1?'1 foto':semF().length+' fotos'} com a IA`;b.onclick=()=>fotosComIA(semF(),()=>{if(S.tela==='prod')telaProd()})})}
  const ini=PR.filtroPend;PR.filtroPend=null;if(ini)PR.pag=0;
  lista($('#prLista'),{id:'prod',itens:()=>S.produtos,ph:'Buscar por nome, código de barras ou NCM',unidade:'produtos',chipInicial:ini||null,nome:p=>p.nome,
   busca:p=>{const d=PR.det?.get(p.id)||{};return p.nome+' '+(p.ean||'')+' '+(d.ncm||'')+' '+S.codigos.filter(c=>c.produto_id===p.id).map(c=>c.ean).join(' ')},
@@ -1048,7 +1067,7 @@ function editorPf(id,duplicar){const base=id?S.portfolios.find(p=>p.id===id):nul
 
 // ---------- tela: início ----------
 // Primeira tela do painel: como estão as lojas agora e uma lista curta do que precisa de ação, cada item com o botão que resolve.
-const IC={alerta:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+const IC={foto:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>',alerta:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
  caixa:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>',
  cartao:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
  caixaP:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
@@ -1070,8 +1089,9 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
  const e=S.emp.id,agora=new Date(),hoje0=inicioDia(agora),semAnt0=new Date(hoje0.getTime()-7*864e5),semAntFim=new Date(semAnt0.getTime()+864e5),mesmaHoraSemAnt=new Date(agora.getTime()-7*864e5);
  // saldos passam de 1.000 linhas (limite do servidor por consulta): busca em páginas
  const saldosTodos=async()=>{const out=[];for(let de=0;;de+=1000){const r=await sb.from('saldos_estoque').select('produto_id,local_id,saldo').eq('empresa_id',e).range(de,de+999);if(r.error)return r;out.push(...r.data);if(r.data.length<1000)return {data:out}}};
+ const fotosTodas=async()=>{const out=[];for(let de=0;;de+=1000){const r=await sb.from('produto_fotos').select('produto_id').eq('empresa_id',e).eq('principal',true).order('id').range(de,de+999);if(r.error)throw r.error;out.push(...r.data);if(r.data.length<1000)return out}};
  const seguro=p=>Promise.resolve(p).then(r=>r,err=>({erro:err}));
- const [vd,dp,nf,sl,vi,av,stNf,stMp,nfc,cpg]=await Promise.all([
+ const [vd,dp,nf,sl,vi,av,stNf,stMp,nfc,cpg,pfo,iaOk]=await Promise.all([
   seguro(sb.from('vendas').select('local_id,total,teste,finalizada_em,observacao').eq('empresa_id',e).eq('status','paga').gte('finalizada_em',semAnt0.toISOString()).limit(5000)),
   seguro(sb.from('dispositivos').select('id,nome,local_id,ultimo_sinal,mp_terminal_id').eq('empresa_id',e).eq('ativo',true)),
   seguro(sb.from('nfe_recebidas').select('id',{count:'exact',head:true}).eq('empresa_id',e).eq('status','xml')),
@@ -1080,7 +1100,8 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
   seguro(sb.from('avisos_estoque').select('produto_id',{count:'exact',head:true}).eq('empresa_id',e).is('avisado_em',null)),
   seguro(apiNf('status')),seguro(apiPag('status')),
   seguro(sb.from('nfce').select('status,criado_em').eq('empresa_id',e).in('status',['rejeitada','fila','contingencia']).limit(500)),
-  seguro(import('./contas.js?v=2').then(m=>m.avisosContas(ctxBeep())))]);
+  seguro(import('./contas.js?v=2').then(m=>m.avisosContas(ctxBeep()))),
+  seguro(fotosTodas()),iaConectada()]);
  if(S.tela!=='ini'||!$('#iLj'))return;
  $('#iHora').textContent='Atualizado às '+hora(new Date().toISOString());
 
@@ -1126,6 +1147,10 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
  if(negativos)add('warn',IC.caixaP,vez(negativos,'1 produto com estoque negativo','# produtos com estoque negativo'),'Vendeu mais do que entrou no sistema. Normalmente falta lançar uma nota ou um abastecimento.','Ver estoque','est');
  if(semEstoque.length)add('info',IC.caixaP,vez(semEstoque.length,'1 loja ainda sem estoque no sistema','# lojas ainda sem estoque no sistema'),'A reposição só fica certa depois da primeira entrada: lance as notas de compra no CD e registre o que foi para cada loja.','Ver estoque','est');
  if(semCaixa.length)add('info',IC.caixa,vez(semCaixa.length,'1 loja sem caixa ativado','# lojas sem caixa ativado'),semCaixa.map(l=>l.nome).join(', '),'Ativar caixa','cx');
+ // produtos ativos sem foto: no caixa aparecem só com o nome
+ if(Array.isArray(pfo)){const tem=new Set(pfo.map(x=>x.produto_id)),sf=S.produtos.filter(p=>p.ativo&&!tem.has(p.id));
+  if(sf.length){add('warn',IC.foto,sf.length===1?`Produto sem foto: ${bonito(sf[0].nome)}`:`${sf.length} produtos sem foto`,(sf.length>1?sf.slice(0,5).map(p=>bonito(p.nome)).join(', ')+(sf.length>5?` e mais ${sf.length-5}`:'')+'. ':'')+(iaOk?'No caixa aparecem sem imagem. A IA busca na internet, confere marca, sabor e tamanho e cadastra sozinha.':'No caixa aparecem sem imagem. Ponha a foto no cadastro de cada um.'),iaOk?'Buscar com a IA':'Pôr fotos','prod','semfoto');
+   at[at.length-1].fn=iaOk?()=>fotosComIA(sf.map(p=>p.id),()=>{if(S.tela==='ini')telaIni()}):()=>{PR.filtroPend='semfoto';PR.pag=0;if(LST.prod){LST.prod.chip='semfoto';LST.prod.q=''}ir('prod')}}}
  if(av.count)add('info',IC.pessoa,vez(av.count,'1 pedido de produto feito por cliente','# pedidos de produto feitos por clientes'),'Clientes pediram pelo app para avisar quando chegar.','Ver pedidos','app');
  const ordem={bad:0,warn:1,info:2};at.sort((a,b)=>ordem[a.nivel]-ordem[b.nivel]);
  $('#iAt').innerHTML=at.length?at.map((x,i)=>`<div class="at ${x.nivel}"><span class="dot">${x.icone}</span><div class="tx"><b>${esc(x.titulo)}</b><p>${esc(x.texto)}</p></div><button class="btn sm${x.nivel==='bad'?' pri':''}" data-at="${i}">${esc(x.botao)}</button></div>`).join('')
@@ -1135,10 +1160,10 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
  const faltam=passos.filter(x=>!x[0]).length;
  $('#iPassos').innerHTML=faltam&&!vd.erro?`<section class="card" style="margin-top:16px"><div class="row"><h2 style="font-size:17px">Primeiros passos</h2><span class="sp"></span><span class="mu sm">Faltam ${faltam} de ${passos.length}</span></div><div style="margin-top:6px">${passos.map(([ok,t,go])=>`<div class="at ${ok?'':'info'}"><span class="dot" style="${ok?'background:rgba(34,197,94,.14);color:var(--okt)':''}">${ok?IC.ok:''}</span><div class="tx"><b style="${ok?'color:var(--mu);text-decoration:line-through':''}">${esc(t)}</b></div>${ok?'':`<button class="btn sm" data-ir2="${go}">Fazer agora</button>`}</div>`).join('')}</div></section>`:'';
  $('#iPassos').querySelectorAll('[data-ir2]').forEach(b=>b.onclick=()=>ir(b.dataset.ir2));
- $('#iAt').querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>ir(at[+b.dataset.at].acao));
+ $('#iAt').querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{const x=at[+b.dataset.at];x.fn?x.fn():ir(x.acao)});
  // Central de ações: junta estes avisos com as ordens da Inteligência (as repetidas ficam só uma vez). Se a análise falhar, fica a lista acima.
- const AREA={cfg:'sis',vend:'sis',pf:'cad',cx:'cx',vid:'cx',est:'abs',abs:'abs',cp:'fin',nf:'compra',app:'loja'};
- const extras=at.filter(x=>!['cp','nf','cxoff','repor'].includes(x.chave)).map(x=>({id:'sis:'+x.acao+':'+x.titulo.replace(/\d+/g,'#'),area:AREA[x.acao]||'sis',nivel:x.nivel,quem:x.acao==='cp'?'Financeiro':x.acao==='nf'?'CD':x.acao==='cx'?'Responsável da loja':'Dono',titulo:x.titulo,texto:x.texto,botao:x.botao,ir:{tela:x.acao}}));
+ const AREA={cfg:'sis',vend:'sis',pf:'cad',prod:'cad',cx:'cx',vid:'cx',est:'abs',abs:'abs',cp:'fin',nf:'compra',app:'loja'};
+ const extras=at.filter(x=>!['cp','nf','cxoff','repor'].includes(x.chave)).map(x=>({id:'sis:'+x.acao+':'+x.titulo.replace(/\d+/g,'#'),area:AREA[x.acao]||'sis',nivel:x.nivel,quem:x.acao==='cp'?'Financeiro':x.acao==='nf'?'CD':x.acao==='cx'?'Responsável da loja':'Dono',titulo:x.titulo,texto:x.texto,botao:x.botao,ir:x.fn?{fn:x.fn,rotulo:x.botao}:{tela:x.acao}}));
  import('./inteligencia.js?v='+INT_V).then(m=>m.centralAcoes(ctxBeep(),$('#iCentral'),extras)).catch(()=>{});
 
  // lojas hoje: vendas e situação do caixa
@@ -1692,7 +1717,7 @@ function telaCfg(){try{const a=sessionStorage.getItem('cfgAba');if(a){CFG_ABA=a;
    <div class="row" style="align-items:end;gap:12px;flex-wrap:wrap"><label class="f" style="width:150px">Markup (%)<input id="cfgMk" inputmode="decimal" value="${String(Math.round((1/(regra().divisor||.57)-1)*1000)/10).replace('.',',')}" ${dono?'':'disabled'}></label><label class="f" style="width:190px">Terminar o preço em<select id="cfgTerm" ${dono?'':'disabled'}>${[0,49,90,99].map(c=>`<option value="${c}" ${c===regra().terminacaoCentavos?'selected':''}>,${String(c).padStart(2,'0')}</option>`).join('')}</select></label><p class="mu sm" id="cfgMkEx" style="flex:1;min-width:200px;margin:0 0 10px"></p></div>
    ${dono?'<div class="row"><span class="sp"></span><button class="btn pri" id="salvarPreco">Salvar</button></div>':'<p class="mu sm">Só o dono pode mudar o markup.</p>'}</div>
   <div id="cfgAvisos"></div>`;
- import('./avisos.js?v=28').then(m=>{const el=$('#cfgAvisos');if(el)return m.cfgAvisos(ctxBeep(),el)}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
+ import('./avisos.js?v=29').then(m=>{const el=$('#cfgAvisos');if(el)return m.cfgAvisos(ctxBeep(),el)}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
  M.querySelectorAll('[data-ca]').forEach(b=>b.onclick=()=>{CFG_ABA=b.dataset.ca;M.querySelectorAll('[data-ca]').forEach(x=>x.classList.toggle('on',x===b));cfgMostrar()});cfgMostrar();
  $('#cartazCam').onclick=async()=>{const dias=S.emp.dias_video||3,g=S.emp.gravacao||'intercorrencias';$('#modal').classList.add('wide');
   modal(`<div id="cartaz" style="display:grid;gap:16px;justify-items:center;text-align:center;padding:10px">${await logoCartaz(52)}<div style="width:110px;height:110px;border-radius:30px;background:var(--y);display:grid;place-items:center"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><rect x="2" y="7" width="14" height="10" rx="2"/><path d="M16 11l6-3v8l-6-3"/><circle cx="9" cy="12" r="2.2"/></svg></div>
