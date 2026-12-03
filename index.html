@@ -943,9 +943,9 @@ const GUIA_POINT=`<div class="pag-guia" id="pagGuia"><div class="pag-passo"><b><
 function mpSemResposta(p,st){if(p.forma==='pix')return;if(st&&st!=='aguardando'&&st!=='criando'){p.viu=true;$('#pagGuia')?.remove();if(!p.paraPix)$('#pagParaPix')?.remove();return}
  if(p.viu||p.avisouSem||p.cancelando||Date.now()-p.inicio<20000)return;p.avisouSem=true;
  if(p.cobranca)apiCartao('sem_resposta',{cobranca:p.cobranca}).catch(()=>{}); // avisa o dono no celular
- const m=$('#pagMsg'),sb=$('#pagSub');if(m){m.textContent='A maquininha está desligada';m.style.fontSize='26px';m.style.fontWeight='800'}if(sb){sb.style.fontSize='17px';sb.textContent='Para pagar no cartão, siga os 2 passos'+(pixReal()?', ou pague com Pix.':'. Se não ligar, chame o responsável.')};
+ const m=$('#pagMsg'),sb=$('#pagSub');if(m){m.textContent='A maquininha está desligada';m.style.fontSize='26px';m.style.fontWeight='800'}if(sb){sb.style.fontSize='17px';sb.textContent='Para pagar no cartão, siga os 2 passos.'+(pixReal()?' Se não ligar, pague com Pix.':'')};
  $('.pag-anel')?.remove();sb?.insertAdjacentHTML('afterend',GUIA_POINT);
- falar('A maquininha está desligada. Para pagar no cartão, aperte o botão do lado esquerdo dela e toque em Inserir valor na tela'+(pixReal()?'. Ou pague com Pix.':'.'));
+ falar('A maquininha está desligada. Para pagar no cartão, aperte o botão do lado esquerdo dela e toque em Inserir valor na tela.'+(pixReal()?' Se não ligar, pague com Pix.':''));
  const b=$('#pagCancelar');if(pixReal()&&b&&!$('#pagParaPix')){b.insertAdjacentHTML('beforebegin','<button class="btn ok" id="pagParaPix" style="margin-top:12px">Pagar com Pix</button>');
   $('#pagParaPix').onclick=async()=>{if(pagReal!==p||p.cancelando)return;p.cancelando=true;p.paraPix=true;$('#pagMsg').textContent='Trocando para Pix…';$('#pagParaPix').disabled=true;$('#pagCancelar').disabled=true;
    try{const c=await apiCartao('cancelar',{cobranca:p.cobranca});if(!mpTratar(c)&&c.pedido==='nao_cancelou'){p.paraPix=false;cancelVolta('Não consegui cancelar. Confira a maquininha.');$('#pagParaPix').disabled=false}}
