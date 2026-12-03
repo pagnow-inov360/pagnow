@@ -782,6 +782,7 @@ function irOrdem(C, ir) {
   if (!ir) return;
   if (ir.loja) G.loja = ir.loja;
   if (ir.logAba) try { sessionStorage.setItem('logAba', ir.logAba); } catch (e) { /* sem sessionStorage */ }
+  if (typeof ir.fn === 'function') { ir.fn(); return; }
   if (ir.tela) { C.ir(ir.tela); return; }
   const t = TELA_DE[ir.aba];
   if (t) { if (t === 'mm') C.verSugestoesMM?.(); C.ir(t); return; }
@@ -989,6 +990,7 @@ function feed(C) {
 // o botão de cada ordem diz o que ele faz
 function botaoDe(ir) {
   if (!ir) return 'Abrir';
+  if (ir.rotulo) return ir.rotulo;
   const a = { abs: 'Montar lista', compra: 'Ver pedido', minmax: 'Revisar sugestões', loja: 'Ver produtos', margem: 'Corrigir preços', parado: 'Ver parados', meta: 'Ver metas' }, t = { nf: 'Lançar notas', cp: 'Ver contas', cx: 'Ver caixas', vid: 'Assistir', mov: 'Ver movimentações', fin: 'Abrir Financeiro', vend: 'Ver vendas', cfg: 'Configurar', pf: 'Ver portfólios', est: 'Ver estoque', app: 'Ver pedidos', abs: 'Montar lista' };
   return ir.tela ? (t[ir.tela] || 'Abrir') : (a[ir.aba] || 'Abrir');
 }

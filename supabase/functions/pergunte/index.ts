@@ -14,9 +14,13 @@
 //   atendente  teste do atendente por assinatura (fala com o cliente final; só informa)
 //   prateleira lista os produtos vistos em fotos de prateleira e casa com o cadastro
 //   nota       casa os itens de uma NF-e de compra com o cadastro e aponta custo e embalagem (só leitura)
+//   foto_internet  busca na internet a foto de produtos ativos SEM foto, confere cada imagem (marca, sabor, tamanho)
+//              e GRAVA sozinha a que confere (pedido de Tom, 03/12). Só põe foto onde não havia; para desfazer,
+//              troque ou apague a foto no cadastro do produto.
 // Cada chamada à IA fica registrada em ia_uso com o custo estimado, e o limite do mês é respeitado.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
+import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -265,6 +269,133 @@ async function tarefaProdutoFoto(empresa: string, fotos: { mime?: string; b64?: 
   return { produto: { nome, ean: /^\d{8,14}$/.test(ean) ? ean : "", unidade: r.unidade === "KG" ? "KG" : "UN", ncm: ncm.length === 8 ? ncm : "", cest: cest.length === 7 ? cest : "", categoria_id: cat?.id || null, subcategoria_id: sub?.id || null, maior18: !!r.maior18, certeza: ["alta", "media", "baixa"].includes(r.certeza) ? r.certeza : "media", obs: String(r.obs || "").slice(0, 200) }, categorias: cats || [], existe };
 }
 
+// ---------------- foto da internet para produto sem foto ----------------
+const UA_FOTO = "Mozilla/5.0 (compatible; PagNowGestao/1.0; fotos de produtos)";
+function tipoImagem(b: Uint8Array) {
+  if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45) return "image/webp";
+  return null;
+}
+// só endereço https público (nada de rede interna)
+function urlPublica(u: string) {
+  try { const x = new URL(u); const h = x.hostname.toLowerCase(); return x.protocol === "https:" && !/^(localhost|.*\.local|.*\.internal)$/.test(h) && !/^[\d.]+$/.test(h) && !h.includes(":") && !h.endsWith(".supabase.co") ? x.href : null; } catch { return null; }
+}
+async function baixarImagem(u: string) {
+  const url = urlPublica(u); if (!url) return null;
+  const r = await fetch(url, { headers: { "User-Agent": UA_FOTO, Accept: "image/*" }, redirect: "follow", signal: AbortSignal.timeout(12000) }).catch(() => null);
+  if (!r?.ok || !urlPublica(r.url)) { await r?.body?.cancel(); return null; }
+  const b = new Uint8Array(await r.arrayBuffer());
+  const tipo = tipoImagem(b);
+  if (!tipo || b.length < 4000 || b.length > 3_000_000) return null;
+  return { b, tipo, url };
+}
+// imagem principal de uma página de produto (og:image, twitter:image ou "image" do JSON-LD)
+async function imagensDaPagina(u: string) {
+  const url = urlPublica(u); if (!url) return [];
+  const r = await fetch(url, { headers: { "User-Agent": UA_FOTO, Accept: "text/html" }, redirect: "follow", signal: AbortSignal.timeout(10000) }).catch(() => null);
+  if (!r?.ok || !(r.headers.get("content-type") || "").includes("html")) { await r?.body?.cancel(); return []; }
+  const html = (await r.text()).slice(0, 600_000), out: string[] = [];
+  for (const m of html.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["'][^>]*>/gi)) { const c = m[0].match(/content=["']([^"']+)["']/i); if (c) out.push(c[1]); }
+  for (const m of html.matchAll(/"image"\s*:\s*(?:\[\s*)?"([^"]+)"/g)) out.push(m[1]);
+  return [...new Set(out.map((x) => { try { return new URL(x.replace(/&amp;/g, "&"), r.url).href; } catch { return ""; } }).filter((x) => x.startsWith("https://")))].slice(0, 3);
+}
+// pergunta à IA com busca na internet ligada; devolve o texto final
+async function buscarNaWeb(prov: string, chave: string, modelo: string, sistema: string, pedido: string) {
+  if (prov === "anthropic") {
+    const client = new Anthropic({ apiKey: chave });
+    const ferramenta = /haiku|3-|4-5|sonnet-4-5|opus-4-5|opus-4-1/.test(modelo) ? "web_search_20250305" : "web_search_20260209";
+    // deno-lint-ignore no-explicit-any
+    const messages: any[] = [{ role: "user", content: pedido }];
+    let tin = 0, tout = 0, usado = modelo, texto = "";
+    try {
+      for (let volta = 0; volta < 3; volta++) {
+        const params: Record<string, unknown> = { model: modelo, max_tokens: 8000, system: sistema, messages, tools: [{ type: ferramenta, name: "web_search", max_uses: 4 }] };
+        if (COM_FALLBACK.has(modelo)) Object.assign(params, { output_config: { effort: "low" }, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
+        // deno-lint-ignore no-explicit-any
+        const r: any = await client.beta.messages.create(params as any);
+        const u = r.usage || {};
+        tin += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + Math.round((u.cache_read_input_tokens || 0) * 0.1); tout += u.output_tokens || 0; usado = r.model;
+        if (r.stop_reason === "refusal") throw new ErroIA("A IA não respondeu este pedido.", "recusa", 200);
+        texto = r.content.flatMap((b: { type: string; text?: string }) => (b.type === "text" ? [b.text] : [])).join("\n").trim();
+        if (r.stop_reason !== "pause_turn") break;
+        messages.push({ role: "assistant", content: r.content });
+      }
+    } catch (e) {
+      if (e instanceof ErroIA) throw e;
+      if (e instanceof Anthropic.AuthenticationError) throw new ErroIA("A chave da Anthropic foi recusada. Confira em Inteligência › IA externa.", "chave");
+      if (e instanceof Anthropic.RateLimitError) throw new ErroIA("A IA está ocupada ou sem saldo na sua conta da Anthropic. Tente de novo em instantes.", "limite", 429);
+      if (e instanceof Anthropic.BadRequestError) throw new ErroIA("A IA não aceitou a busca na internet: " + e.message, "pedido");
+      if (e instanceof Anthropic.APIError) throw new ErroIA(`Erro da IA (${e.status}).`, "ia", 502);
+      throw new ErroIA("Não foi possível falar com a IA.", "rede", 502);
+    }
+    return { texto, modelo: usado, tin, tout };
+  }
+  // OpenAI: API de respostas com a ferramenta de busca na internet
+  let j: Record<string, unknown> = {}, ok = false, st = 0;
+  for (const tipo of ["web_search", "web_search_preview"]) {
+    const r = await fetch("https://api.openai.com/v1/responses", { method: "POST", headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: modelo, instructions: sistema, input: pedido, tools: [{ type: tipo }] }) }).catch(() => null);
+    if (!r) throw new ErroIA("Não foi possível falar com a OpenAI.", "rede", 502);
+    j = await r.json().catch(() => ({})); ok = r.ok; st = r.status;
+    if (ok || st !== 400) break;
+  }
+  if (!ok) {
+    if (st === 401) throw new ErroIA("A chave da OpenAI foi recusada. Confira em Inteligência › IA externa.", "chave");
+    if (st === 429) throw new ErroIA("A IA está ocupada ou sem saldo na sua conta da OpenAI.", "limite", 429);
+    throw new ErroIA("A OpenAI não aceitou a busca na internet: " + String((j.error as { message?: string })?.message || st), "pedido");
+  }
+  // deno-lint-ignore no-explicit-any
+  const texto = ((j.output || []) as any[]).filter((o) => o.type === "message").flatMap((o) => (o.content || []).filter((c: { type: string }) => c.type === "output_text").map((c: { text: string }) => c.text)).join("\n").trim();
+  const u = (j.usage || {}) as { input_tokens?: number; output_tokens?: number };
+  return { texto, modelo: String(j.model || modelo), tin: u.input_tokens || 0, tout: u.output_tokens || 0 };
+}
+
+async function tarefaFotoInternet(empresa: string, ids: unknown, buscar: (s: string, p: string) => Promise<string>, ia: (s: string, m: Msg[], o?: { json?: boolean; max?: number }) => Promise<string>) {
+  const lista = (Array.isArray(ids) ? ids : []).map(String).filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 3);
+  if (!lista.length) throw new ErroIA("Escolha de 1 a 3 produtos.", "pedido");
+  const { data: prods } = await db.from("produtos").select("id,nome,ean,ativo").eq("empresa_id", empresa).in("id", lista);
+  const { data: comFoto } = await db.from("produto_fotos").select("produto_id").in("produto_id", lista).eq("principal", true);
+  const tem = new Set((comFoto || []).map((x) => x.produto_id));
+  const res: { id: string; nome: string; ok: boolean; motivo: string; fonte?: string }[] = [];
+  for (const p of prods || []) {
+    if (!p.ativo) { res.push({ id: p.id, nome: p.nome, ok: false, motivo: "Produto inativo" }); continue; }
+    if (tem.has(p.id)) { res.push({ id: p.id, nome: p.nome, ok: true, motivo: "Já tinha foto" }); continue; }
+    try {
+      const { data: cods } = await db.from("produto_codigos").select("ean,quantidade").eq("produto_id", p.id);
+      const eans = [p.ean, ...(cods || []).filter((c) => Number(c.quantidade ?? 1) === 1).map((c) => c.ean)].map((e) => String(e || "").replace(/\D/g, "")).filter((e) => e.length >= 8);
+      // candidatos: base de códigos de barras (grátis) + páginas de lojas achadas pela IA
+      const cands: string[] = eans.slice(0, 2).map((e) => `https://cdn-cosmos.bluesoft.com.br/products/${e.replace(/^0+/, "")}`);
+      const t = await buscar(`Você encontra a foto oficial de produtos de mercadinho no Brasil. Use a busca na internet. Responda só com JSON: {"paginas":["url da página do produto"],"imagens":["url direta da imagem, se viu"]}. Até 4 páginas de lojas grandes (supermercados, atacarejos, farmácias, site do fabricante) que vendem EXATAMENTE este produto: mesma marca, sabor/versão e tamanho. Sem marketplace com foto de vendedor, sem redes sociais.`,
+        `Produto: ${p.nome}${eans.length ? `\nCódigo de barras: ${eans.join(", ")}` : ""}`);
+      let achou: { paginas?: string[]; imagens?: string[] } = {};
+      try { achou = lerJSON(t); } catch { /* sem páginas */ }
+      cands.push(...(achou.imagens || []).slice(0, 3));
+      for (const pg of (achou.paginas || []).slice(0, 4)) cands.push(...await imagensDaPagina(pg));
+      const imgs: { b: Uint8Array; tipo: string; url: string }[] = [];
+      for (const u of [...new Set(cands)]) { if (imgs.length >= 5) break; const x = await baixarImagem(u); if (x) imgs.push(x); }
+      if (!imgs.length) { res.push({ id: p.id, nome: p.nome, ok: false, motivo: "Não achei foto na internet" }); continue; }
+      // a IA olha as imagens e escolhe a que mostra exatamente o produto
+      const partes: Parte[] = [{ type: "text", text: `Produto do cadastro: ${p.nome}${eans.length ? ` (código ${eans[0]})` : ""}. Abaixo, ${imgs.length} imagens numeradas na ordem, de 1 a ${imgs.length}.` }];
+      imgs.forEach((x) => partes.push({ type: "image", mime: x.tipo, b64: encodeBase64(x.b) }));
+      const v = lerJSON(await ia(`Você confere fotos de produtos para o caixa de autoatendimento de um mercadinho. Escolha a imagem que mostra EXATAMENTE o produto do cadastro: mesma marca, mesmo sabor ou versão e mesmo tamanho, a embalagem da unidade vendida, de frente, inteira, com fundo limpo. Recuse caixa ou fardo quando o produto é a unidade, foto com pessoas, montagem, marca d'água forte ou outro sabor/tamanho. Responda só com JSON: {"escolha":número da imagem ou 0 se nenhuma confere,"motivo":"curto, em português"}.`,
+        [{ role: "user", content: partes }], { json: true, max: 1500 }));
+      const n = Math.round(Number(v.escolha) || 0);
+      if (n < 1 || n > imgs.length) { res.push({ id: p.id, nome: p.nome, ok: false, motivo: String(v.motivo || "Nenhuma foto conferiu").slice(0, 160) }); continue; }
+      const f = imgs[n - 1], ext = f.tipo === "image/png" ? "png" : f.tipo === "image/webp" ? "webp" : "jpg";
+      const path = `${empresa}/${p.id}/principal.${ext}`;
+      const { error: e1 } = await db.storage.from("produtos").upload(path, f.b, { contentType: f.tipo, upsert: true });
+      if (e1) { res.push({ id: p.id, nome: p.nome, ok: false, motivo: "Não consegui salvar a imagem" }); continue; }
+      const { data: ja } = await db.from("produto_fotos").select("id").eq("produto_id", p.id).eq("principal", true).limit(1);
+      if (!ja?.length) await db.from("produto_fotos").insert({ empresa_id: empresa, produto_id: p.id, path, principal: true, ordem: 0 });
+      res.push({ id: p.id, nome: p.nome, ok: true, motivo: String(v.motivo || "").slice(0, 160), fonte: new URL(f.url).hostname.replace(/^www\./, "") });
+    } catch (e) {
+      if (e instanceof ErroIA && ["chave", "limite", "limite_mes"].includes(e.codigo)) throw e;
+      res.push({ id: p.id, nome: p.nome, ok: false, motivo: e instanceof Error ? e.message.slice(0, 160) : "Falhou" });
+    }
+  }
+  return { resultados: res };
+}
+
 // conferência de nota de compra: casa os itens com o cadastro (mesmo com nome diferente) e aponta custo e embalagem
 async function tarefaNota(empresa: string, nota: { forn?: string; fornNome?: string; itens?: { n: number; codigo?: string; ean?: string; desc?: string; uCom?: string; qCom?: number; fator?: number; custoUn?: number }[] }, ia: (s: string, m: Msg[], o?: { json?: boolean; max?: number }) => Promise<string>) {
   const itens = (nota?.itens || []).slice(0, 120);
@@ -361,7 +492,7 @@ Deno.serve(async (req) => {
   let corpo: any;
   try { corpo = await req.json(); } catch { return json({ erro: "pedido inválido" }, 400); }
   const empresa = String(corpo.empresa || ""), acao = String(corpo.acao || "perguntar");
-  if (!/^[0-9a-f-]{36}$/.test(empresa) || !["perguntar", "testar", "ncm", "categoria", "fotos", "revisao", "produto_foto", "nota", "atendente", "prateleira"].includes(acao)) return json({ erro: "pedido inválido" }, 400);
+  if (!/^[0-9a-f-]{36}$/.test(empresa) || !["perguntar", "testar", "ncm", "categoria", "fotos", "revisao", "produto_foto", "nota", "atendente", "prateleira", "foto_internet"].includes(acao)) return json({ erro: "pedido inválido" }, 400);
   const user = await membro(req, empresa, acao === "testar" ? ["dono"] : ["dono", "gerente"]);
   if (!user) return json({ erro: "sem acesso" }, 403);
 
@@ -413,6 +544,10 @@ Deno.serve(async (req) => {
     if (acao === "nota") return json({ ...(await tarefaNota(empresa, corpo.nota, chamarIA)), modelo: usado });
     if (acao === "atendente") return json({ ...(await tarefaAtendente(empresa, corpo, chamarIA)), modelo: usado });
     if (acao === "prateleira") return json({ ...(await tarefaPrateleira(empresa, corpo.fotos, chamarIA)), modelo: usado });
+    if (acao === "foto_internet") {
+      const buscar = async (sis: string, pedido: string) => { const r = await buscarNaWeb(prov, String(chave), modelo, sis, pedido); usado = r.modelo; await registrar(empresa, user, acao, prov, r.modelo, r.tin, r.tout); return r.texto; };
+      return json({ ...(await tarefaFotoInternet(empresa, corpo.produtos, buscar, chamarIA)), modelo: usado });
+    }
 
     // perguntar
     const pergunta = String(corpo.pergunta || "").trim().slice(0, 800);
