@@ -92,7 +92,29 @@ select:focus,input:focus,textarea:focus{border-color:var(--y);box-shadow:0 0 0 3
 .qt{display:grid;grid-template-columns:38px 54px 38px;align-items:center;border-radius:12px;background:var(--p2);border:1px solid var(--line);overflow:hidden}
 .qt button{height:40px;display:grid;place-items:center;color:var(--ink);font-size:20px;font-weight:600}
 .qt input{height:40px;min-height:0;border:0;border-radius:0;background:transparent;text-align:center;padding:0;font:700 16px Manrope,Inter;box-shadow:none!important}
-.tira{color:var(--mu2);font-size:12px;font-weight:600;margin-top:6px}
+.tira{color:var(--mu2);font-size:12px;font-weight:600;margin-top:6px;padding:0}
+/* separado: um tick por produto trava a quantidade */
+.it.tk{grid-template-columns:30px 1fr auto;padding-left:10px}
+.ck{width:30px;height:44px;display:grid;place-items:center;align-self:center}
+.ck i{width:26px;height:26px;border-radius:8px;border:2px solid #4a4f5a;display:grid;place-items:center;color:transparent;transition:background .15s,border-color .15s}
+.ck i svg{width:16px;height:16px}
+.it.sep{border-color:rgba(34,197,94,.42);background:linear-gradient(0deg,rgba(34,197,94,.06),rgba(34,197,94,.06)),var(--p1)}
+.it.sep .ck i{background:var(--ok);border-color:var(--ok);color:#0b0c0e}
+.it.sep b{color:var(--mu)}
+.qtf{width:132px;height:42px;border-radius:12px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.08);display:flex;align-items:center;justify-content:center;gap:8px;color:var(--ok);font:700 16px Manrope,Inter}
+.qtf svg{width:15px;height:15px}
+.sep-cab{margin:14px 0 8px;padding:13px 14px 14px;border-radius:14px;background:var(--p1);border:1px solid var(--line)}
+.sep-cab .l1{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--mu)}
+.sep-cab .l1 b{color:var(--ink);font:800 17px Manrope,Inter}
+.sep-cab .bar{height:6px;border-radius:99px;background:var(--p3);margin:10px 0 12px;overflow:hidden}
+.sep-cab .bar i{display:block;height:100%;border-radius:99px;background:var(--ok);transition:width .25s}
+.sep-cab .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0;padding:0;overflow:visible}
+.sep-cab .chips button{padding:0 6px}
+.sep-cab select{width:auto;min-height:34px;height:34px;flex:none;padding:0 30px 0 12px;border-radius:999px;font-size:13px;font-weight:600;color:var(--mu);background-position:right 12px center}
+.rasc{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;margin-bottom:12px;padding:14px 16px;border-radius:var(--r);background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.35)}
+.rasc b{font:700 15px Manrope,Inter}.rasc small{color:var(--mu);font-size:13px}
+.rasc .btn.sm{grid-row:1/3;grid-column:2}
+.rasc .lnk{grid-column:1;justify-self:start;font-size:13px;color:var(--mu);padding:0;margin-top:4px}
 
 /* barra fixa embaixo */
 .barra{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:12px var(--g) calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 70%,rgba(11,12,14,0))}
@@ -226,6 +248,7 @@ const I={
  contar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v2h6V3"/><path d="M9 11l2 2 4-4"/><path d="M9 17h6"/></svg>',
  mic:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
  zerar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 9v6M9.5 12h5" transform="rotate(45 12 12)"/></svg>',
+ cad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
  i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>',
 };
 
@@ -330,7 +353,8 @@ function ir(t,arg){tela=t;window.scrollTo(0,0);
 // botão Voltar do celular: volta um nível (form → card do assunto → início)
 addEventListener('popstate',()=>{if(camAberta){fecharCam();history.pushState({t:tela},'');return}
  if(DT.aberto){fecharDitado();history.pushState({t:tela},'');return}
- if(tela==='form'&&F?.itens.length&&!confirm('Sair sem registrar? Os produtos bipados se perdem.')){history.pushState({t:tela},'');return}
+ if(tela==='form'&&comTick()&&F.itens.length)toast('Guardado neste aparelho. Continue quando quiser.');
+ else if(tela==='form'&&F?.itens.length&&!confirm('Sair sem registrar? Os produtos bipados se perdem.')){history.pushState({t:tela},'');return}
  const pai={form:F?.lista?'lista':F?.tipo==='abastecimento'?'abs':'mov',cons:'abs',lista:'abs',zerar:'mov'}[tela]||'ini';F=null;tela=pai;window.scrollTo(0,0);({ini:telaIni,abs:telaAbs,mov:telaMov,lista:telaLista})[pai]()});
 const topo=(t,s,bv=true)=>`<div class="top">${bv?`<button class="voltar" data-voltar aria-label="Voltar">${I.voltar}</button>`:''}<div class="tit"><h1>${t}</h1>${s?`<p>${s}</p>`:''}</div>${pillSync()}</div>`;
 function pillSync(){const n=fila().length,off=!navigator.onLine;return `<span class="sync ${off?'off':n?'fila':''}" id="sync"><i></i>${off?'Sem internet':n?`${n} para enviar`:'Em dia'}</span>`}
@@ -344,13 +368,13 @@ function telaIni(){
  const n=fila().length;
  $('#app').innerHTML=`<div class="wrap"><div class="top"><img class="logo" src="../logo-claro.png" alt="PagNow"><span style="flex:1"></span>${pillSync()}</div>
   <div class="ola"><h2>${saud}</h2><p>${esc(D.emp.nome_exibicao||D.emp.razao_social||'')} · ${esc(nome)}</p></div>
-  <div class="cards">
+  ${bannerRasc()}<div class="cards">
    ${card('abs','Abastecer loja','Levar do CD para a loja e ver o padrão de cada produto na prateleira',I.caminhao,'var(--y)',true)}
    ${card('mov','Movimentação de produto','Retorno ao CD, vencido, avariado, consumo de colaborador e troca de loja',I.mov,'var(--blue)',true)}
    ${card('hist','Histórico'+(n?`<span class="ct">${n} para enviar</span>`:''),'O que foi registrado neste aparelho e na sua conta',I.hist,'var(--mu)',true)}
   </div>
   <p class="mu sm" style="text-align:center;margin-top:28px">${esc(D.user.email)} · <button class="lnk sm" id="sair">Sair</button></p></div>`;
- ligarCards();
+ ligarCards();ligarRasc();
  $('#sair').onclick=async()=>{if(fila().length&&!confirm('Há movimentações ainda não enviadas. Elas ficam guardadas neste aparelho. Sair mesmo assim?'))return;await sb.auth.signOut();location.reload()};
 }
 function card(alvo,t,s,ic,cor,grande){return `<button class="card${grande?' grande':''}" data-ir="${alvo}" style="--c:${cor}"><span class="ic">${ic}</span><span><b>${t}</b><small>${s}</small></span><span class="seta">${I.seta}</span></button>`}
@@ -359,12 +383,12 @@ function ligarCards(){document.querySelectorAll('[data-ir]').forEach(b=>b.onclic
 // ---------- card: abastecer loja ----------
 function telaAbs(){
  $('#app').innerHTML=`<div class="wrap">${topo('Abastecer loja','Escolha o que vai fazer')}
-  <div class="cards">
+  ${bannerRasc()}<div class="cards">
    ${card('lista','Lista do dia'+(nLista()?`<span class="ct">${nLista()} ${nLista()===1?'loja':'lojas'}</span>`:''),D.gera?'O que tirar do CD para cada loja, na ordem da rota. Toque para ver ou gerar a sua':'O que tirar do CD para cada loja, na ordem da rota',I.lista,'var(--ok)')}
    ${card('abastecimento','Levar do CD para a loja','Bipe o que está levando: sai do CD e entra na loja',I.caminhao,'var(--y)')}
    ${card('cons','Ver produto na prateleira','Bipe e veja quanto deveria ter na loja, o mínimo, o máximo e o saldo do CD',I.prateleira,'var(--blue)')}
   </div></div>`;
- ligarVoltar();ligarCards();
+ ligarVoltar();ligarCards();ligarRasc();
 }
 // ---------- lista do dia: enviada pelo Painel ou gerada aqui (quando o gerente libera) ----------
 // Cada loja da lista abre o "Levar do CD para a loja" já com o destino e o que falta pegar;
@@ -403,6 +427,7 @@ function desenharListas(){const el=$('#lCorpo');if(!el)return;const L=listasHoje
 function abrirLista(x,localId){const l=x.lojas.find(y=>y.local_id===localId);if(!l)return;
  if(feitaLoja(x,localId)&&!confirm(`${l.nome} já foi feita nesta lista. Abrir de novo para levar mais?`))return;
  if(!D.locais.some(y=>y.id===localId)){toast('Esta loja não está liberada para você');return}
+ if(retomar('abastecimento',{id:x.id,local_id:localId}))return;
  const T=TIPOS.abastecimento;F={tipo:'abastecimento',id:uuid(),origem:origemPadrao('abastecimento'),destino:localId,colab:'',itens:[],obs:'',busca:'',
   lista:{id:x.id,local_id:localId,nome:l.nome,itens:l.itens.map(i=>({...i,p:D.porId.get(i.produto_id)}))}};
  ir('form');
@@ -426,7 +451,7 @@ function desenharFalta(){const el=$('#fLista');if(!el||!F?.lista)return;
    :'<div class="info" style="--c:var(--ok)">'+I.ok.replace(/width="44" height="44"/,'width="18" height="18"')+'<div><b>Tudo da lista pego.</b> Confira e toque em Registrar.</div></div>'}
   ${F.itens.length?'<div class="secao" style="margin-top:18px">Já pegou</div>':''}`;
  el.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const i=F.lista.itens.find(y=>y.produto_id===b.dataset.f);if(!i?.p){toast('Produto fora do cadastro deste aparelho');return}
-  const it=F.itens.find(y=>y.p.id===i.p.id),f=Math.max(0,i.qtd-(it?.q||0));if(it)it.q+=f;else F.itens.unshift({p:i.p,q:f});F.ultimo=i.p.id;vibra(35);desenharItens()});
+  const it=F.itens.find(y=>y.p.id===i.p.id),f=Math.max(0,i.qtd-(it?.q||0));if(it?.ok){avisaTrava(it);return}if(it)it.q+=f;else F.itens.unshift({p:i.p,q:f});F.ultimo=i.p.id;vibra(35);desenharItens()});
 }
 // loja feita: guarda no aparelho e manda para o sistema (tenta de novo com a fila)
 function marcarLoja(lst,movId){const m=marcas();m[lst.id]={...(m[lst.id]||{}),[lst.local_id]:{em:new Date().toISOString(),por:(D.user.email||'').split('@')[0],mov:movId}};gravarMarcas(m);enviarMarcas()}
@@ -493,6 +518,7 @@ function origemPadrao(tipo){const T=TIPOS[tipo],ult=ls(()=>localStorage.getItem(
  if(T.de==='loja')return (lojas().find(l=>l.id===ult)||lojas()[0])?.id||'';
  return (D.locais.find(l=>l.id===ult)||lojas()[0]||D.locais[0])?.id||''}
 function abrirForm(tipo){
+ if(retomar(tipo,null))return;
  const T=TIPOS[tipo];F={tipo,id:uuid(),origem:origemPadrao(tipo),destino:'',colab:'',itens:[],obs:'',busca:''};
  if(T.para==='cd')F.destino=cds()[0]?.id||'';
  if(T.para==='loja'){const ult=ls(()=>localStorage.getItem('pn-abs-loja'));F.destino=(lojas().find(l=>l.id===ult&&l.id!==F.origem)||lojas().find(l=>l.id!==F.origem))?.id||''}
@@ -516,7 +542,7 @@ function telaForm(){
   <div class="sug" id="fSug"></div>
   ${F.tipo==='contagem'?`<div class="info" style="--c:var(--blue)">${I.i}<div>Cada bipe soma 1. Ajuste o número se precisar. Só os produtos desta lista mudam; os outros ficam como estão.</div></div>`:''}
   ${F.lista?'<div id="fLista"></div>':''}
-  <div class="itens" id="fItens"></div>
+  <div id="fSep"></div><div class="itens" id="fItens"></div>
   <label class="campo" style="margin-top:16px"><span>Observação (opcional)</span><textarea id="fObs" maxlength="300" placeholder="${F.tipo==='contagem'?'Ex.: contagem inicial da loja':F.tipo==='avariado'?'Ex.: caixa amassada na entrega':F.tipo==='vencido'?'Ex.: lote venceu dia 28':'Ex.: pedido do gerente'}">${esc(F.obs)}</textarea></label>
   </div>
   <div class="barra"><div class="in"><div class="resumo" id="fRes"></div><button class="btn pri" id="fOk" disabled>Registrar</button></div></div>`;
@@ -542,7 +568,8 @@ function sugerir(){const el=$('#fSug');if(!el)return;const v=F.busca.trim();
  if(!v||acharCodigo(v)){el.innerHTML='';return}
  const L=buscar(v);el.innerHTML=L.map(p=>`<button data-p="${p.id}"><span>${esc(bonito(p.nome))}</span><small>${p.ean?esc(p.ean):''}</small></button>`).join('')||(v.length>=2?'<p class="mu sm" style="padding:4px 2px">Nenhum produto com esse nome.</p>':'');
  el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{adicionar(D.porId.get(b.dataset.p));F.busca='';$('#fBusca').value='';sugerir();$('#fBusca').focus()})}
-function adicionar(p,daCam){if(!p)return;vibra(35);const it=F.itens.find(x=>x.p.id===p.id);
+function adicionar(p,daCam){if(!p)return;const it=F.itens.find(x=>x.p.id===p.id);
+ if(it?.ok){avisaTrava(it);return it.q}vibra(35);
  if(it){it.q+=1;F.ultimo=p.id}else{F.itens.unshift({p,q:1});F.ultimo=p.id}
  if(!daCam)desenharItens();else if(tela==='form')desenharItens();
  return F.itens.find(x=>x.p.id===p.id).q}
@@ -556,21 +583,69 @@ function linhaInfo(x){if(F.tipo==='contagem'){if(!D.saldo.has(F.origem))return '
  if(F.tipo==='consumo'){const pr=precoDe(F.origem,x.p);partes.push(pr?brl(pr)+' un':'sem preço')}
  else if(F.tipo==='vencido'||F.tipo==='avariado'){const c=custoDe(x.p);partes.push(c?'custo '+brl(c):'<em>sem custo cadastrado</em>')}
  return partes.join(' · ')}
-function desenharItens(){const el=$('#fItens');if(!el)return;
- el.innerHTML=F.itens.length?F.itens.map(x=>`<div class="it${x.p.id===F.ultimo?' novo':''}" data-i="${x.p.id}"><div><b>${esc(bonito(x.p.nome))}</b><small>${linhaInfo(x)}</small><button class="tira" data-tira>Tirar</button></div>
-  <div class="qt"><button data-m="-1" aria-label="Menos">−</button><input inputmode="decimal" value="${nf(x.q)}" aria-label="Quantidade"><button data-m="1" aria-label="Mais">+</button></div></div>`).join('')
+function desenharItens(){const el=$('#fItens');if(!el)return;const tk=comTick();
+ desenharSep();
+ const L=tk?vistaSep():F.itens;
+ el.innerHTML=L.length?L.map(x=>`<div class="it${tk?' tk':''}${x.ok?' sep':''}${x.p.id===F.ultimo?' novo':''}" data-i="${x.p.id}">${tk?`<button class="ck" data-ck aria-pressed="${!!x.ok}" aria-label="${x.ok?'Desmarcar':'Marcar como separado'}"><i>${I.ok}</i></button>`:''}<div><b>${esc(bonito(x.p.nome))}</b><small>${linhaInfo(x)}</small>${x.ok?'':'<button class="tira" data-tira>Tirar</button>'}</div>
+  ${x.ok?`<div class="qtf num" aria-label="Quantidade travada">${I.cad}${nf(x.q)}</div>`:`<div class="qt"><button data-m="-1" aria-label="Menos">−</button><input inputmode="decimal" value="${nf(x.q)}" aria-label="Quantidade"><button data-m="1" aria-label="Mais">+</button></div>`}</div>`).join('')
+  :F.itens.length?`<div class="vazio">${F.filtro==='faltam'?'Tudo separado. Confira e toque em Registrar.':'Nenhum produto separado ainda.<br>Ajuste a quantidade e toque no quadrado ao lado do nome.'}</div>`
   :F.lista?'':`<div class="vazio">Bipe o código de barras com o leitor ou a câmera,<br>ou digite o nome do produto.</div>`;
  F.ultimo=null;desenharFalta();
  el.querySelectorAll('.it').forEach(r=>{const x=F.itens.find(i=>i.p.id===r.dataset.i),inp=r.querySelector('input');
+  const ck=r.querySelector('[data-ck]');if(ck)ck.onclick=()=>{x.ok=!x.ok;vibra(x.ok?[25,40,25]:20);desenharItens()};
+  if(x.ok)return;
   r.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const n=Math.max(0,x.q+ +b.dataset.m);if(n===0&&F.tipo==='contagem'){x.q=0;desenharItens();return}if(n===0){if(!confirm('Tirar '+bonito(x.p.nome)+'?'))return;F.itens=F.itens.filter(i=>i!==x)}else x.q=n;desenharItens()});
   inp.onchange=()=>{const n=Math.round(parseFloat(String(inp.value).replace(',','.'))*1000)/1000;if(!(n>0||(n===0&&F.tipo==='contagem'))){inp.value=nf(x.q);return}x.q=Math.min(n,100000);desenharItens()};
   inp.onfocus=()=>inp.select();
   r.querySelector('[data-tira]').onclick=()=>{F.itens=F.itens.filter(i=>i!==x);desenharItens()}});
- resumo()}
+ resumo();guardarRasc()}
+// ---------- separado: um tick por produto (abastecimento e troca de loja) ----------
+// Marcado = já separado/colocado: a quantidade trava até desmarcar. Fica guardado neste aparelho
+// (fechar o app não perde) e só some quando registra ou descarta.
+const comTick=()=>!!F&&(F.tipo==='abastecimento'||F.tipo==='transferencia');
+const nSep=()=>F.itens.filter(x=>x.ok).length;
+function avisaTrava(x){vibra([80,60,80]);F.ultimo=x.p.id;toast(`${bonito(x.p.nome)} já está separado. Desmarque para mudar a quantidade.`);desenharItens()}
+function vistaSep(){const f=F.filtro||'todos',o=F.ord||'bip';
+ let L=F.itens.filter(x=>f==='todos'||(f==='sep'?x.ok:!x.ok));
+ if(o==='nome')L=L.slice().sort((a,b)=>bonito(a.p.nome).localeCompare(bonito(b.p.nome),'pt-BR'));
+ else if(o==='qtd')L=L.slice().sort((a,b)=>b.q-a.q);
+ else if(o==='faltam')L=L.slice().sort((a,b)=>(a.ok?1:0)-(b.ok?1:0));
+ return L}
+function desenharSep(){const el=$('#fSep');if(!el)return;
+ if(!comTick()||!F.itens.length){el.innerHTML='';return}
+ const n=F.itens.length,k=nSep(),f=F.filtro||'todos';
+ el.innerHTML=`<div class="sep-cab"><div class="l1"><span><b class="num">${k}</b> de ${n} separados</span><select id="fOrd" aria-label="Ordenar">${[['bip','Último bipado'],['faltam','Faltam primeiro'],['nome','Nome A–Z'],['qtd','Maior quantidade']].map(([v,t])=>`<option value="${v}" ${(F.ord||'bip')===v?'selected':''}>${t}</option>`).join('')}</select></div><div class="bar"><i style="width:${Math.round(k*100/n)}%"></i></div>
+  <div class="chips">${[['todos','Todos',n],['faltam','Faltam',n-k],['sep','Separados',k]].map(([v,t,c])=>`<button data-fl="${v}" class="${f===v?'on':''}">${t} ${c}</button>`).join('')}</div></div>`;
+ el.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>{F.filtro=b.dataset.fl;desenharItens()});
+ $('#fOrd').onchange=e=>{F.ord=e.target.value;desenharItens()}}
+const rascK=()=>'pn-abs-rasc:'+D.emp.id;
+function lerRasc(){const r=ls(()=>JSON.parse(localStorage.getItem(rascK())||'null'));if(!r)return null;
+ if(Date.now()-r.em>3*864e5||!r.itens?.length){apagarRasc();return null}return r}
+function apagarRasc(){ls(()=>localStorage.removeItem(rascK()))}
+function guardarRasc(){if(!comTick())return;
+ if(!F.itens.length){if(lerRasc()?.id===F.id)apagarRasc();return}
+ ls(()=>localStorage.setItem(rascK(),JSON.stringify({id:F.id,tipo:F.tipo,origem:F.origem,destino:F.destino,obs:F.obs,ord:F.ord,
+  lista:F.lista?{id:F.lista.id,local_id:F.lista.local_id,nome:F.lista.nome,itens:F.lista.itens.map(({p,...i})=>i)}:null,
+  itens:F.itens.map(x=>({id:x.p.id,q:x.q,ok:!!x.ok})),em:Date.now()})))}
+function deRasc(r){const ok=id=>D.locais.some(l=>l.id===id);
+ return {tipo:r.tipo,id:r.id,origem:ok(r.origem)?r.origem:origemPadrao(r.tipo),destino:ok(r.destino)?r.destino:'',colab:'',obs:r.obs||'',busca:'',ord:r.ord||'bip',filtro:'todos',
+  itens:r.itens.map(x=>({p:D.porId.get(x.id),q:x.q,ok:!!x.ok})).filter(x=>x.p),
+  lista:r.lista?{...r.lista,itens:r.lista.itens.map(i=>({...i,p:D.porId.get(i.produto_id)}))}:null}}
+const rascTxt=r=>`${r.lista?esc(r.lista.nome):r.destino?esc(nomeLocal(r.destino)):esc(TIPOS[r.tipo]?.curto||'')} · ${r.itens.filter(x=>x.ok).length} de ${r.itens.length} separados`;
+// abre o que estava em andamento (mesmo tipo e mesma loja da lista); outro em andamento: pergunta
+function retomar(tipo,lst){const r=lerRasc();if(!r)return false;
+ const mesmo=r.tipo===tipo&&(lst?r.lista?.id===lst.id&&r.lista.local_id===lst.local_id:!r.lista);
+ if(!mesmo){if(confirm(`Você tem ${TIPOS[r.tipo].curto.toLowerCase()} em andamento: ${rascTxt(r).replace(/&amp;/g,'&')}.\n\nOK abre esse. Cancelar começa um novo e descarta o anterior.`)){F=deRasc(r);ir('form');return true}apagarRasc();return false}
+ F=deRasc(r);toast('Continuando de onde parou');ir('form');return true}
+function bannerRasc(){const r=lerRasc();if(!r)return '';
+ return `<div class="rasc"><b>${esc(TIPOS[r.tipo]?.curto||'')} em andamento</b><button class="btn sm pri" id="rCont">Continuar</button><small>${rascTxt(r)}</small><button class="lnk" id="rDesc">Descartar</button></div>`}
+function ligarRasc(){const c=$('#rCont');if(!c)return;
+ c.onclick=()=>{F=deRasc(lerRasc());ir('form')};
+ $('#rDesc').onclick=()=>{if(!confirm('Descartar o que estava em andamento? Os produtos e as marcas deste aparelho se perdem.'))return;apagarRasc();(tela==='abs'?telaAbs:telaIni)()}}
 function valores(){let custo=0,venda=0;for(const x of F.itens){custo+=Math.round(x.q*custoDe(x.p));venda+=Math.round(x.q*precoDe(F.origem,x.p))}
  const col=D.colab.find(c=>c.id===F.colab),d=col?+col.desconto_pct||0:0;return {custo,venda,cobrar:Math.round(venda*(100-d)/100),d}}
 function resumo(){const r=$('#fRes'),b=$('#fOk');if(!r)return;const n=F.itens.length,T=TIPOS[F.tipo],v=valores();
- const prod=`<b>${n} ${n===1?'produto':'produtos'}</b>`;
+ const prod=comTick()&&n?`<b>${nSep()} de ${n}</b> separados`:`<b>${n} ${n===1?'produto':'produtos'}</b>`;
  let dir='';
  if(F.tipo==='vencido'||F.tipo==='avariado')dir=`perda de <b>${brl(v.custo)}</b>`;
  else if(F.tipo==='contagem'){const sm=D.saldo.get(F.origem),dif=sm?F.itens.filter(x=>x.q!==(sm.get(x.p.id)||0)).length:0;dir=sm?(dif?`<b>${dif}</b> com diferença`:'tudo confere'):''}
@@ -644,23 +719,25 @@ function bipDitado(p,daCam){if(!p||!DT.aberto)return;vibra(35);const B=DT.mod.BL
  if(!daCam)DT.foco=true;desenharDitado();const c=document.querySelector('#dit .corpo');if(c&&!daCam)c.scrollTop=c.scrollHeight;
  return DT.itens.find(i=>i.p&&i.p.id===p.id)?.qtd}
 function subirDitado(){const sobe=DT.itens.filter(x=>x.p);if(!sobe.length)return;
- for(const x of sobe){const it=F.itens.find(y=>y.p.id===x.p.id);if(it)it.q+=x.qtd;else F.itens.unshift({p:x.p,q:x.qtd})}
+ let trav=0;for(const x of sobe){const it=F.itens.find(y=>y.p.id===x.p.id);if(it?.ok){trav++;continue}if(it)it.q+=x.qtd;else F.itens.unshift({p:x.p,q:x.qtd})}
  F.itens=F.itens.filter(x=>x.q>0||F.tipo==='contagem');
  DT.itens=DT.itens.filter(x=>!x.p);DT.disse='';DT.esc=null;vibra(40);
- toast(`${sobe.length} ${sobe.length===1?'produto subiu':'produtos subiram'} para a lista`);
+ toast(`${sobe.length-trav} ${sobe.length-trav===1?'produto subiu':'produtos subiram'} para a lista${trav?` · ${trav} já ${trav===1?'separado ficou':'separados ficaram'} como ${trav===1?'estava':'estavam'}`:''}`);
  if(!DT.itens.length){DT.est='abrindo';DT.ouv.iniciar()}
  desenharDitado()}
 
 // ---------- registrar (direto ou pela fila do aparelho) ----------
 function montarP(){return {id:F.id,tipo:F.tipo,origem_id:F.origem,destino_id:F.destino||null,colaborador_id:F.colab||null,obs:F.obs.trim()||null,feito_em:new Date().toISOString(),itens:F.itens.map(x=>({produto_id:x.p.id,qtd:x.q}))}}
 const erroDeRede=e=>!navigator.onLine||/fetch|network|Failed|Load failed|timeout|abort/i.test(String(e?.message||e));
-async function confirmar(){const b=$('#fOk');if(b.disabled)return;b.disabled=true;b.textContent='Registrando…';
+async function confirmar(){const b=$('#fOk');if(b.disabled)return;
+ if(comTick()){const f=F.itens.length-nSep();if(f&&!confirm(`${f} ${f===1?'produto ainda não foi marcado':'produtos ainda não foram marcados'} como separado.\n\nRegistrar mesmo assim?`))return}
+ const tk=comTick();b.disabled=true;b.textContent='Registrando…';
  const p=montarP(),v=valores(),info={p,v,origem:nomeLocal(F.origem),destino:F.destino?nomeLocal(F.destino):null,colab:D.colab.find(c=>c.id===F.colab)?.nome||null,n:F.itens.length,itens:F.itens.map(x=>({nome:x.p.nome,q:x.q}))};
  ls(()=>localStorage.setItem('pn-abs-loja',TIPOS[F.tipo].para==='loja'?F.destino:F.origem));
  const lst=F.lista;if(lst)info.lista=lst;
- try{const r=await enviar(p);info.r=r;F=null;if(lst)marcarLoja(lst,p.id);ir('feito',info)}
+ try{const r=await enviar(p);info.r=r;F=null;if(tk)apagarRasc();if(lst)marcarLoja(lst,p.id);ir('feito',info)}
  catch(e){if(erroDeRede(e)&&p.tipo==='contagem'){b.disabled=false;resumo();toast('Sem internet. A contagem precisa de internet para comparar com o sistema; tente de novo.');return}
-  if(erroDeRede(e)){const f=fila();f.push({...info,em:Date.now()});gravarFila(f);F=null;if(lst)marcarLoja(lst,p.id);info.fila=true;ir('feito',info)}
+  if(erroDeRede(e)){const f=fila();f.push({...info,em:Date.now()});gravarFila(f);F=null;if(tk)apagarRasc();if(lst)marcarLoja(lst,p.id);info.fila=true;ir('feito',info)}
   else{b.disabled=false;resumo();toast(e.message||'Não foi possível registrar')}}}
 async function enviar(p){const {data,error}=await sb.rpc(p.tipo==='contagem'?'contar_estoque':'registrar_movimentacao',{p});if(error)throw new Error(error.message);return data}
 let enviando=false;
