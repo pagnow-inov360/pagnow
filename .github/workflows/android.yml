@@ -50,6 +50,8 @@ jobs:
       - name: Preparar arquivo e QR de preparação do tablet
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk beep-caixa.apk
+          # Mesmo arquivo com nome neutro para clientes (o nome antigo continua para links já impressos).
+          cp beep-caixa.apk pagnow.apk
           AS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
           HEX=$("$AS" verify --print-certs beep-caixa.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}')
           SUM=$(python3 -c "import base64,sys;print(base64.urlsafe_b64encode(bytes.fromhex(sys.argv[1])).decode().rstrip('='))" "$HEX")
@@ -70,10 +72,11 @@ jobs:
             App Android do PagNow: caixa de autoatendimento ou PDV do vendedor, ponte para a maquininha e modo quiosque.
             Versão 0.1.${{ github.run_number }} (ramo ${{ github.ref_name }}, assinatura ${{ env.ASSINATURA }}).
 
-            - beep-caixa.apk: instale no tablet.
+            - pagnow.apk: instale no tablet (beep-caixa.apk é o mesmo arquivo, mantido para links antigos).
             - preparar-tablet-qr.png: QR para preparar um tablet zerado com proteção total do quiosque (6 toques na tela de boas-vindas do Android e leia o QR).
           files: |
             beep-caixa.apk
+            pagnow.apk
             preparar-tablet-qr.png
             preparar-tablet.json
           fail_on_unmatched_files: true
