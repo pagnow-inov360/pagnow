@@ -861,6 +861,22 @@ const prMargem=p=>{const c=prCusto(p),v=prPrecoMin(p);return c&&v?(v-c)/v:null};
 const prNoMix=p=>prPrecos(p.id).filter(x=>x.ativo_no_mix&&x.preco>0&&lojas().some(l=>l.id===x.local_id)).map(x=>x.local_id);
 // produtos sem foto: a IA conectada (Claude ou ChatGPT) busca na internet, confere marca/sabor/tamanho e grava sozinha
 async function iaConectada(){try{const {data}=await sb.from('empresas').select('inteligencia').eq('id',S.emp.id).maybeSingle();const ia=data?.inteligencia?.ia;return !!(ia?.ativo&&['anthropic','openai'].includes(ia.provedor))}catch(e){return false}}
+// PADRÃO DAS FOTOS (regra mãe de Tom, 04/12): 800 x 800, fundo branco, produto recortado das bordas claras e
+// centralizado com o lado maior em 88%. Mesma conta do servidor (supabase/functions/_shared/foto-padrao.ts).
+const FOTO_PADRAO={lado:800,ocupa:.88,claro:236,versao:1};
+async function fotoPadrao(arq){const url=URL.createObjectURL(arq),img=new Image();
+ try{await new Promise((ok,er)=>{img.onload=ok;img.onerror=()=>er(new Error('Não consegui abrir esta imagem'));img.src=url})}finally{URL.revokeObjectURL(url)}
+ const k0=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(1,Math.round(img.naturalWidth*k0)),h=Math.max(1,Math.round(img.naturalHeight*k0));
+ const a=document.createElement('canvas');a.width=w;a.height=h;const g=a.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);
+ const px=g.getImageData(0,0,w,h).data,L=new Uint32Array(h),C=new Uint32Array(w),T=FOTO_PADRAO.claro;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(px[i]<T||px[i+1]<T||px[i+2]<T){L[y]++;C[x]++}}
+ const mL=Math.max(2,Math.round(w*.004)),mC=Math.max(2,Math.round(h*.004));let y0=0,y1=h-1,x0=0,x1=w-1;
+ while(y0<h&&L[y0]<mL)y0++;while(y1>y0&&L[y1]<mL)y1--;while(x0<w&&C[x0]<mC)x0++;while(x1>x0&&C[x1]<mC)x1--;
+ if(y0>=h||x0>=w){y0=0;y1=h-1;x0=0;x1=w-1}
+ const bw=x1-x0+1,bh=y1-y0+1,S2=FOTO_PADRAO.lado,k=Math.round(S2*FOTO_PADRAO.ocupa)/Math.max(bw,bh),nw=Math.max(1,Math.round(bw*k)),nh=Math.max(1,Math.round(bh*k));
+ const c=document.createElement('canvas');c.width=S2;c.height=S2;const q=c.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,S2,S2);q.imageSmoothingQuality='high';
+ q.drawImage(a,x0,y0,bw,bh,Math.round((S2-nw)/2),Math.round((S2-nh)/2),nw,nh);
+ const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.86));if(!b)throw new Error('Não consegui converter a imagem');return b}
 async function fotosComIA(ids,aoFim){ids=[...new Set(ids)];if(!ids.length)return toast('Nenhum produto ativo sem foto');
  const nome=id=>bonito(S.produtos.find(p=>p.id===id)?.nome||'Produto'),res=[];let parou='';
  const pintar=(fim)=>{const ok=res.filter(x=>x.ok),no=res.filter(x=>!x.ok);$('#mbox').innerHTML=`<h2>${fim?`${ok.length} de ${ids.length} ${ids.length===1?'produto ganhou':'produtos ganharam'} foto`:'Buscando as fotos na internet…'}</h2><p class="mu sm">${fim?(parou?esc(parou):'A IA conferiu marca, sabor e tamanho antes de gravar. O caixa mostra as fotos novas em até 10 minutos.'):`A IA procura em lojas grandes, confere cada imagem e grava a que bate com o produto. ${res.length} de ${ids.length} prontos.`}</p>
@@ -924,7 +940,7 @@ function prEditar(pid){
  <form id="prF" class="prform" autocomplete="off">
   <div class="prfoto"><div class="prfbox" id="prFbox">${ft&&PR.urls[ft]?`<img src="${PR.urls[ft]}" alt="">`:`<div class="mu sm" style="text-align:center;padding:10px"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="display:block;margin:0 auto 6px"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>Sem foto</div>`}</div>
    <label class="btn sm" style="width:100%">${ft?'Trocar foto':'Enviar foto'}<input type="file" id="prArq" accept="image/jpeg,image/png,image/webp" hidden></label>
-   <span class="mu sm" style="text-align:center">JPG, PNG ou WebP até 3 MB. Embalagem de frente, fundo claro.</span></div>
+   <span class="mu sm" style="text-align:center">JPG, PNG ou WebP até 8 MB. Embalagem de frente, fundo claro. A foto entra no padrão sozinha: quadrada, fundo branco, produto centralizado.</span></div>
   <div class="stack" style="gap:18px">
    <section class="prsec"><h3>Identificação</h3>
     <label class="f">Nome do produto<input name="nome" required maxlength="120" value="${esc(p?.nome||'')}" placeholder="Ex.: Coca-Cola Lata 350ml"></label>
@@ -953,7 +969,8 @@ function prEditar(pid){
  let arquivo=null;
  // NCM de bebida alcoólica (22.03 a 22.06 e 22.08) marca o 18+ sozinho; 22.07 é álcool etílico, fica de fora
  $('#prF').ncm.addEventListener('input',e=>{if(/^220[34568]/.test(e.target.value.replace(/\D/g,'')))$('#prF').maior18.checked=true});
- $('#prArq').onchange=e=>{const f=e.target.files[0];if(!f)return;if(!['image/jpeg','image/png','image/webp'].includes(f.type))return toast('Use JPG, PNG ou WebP');if(f.size>3e6)return toast('A imagem passa de 3 MB');arquivo=f;$('#prFbox').innerHTML=`<img src="${URL.createObjectURL(f)}" alt="">`};
+ $('#prArq').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!['image/jpeg','image/png','image/webp'].includes(f.type))return toast('Use JPG, PNG ou WebP');if(f.size>8e6)return toast('A imagem passa de 8 MB');
+  try{arquivo=await fotoPadrao(f)}catch(x){arquivo=null;return toast(x.message||'Não consegui abrir esta imagem')}$('#prFbox').innerHTML=`<img src="${URL.createObjectURL(arquivo)}" alt="">`};
  $('#prAplicar').onclick=()=>{const v=$('#prTodos').value.trim();if(Number.isNaN(prCent(v))||!v)return toast('Digite um preço, ex.: 12,90');document.querySelectorAll('[data-pl]').forEach(i=>i.value=v)};
  if(!novo)$('#prAtv').onclick=async()=>{const at=!(d.ativo??p.ativo);const r=await sb.from('produtos').update({ativo:at,atualizado_em:new Date().toISOString()}).eq('id',pid).eq('empresa_id',S.emp.id);if(r.error)return toast('Erro: '+r.error.message);toast(at?'Produto reativado':'Produto inativado. Sai dos caixas em até 10 minutos.');fechar();await carregar();await prCarregarExtras(true);telaProd()};
  $('#prSalvar').onclick=()=>prSalvar(pid,arquivo);
@@ -1014,10 +1031,10 @@ async function prSalvar(pid,arquivo){
   if(precos.length){const r=await sb.from('precos_local').upsert(precos.map(x=>({...x,empresa_id:e,produto_id:id,atualizado_em:new Date().toISOString()})),{onConflict:'produto_id,local_id'});if(r.error)throw r.error}
   const limpos=[...document.querySelectorAll('[data-pl]')].filter(i=>!i.value.trim()).map(i=>i.dataset.pl);
   if(pid&&limpos.length){const r=await sb.from('precos_local').delete().eq('produto_id',id).eq('empresa_id',e).in('local_id',limpos);if(r.error)throw r.error}
-  if(arquivo){const ext=arquivo.type==='image/png'?'png':arquivo.type==='image/webp'?'webp':'jpg',path=`${e}/${id}/manual-${Date.now()}.${ext}`;
-   const up=await sb.storage.from('produtos').upload(path,arquivo,{contentType:arquivo.type});if(up.error)throw new Error('A foto não subiu: '+up.error.message);
+  if(arquivo){const path=`${e}/${id}/padrao-${Date.now()}.jpg`;
+   const up=await sb.storage.from('produtos').upload(path,arquivo,{contentType:'image/jpeg'});if(up.error)throw new Error('A foto não subiu: '+up.error.message);
    await sb.from('produto_fotos').delete().eq('produto_id',id).eq('empresa_id',e).eq('principal',true);
-   const r=await sb.from('produto_fotos').insert({empresa_id:e,produto_id:id,path,principal:true,ordem:0});if(r.error)throw r.error}
+   const r=await sb.from('produto_fotos').insert({empresa_id:e,produto_id:id,path,principal:true,ordem:0,padrao:FOTO_PADRAO.versao});if(r.error)throw r.error}
   fechar();toast(pid?'Produto salvo. Os caixas atualizam em até 10 minutos.':'Produto cadastrado. Os caixas recebem em até 10 minutos.');
   await carregar();await prCarregarExtras(true);telaProd()}
  catch(x){bt.disabled=false;bt.textContent=pid?'Salvar alterações':'Cadastrar produto';err('Não foi possível salvar: '+(x.message||x))}}
