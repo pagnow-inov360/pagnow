@@ -223,7 +223,10 @@ Deno.serve(async (req) => {
     // loja sem controle de estoque (quase nenhum produto com saldo lançado): não mostra "esgotado", senão o app
     // trava a compra de produtos que estão na prateleira
     const comSaldo = ativos.filter((p: any) => (saldo.get(p.produtos.id) ?? 0) > 0).length;
-    const controla = comSaldo >= Math.max(5, ativos.length * 0.3);
+    // "Só o que tem estoque" (loja nova ou pequena): o filtro vale desde o primeiro produto lançado
+    const estrito = s.l.sem_estoque === "so_estoque";
+    const esconde = estrito || s.l.sem_estoque === "esconder";
+    const controla = estrito || comSaldo >= Math.max(5, ativos.length * 0.3);
     // "Últimas unidades": até quantas unidades o selo aparece (Painel › App do cliente; 0 = nunca)
     const poucos = Number.isInteger(s.l.ultimas_unidades) ? s.l.ultimas_unidades : 3;
     const produtos = ativos.map((p: any) => {
@@ -234,13 +237,13 @@ Deno.serve(async (req) => {
         estoque: !controla ? null : q <= 0 ? "esgotado" : q <= poucos ? "poucos" : "tem" };
     }).sort((a: any, b: any) => a.nome.localeCompare(b.nome, "pt-BR"))
       // loja com "tirar da prateleira sem estoque" (Painel › Caixas): esgotado não aparece no app até o estoque entrar
-      .filter((p: any) => !(s.l.sem_estoque === "esconder" && p.estoque === "esgotado"));
+      .filter((p: any) => !(esconde && p.estoque === "esgotado"));
     // avise-me: o que o cliente pediu e o que já voltou ao estoque (avisa uma vez só)
     const { data: avs } = await db.from("avisos_estoque").select("id, produto_id").eq("cliente_app_id", s.c.id).is("avisado_em", null);
     const voltou = (avs ?? []).filter((a: any) => (saldo.get(a.produto_id) ?? 0) > 0);
     if (voltou.length) await db.from("avisos_estoque").update({ avisado_em: new Date().toISOString() }).in("id", voltou.map((a: any) => a.id));
     const chegaram = voltou.map((a: any) => produtos.find((p: any) => p.id === a.produto_id)).filter(Boolean).map((p: any) => ({ id: p.id, nome: p.nome }));
-    return json({ produtos, sem_estoque: s.l.sem_estoque === "esconder" ? "esconder" : "apagado", perm: s.perm, avisos: (avs ?? []).filter((a: any) => !voltou.includes(a)).map((a: any) => a.produto_id), chegaram });
+    return json({ produtos, sem_estoque: esconde ? "esconder" : "apagado", perm: s.perm, avisos: (avs ?? []).filter((a: any) => !voltou.includes(a)).map((a: any) => a.produto_id), chegaram });
   }
 
   if (acao === "pendentes") {
