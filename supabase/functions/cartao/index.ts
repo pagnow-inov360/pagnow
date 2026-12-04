@@ -18,6 +18,7 @@ const GLOBAL = () => Deno.env.get("MP_PERMITIR_CREDENCIAL_GLOBAL") === "true";
 const TERMINAL_VIRTUAL = "NEWLAND_N950__SBX0000001";
 // sinal que mantém a Point acordada (ação "acordar")
 const PASSO_SINAL = 15; // minutos (Tom pediu 15 em 03/12, depois de a Point amanhecer fora do ar com 20)
+const PASSO_SINAL_NOITE = 5; // minutos: das 22h (Brasília) até a primeira venda aprovada do dia (Tom, 04/12)
 const EXPIRA = "PT3M"; // a maquininha desiste sozinha depois de 3 minutos
 // marca da cobrança que não chegou na maquininha em 20 s (o caixa avisa); também aparece na conferência das 8h
 const SEM_RESPOSTA = "Maquininha não respondeu em 20 s";
@@ -489,8 +490,13 @@ Deno.serve(async (req) => {
     const { data: aberta } = await db.from("cobrancas_cartao").select("id").eq("dispositivo_id", d.id).in("status", ABERTOS).limit(1);
     if (aberta?.length) return json({ ok: false, motivo: "cobranca_aberta" });
     // intervalo: PASSO_SINAL min (o caixa pergunta a cada 5 min e o servidor decide)
-    const gapMin = PASSO_SINAL - 1;
     const agoraMs = Date.now();
+    // noite: desde as 22h de Brasília (UTC-3) até a primeira venda aprovada deste caixa
+    const brt = new Date(agoraMs - 3 * 3600_000);
+    const noiteIni = Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate(), 22) + 3 * 3600_000 - (brt.getUTCHours() >= 22 ? 0 : 86_400_000);
+    const { data: va } = await db.from("cobrancas_cartao").select("id").eq("dispositivo_id", d.id).eq("status", "aprovado").gte("criado_em", new Date(noiteIni).toISOString()).limit(1);
+    const passo = va?.length ? PASSO_SINAL : PASSO_SINAL_NOITE;
+    const gapMin = passo - 1;
     // última vez que a Point trabalhou: último sinal ou última cobrança no cartão deste caixa
     const { data: us } = await db.from("point_sinais").select("criado_em").eq("dispositivo_id", d.id).order("criado_em", { ascending: false }).limit(1);
     const { data: uc } = await db.from("cobrancas_cartao").select("criado_em").eq("dispositivo_id", d.id).neq("forma", "pix").order("criado_em", { ascending: false }).limit(1);
