@@ -12,9 +12,12 @@ export const TIPOS = {
   consumo: { n: 'Consumo', p: 'vi', txt: 'colaborador, para descontar' },
   contagem: { n: 'Contagem', p: 'new', txt: 'saldo passou a ser o contado' },
   zerar: { n: 'Estoque zerado', p: 'bad', txt: 'saldo do local levado a zero' },
+  quebra: { n: 'Quebra', p: 'bad', txt: 'sumiu sem passar no caixa' },
 };
-const PERDA = new Set(['vencido', 'avariado']);
-const G = { aba: 'mov', per: '30', tipo: '', loc: '', quem: '', q: '', ord: 'rec', cq: '', cord: 'nome', cst: 'ativos', dados: null, colab: null };
+const PERDA = new Set(['vencido', 'avariado', 'quebra']);
+// motivos da quebra de estoque (mesma lista no banco e no app do abastecedor)
+export const MOTIVOS = { furto: 'Furto ou sumiço', consumo: 'Consumo sem registro', avaria: 'Avaria', erro_contagem: 'Erro de contagem', outro: 'Outro' };
+const G = { aba: 'mov', qper: '30', qloc: '', qmot: '', qq: '', qord: 'rec', qvis: 'reg', per: '30', tipo: '', loc: '', quem: '', q: '', ord: 'rec', cq: '', cord: 'nome', cst: 'ativos', dados: null, colab: null };
 const LINK_APP = () => new URL('../abastecedor/', location.href).href;
 const nf = n => (+n || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 const dataH = iso => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -24,18 +27,19 @@ const semAc = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
 // resumo usado pelo Financeiro, pela Inteligência e pela Central de ações
 export async function resumoMovimentos(C, dias = 30) {
   const { sb, S } = C, desde = new Date(Date.now() - dias * 864e5).toISOString();
-  const r = await sb.from('movimentacoes').select('id,tipo,origem_id,itens,valor_custo,valor_cobrar,colaborador_id,colaborador_nome,descontado_em,criado_em').eq('empresa_id', S.emp.id).is('desfeita_em', null).gte('criado_em', desde).limit(5000);
+  const r = await sb.from('movimentacoes').select('id,tipo,origem_id,itens,valor_custo,valor_venda,valor_cobrar,colaborador_id,colaborador_nome,descontado_em,criado_em').eq('empresa_id', S.emp.id).is('desfeita_em', null).gte('criado_em', desde).limit(5000);
   if (r.error) return null;
   const perdas = r.data.filter(m => PERDA.has(m.tipo)), cons = r.data.filter(m => m.tipo === 'consumo');
   const porProd = new Map(), porLoja = new Map();
   for (const m of perdas) {
     porLoja.set(m.origem_id, (porLoja.get(m.origem_id) || 0) + m.valor_custo);
-    for (const x of m.itens || []) { const a = porProd.get(x.produto_id) || { id: x.produto_id, nome: x.nome, q: 0, valor: 0, venc: 0, avar: 0 }; const v = Math.round(x.qtd * (x.custo_unit || 0)); a.q += +x.qtd; a.valor += v; a[m.tipo === 'vencido' ? 'venc' : 'avar'] += v; porProd.set(x.produto_id, a); }
+    for (const x of m.itens || []) { const a = porProd.get(x.produto_id) || { id: x.produto_id, nome: x.nome, q: 0, valor: 0, venc: 0, avar: 0, queb: 0 }; const v = Math.round(x.qtd * (x.custo_unit || 0)); a.q += +x.qtd; a.valor += v; a[m.tipo === 'vencido' ? 'venc' : m.tipo === 'quebra' ? 'queb' : 'avar'] += v; porProd.set(x.produto_id, a); }
   }
   const pend = cons.filter(m => !m.descontado_em), pessoas = new Set(pend.map(m => m.colaborador_id));
   return {
     dias, perdaValor: perdas.reduce((s, m) => s + m.valor_custo, 0), vencidoValor: perdas.filter(m => m.tipo === 'vencido').reduce((s, m) => s + m.valor_custo, 0),
     avariadoValor: perdas.filter(m => m.tipo === 'avariado').reduce((s, m) => s + m.valor_custo, 0), perdasN: perdas.length,
+    quebraValor: perdas.filter(m => m.tipo === 'quebra').reduce((s, m) => s + m.valor_custo, 0), quebraN: perdas.filter(m => m.tipo === 'quebra').length,
     consumoCusto: cons.reduce((s, m) => s + m.valor_custo, 0), consumoCobrar: cons.reduce((s, m) => s + m.valor_cobrar, 0),
     pendenteCobrar: pend.reduce((s, m) => s + m.valor_cobrar, 0), pendentePessoas: pessoas.size,
     produtos: [...porProd.values()].sort((a, b) => b.valor - a.valor), porLoja,
@@ -45,18 +49,19 @@ export async function resumoMovimentos(C, dias = 30) {
 export async function telaMovimentos(C) {
   const { $, S } = C, M = $('#main'), t0 = S.tela, V = C.vista || {};
   // o menu mostra parte das abas em cada lugar: Estoque (movimentações e consumo) e Equipe (colaboradores, abastecedores)
-  const abas = [['mov', 'Movimentações'], ['cons', 'Consumo a descontar'], ['col', 'Colaboradores'], ['abs', 'Abastecedores']].filter(([k]) => !V.abas || V.abas.includes(k));
+  const abas = [['mov', 'Movimentações'], ['qb', 'Quebras'], ['cons', 'Consumo a descontar'], ['col', 'Colaboradores'], ['abs', 'Abastecedores']].filter(([k]) => !V.abas || V.abas.includes(k));
   if (!abas.some(([k]) => k === G.aba)) G.aba = abas[0][0];
   const temAbs = abas.some(([k]) => k === 'abs');
   M.innerHTML = `<div class="head"><div><h1>${C.esc(V.h1 || 'Movimentações')}</h1><p>${C.esc(V.p || 'Tudo o que o app do abastecedor registra: retorno ao CD, vencido, avariado, consumo de colaborador, troca de loja e abastecimento avulso.')}</p></div>
-    ${G.aba === 'abs' ? '' : '<div class="row"><button class="btn" id="mvApp">App do abastecedor</button></div>'}</div>
+    ${G.aba === 'abs' ? '' : `<div class="row">${G.aba === 'qb' && ['dono', 'gerente'].includes(S.papel) ? '<button class="btn pri" id="qbNovo">Registrar quebra</button>' : ''}<button class="btn" id="mvApp">App do abastecedor</button></div>`}</div>
     ${abas.length > 1 ? `<div class="fnseg" role="tablist" style="margin-bottom:18px">${abas.map(([k, n]) => `<button class="${G.aba === k ? 'on' : ''}" data-aba="${k}">${n}</button>`).join('')}</div>` : ''}
     <div id="mvCorpo"><p class="vazio">Carregando…</p></div>`;
   M.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { G.aba = b.dataset.aba; telaMovimentos(C); });
+  const bq = $('#qbNovo'); if (bq) bq.onclick = () => novaQuebra(C);
   const ba = $('#mvApp'); if (ba) ba.onclick = () => { if (temAbs) { G.aba = 'abs'; telaMovimentos(C); } else C.ir('eqab'); };
   try { await carregar(C); } catch (e) { const el = $('#mvCorpo'); if (el) el.innerHTML = `<p class="vazio">Não foi possível carregar: ${C.esc(e.message)}</p>`; return; }
   if (S.tela !== t0) return;
-  ({ mov: abaMov, cons: abaCons, col: abaCol, abs: abaAbs })[G.aba](C);
+  ({ mov: abaMov, qb: abaQuebra, cons: abaCons, col: abaCol, abs: abaAbs })[G.aba](C);
 }
 async function carregar(C) {
   const { sb, S } = C;
@@ -85,7 +90,7 @@ function abaMov(C) {
   L.sort({ rec: (a, b) => b.criado_em.localeCompare(a.criado_em), ant: (a, b) => a.criado_em.localeCompare(b.criado_em), val: (a, b) => val(b) - val(a), prod: (a, b) => b.qtd_produtos - a.qtd_produtos }[G.ord]);
   const contaTipo = k => noPer.filter(m => m.tipo === k).length;
   el.innerHTML = `<div class="grid4" style="margin-bottom:16px">
-    <div class="kpi"><span>Perdas</span><b class="num" style="color:${perdas.length ? 'var(--badt)' : 'inherit'}">${brl(soma(perdas, 'valor_custo'))}</b><small>vencido ${brl(soma(perdas.filter(m => m.tipo === 'vencido'), 'valor_custo'))} · avariado ${brl(soma(perdas.filter(m => m.tipo === 'avariado'), 'valor_custo'))}</small></div>
+    <div class="kpi"><span>Perdas</span><b class="num" style="color:${perdas.length ? 'var(--badt)' : 'inherit'}">${brl(soma(perdas, 'valor_custo'))}</b><small>vencido ${brl(soma(perdas.filter(m => m.tipo === 'vencido'), 'valor_custo'))} · avariado ${brl(soma(perdas.filter(m => m.tipo === 'avariado'), 'valor_custo'))} · quebra ${brl(soma(perdas.filter(m => m.tipo === 'quebra'), 'valor_custo'))}</small></div>
     <div class="kpi"><span>Consumo de colaboradores</span><b class="num">${brl(soma(cons, 'valor_cobrar'))}</b><small>a descontar · custo ${brl(soma(cons, 'valor_custo'))}</small></div>
     <div class="kpi"><span>Mudou de lugar</span><b class="num">${moveu.length}</b><small>${moveu.filter(m => m.tipo === 'retorno').length} retornos · ${moveu.filter(m => m.tipo === 'transferencia').length} trocas · ${moveu.filter(m => m.tipo === 'abastecimento').length} abastecimentos</small></div>
     <div class="kpi"><span>Registros no período</span><b class="num">${noPer.length}</b><small>${noPer.filter(m => m.desfeita_em).length} desfeitos</small></div></div>
@@ -123,9 +128,9 @@ function verMov(C, m) {
   document.getElementById('modal').classList.add('wide');
   modal(`<h2>${t.n}</h2><p class="mu">${dataH(m.criado_em)} · ${esc(m.usuario_email || '')}</p>
     <p style="margin:10px 0">${esc(nomeLocal(S, m.origem_id))}${m.destino_id ? ' → ' + esc(nomeLocal(S, m.destino_id)) : ''}${m.colaborador_nome ? ' · ' + esc(m.colaborador_nome) + (m.desconto_pct ? ` (${pct(m.desconto_pct)} de desconto)` : '') : ''}</p>
-    ${m.obs ? `<p class="mu">"${esc(m.obs)}"</p>` : ''}
+    ${m.motivo ? `<p><span class="pill bad">${esc(MOTIVOS[m.motivo] || m.motivo)}</span></p>` : ''}${m.obs ? `<p class="mu">"${esc(m.obs)}"</p>` : ''}
     <div class="tblwrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>Produto</th><th class="n">Qtd.</th><th class="n">Custo un.</th><th class="n">Preço un.</th><th class="n">Total custo</th></tr></thead><tbody>
-    ${(m.itens || []).map(x => `<tr><td>${esc(bonito(x.nome))}</td><td class="n num">${nf(x.qtd)}</td><td class="n num">${x.custo_unit ? brl(x.custo_unit) : '<span class="mu">sem custo</span>'}</td><td class="n num">${x.preco_unit ? brl(x.preco_unit) : '—'}</td><td class="n num">${brl(Math.round(x.qtd * (x.custo_unit || 0)))}</td></tr>`).join('')}
+    ${(m.itens || []).map(x => `<tr><td>${esc(bonito(x.nome))}${x.sistema != null ? `<div class="mu sm">sistema ${nf(x.sistema)} · contado ${nf(x.contado)}</div>` : ''}</td><td class="n num">${nf(x.qtd)}</td><td class="n num">${x.custo_unit ? brl(x.custo_unit) : '<span class="mu">sem custo</span>'}</td><td class="n num">${x.preco_unit ? brl(x.preco_unit) : '—'}</td><td class="n num">${brl(Math.round(x.qtd * (x.custo_unit || 0)))}</td></tr>`).join('')}
     </tbody><tfoot><tr><td colspan="4">${m.tipo === 'consumo' ? `Preço de venda ${brl(m.valor_venda)} · a descontar ${brl(m.valor_cobrar)}${m.descontado_em ? ' · descontado em ' + dataH(m.descontado_em) : ''}` : 'Total'}</td><td class="n num">${brl(m.valor_custo)}</td></tr></tfoot></table></div>
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-close>Fechar</button></div>`);
 }
@@ -141,6 +146,156 @@ function desfazer(C, m) {
     if (r.error) { e.target.disabled = false; toast(r.error.message); return; }
     fechar(); toast('Movimentação desfeita'); telaMovimentos(C);
   };
+}
+
+// ---------- aba: quebras de estoque (sumiu sem passar no caixa) ----------
+// Registradas pelo dono/gerente aqui ou na Conferência de estoque do app do abastecedor.
+// Cada quebra baixa o saldo como perda pelo custo e pode ser desfeita (nada é apagado).
+function abaQuebra(C) {
+  const { $, esc, brl, S, bonito } = C, el = $('#mvCorpo');
+  const dias = +G.qper, desde = dias ? Date.now() - dias * 864e5 : 0;
+  const noPer = G.dados.filter(m => m.tipo === 'quebra' && new Date(m.criado_em).getTime() >= desde);
+  const ativos = noPer.filter(m => !m.desfeita_em);
+  const q = semAc(G.qq.trim());
+  const passa = m => (!G.qloc || m.origem_id === G.qloc) && (!G.qmot || m.motivo === G.qmot)
+    && (!q || semAc((m.itens || []).map(x => x.nome).join(' ') + ' ' + (m.obs || '') + ' ' + quemFez(m)).includes(q));
+  const L = noPer.filter(passa), A = L.filter(m => !m.desfeita_em);
+  const un = M => M.reduce((s, m) => s + (m.itens || []).reduce((a, x) => a + (+x.qtd || 0), 0), 0);
+  const custo = M => M.reduce((s, m) => s + (m.valor_custo || 0), 0), venda = M => M.reduce((s, m) => s + (m.valor_venda || 0), 0);
+  // por loja e por produto (só o que não foi desfeito)
+  const porLoja = new Map(), porProd = new Map();
+  for (const m of A) {
+    const l = porLoja.get(m.origem_id) || { id: m.origem_id, nome: nomeLocal(S, m.origem_id), q: 0, c: 0, v: 0, n: 0, prods: new Set(), mot: {}, ult: '' };
+    l.n++; l.c += m.valor_custo || 0; l.v += m.valor_venda || 0; l.mot[m.motivo] = (l.mot[m.motivo] || 0) + (m.valor_custo || 0); if (m.criado_em > l.ult) l.ult = m.criado_em;
+    for (const x of m.itens || []) {
+      l.q += +x.qtd; l.prods.add(x.produto_id);
+      const p = porProd.get(x.produto_id) || { id: x.produto_id, nome: x.nome, q: 0, c: 0, v: 0, n: 0, lojas: new Set(), ult: '' };
+      p.q += +x.qtd; p.c += Math.round(x.qtd * (x.custo_unit || 0)); p.v += Math.round(x.qtd * (x.preco_unit || 0)); p.n++; p.lojas.add(m.origem_id); if (m.criado_em > p.ult) p.ult = m.criado_em;
+      porProd.set(x.produto_id, p);
+    }
+    porLoja.set(m.origem_id, l);
+  }
+  const lojaTop = [...porLoja.values()].sort((a, b) => b.c - a.c)[0];
+  const ordF = { val: (a, b) => b.c - a.c, qtd: (a, b) => b.q - a.q, rec: (a, b) => b.ult.localeCompare(a.ult), nome: (a, b) => a.nome.localeCompare(b.nome, 'pt-BR') }[G.qord];
+  const conta = k => noPer.filter(m => !m.desfeita_em && (!G.qloc || m.origem_id === G.qloc) && m.motivo === k).length;
+  const lojasQ = S.locais.filter(l => l.ativo).sort((a, b) => (a.tipo === 'cd') - (b.tipo === 'cd') || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const motTop = mot => { const e = Object.entries(mot).sort((a, b) => b[1] - a[1])[0]; return e ? MOTIVOS[e[0]] || e[0] : '—'; };
+  let corpo = '';
+  if (G.qvis === 'reg') {
+    const R = [...L].map(m => ({ ...m, c: m.valor_custo || 0, q: un([m]), ult: m.criado_em, nome: (m.itens || [])[0]?.nome || '' })).sort(ordF);
+    corpo = `<div class="tblwrap"><table class="tbl"><thead><tr><th>Quando</th><th>Loja</th><th style="min-width:220px">Produto</th><th>Motivo</th><th class="n">Sumiu</th><th class="n">Perda</th><th>Quem</th><th></th></tr></thead><tbody>
+     ${R.slice(0, 500).map(m => { const it = m.itens || [];
+      return `<tr style="${m.desfeita_em ? 'opacity:.5' : ''}"><td class="num" style="white-space:nowrap">${dataH(m.criado_em)}${m.desfeita_em ? '<div class="mu sm">desfeita' + (m.desfeita_motivo ? ': ' + esc(m.desfeita_motivo) : '') + '</div>' : ''}</td>
+       <td>${esc(nomeLocal(S, m.origem_id))}</td>
+       <td>${it.slice(0, 3).map(x => `<b>${esc(bonito(x.nome))}</b>${x.sistema != null ? `<div class="mu sm" style="white-space:nowrap">sistema ${nf(x.sistema)} · prateleira ${nf(x.contado)}</div>` : ''}`).join('')}${it.length > 3 ? `<div class="mu sm">e mais ${it.length - 3}</div>` : ''}${m.obs ? `<div class="mu sm">"${esc(m.obs)}"</div>` : ''}</td>
+       <td><span class="pill bad" style="white-space:nowrap">${esc(MOTIVOS[m.motivo] || 'Quebra')}</span></td>
+       <td class="n num">${nf(m.q)}</td>
+       <td class="n num"><b>${brl(m.c)}</b><div class="mu sm">venda ${brl(m.valor_venda || 0)}</div></td>
+       <td>${esc(quemFez(m))}</td>
+       <td class="n" style="white-space:nowrap"><button class="btn sm" data-ver="${m.id}">Ver</button>${!m.desfeita_em ? ` <button class="btn sm dang" data-desf="${m.id}">Desfazer</button>` : ''}</td></tr>`; }).join('') || `<tr><td colspan="8" class="vazio">${G.dados.some(m => m.tipo === 'quebra') ? 'Nenhuma quebra com esses filtros.' : 'Nenhuma quebra registrada. Use "Registrar quebra" aqui ou, na loja, o app do abastecedor › Conferência de estoque: bipe, informe quantos tem na prateleira e registre a diferença.'}</td></tr>`}
+     </tbody></table></div>`;
+  } else if (G.qvis === 'prod') {
+    const R = [...porProd.values()].sort(ordF);
+    corpo = `<div class="tblwrap"><table class="tbl"><thead><tr><th>Produto</th><th>Lojas</th><th class="n">Vezes</th><th class="n">Unidades</th><th class="n">Perda</th><th class="n">Venda perdida</th><th>Última</th></tr></thead><tbody>
+     ${R.map(p => `<tr><td><b>${esc(bonito(p.nome))}</b></td><td>${[...p.lojas].map(id => esc(nomeLocal(S, id))).join(', ')}</td><td class="n num">${p.n}</td><td class="n num">${nf(p.q)}</td><td class="n num"><b style="color:var(--badt)">${brl(p.c)}</b></td><td class="n num">${brl(p.v)}</td><td class="num" style="white-space:nowrap">${dataH(p.ult)}</td></tr>`).join('') || '<tr><td colspan="7" class="vazio">Nenhuma quebra com esses filtros.</td></tr>'}
+     </tbody>${R.length ? `<tfoot><tr><td colspan="3">Total</td><td class="n num">${nf(un(A))}</td><td class="n num">${brl(custo(A))}</td><td class="n num">${brl(venda(A))}</td><td></td></tr></tfoot>` : ''}</table></div>`;
+  } else {
+    const R = [...porLoja.values()].sort(ordF);
+    corpo = `<div class="tblwrap"><table class="tbl"><thead><tr><th>Loja</th><th class="n">Registros</th><th class="n">Produtos</th><th class="n">Unidades</th><th class="n">Perda</th><th class="n">Venda perdida</th><th>Motivo principal</th><th>Última</th></tr></thead><tbody>
+     ${R.map(l => `<tr><td><b>${esc(l.nome)}</b></td><td class="n num">${l.n}</td><td class="n num">${l.prods.size}</td><td class="n num">${nf(l.q)}</td><td class="n num"><b style="color:var(--badt)">${brl(l.c)}</b></td><td class="n num">${brl(l.v)}</td><td>${esc(motTop(l.mot))}</td><td class="num" style="white-space:nowrap">${dataH(l.ult)}</td></tr>`).join('') || '<tr><td colspan="8" class="vazio">Nenhuma quebra com esses filtros.</td></tr>'}
+     </tbody>${R.length ? `<tfoot><tr><td>Total</td><td class="n num">${A.length}</td><td></td><td class="n num">${nf(un(A))}</td><td class="n num">${brl(custo(A))}</td><td class="n num">${brl(venda(A))}</td><td colspan="2"></td></tr></tfoot>` : ''}</table></div>`;
+  }
+  el.innerHTML = `<div class="grid4" style="margin-bottom:16px">
+    <div class="kpi"><span>Quebra no período</span><b class="num" style="color:${A.length ? 'var(--badt)' : 'inherit'}">${brl(custo(A))}</b><small>pelo custo · ${nf(un(A))} ${un(A) === 1 ? 'unidade' : 'unidades'}</small></div>
+    <div class="kpi"><span>Venda perdida</span><b class="num">${brl(venda(A))}</b><small>pelo preço de cada loja</small></div>
+    <div class="kpi"><span>Loja com mais quebra</span><b style="font-size:18px">${lojaTop ? esc(lojaTop.nome) : '—'}</b><small>${lojaTop ? brl(lojaTop.c) + ' · ' + nf(lojaTop.q) + ' un.' : 'nenhuma quebra no período'}</small></div>
+    <div class="kpi"><span>Registros</span><b class="num">${A.length}</b><small>${L.length - A.length} desfeitos · ${porProd.size} ${porProd.size === 1 ? 'produto' : 'produtos'}</small></div></div>
+   <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
+    <div class="fnseg">${[['7', '7 dias'], ['30', '30 dias'], ['90', '90 dias'], ['0', 'Tudo']].map(([k, n]) => `<button class="${G.qper === k ? 'on' : ''}" data-qper="${k}">${n}</button>`).join('')}</div>
+    <div class="fnseg">${[['reg', 'Registros'], ['prod', 'Por produto'], ['loja', 'Por loja']].map(([k, n]) => `<button class="${G.qvis === k ? 'on' : ''}" data-qvis="${k}">${n}</button>`).join('')}</div>
+    <span class="sp"></span><input type="search" id="qbQ" placeholder="Buscar produto, pessoa ou observação" value="${esc(G.qq)}" style="max-width:300px"></div>
+   <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap">
+    <button class="prchip${!G.qmot ? ' on' : ''}" data-qmot="">Todos os motivos<span class="num">${noPer.filter(m => !m.desfeita_em && (!G.qloc || m.origem_id === G.qloc)).length}</span></button>
+    ${Object.entries(MOTIVOS).map(([k, n]) => `<button class="prchip${G.qmot === k ? ' on' : ''}" data-qmot="${k}">${n}<span class="num">${conta(k)}</span></button>`).join('')}
+    <span class="sp"></span>
+    <select id="qbLoc" style="width:190px"><option value="">Todas as lojas</option>${lojasQ.map(l => `<option value="${l.id}" ${G.qloc === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>
+    <select id="qbOrd" style="width:160px">${[['rec', 'Mais recentes'], ['val', 'Maior perda'], ['qtd', 'Mais unidades'], ['nome', 'Nome A a Z']].map(([k, n]) => `<option value="${k}" ${G.qord === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+   ${corpo}`;
+  el.querySelectorAll('[data-qper]').forEach(b => b.onclick = () => { G.qper = b.dataset.qper; abaQuebra(C); });
+  el.querySelectorAll('[data-qvis]').forEach(b => b.onclick = () => { G.qvis = b.dataset.qvis; abaQuebra(C); });
+  el.querySelectorAll('[data-qmot]').forEach(b => b.onclick = () => { G.qmot = b.dataset.qmot; abaQuebra(C); });
+  $('#qbLoc').onchange = e => { G.qloc = e.target.value; abaQuebra(C); };
+  $('#qbOrd').onchange = e => { G.qord = e.target.value; abaQuebra(C); };
+  const qi = $('#qbQ'); qi.oninput = () => { G.qq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { abaQuebra(C); const n = $('#qbQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
+  el.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => verMov(C, G.dados.find(m => m.id === b.dataset.ver)));
+  el.querySelectorAll('[data-desf]').forEach(b => b.onclick = () => desfazer(C, G.dados.find(m => m.id === b.dataset.desf)));
+}
+
+// registrar quebra à mão (Painel): escolhe a loja, bipa ou busca os produtos, informa quantos tem na prateleira
+function novaQuebra(C) {
+  const { esc, brl, modal, fechar, toast, sb, S, bonito } = C;
+  if (!['dono', 'gerente'].includes(S.papel)) { toast('Só dono ou gerente registra quebra'); return; }
+  const lojasQ = S.locais.filter(l => l.ativo).sort((a, b) => (a.tipo === 'cd') - (b.tipo === 'cd') || a.nome.localeCompare(b.nome, 'pt-BR'));
+  if (!lojasQ.length) { toast('Cadastre uma loja primeiro'); return; }
+  const N = { id: crypto.randomUUID(), loc: (lojasQ.find(l => l.id === G.qloc) || lojasQ[0]).id, itens: [], mot: 'furto', obs: '' };
+  const porCod = new Map(); for (const p of S.produtos) if (p.ean) porCod.set(p.ean, p);
+  for (const c of S.codigos || []) { const p = S.produtos.find(x => x.id === c.produto_id); if (p) porCod.set(c.ean, p); }
+  const custoDe = p => +(p.custo_medio || p.custo || 0);
+  const $m = s => document.querySelector('#mbox ' + s);
+  document.getElementById('modal').classList.add('wide');
+  modal(`<h2>Registrar quebra de estoque</h2><p class="mu sm">Produto que sumiu sem passar no caixa. O saldo da loja baixa e a diferença entra como perda pelo custo. Dá para desfazer depois.</p>
+   <div class="row" style="gap:10px;margin-top:12px;flex-wrap:wrap;align-items:flex-end">
+    <label class="f" style="flex:1;min-width:200px">Loja ou CD<select id="nqLoc">${lojasQ.map(l => `<option value="${l.id}" ${l.id === N.loc ? 'selected' : ''}>${esc(l.nome)}${l.tipo === 'cd' ? ' (CD)' : ''}</option>`).join('')}</select></label>
+    <label class="f" style="flex:2;min-width:240px;position:relative">Produto<input id="nqBusca" placeholder="Bipe o código ou digite o nome" autocomplete="off"><div id="nqSug" class="nqsug"></div></label></div>
+   <div id="nqItens" style="margin-top:12px"></div>
+   <div class="f" style="margin-top:12px">Motivo<div class="row" id="nqMot" style="gap:8px;flex-wrap:wrap;margin-top:6px">${Object.entries(MOTIVOS).map(([k, n]) => `<button type="button" class="prchip${N.mot === k ? ' on' : ''}" data-m="${k}">${n}</button>`).join('')}</div></div>
+   <label class="f" style="margin-top:12px">Observação (opcional)<input id="nqObs" maxlength="300" placeholder="Ex.: conferido na prateleira à noite"></label>
+   <div class="row" style="justify-content:space-between;align-items:center;margin-top:16px;gap:10px;flex-wrap:wrap"><span id="nqTot" class="mu"></span><span class="row" style="gap:8px"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="nqOk" disabled>Registrar quebra</button></span></div>
+   <style>.nqsug{position:absolute;left:0;right:0;top:100%;z-index:5;background:var(--p2);border:1px solid var(--line);border-radius:12px;margin-top:4px;max-height:240px;overflow:auto}.nqsug:empty{display:none}.nqsug button{display:flex;justify-content:space-between;gap:10px;width:100%;padding:10px 12px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);text-align:left;font:inherit}.nqsug button:last-child{border-bottom:0}.nqsug small{color:var(--mu)}
+   .nqit{display:grid;grid-template-columns:1fr 96px 96px 96px 32px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.nqit input{text-align:center;-moz-appearance:textfield}.nqit input::-webkit-outer-spin-button,.nqit input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}.nqit .n{text-align:center}.nqcab{color:var(--mu);font-size:12px;padding-bottom:4px}
+   @media(max-width:640px){.nqit{grid-template-columns:1fr 72px 72px 32px}.nqit .hm{display:none}}</style>`);
+  const saldo = async (pid) => { const r = await sb.from('saldos_estoque').select('saldo').eq('local_id', N.loc).eq('produto_id', pid).maybeSingle(); return r.error ? null : +(r.data?.saldo || 0); };
+  const tot = () => N.itens.reduce((s, x) => s + (x.q > 0 ? Math.round(x.q * custoDe(x.p)) : 0), 0);
+  const desenhar = () => {
+    const el = $m('#nqItens');
+    el.innerHTML = N.itens.length ? `<div class="nqit nqcab"><span>Produto</span><span class="n hm">Sistema</span><span class="n">Prateleira</span><span class="n">Sumiu</span><span></span></div>` + N.itens.map((x, i) => `<div class="nqit"><span><b>${esc(bonito(x.p.nome))}</b><div class="mu sm">${custoDe(x.p) ? 'custo ' + brl(custoDe(x.p)) : 'sem custo cadastrado'}</div></span>
+      <span class="n num hm">${x.sis === undefined ? '…' : x.sis === null ? '—' : nf(x.sis)}</span>
+      <input type="number" inputmode="decimal" min="0" step="1" data-cont="${i}" value="${x.cont ?? ''}" placeholder="—" aria-label="Quantos tem na prateleira">
+      <input type="number" inputmode="decimal" min="0" step="1" data-q="${i}" value="${x.q || ''}" placeholder="0" aria-label="Quantos sumiram">
+      <button type="button" class="btn sm" data-rm="${i}" aria-label="Tirar">✕</button></div>`).join('') : '<p class="vazio" style="padding:14px">Bipe ou busque os produtos que sumiram. Para cada um, informe quantos tem na prateleira: a diferença para o sistema vira a quebra.</p>';
+    el.querySelectorAll('[data-cont]').forEach(inp => inp.oninput = () => { const x = N.itens[+inp.dataset.cont]; x.cont = inp.value === '' ? null : +inp.value; if (x.cont != null && x.sis != null) { x.q = Math.max(0, +(x.sis - x.cont).toFixed(3)); const qi = el.querySelector(`[data-q="${inp.dataset.cont}"]`); qi.value = x.q || ''; } rodape(); });
+    el.querySelectorAll('[data-q]').forEach(inp => inp.oninput = () => { N.itens[+inp.dataset.q].q = +inp.value || 0; rodape(); });
+    el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { N.itens.splice(+b.dataset.rm, 1); desenhar(); });
+    rodape();
+  };
+  const rodape = () => {
+    const ok = N.itens.filter(x => x.q > 0), sobra = N.itens.filter(x => x.cont != null && x.sis != null && x.cont > x.sis);
+    $m('#nqTot').innerHTML = ok.length ? `${ok.length} ${ok.length === 1 ? 'produto' : 'produtos'} · ${nf(ok.reduce((s, x) => s + x.q, 0))} un. · perda de <b style="color:var(--badt)">${brl(tot())}</b>` : sobra.length ? 'Prateleira com mais que o sistema: isso é sobra, acerte pela Contagem de estoque.' : '';
+    $m('#nqOk').disabled = !ok.length;
+  };
+  const add = async p => {
+    if (!p) return; $m('#nqSug').innerHTML = ''; $m('#nqBusca').value = '';
+    let x = N.itens.find(i => i.p.id === p.id); if (!x) { x = { p, sis: undefined, cont: null, q: 0 }; N.itens.unshift(x); }
+    desenhar(); x.sis = await saldo(p.id); desenhar();
+    const inp = document.querySelector(`#mbox [data-cont="${N.itens.indexOf(x)}"]`); if (inp) inp.focus();
+  };
+  const bi = $m('#nqBusca');
+  bi.oninput = () => { const v = bi.value.trim(), el = $m('#nqSug'); if (v.length < 2 || porCod.has(v)) { el.innerHTML = ''; return; }
+    const t = semAc(v), R = S.produtos.filter(p => p.ativo !== false && (semAc(p.nome).includes(t) || (p.ean || '').includes(v))).slice(0, 12);
+    el.innerHTML = R.map(p => `<button type="button" data-p="${p.id}"><span>${esc(bonito(p.nome))}</span><small>${esc(p.ean || '')}</small></button>`).join('') || '<button type="button" disabled><span class="mu">Nenhum produto</span></button>';
+    el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => add(S.produtos.find(p => p.id === b.dataset.p))); };
+  bi.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const p = porCod.get(bi.value.trim()); if (p) add(p); else { const f = $m('#nqSug [data-p]'); if (f) f.click(); else if (bi.value.trim()) toast('Código não cadastrado'); } } };
+  $m('#nqLoc').onchange = async e => { N.loc = e.target.value; for (const x of N.itens) x.sis = undefined; desenhar(); await Promise.all(N.itens.map(async x => { x.sis = await saldo(x.p.id); if (x.cont != null && x.sis != null) x.q = Math.max(0, +(x.sis - x.cont).toFixed(3)); })); desenhar(); };
+  $m('#nqMot').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { N.mot = b.dataset.m; $m('#nqMot').querySelectorAll('[data-m]').forEach(o => o.classList.toggle('on', o === b)); });
+  $m('#nqOk').onclick = async e => {
+    const ok = N.itens.filter(x => x.q > 0); if (!ok.length) return;
+    e.target.disabled = true; e.target.textContent = 'Registrando…';
+    const r = await sb.rpc('registrar_movimentacao', { p: { id: N.id, tipo: 'quebra', motivo: N.mot, origem_id: N.loc, obs: $m('#nqObs').value || null, feito_em: new Date().toISOString(),
+      itens: ok.map(x => ({ produto_id: x.p.id, qtd: x.q, sistema: x.sis ?? null, contado: x.cont ?? null })) } });
+    if (r.error) { e.target.disabled = false; e.target.textContent = 'Registrar quebra'; toast(r.error.message); return; }
+    fechar(); toast(`Quebra registrada: ${brl(r.data?.valor_custo ?? tot())} de perda`); G.aba = 'qb'; telaMovimentos(C);
+  };
+  desenhar(); bi.focus();
 }
 
 // ---------- aba: consumo a descontar ----------

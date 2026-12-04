@@ -148,6 +148,16 @@ select:focus,input:focus,textarea:focus{border-color:var(--y);box-shadow:0 0 0 3
 .cfres .grade{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
 .cfres .grade div{padding:12px 0 12px;display:grid;gap:2px}.cfres .grade div+div{padding-left:14px;border-left:1px solid var(--line)}
 .cfres .grade span{font-size:12px;color:var(--mu)}.cfres .grade b{font:700 17px Manrope,Inter,sans-serif;font-variant-numeric:tabular-nums}
+.qbx{border-top:1px solid var(--line);padding:14px 0 12px;display:grid;gap:12px}
+.qbx .lin{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.qbx .lin span{font-size:14px;color:var(--mu)}
+.qbx input{width:110px;height:52px;border-radius:14px;background:var(--p2);border:1px solid var(--line);color:var(--ink);text-align:center;font:800 24px Manrope,Inter,sans-serif;font-variant-numeric:tabular-nums}
+.qbx .dif{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;background:var(--p2);font-size:14px}
+.qbx .dif b{font:800 20px Manrope,Inter,sans-serif;font-variant-numeric:tabular-nums}
+.qbx .dif.bad{background:rgba(239,68,68,.1);color:var(--bad)}.qbx .dif.ok{background:rgba(34,197,94,.1);color:var(--ok)}.qbx .dif.warn{background:rgba(245,158,11,.1);color:var(--warn)}
+.qbx .dif small{color:var(--mu);font-size:12.5px}
+.qbx .chips{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:visible;padding:0}.qbx .chips button{width:100%;height:40px;padding:0 8px;font-size:12.5px;white-space:nowrap}.qbx .chips button:last-child:nth-child(odd){grid-column:1/-1}
+.qbx input::-webkit-outer-spin-button,.qbx input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}.qbx input{-moz-appearance:textfield}
 .cfbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 2px 10px}
 .cfbar .secao{margin:0}
 .cfbar select{width:auto;min-height:36px;height:36px;padding:0 34px 0 12px;border-radius:10px;font-size:13px;background-position:right 12px center}
@@ -260,7 +270,9 @@ const TIPOS={
 };
 const ORDEM_MOV=['retorno','vencido','avariado','consumo','transferencia'];
 // zerar estoque: só dono ou gerente, fora do formulário (não bipa produto)
-const TZ={nome:'Zerar estoque',curto:'Estoque zerado',cor:'var(--bad)'};
+const TZ={nome:'Zerar estoque',curto:'Estoque zerado',cor:'var(--bad)'},TQ={nome:'Quebra de estoque',curto:'Quebra',cor:'var(--bad)'};
+// motivos da quebra de estoque (mesma lista no banco e no Painel)
+const MOTIVOS={furto:'Furto ou sumiço',consumo:'Consumo sem registro',avaria:'Avaria',erro_contagem:'Erro de contagem',outro:'Outro'};
 
 // ---------- estado ----------
 const D={user:null,emp:null,papel:null,gera:false,listas:null,locais:[],prod:[],porCod:new Map(),preco:new Map(),mm:new Map(),colab:[],saldo:new Map()};
@@ -474,7 +486,7 @@ async function gerarMinha(){const b=$('#lGerar');if(!navigator.onLine){toast('Pr
 function telaMov(){
  $('#app').innerHTML=`<div class="wrap">${topo('Movimentação de produto','Escolha o tipo')}
   <div class="cards">${ORDEM_MOV.map(k=>card(k,TIPOS[k].nome,TIPOS[k].txt,TIPOS[k].ic,TIPOS[k].cor)).join('')}</div>
-  ${D.papel==='dono'||D.papel==='gerente'?`<div class="secao">Gerência</div><div class="cards">${card('conf','Conferência de estoque','Bipe o produto e veja quantos o sistema diz que tem na loja. Só consulta: nada muda no estoque',I.conferir,'var(--y)')}${card('contagem','Contagem de estoque','Conte os produtos de uma loja ou do CD: o saldo de cada um passa a ser o que você contou',I.contar,'var(--blue)')}${card('zerar','Zerar estoque','Deixa todos os produtos de uma loja ou do CD com saldo zero, para começar a contar do início',I.zerar,'var(--bad)')}</div>`:''}</div>`;
+  ${D.papel==='dono'||D.papel==='gerente'?`<div class="secao">Gerência</div><div class="cards">${card('conf','Conferência de estoque','Bipe o produto e veja quantos o sistema diz que tem na loja. Se faltar na prateleira, registre a quebra',I.conferir,'var(--y)')}${card('contagem','Contagem de estoque','Conte os produtos de uma loja ou do CD: o saldo de cada um passa a ser o que você contou',I.contar,'var(--blue)')}${card('zerar','Zerar estoque','Deixa todos os produtos de uma loja ou do CD com saldo zero, para começar a contar do início',I.zerar,'var(--bad)')}</div>`:''}</div>`;
  ligarVoltar();ligarCards();
 }
 
@@ -506,8 +518,8 @@ async function desenharZerar(){const el=$('#zRes'),loc=ZR.loc,nome=nomeLocal(loc
   $('#zIni').onclick=()=>ir('ini')};
 }
 
-// ---------- conferência de estoque (dono/gerente): só consulta, não muda saldo ----------
-const CF={loc:null,itens:[],sel:null,filtro:'todos',ord:'rec',em:null,carregando:false};
+// ---------- conferência de estoque (dono/gerente): consulta o saldo; se faltar, registra a quebra ----------
+const CF={loc:null,itens:[],sel:null,filtro:'todos',ord:'rec',em:null,carregando:false,cont:{},mot:'furto',feito:{},env:false};
 const unid=n=>Math.abs(n)===1?'unidade':'unidades';
 function cfEstado(pid){const sm=D.saldo.get(CF.loc),s=sm?(sm.get(pid)||0):null,mm=D.mm.get(CF.loc+'|'+pid);
  const st=s===null?null:s<0?['bad','Negativo']:s===0?['bad','Zerado']:mm&&s<mm.min?['warn','Abaixo do mínimo']:mm&&mm.max&&s>mm.max?['warn','Acima do máximo']:['ok','OK'];
@@ -516,12 +528,12 @@ function telaConf(){if(!(D.papel==='dono'||D.papel==='gerente')){ir('mov');retur
  const ult=ls(()=>localStorage.getItem('pn-abs-loja'));
  if(!D.locais.some(l=>l.id===CF.loc))CF.loc=(lojas().find(l=>l.id===ult)||lojas()[0]||D.locais[0])?.id;
  const locs=[...lojas(),...cds()];
- $('#app').innerHTML=`<div class="wrap">${topo('Conferência de estoque','Só consulta: nada muda no estoque')}
+ $('#app').innerHTML=`<div class="wrap">${topo('Conferência de estoque','Confira a prateleira e registre o que sumiu')}
   <label class="campo"><span>Loja ou CD</span><select id="cfLoc">${opcoes(locs,CF.loc)}</select></label>
   <div class="bip"><div class="in">${I.lupa}<input type="search" id="cfBusca" placeholder="Bipe ou digite o nome" autocomplete="off" enterkeyhint="search"></div><button class="cam" id="cfCam" aria-label="Ler com a câmera">${I.cam}</button></div>
   <div class="sug" id="cfSug"></div><div id="cfRes"></div><div id="cfLista"></div></div>`;
  ligarVoltar();
- $('#cfLoc').onchange=e=>{CF.loc=e.target.value;carregarConf()};
+ $('#cfLoc').onchange=e=>{CF.loc=e.target.value;CF.cont={};CF.feito={};carregarConf()};
  const bi=$('#cfBusca');
  bi.oninput=()=>{const v=bi.value.trim(),el=$('#cfSug');if(!v||acharCodigo(v)){el.innerHTML='';return}el.innerHTML=buscar(v).map(p=>`<button data-p="${p.id}"><span>${esc(bonito(p.nome))}</span><small>${esc(p.ean||'')}</small></button>`).join('');el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{el.innerHTML='';bi.value='';conferir(D.porId.get(b.dataset.p))})};
  bi.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const p=acharCodigo(bi.value.trim());if(p){bi.value='';$('#cfSug').innerHTML='';conferir(p)}else if(soNum(bi.value)===bi.value.trim()&&bi.value){vibra([80,60,80]);toast('Código não cadastrado')}}};
@@ -541,9 +553,11 @@ function desenharConf(novo){const el=$('#cfRes'),li=$('#cfLista');if(!el||!li)re
  else{const {s,mm,st}=cfEstado(p.id),cor=s===null?'var(--mu)':s<=0?'var(--bad)':st[0]==='warn'?'var(--warn)':'var(--ink)';
   el.innerHTML=`<div class="cfres${novo?' novo':''}"><div class="l1"><div><h2>${esc(bonito(p.nome))}</h2><div class="cod">${esc(p.ean||'sem código')}</div></div>${st?`<span class="pill ${st[0]}" style="white-space:nowrap">${st[1]}</span>`:''}</div>
    <div class="big"><b style="color:${cor}">${s===null?'—':nf(s)}</b><span>${s===null?(CF.carregando?'buscando saldo…':'sem internet para buscar o saldo'):`${unid(s)} no sistema<br>em ${esc(nome)}`}</span></div>
-   <div class="grade">${mm?`<div><span>Mínimo</span><b>${nf(mm.min)}</b></div><div><span>Máximo</span><b>${nf(mm.max)}</b></div><div><span>Para completar</span><b>${s===null?'—':nf(Math.max(0,mm.max-s))}</b></div>`:`<div style="grid-column:1/-1"><span>${CF.loc&&D.locais.find(l=>l.id===CF.loc)?.tipo==='cd'?'Estoque do CD':'Fora do mix desta loja: sem mínimo e máximo'}</span></div>`}</div></div>
+   <div class="grade">${mm?`<div><span>Mínimo</span><b>${nf(mm.min)}</b></div><div><span>Máximo</span><b>${nf(mm.max)}</b></div><div><span>Para completar</span><b>${s===null?'—':nf(Math.max(0,mm.max-s))}</b></div>`:`<div style="grid-column:1/-1"><span>${CF.loc&&D.locais.find(l=>l.id===CF.loc)?.tipo==='cd'?'Estoque do CD':'Fora do mix desta loja: sem mínimo e máximo'}</span></div>`}</div>
+   ${s===null?'':`<div class="qbx"><label class="lin" for="cfCont"><span>Quantos tem na prateleira?</span><input type="number" inputmode="numeric" min="0" step="1" id="cfCont" placeholder="—" value="${CF.cont[p.id]??''}"></label><div id="cfQb"></div></div>`}</div>
    <p class="mu sm" style="margin:10px 4px 0;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>${hora?'Saldo de '+hora:''}</span><button class="lnk sm" id="cfAtu" style="padding:0">${CF.carregando?'Atualizando…':'Atualizar saldo'}</button></p>`;
-  $('#cfAtu').onclick=()=>{if(!CF.carregando)carregarConf()}}
+  $('#cfAtu').onclick=()=>{if(!CF.carregando)carregarConf()};
+  const ci=$('#cfCont');if(ci){ci.oninput=()=>{const v=ci.value.trim();if(v===''){delete CF.cont[p.id]}else CF.cont[p.id]=Math.max(0,Math.round(parseFloat(v.replace(',','.'))*1000)/1000||0);desenharQb(p)};desenharQb(p)}}
  if(!CF.itens.length){li.innerHTML='';return}
  const E=CF.itens.map(x=>({...x,p:D.porId.get(x.pid),...cfEstado(x.pid)})).filter(x=>x.p);
  const FL={todos:['Todos',()=>true],saldo:['Com saldo',x=>x.s>0],zero:['Zerados',x=>x.s===0],neg:['Negativos',x=>x.s<0],min:['Abaixo do mínimo',x=>x.st?.[1]==='Abaixo do mínimo']};
@@ -557,6 +571,29 @@ function desenharConf(novo){const el=$('#cfRes'),li=$('#cfLista');if(!el||!li)re
  li.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{CF.sel=b.dataset.c;desenharConf();window.scrollTo({top:0,behavior:'smooth'})});
  $('#cfLimpa').onclick=()=>{CF.itens=[];CF.sel=null;desenharConf()};
 }
+
+// quebra de estoque na conferência: informou quantos tem, a diferença para o sistema vira perda (só dono/gerente)
+function desenharQb(p){const el=$('#cfQb');if(!el)return;const {s}=cfEstado(p.id),c=CF.cont[p.id],f=CF.feito[p.id];
+ if(f&&c===undefined){el.innerHTML=`<div class="dif ok"><span>Quebra de <b>${nf(f.q)}</b> registrada às ${f.h}</span><small>${esc(MOTIVOS[f.m])}</small></div>`;return}
+ if(c===undefined||s===null){el.innerHTML='';return}
+ const d=+(s-c).toFixed(3);
+ if(d===0){el.innerHTML=`<div class="dif ok"><span>Confere com o sistema</span><b>${nf(c)}</b></div>`;return}
+ if(d<0){el.innerHTML=`<div class="dif warn"><span>Sobra de <b>${nf(-d)}</b></span><small>acerte pela Contagem de estoque</small></div>`;return}
+ const cu=custoDe(p);
+ el.innerHTML=`<div class="dif bad"><span>Faltam <b>${nf(d)}</b> ${unid(d)}</span><small>${cu?'perda de '+brl(Math.round(d*cu)):'sem custo cadastrado'}</small></div>
+  <div class="chips" id="cfMot">${Object.entries(MOTIVOS).map(([k,t])=>`<button data-m="${k}" class="${CF.mot===k?'on':''}">${t}</button>`).join('')}</div>
+  <button class="btn dang" id="cfQbOk"${CF.env?' disabled':''}>${CF.env?'Registrando…':`Registrar quebra de ${nf(d)} ${unid(d)}`}</button>`;
+ el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{CF.mot=b.dataset.m;el.querySelectorAll('[data-m]').forEach(o=>o.classList.toggle('on',o===b))});
+ $('#cfQbOk').onclick=()=>registrarQuebra(p,s,c,d)}
+async function registrarQuebra(p,s,c,d){if(CF.env)return;
+ if(!navigator.onLine){toast('Sem internet: a quebra precisa de internet para baixar o saldo');return}
+ CF.env=true;desenharQb(p);const loc=CF.loc;
+ const r=await sb.rpc('registrar_movimentacao',{p:{id:uuid(),tipo:'quebra',motivo:CF.mot,origem_id:loc,feito_em:new Date().toISOString(),obs:'Conferência de estoque',itens:[{produto_id:p.id,qtd:d,sistema:s,contado:c}]}}).catch(e=>({error:e}));
+ CF.env=false;
+ if(r.error){toast(erroDeRede(r.error)?'Sem internet: tente de novo':r.error.message);desenharQb(p);return}
+ vibra([40,40,40]);const sm=D.saldo.get(loc);if(sm)sm.set(p.id,c);
+ CF.feito[p.id]={q:d,m:CF.mot,h:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};delete CF.cont[p.id];
+ toast(`Quebra registrada: ${nf(d)} ${unid(d)} de ${bonito(p.nome)}`);if(tela==='conf'&&CF.loc===loc)desenharConf()}
 
 // ---------- formulário único das movimentações ----------
 function origemPadrao(tipo){const T=TIPOS[tipo],ult=ls(()=>localStorage.getItem('pn-abs-loja'));
@@ -778,10 +815,10 @@ function desenharHist(){const el=$('#hLista');if(!el||!H.dados)return;
  let L=H.dados.filter(m=>(!H.tipo||m.tipo===H.tipo)&&(!H.loc||m.origem_id===H.loc||m.destino_id===H.loc));
  const val=m=>m.tipo==='consumo'?m.valor_cobrar:m.valor_custo;
  L.sort({rec:(a,b)=>b.criado_em.localeCompare(a.criado_em),ant:(a,b)=>a.criado_em.localeCompare(b.criado_em),val:(a,b)=>val(b)-val(a),prod:(a,b)=>b.qtd_produtos-a.qtd_produtos}[H.ord]);
- el.innerHTML=L.map(m=>{const T=TIPOS[m.tipo]||TZ,it=(m.itens||[]);return `<div class="h ${m.desfeita_em?'des':''}"><div class="l1"><span class="tag" style="--c:${T.cor}"><i></i>${T.curto}${m.desfeita_em?' · desfeita':''}</span><span>${new Date(m.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></div>
+ el.innerHTML=L.map(m=>{const T=TIPOS[m.tipo]||(m.tipo==='quebra'?TQ:TZ),it=(m.itens||[]);return `<div class="h ${m.desfeita_em?'des':''}"><div class="l1"><span class="tag" style="--c:${T.cor}"><i></i>${T.curto}${m.desfeita_em?' · desfeita':''}</span><span>${new Date(m.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></div>
   <b style="font-size:14px">${esc(nomeLocal(m.origem_id))}${m.destino_id?' → '+esc(nomeLocal(m.destino_id)):''}${m.colaborador_nome?' · '+esc(m.colaborador_nome):''}</b>
   <small>${it.slice(0,3).map(x=>`${esc(bonito(x.nome))}: ${nf(x.qtd)}`).join(' · ')}${it.length>3?` e mais ${it.length-3}`:''}</small>
-  <small>${m.qtd_produtos} ${m.qtd_produtos===1?'produto':'produtos'}${m.tipo==='vencido'||m.tipo==='avariado'?' · perda '+brl(m.valor_custo):''}${m.tipo==='consumo'?` · descontar ${brl(m.valor_cobrar)}${m.descontado_em?' (já descontado)':''}`:''}${D.papel!=='repositor'&&m.usuario_email?' · '+esc(m.usuario_email.split('@')[0]):''}</small></div>`}).join('')||'<div class="vazio">Nada registrado com esses filtros.</div>'}
+  <small>${m.qtd_produtos} ${m.qtd_produtos===1?'produto':'produtos'}${m.tipo==='vencido'||m.tipo==='avariado'||m.tipo==='quebra'?' · perda '+brl(m.valor_custo):''}${m.tipo==='consumo'?` · descontar ${brl(m.valor_cobrar)}${m.descontado_em?' (já descontado)':''}`:''}${D.papel!=='repositor'&&m.usuario_email?' · '+esc(m.usuario_email.split('@')[0]):''}</small></div>`}).join('')||'<div class="vazio">Nada registrado com esses filtros.</div>'}
 
 // ---------- ver produto na prateleira ----------
 const CO={loja:null,p:null};
