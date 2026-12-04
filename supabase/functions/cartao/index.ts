@@ -6,6 +6,7 @@
 // - Toda chamada que cria ou muda algo no Mercado Pago leva uma chave de idempotência fixa por cobrança:
 //   repetir a chamada (rede caiu, toque duplo) nunca cria uma segunda cobrança na maquininha.
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { aplicarCupom, codigoCupom } from "../_shared/desconto.ts";
 import { ABERTOS, FINAIS, assinaturaValida, cobrancaDaReferencia, dataOk, descricaoLoja, lerOrdem, lerPix, motivo, pagadorLoja, reais, referencia } from "../_shared/mp.ts";
 import { corpoStone, lerStone, msgStone, stone } from "../_shared/stone.ts";
 
@@ -17,8 +18,11 @@ const TESTE = () => Deno.env.get("MP_POINT_TEST_MODE") === "true";
 const GLOBAL = () => Deno.env.get("MP_PERMITIR_CREDENCIAL_GLOBAL") === "true";
 const TERMINAL_VIRTUAL = "NEWLAND_N950__SBX0000001";
 // sinal que mantém a Point acordada (ação "acordar")
-const PASSO_SINAL = 20; // minutos (decisão de Tom em 02/12; a Point respondeu bem com até 45 min parada)
+const PASSO_SINAL = 15; // minutos (Tom pediu 15 em 03/12, depois de a Point amanhecer fora do ar com 20)
+const PASSO_SINAL_NOITE = 5; // minutos: todo dia das 22h às 6h (Brasília); para na primeira venda aprovada após as 5h (Tom, 04/12)
 const EXPIRA = "PT3M"; // a maquininha desiste sozinha depois de 3 minutos
+// marca da cobrança que não chegou na maquininha em 20 s (o caixa avisa); também aparece na conferência das 8h
+const SEM_RESPOSTA = "Maquininha não respondeu em 20 s";
 // Pix: o Mercado Pago exige no mínimo 30 minutos de validade. O caixa desiste antes (5 min) e cancela o pedido,
 // e um pedido cancelado não aceita mais pagamento.
 const EXPIRA_PIX = "PT30M";
@@ -384,6 +388,10 @@ async function appCliente(req: Request, b: Record<string, any>) {
       if (ja) return ja.cliente_app_id === s.c.id ? json({ status: "aprovado", venda_gravada: true, total: ja.total, repetida: true }) : erro("Pedido inválido");
       calc = await calcularApp(s.c, b.itens);
       if (calc.erro) return erro(calc.erro);
+      const cp = await aplicarCupom(db, s.c.empresa_id, s.c.local_id, b.cupom, calc.linhas, "app:" + s.c.id);
+      if (cp && "erro" in cp) return erro(cp.erro, 409, { cupom_invalido: true });
+      if (cp && cp.total <= 0) return erro("Com este cupom a compra fica sem valor: toque em Finalizar com cupom.", 409, { cupom_zera: true });
+      if (cp) calc = { ...calc, total: cp.total, linhas: cp.linhas, cupom_id: cp.cupom_id, desconto: cp.desconto };
     }
     // bebida alcoólica: no celular vale a declaração de 18 anos ou mais, feita na hora da compra
     const maior18 = dataOk(b.maior18_em);
@@ -405,6 +413,7 @@ async function appCliente(req: Request, b: Record<string, any>) {
     const { data: cob, error } = await db.from("cobrancas_cartao").insert({
       empresa_id: s.c.empresa_id, local_id: s.c.local_id, dispositivo_id: null, cliente_app_id: s.c.id, venda_id: vendaId, forma: "pix",
       valor: calc.total, itens: calc.linhas, iniciada_em: agora(), maior18_em: maior18, terminal_id: null, status: "criando", contingencia: !!s.perm.contingencia,
+      cupom_id: calc.cupom_id ?? null, desconto: calc.desconto ?? 0,
     }).select("*").single();
     if (error?.code === "23505") return erro("Ainda há um Pix seu em andamento. Aguarde um instante e tente de novo.", 409);
     if (error || !cob) return erro("Não foi possível registrar o pagamento", 500);
@@ -426,6 +435,32 @@ async function appCliente(req: Request, b: Record<string, any>) {
       return erro("O Mercado Pago não devolveu o código do Pix. Tente de novo.", 502);
     }
     return json({ ...resposta(fim), pix_qr: pix.qr, pix_qr_img: pix.img });
+  }
+
+  // cupom no carrinho do app: só confere e devolve o desconto (nada é gravado)
+  if (b.acao === "app_cupom") {
+    const calc: any = await calcularApp(s.c, b.itens);
+    if (calc.erro) return erro(calc.erro);
+    const cp = await aplicarCupom(db, s.c.empresa_id, s.c.local_id, b.cupom, calc.linhas, "app:" + s.c.id);
+    if (!cp) return erro("Digite o código do cupom");
+    if ("erro" in cp) return erro(cp.erro, 409);
+    return json({ ok: true, cupom: { codigo: cp.codigo, nome: cp.nome, subtotal: cp.subtotal, desconto: cp.desconto, total: cp.total } });
+  }
+
+  // compra que o cupom deixa em R$ 0,00: grava sem Pix e sem nota
+  if (b.acao === "app_finalizar_cupom") {
+    if (!s.perm.compra) return erro("A compra pelo celular não está liberada agora. Pague no caixa da loja.", 403);
+    if (!uuidOk(b.pedido)) return erro("Pedido inválido");
+    const calc: any = await calcularApp(s.c, b.itens);
+    if (calc.erro) return erro(calc.erro);
+    if (calc.maior18 && !dataOk(b.maior18_em)) return erro("Confirme que você tem 18 anos ou mais para comprar este produto.", 428, { maior18: true });
+    const { data: r, error } = await db.rpc("gravar_venda_cupom", {
+      p_venda: b.pedido, p_empresa: s.c.empresa_id, p_local: s.c.local_id, p_dispositivo: null, p_cliente_app: s.c.id, p_codigo: codigoCupom(b.cupom),
+      p_linhas: calc.linhas, p_iniciada: null, p_teste: false, p_contingencia: !!s.perm.contingencia, p_quem: "app:" + s.c.id,
+    });
+    if (error || !r) return erro("Não foi possível registrar a compra agora. Tente de novo.", 500);
+    if (r.erro) return erro(r.erro, 409);
+    return json({ status: "aprovado", venda_gravada: true, total: 0, desconto: r.desconto ?? null, repetida: !!r.repetida });
   }
 
   if (b.acao === "app_status") {
@@ -517,8 +552,22 @@ Deno.serve(async (req) => {
     const { data: aberta } = await db.from("cobrancas_cartao").select("id").eq("dispositivo_id", d.id).in("status", ABERTOS).limit(1);
     if (aberta?.length) return json({ ok: false, motivo: "cobranca_aberta" });
     // intervalo: PASSO_SINAL min (o caixa pergunta a cada 5 min e o servidor decide)
-    const gapMin = PASSO_SINAL - 1;
     const agoraMs = Date.now();
+    // noite: 22h às 6h de Brasília (UTC-3), 5 em 5 min; após as 5h, a primeira venda aprovada encerra
+    const brt = new Date(agoraMs - 3 * 3600_000);
+    const hBrt = brt.getUTCHours();
+    let passo = PASSO_SINAL;
+    if (hBrt >= 22 || hBrt < 6) {
+      let vendeu = false;
+      if (hBrt >= 5) {
+        // a partir das 5h, a primeira venda aprovada devolve o sinal ao padrão
+        const cincoH = Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate(), 5) + 3 * 3600_000;
+        const { data: va } = await db.from("cobrancas_cartao").select("id").eq("dispositivo_id", d.id).eq("status", "aprovado").gte("criado_em", new Date(cincoH).toISOString()).limit(1);
+        vendeu = !!va?.length;
+      }
+      if (!vendeu) passo = PASSO_SINAL_NOITE;
+    }
+    const gapMin = passo - 1;
     // última vez que a Point trabalhou: último sinal ou última cobrança no cartão deste caixa
     const { data: us } = await db.from("point_sinais").select("criado_em").eq("dispositivo_id", d.id).order("criado_em", { ascending: false }).limit(1);
     const { data: uc } = await db.from("cobrancas_cartao").select("criado_em").eq("dispositivo_id", d.id).neq("forma", "pix").order("criado_em", { ascending: false }).limit(1);
@@ -588,8 +637,14 @@ Deno.serve(async (req) => {
 
     const c0: any = await calcular(d, b.itens, forma);
     if (c0.erro) return erro(c0.erro);
+    // cupom de desconto: o valor cobrado já sai com o desconto, calculado aqui
+    const cp = await aplicarCupom(db, d.empresa_id, d.local_id, b.cupom, c0.linhas, "caixa:" + d.id);
+    if (cp && "erro" in cp) return erro(cp.erro, 409, { cupom_invalido: true });
+    if (cp && cp.total <= 0) return erro("Com este cupom a compra fica sem valor: toque em Finalizar com cupom.", 409, { cupom_zera: true });
+    if (cp && forma !== "pix" && cp.total < 100) return erro("Valor mínimo no cartão: R$ 1,00. Pague com Pix.");
     const { data: cob, error } = await db.from("cobrancas_cartao").insert({
-      empresa_id: d.empresa_id, local_id: d.local_id, dispositivo_id: d.id, venda_id: b.venda_id, forma, valor: c0.total, itens: c0.linhas,
+      empresa_id: d.empresa_id, local_id: d.local_id, dispositivo_id: d.id, venda_id: b.venda_id, forma, valor: cp ? cp.total : c0.total, itens: cp ? cp.linhas : c0.linhas,
+      cupom_id: cp ? cp.cupom_id : null, desconto: cp ? cp.desconto : 0,
       iniciada_em: dataOk(b.iniciada_em), maior18_em: dataOk(b.maior18_em), terminal_id: term, provedor: prov, status: "criando",
     }).select("*").single();
     if (error?.code === "23505") return erro("Já há um pagamento em andamento neste caixa", 409);
@@ -618,6 +673,31 @@ Deno.serve(async (req) => {
       return erro("O Mercado Pago não devolveu o QR do Pix. Tente de novo.", 502);
     }
     return json({ ...resposta(fim), pix_qr: pix.qr, pix_qr_img: pix.img });
+  }
+
+  // 1b) a cobrança não chegou na maquininha em 20 s (tela apagada, desligada ou sem internet): o caixa já orientou o cliente;
+  // aqui marca a cobrança e avisa o dono/gerente no celular, no máximo 1 aviso por caixa a cada 30 min
+  if (acao === "sem_resposta") {
+    if (!uuidOk(b.cobranca)) return erro("cobrança inválida");
+    const { data: c } = await db.from("cobrancas_cartao").select("id, status, forma, criado_em, erro").eq("id", b.cobranca).eq("dispositivo_id", d.id).maybeSingle();
+    if (!c || c.forma === "pix" || !["criando", "aguardando"].includes(c.status) || Date.now() - Date.parse(c.criado_em) < 15_000) return json({ ok: false });
+    if (String(c.erro ?? "").startsWith(SEM_RESPOSTA)) return json({ ok: true, repetido: true });
+    const { count } = await db.from("cobrancas_cartao").select("id", { count: "exact", head: true }).eq("dispositivo_id", d.id)
+      .like("erro", SEM_RESPOSTA + "%").gte("criado_em", new Date(Date.now() - 30 * 60_000).toISOString());
+    await db.from("cobrancas_cartao").update({ erro: SEM_RESPOSTA }).eq("id", c.id);
+    let avisou = false;
+    if (!count) {
+      try {
+        const { data: chave } = await db.rpc("fiscal_chave_interna");
+        const r = await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/avisos", {
+          method: "POST", signal: AbortSignal.timeout(15_000),
+          headers: { "Content-Type": "application/json", "x-beep-interno": String(chave ?? "") },
+          body: JSON.stringify({ acao: "caixa", dispositivo: d.id, evento: "maquininha", desde: c.criado_em }),
+        });
+        avisou = r.ok;
+      } catch { /* aviso é extra: nunca atrapalha a venda */ }
+    }
+    return json({ ok: true, avisou });
   }
 
   // 2) o caixa acompanha o pagamento

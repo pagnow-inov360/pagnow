@@ -245,8 +245,7 @@ function inicio() {
     <div class="agnum"><b class="num">${semCat}</b><span class="mu sm">produtos ativos</span></div>
     <button class="btn pri" id="agOrg" style="justify-self:start">Organizar categorias</button></div>
   </div>
-  <div class="card agmk"><div style="flex:1;min-width:240px"><h2 style="font-size:17px">Markup padrão da loja</h2><p class="mu sm" style="margin-top:2px">Preço sugerido = custo + ${pctTxt(m)}, terminando em ,${String(C.regra().terminacaoCentavos).padStart(2, '0')}. Exemplo: custo ${brl(250)} → <b style="color:var(--ink)">${brl(C.precoSugerido(250))}</b>. Vale também para a entrada de NF-e.</p></div>
-   ${dono ? `<div class="row"><label class="f" style="width:130px">Markup (%)<input id="agMk" inputmode="decimal" value="${(m * 100).toFixed(0)}"></label><button class="btn" id="agMkS" style="align-self:end">Salvar</button></div>` : '<span class="mu sm">Só o dono muda o markup.</span>'}</div>
+  <div class="card agmk"><div style="flex:1;min-width:240px"><h2 style="font-size:17px">Markup padrão da loja: ${pctTxt(m)}</h2><p class="mu sm" style="margin-top:2px">Preço sugerido = custo + ${pctTxt(m)}, terminando em ,${String(C.regra().terminacaoCentavos).padStart(2, '0')}. Exemplo: custo ${brl(250)} → <b style="color:var(--ink)">${brl(C.precoSugerido(250))}</b>.</p></div><button class="btn" id="agMkCfg">Mudar em Configurações</button></div>
   <h2 style="font-size:18px;margin:26px 0 10px">Importações feitas</h2><div class="tblwrap" id="agHist"></div>`;
   historico(); passos();
   const lerX = async files => { if (!files.length) return; ocupado('Lendo as notas…'); try { const t = await textosDe(files); if (!t.length) throw new Error('Nenhum XML encontrado nos arquivos'); comecar('xml', deNotas(t)); } catch (e) { livre(); C.toast(e.message); } };
@@ -255,7 +254,7 @@ function inicio() {
   $('#agFx').onchange = e => lerX([...e.target.files]); $('#agFp').onchange = e => lerP(e.target.files[0]);
   $('#agModelo').onclick = modeloCsv; $('#agSefaz').onclick = sefaz; $('#agOrg').onclick = organizar; $('#agDic').onclick = editarDic;
   if ($('#agCont')) { $('#agCont').onclick = () => { Object.assign(A, { modo: r.modo, origem: r.origem, linhas: r.linhas, leitura: r.leitura, lojas: r.lojas, filtro: 'todos', pag: 0, busca: '' }); revisao(); }; $('#agDesc').onclick = () => { apagarRasc(); inicio(); }; }
-  if ($('#agMkS')) $('#agMkS').onclick = salvarMarkup;
+  $('#agMkCfg').onclick = () => { try { sessionStorage.setItem('cfgAba', 'preco'); } catch (e) { /* sem sessionStorage */ } C.ir('cfg'); };
 }
 async function passos() {
   const el = C.$('#agPassos'); if (!el || !C.resumoAssistente) return;
@@ -521,14 +520,6 @@ function historico() {
   const nome = { xml: 'Notas de compra', planilha: 'Planilha', organizar: 'Categorias' };
   el.innerHTML = `<table class="tbl"><thead><tr><th>Quando</th><th>Origem</th><th>Resultado</th><th>Situação</th><th></th></tr></thead><tbody>${A.lotes.map(l => { const r = l.resumo || {}; return `<tr><td class="mu">${esc(dataHora(l.criado_em))}</td><td>${nome[l.origem]}</td><td>${l.origem === 'organizar' ? (r.organizados || 0) + ' produtos organizados' : (r.criados || 0) + ' produtos criados'}</td><td>${l.desfeito_em ? '<span class="pill">Desfeita</span>' : '<span class="pill ok">Gravada</span>'}</td><td class="n"><button class="btn sm" data-ver="${l.id}">Ver relatório</button></td></tr>`; }).join('')}</tbody></table>`;
   el.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => { const l = A.lotes.find(x => x.id === b.dataset.ver); A.modo = 'relatorio'; A.lote = l; relatorio(l); });
-}
-
-async function salvarMarkup() {
-  const v = num(C.$('#agMk').value); if (v == null || v < 0 || v > 500) return C.toast('Digite o markup em %, ex.: 75');
-  const reg = { ...C.regra(), divisor: Math.round(1 / (1 + v / 100) * 10000) / 10000 };
-  const { error } = await C.sb.from('empresas').update({ regra_preco: reg }).eq('id', C.S.emp.id);
-  if (error) return C.toast('Não foi possível salvar: ' + error.message);
-  C.S.emp.regra_preco = reg; C.toast('Markup salvo: ' + v + '%'); inicio();
 }
 
 // ---------- dicionário editável ----------

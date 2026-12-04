@@ -4,6 +4,8 @@
 // - "teste": a própria pessoa logada pede um aviso de teste nos aparelhos dela.
 // - "diario" inclui a conferência dos caixas (quiosque, bateria, maquininha, sinal).
 // - "caixa": chamado pelo banco (caixas_alerta, a cada minuto) quando um caixa da loja fica 3 min sem sinal e quando volta.
+// - "sem_foto": chamado pelo banco a cada 30 min (8h às 20h). Procura pelo código de barras a foto dos produtos ativos
+//   novos sem foto e grava se achar; depois avisa, num aviso só por empresa, quais continuam sem foto.
 // O dono decide em Configurações › Avisos se a empresa recebe, quem recebe (dono, gerente) e quais tipos.
 // A chave privada das notificações fica só no servidor (segredo VAPID_PRIVATE ou cofre do banco).
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -16,7 +18,7 @@ const PUBLICA = "BLzX5j5PkB1yyecilY6cujpbCFVzKLFvM2Cmqo96UZYwktpE8ZwpuImyMeLmdGS
 const URL_PAINEL = "https://app.pagnow.com.br/gestao/";
 // empresa dona da plataforma (Beep): só ela recebe a conferência de segurança do sistema
 const EMPRESA_PLATAFORMA = "2b4265fe-98e0-4725-9cbb-d612537f3e9d";
-const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true, caixa: true } };
+const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true, caixa: true, fotos: true } };
 
 function igual(a: string, b: string) {
   if (a.length !== b.length) return false;
@@ -28,7 +30,7 @@ const hojeFortaleza = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString()
 const somaDias = (d: string, n: number) => new Date(new Date(d + "T12:00:00Z").getTime() + n * 86400000).toISOString().slice(0, 10);
 const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
-type Aviso = { chave: string; tipo: "estrategico" | "vencimentos" | "abastecimento" | "caixa"; titulo: string; texto: string; tela: string };
+type Aviso = { chave: string; tipo: "estrategico" | "vencimentos" | "abastecimento" | "caixa" | "fotos"; titulo: string; texto: string; tela: string };
 type Assin = { id: string; empresa_id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
 
 async function configurar() {
@@ -77,6 +79,10 @@ async function avisosDaEmpresa(emp: { id: string; inteligencia: Record<string, u
       out.push({ chave: "abastecimento", tipo: "abastecimento", titulo: "Abastecimento e compras", texto: t.join(" e ") + ".", tela: "ini" });
     }
   }
+  // produtos ativos ainda sem foto (o caixa mostra só o nome)
+  const { data: sf } = await db.rpc("produtos_sem_foto");
+  const meus = ((sf || []) as { empresa_id: string; nome: string }[]).filter((p) => p.empresa_id === emp.id);
+  if (meus.length) out.push({ chave: "sem-foto", tipo: "fotos", titulo: meus.length === 1 ? `Produto sem foto: ${meus[0].nome}` : `${meus.length} produtos sem foto`, texto: (meus.length > 1 ? nomes(meus.map((p) => p.nome)) + ". " : "") + "No caixa eles aparecem sem imagem. Toque para pôr a foto.", tela: "ini" });
   // conferência diária dos caixas das lojas: está tudo ligado?
   const cx = await conferirCaixas(emp.id);
   if (cx) out.push(cx);
@@ -120,6 +126,7 @@ async function conferirCaixas(empId: string): Promise<Aviso | null> {
   if (!caixas.length) return null;
   const desde = new Date(Date.now() - 86400000).toISOString();
   const { data: sinais } = await db.from("point_sinais").select("dispositivo_id,chegou").in("dispositivo_id", caixas.map((d: any) => d.id)).gte("criado_em", desde).not("mp_order_id", "is", null);
+  const { data: semResp } = await db.from("cobrancas_cartao").select("dispositivo_id").in("dispositivo_id", caixas.map((d: any) => d.id)).gte("criado_em", desde).like("erro", "Maquininha não respondeu%");
   const ult = await versoesAtuais();
   const linhas: string[] = [];
   for (const d of caixas as any[]) {
@@ -138,6 +145,8 @@ async function conferirCaixas(empId: string): Promise<Aviso | null> {
     if (!d.mp_terminal_id) p.push("sem maquininha ligada");
     const falhas = (sinais || []).filter((x: any) => x.dispositivo_id === d.id && !x.chegou).length;
     if (falhas) p.push(`maquininha não respondeu ${falhas} ${falhas === 1 ? "vez" : "vezes"} nas últimas 24 h`);
+    const semR = (semResp || []).filter((x: any) => x.dispositivo_id === d.id).length;
+    if (semR) p.push(`maquininha não pegou ${semR} ${semR === 1 ? "compra" : "compras"} em 20 s nas últimas 24 h`);
     if (p.length) linhas.push(`${d.locais.nome}: ${p.join(", ")}.`);
   }
   return linhas.length
@@ -157,7 +166,7 @@ function duracao(ms: number) {
 async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: string, reaberto: boolean) {
   const evento = eventoIn === "fora" ? "internet" : eventoIn;
   const tipo = tipoIn === "sistema" ? "sistema" : "internet";
-  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
+  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou", "maquininha"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
   const { data: d } = await db.from("dispositivos").select("id,nome,empresa_id,local_id").eq("id", dispId).maybeSingle();
   if (!d) return { enviados: 0 };
   const { data: emp } = await db.from("empresas").select("id,inteligencia").eq("id", d.empresa_id).maybeSingle();
@@ -169,6 +178,7 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
   const chave = "caixa-" + d.id;
   let av: { titulo: string; texto: string; tela: string; chave: string };
   if (evento === "internet") av = { titulo: `Loja sem internet: ${nome}`, texto: `O caixa parou de mandar sinal às ${quando}. Confira a internet da loja e se o tablet está ligado.`, tela: "cx", chave };
+  else if (evento === "maquininha") av = { titulo: `Maquininha não respondeu: ${nome}`, texto: `Uma compra no cartão às ${quando} não chegou na maquininha em 20 s. O cliente foi orientado a apertar o botão do lado dela ou pagar com Pix. Confira se a maquininha está ligada, acesa e com internet.`, tela: "cx", chave: "maquininha-" + d.id };
   else if (evento === "sistema") av = { titulo: `Sistema fora do ar: ${nome}`, texto: `O PagNow saiu da tela às ${quando} e o tablet está liberado. Confira a câmera da loja e volte o PagNow para a tela.`, tela: "cx", chave };
   else av = {
     titulo: `${tipo === "sistema" ? "Sistema de volta" : reaberto ? "Sistema de volta" : "Internet de volta"}: ${nome}`,
@@ -218,6 +228,122 @@ async function diario() {
   return { enviados };
 }
 
+// ---------------- produto sem foto ----------------
+const UA = "Mozilla/5.0 PagNowGestao/1.0 (fotos de produtos)";
+const nomes = (l: string[], n = 5) => l.slice(0, n).join(", ") + (l.length > n ? ` e mais ${l.length - n}` : "");
+function tipoImagem(b: Uint8Array) {
+  if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45) return "image/webp";
+  return null;
+}
+async function baixar(url: string) {
+  const r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(12000) }).catch(() => null);
+  if (!r?.ok) { await r?.body?.cancel(); return null; }
+  const b = new Uint8Array(await r.arrayBuffer());
+  const tipo = tipoImagem(b);
+  if (!tipo || b.length < 4000 || b.length > 3_000_000) return null;
+  return { b, tipo };
+}
+// código de barras de verdade: dígito verificador certo, sem código interno da loja (começa com 2) e sem
+// código "de mentira" cheio de zeros (ex.: 7890000000017), que nas bases traz a foto de outro produto
+function codigoValido(c: string) {
+  if (c.length < 8 || c.length > 14 || /0{6,}/.test(c) || (c.length === 13 && c[0] === "2")) return false;
+  const d = c.split("").map(Number), dv = d.pop()!;
+  const soma = d.reverse().reduce((s, n, i) => s + n * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (soma % 10)) % 10 === dv;
+}
+// pelo código de barras: base Cosmos (Bluesoft) e, se não tiver, Open Food Facts
+async function fotoPeloCodigo(codigos: string[]) {
+  for (const c0 of codigos) {
+    const c = c0.replace(/\D/g, "").replace(/^0+/, "");
+    if (!codigoValido(c)) continue;
+    const a = await baixar(`https://cdn-cosmos.bluesoft.com.br/products/${c}`);
+    if (a) return { ...a, fonte: "Cosmos" };
+    const v = c.length < 13 ? c.padStart(13, "0") : c;
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${v}.json?fields=image_front_url`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(10000) }).catch(() => null);
+    const j = r?.ok ? await r.json().catch(() => null) : null;
+    const u: string | undefined = j?.product?.image_front_url;
+    if (u) { const o = await baixar(u.replace(/\.(\d+)\.jpg$/, ".jpg")); if (o) return { ...o, fonte: "Open Food Facts" }; }
+  }
+  return null;
+}
+async function gravarFoto(emp: string, pid: string, f: { b: Uint8Array; tipo: string }) {
+  const ext = f.tipo === "image/png" ? "png" : f.tipo === "image/webp" ? "webp" : "jpg";
+  const path = `${emp}/${pid}/principal.${ext}`;
+  const { error: e1 } = await db.storage.from("produtos").upload(path, f.b, { contentType: f.tipo, upsert: true });
+  if (e1) return false;
+  // só grava se o produto continua sem foto (alguém pode ter posto uma enquanto isso)
+  const { data: ja } = await db.from("produto_fotos").select("id").eq("produto_id", pid).eq("principal", true).limit(1);
+  if (ja?.length) return false;
+  const { error: e2 } = await db.from("produto_fotos").insert({ empresa_id: emp, produto_id: pid, path, principal: true, ordem: 0 });
+  return !e2;
+}
+
+async function semFoto() {
+  const t0 = Date.now();
+  const { data: lista, error } = await db.rpc("produtos_sem_foto");
+  if (error) throw new Error(error.message);
+  const sem = (lista || []) as { id: string; empresa_id: string; nome: string; ean: string | null; codigos: string[] }[];
+  const { data: pend } = await db.from("fotos_pendentes").select("produto_id,empresa_id,busca_em,achou_em,avisado_em");
+  const P = new Map((pend || []).map((p) => [p.produto_id, p]));
+  // 1) procura a foto dos que ainda não foram procurados (no máximo 40 por vez, para caber no tempo)
+  let procurados = 0, achados = 0;
+  for (const p of sem) {
+    if (P.get(p.id)?.busca_em || procurados >= 40 || Date.now() - t0 > 90_000) continue;
+    procurados++;
+    const f = await fotoPeloCodigo([p.ean || "", ...(p.codigos || [])].filter(Boolean));
+    const ok = f ? await gravarFoto(p.empresa_id, p.id, f) : false;
+    if (ok) achados++;
+    const agora = new Date().toISOString();
+    const row = { produto_id: p.id, empresa_id: p.empresa_id, busca_em: agora, achou_em: ok ? agora : null, avisado_em: null };
+    await db.from("fotos_pendentes").upsert(row);
+    P.set(p.id, row);
+  }
+  // 2) um aviso por empresa: os que continuam sem foto e os que ganharam foto sozinhos, cada produto uma vez só
+  const novosSem = sem.filter((p) => { const x = P.get(p.id); return x?.busca_em && !x.achou_em && !x.avisado_em; });
+  const novosAchados = [...P.values()].filter((x) => x.achou_em && !x.avisado_em);
+  const empresas = [...new Set([...novosSem.map((p) => p.empresa_id), ...novosAchados.map((x) => x.empresa_id)])];
+  if (!empresas.length) return { procurados, achados, enviados: 0 };
+  const nomeDe = new Map<string, string>();
+  if (novosAchados.length) {
+    const { data: pr } = await db.from("produtos").select("id,nome").in("id", novosAchados.map((x) => x.produto_id));
+    (pr || []).forEach((p) => nomeDe.set(p.id, p.nome));
+  }
+  await configurar();
+  let enviados = 0;
+  for (const empId of empresas) {
+    const s = novosSem.filter((p) => p.empresa_id === empId), a = novosAchados.filter((x) => x.empresa_id === empId);
+    const ids = [...s.map((p) => p.id), ...a.map((x) => x.produto_id)];
+    const { data: emp } = await db.from("empresas").select("id,inteligencia").eq("id", empId).maybeSingle();
+    const intel = (emp?.inteligencia || {}) as Record<string, unknown>;
+    const cfg = { ...PADRAO, ...(intel.avisos as object || {}) } as typeof PADRAO;
+    const comIA = !!(intel.ia as { ativo?: boolean } | undefined)?.ativo;
+    if (cfg.ativo && (cfg.tipos as Record<string, boolean>)?.fotos !== false) {
+      let titulo: string, texto: string;
+      if (s.length) {
+        titulo = s.length === 1 ? `Produto sem foto: ${s[0].nome}` : `${s.length} produtos sem foto`;
+        texto = (s.length > 1 ? nomes(s.map((p) => p.nome)) + ". " : "") + (comIA ? "Toque e peça para a IA buscar a foto na internet e cadastrar." : "Não achei a foto pelo código de barras. Toque para pôr a foto.");
+        if (a.length) texto += ` Ganharam foto sozinhos (confira): ${nomes(a.map((x) => nomeDe.get(x.produto_id) || "produto"), 3)}.`;
+      } else {
+        titulo = a.length === 1 ? `Foto colocada: ${nomeDe.get(a[0].produto_id) || "produto novo"}` : `${a.length} produtos novos ganharam foto`;
+        texto = (a.length > 1 ? nomes(a.map((x) => nomeDe.get(x.produto_id) || "produto")) + ". " : "") + "Achei pelo código de barras e já coloquei. Confira se é a embalagem certa.";
+      }
+      const { data: assins } = await db.from("push_assinaturas").select("id,empresa_id,user_id,endpoint,p256dh,auth").eq("empresa_id", empId);
+      const { data: membros } = await db.from("membros").select("user_id,papel").eq("empresa_id", empId).eq("ativo", true);
+      const papel = new Map((membros || []).map((m) => [m.user_id, m.papel as string]));
+      for (const x of assins || []) {
+        const pp = papel.get(x.user_id);
+        if (!pp || !["dono", "gerente"].includes(pp) || (cfg.papeis as Record<string, boolean>)?.[pp] === false) continue;
+        if (await enviar(x, { titulo, texto, tela: "ini", chave: "sem-foto" })) enviados++;
+      }
+    }
+    // marca como avisado mesmo sem aparelho cadastrado: a lista continua no Painel (Central de ações) e no resumo das 8h
+    await db.from("fotos_pendentes").update({ avisado_em: new Date().toISOString() }).in("produto_id", ids);
+  }
+  return { procurados, achados, enviados };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ erro: "Método não permitido" }, 405);
@@ -229,6 +355,7 @@ Deno.serve(async (req) => {
       const { data: chave } = await db.rpc("fiscal_chave_interna");
       if (!chave || !igual(interno, String(chave))) return json({ erro: "Não autorizado" }, 401);
       if (corpo.acao === "diario") return json(await diario());
+      if (corpo.acao === "sem_foto") return json(await semFoto());
       if (corpo.acao === "caixa") { const c = corpo as { dispositivo?: string; evento?: string; desde?: string; tipo?: string; reaberto?: boolean }; return json(await caixa(String(c.dispositivo || ""), String(c.evento || ""), String(c.desde || ""), String(c.tipo || ""), c.reaberto === true)); }
       return json({ erro: "Ação desconhecida" }, 400);
     }

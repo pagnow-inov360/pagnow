@@ -4,10 +4,11 @@
 
 // o Chrome às vezes preenche o e-mail no campo Modelo (acha que é o usuário da senha): só aceita nome de modelo
 const PUBLICA = 'BLzX5j5PkB1yyecilY6cujpbCFVzKLFvM2Cmqo96UZYwktpE8ZwpuImyMeLmdGS81hu8k6iBHDCJJ6p3Cd51vmg';
-export const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true, caixa: true } };
+export const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true, caixa: true, fotos: true } };
 const TIPOS = [['estrategico', 'Estratégicos', 'Produtos em falta ou que pararam de vender, margem, parados e portfólio.'],
   ['vencimentos', 'Vencimentos', 'Contas a pagar vencidas, de hoje e dos próximos dias.'],
   ['abastecimento', 'Abastecimento e compras', 'O que levar às lojas e o que comprar para o CD.'],
+  ['fotos', 'Produto sem foto', 'Quando um produto ativo fica sem foto. Antes de avisar, o sistema procura a foto pelo código de barras e, se achar, já coloca.'],
   ['caixa', 'Loja sem internet e sistema fora do ar', 'Na hora, quando o caixa da loja fica 3 minutos sem sinal, quando o PagNow sai da tela do tablet e quando cada um volta.']];
 const V = { lista: [], timer: null, aberto: false };
 const IC = {
@@ -135,7 +136,7 @@ function popups(C) {
   if (!novos.length) return;
   let box = document.getElementById('avPop');
   if (!box) { box = document.createElement('div'); box.id = 'avPop'; box.className = 'av-pop'; document.body.appendChild(box); }
-  const rot = { estrategico: 'Inteligência', vencimentos: 'Vencimentos', abastecimento: 'Abastecimento', caixa: 'Caixas' };
+  const rot = { estrategico: 'Inteligência', vencimentos: 'Vencimentos', abastecimento: 'Abastecimento', caixa: 'Caixas', fotos: 'Cadastro' };
   novos.forEach((a, k) => setTimeout(() => {
     const c = document.createElement('div'); c.className = 'av-card ' + a.nivel;
     c.innerHTML = `<div class="tx"><small>${rot[a.tipo]}</small><b>${C.esc(a.titulo)}</b><p>${C.esc(a.texto)}</p></div><button aria-label="Fechar">${svg('x', 16)}</button>`;

@@ -2,7 +2,7 @@
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
 import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=12';
-import { montarDiario, metas, vigilancia, plano, conversar, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=12';
+import { montarDiario, metas, vigilancia, plano, conversar, pedidoItens, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=13';
 import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor, fatorDaNota, raizCnpj } from './logistica-agenda.js?v=5';
 import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=2';
 import { pacoteDados } from './inteligencia-ia.js?v=2';
@@ -210,6 +210,12 @@ input.inp-s.ig-min{width:64px;min-width:0;text-align:right;height:32px}
 .ig-resp dd{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;padding-left:16px}
 .ig-resp dd.bad{color:var(--badt)}.ig-resp dd.warn{color:var(--warnt)}.ig-resp dt.tot,.ig-resp dd.tot{font-weight:800}
 .ig-resp p{color:var(--mu);font-size:12.5px;margin-top:8px}
+.ig-vds{display:grid;gap:10px;margin-top:4px}
+.ig-vd{border:1px solid var(--line);border-radius:12px;background:var(--p2);padding:10px 14px}
+.ig-vd-h{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:baseline;padding-bottom:7px;margin-bottom:4px;border-bottom:1px solid var(--line);font-size:13.5px}
+.ig-vd-h span{color:var(--mu)}.ig-vd-h em{font-style:normal;color:var(--warnt)}.ig-vd-h b{font-variant-numeric:tabular-nums}
+.ig-vd-i{display:grid;grid-template-columns:30px minmax(0,1fr) auto 76px;gap:10px;align-items:baseline;font-size:13.5px;padding:3px 0}
+.ig-vd-i>span:first-child{font-weight:700;color:var(--mu);text-align:right}.ig-vd-i>span:nth-child(3){font-size:12px;white-space:nowrap}.ig-vd-i>span:last-child{text-align:right;font-weight:600;white-space:nowrap}
 .ig-cmd-h{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .ig-cmd-h h2{font-size:17px}
 .ig-prog{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mu);font-weight:600}
@@ -450,7 +456,7 @@ async function carregarOperacao(C, hoje) {
     seguro(sb.from('contingencias').select('id,local_id,inicio,fim').eq('empresa_id', e).is('fim', null).then(r => r.data || [])),
     seguro(import('./contas.js?v=2').then(m => m.avisosContas(C))),
     seguro(sb.from('nfe_recebidas').select('id', { count: 'exact', head: true }).eq('empresa_id', e).eq('status', 'xml').then(r => r.count || 0)),
-    seguro(import('./movimentos.js?v=4').then(m => Promise.all([m.resumoMovimentos(C, 30), m.resumoMovimentos(C, 90)]))),
+    seguro(import('./movimentos.js?v=7').then(m => Promise.all([m.resumoMovimentos(C, 30), m.resumoMovimentos(C, 90)]))),
   ]);
   return { hoje, hist: hist || [], pdv: pdv || [], diario: montarDiario(hist, pdv), disp: disp || [], ev: ev || [], cont: cont || [], contas, notas: notas || 0, mov: mov?.[0] || null, mov90: mov?.[1] || null, taxasSalvas: G.taxasSalvas, base: G.base };
 }
@@ -782,6 +788,7 @@ function irOrdem(C, ir) {
   if (!ir) return;
   if (ir.loja) G.loja = ir.loja;
   if (ir.logAba) try { sessionStorage.setItem('logAba', ir.logAba); } catch (e) { /* sem sessionStorage */ }
+  if (typeof ir.fn === 'function') { ir.fn(); return; }
   if (ir.tela) { C.ir(ir.tela); return; }
   const t = TELA_DE[ir.aba];
   if (t) { if (t === 'mm') C.verSugestoesMM?.(); C.ir(t); return; }
@@ -825,6 +832,18 @@ function perguntar(C, texto, porVoz) {
   // pedido de inativar/reativar produto: abre a conferência (nada muda sem o dono confirmar)
   const mi = q.match(/^(?:pode\s+)?(inativar?|desativar?|reativar?|ativar?)\b\s*(?:o\s+|a\s+|os\s+|as\s+)?(?:produtos?\s+)?(.*)$/i);
   if (mi) { const i = C.$('#igQ'); if (i) i.value = ''; abrirInativar(C, mi[2].trim(), /^(reativ|ativ)/i.test(mi[1]) ? 'ativar' : 'inativar'); return null; }
+  // pergunta pelos produtos de uma venda ("quais itens foram vendidos no Benvinda às 21h17?"): busca as vendas com os itens
+  let pi = null;
+  try { pi = pedidoItens(q, G.A?.lojas || C.lojas(), diaDe(Date.now())); } catch (e) { pi = null; }
+  if (pi) {
+    const ent = { tipo: 'itens', titulo: 'Buscando as vendas…', linhas: [], analise: [], q, em: new Date(), pend: true, ir: { fn: () => { C.setDiaVendas?.(ent.dia || pi.dia); C.ir('vend'); } } };
+    G.ctx = null; G.chat = [ent, ...(G.chat || [])].slice(0, 8);
+    const i = C.$('#igQ'); if (i) i.value = '';
+    pintarResp(C, true);
+    buscarItensVenda(C, pi, ent).catch(e => { ent.titulo = 'Não consegui buscar as vendas'; ent.nota = e.message; })
+      .finally(() => { ent.pend = false; if ((G.chat || []).includes(ent)) pintarResp(C); if (!porVoz && G.falar) falar(textoFalado(ent)); });
+    return ent;
+  }
   let r;
   try { r = conversar(q, G.ctx, G.A, G.X, G.M, G.V, C.brl, C.bonito); }
   catch (e) { r = { titulo: 'Não consegui responder', linhas: [], nota: 'Erro ao montar a resposta: ' + e.message }; }
@@ -846,6 +865,36 @@ function perguntar(C, texto, porVoz) {
   if (!porVoz && G.falar) (ent.iaPromise || Promise.resolve()).then(() => falar(textoFalado(ent)));
   return ent;
 }
+async function buscarItensVenda(C, pi, ent) {
+  const { sb, S } = C, FORMA = { pix: 'Pix', credito: 'Crédito', debito: 'Débito', dinheiro: 'Dinheiro' };
+  const doDia = async dia => {
+    const ini = new Date(dia + 'T00:00:00-03:00'), fim = new Date(ini.getTime() + 864e5);
+    let q = sb.from('vendas').select('id,local_id,total,status,teste,finalizada_em,pagamentos(forma,status),venda_itens(seq,produto_id,quantidade,preco_unit,desconto)').eq('empresa_id', S.emp.id).eq('teste', false).gte('finalizada_em', ini.toISOString()).lt('finalizada_em', fim.toISOString()).order('finalizada_em', { ascending: false }).limit(1000);
+    if (pi.loja) q = q.eq('local_id', pi.loja.id);
+    const { data, error } = await q; if (error) throw new Error(error.message);
+    return data || [];
+  };
+  const hl = v => { const d = new Date(new Date(v.finalizada_em).getTime() - 3 * 36e5); return { h: d.getUTCHours(), m: d.getUTCMinutes() }; };
+  const filtra = L => { if (!pi.hora) return L.slice(0, 12); const { h, m } = pi.hora;
+    if (m == null) return L.filter(v => hl(v).h === h);
+    const alvo = h * 60 + m, dist = v => { const x = hl(v); return Math.abs(x.h * 60 + x.m - alvo); };
+    const exatas = L.filter(v => dist(v) === 0); if (exatas.length) return exatas;
+    return L.filter(v => dist(v) <= 10).sort((a, b) => dist(a) - dist(b)).slice(0, 5); };
+  let dia = pi.dia, L = filtra(await doDia(dia));
+  // perguntou "às 21h17" depois da meia-noite: vale o dia anterior
+  if (!L.length && pi.hora && !/hoje|ontem/.test(ent.q.toLowerCase())) { const ant = new Date(new Date(dia + 'T12:00:00Z').getTime() - 864e5).toISOString().slice(0, 10); const L2 = filtra(await doDia(ant)); if (L2.length) { dia = ant; L = L2; } }
+  ent.dia = dia;
+  const nomeL = id => S.locais.find(l => l.id === id)?.nome || '—', nomeP = id => C.bonito(S.produtos.find(p => p.id === id)?.nome || 'Produto fora do cadastro');
+  const pad = n => String(n).padStart(2, '0'), quando = pi.hora ? `às ${pi.hora.h}h${pi.hora.m != null ? pad(pi.hora.m) : ''}` : '', diaTx = dia === diaDe(Date.now()) ? 'hoje' : dia.slice(8, 10) + '/' + dia.slice(5, 7);
+  const onde = pi.loja ? `na ${pi.loja.nome}` : 'na rede';
+  ent.vendas = L.map(v => { const x = hl(v); return { hora: `${pad(x.h)}:${pad(x.m)}`, loja: nomeL(v.local_id), total: v.total, status: v.status === 'paga' ? '' : v.status, pag: [...new Set((v.pagamentos || []).filter(p => p.status === 'aprovado').map(p => FORMA[p.forma] || p.forma))].join(', '),
+    itens: (v.venda_itens || []).slice().sort((a, b) => a.seq - b.seq).map(i => ({ q: (+i.quantidade).toLocaleString('pt-BR', { maximumFractionDigits: 3 }), nome: nomeP(i.produto_id), un: +i.quantidade !== 1 ? i.preco_unit : 0, sub: Math.round(+i.quantidade * i.preco_unit) - (i.desconto || 0) })) }; });
+  const nV = L.length, nI = L.reduce((s, v) => s + (v.venda_itens || []).reduce((a, i) => a + +i.quantidade, 0), 0);
+  ent.titulo = nV ? `${nV === 1 ? 'Venda' : nV + ' vendas'} ${onde} ${quando} ${diaTx}`.replace(/\s+/g, ' ') : `Nenhuma venda ${onde} ${quando} ${diaTx}`.replace(/\s+/g, ' ');
+  if (nV && pi.hora && pi.hora.m != null && !L.some(v => { const x = hl(v); return x.h === pi.hora.h && x.m === pi.hora.m; })) ent.analise.push(`Não houve venda exatamente ${quando}. Estas são as mais próximas.`);
+  if (nV) ent.analise.push(nV === 1 ? `${nI.toLocaleString('pt-BR')} ${nI === 1 ? 'item' : 'itens'}: ${ent.vendas[0].itens.map(i => `${i.q} ${i.nome}`).join(', ')}.` : `${nI.toLocaleString('pt-BR')} itens no total.${!pi.hora && nV >= 12 ? ' Mostrando as 12 mais recentes.' : ''}`);
+  ent.nota = 'Vendas de teste ficam de fora. Toque em Abrir para ver o dia inteiro em Vendas, com busca por produto.';
+}
 function pintarResp(C, nova) {
   const { $, esc } = C, el = $('#igResp'); if (!el) return;
   const L = G.chat || [];
@@ -855,6 +904,7 @@ function pintarResp(C, nova) {
     <div class="ig-resp" ${k ? '' : 'role="status" aria-live="polite"'}><header><b>${esc(r.tipo === 'nada' && (r.ia || r.iaPend) ? (r.ia ? 'Análise do cérebro' : 'Analisando…') : r.titulo)}</b><span class="sp"></span>${r.ir ? `<button class="btn sm" data-rir="${k}">Abrir${svg('seta', 14)}</button>` : ''}<button class="ig-ib sm" data-rfa="${k}" title="Ouvir a resposta">${svg('som', 16)}</button></header>
     ${r.iaPend ? `<div class="ig-ia-pend"><i></i><i></i><i></i><span>Cruzando os dados com a IA…</span></div>` : ''}${r.ia ? `<div class="ig-ia-r"><div class="ig-ctx">Resposta com IA</div>${iaHtml(esc, r.ia)}</div>` : ''}${r.iaErro ? `<p class="ig-ia-err">IA indisponível: ${esc(r.iaErro)} Abaixo, a resposta do motor interno.</p>` : ''}
     ${r.ia ? `<details class="ig-mot"${r.tipo === 'nada' ? ' hidden' : ''}><summary>Números do motor interno</summary>` : ''}${r.contexto ? `<div class="ig-ctx">Seguindo a conversa</div>` : ''}${r.analise?.length ? `<ul class="ig-an">${r.analise.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    ${r.pend ? `<div class="ig-ia-pend"><i></i><i></i><i></i><span>Procurando as vendas e os produtos…</span></div>` : ''}${r.vendas?.length ? `<div class="ig-vds">${r.vendas.map(v => `<div class="ig-vd"><div class="ig-vd-h"><b class="num">${esc(v.hora)}</b><span>${esc(v.loja)}${v.pag ? ' · ' + esc(v.pag) : ''}${v.status ? ` · <em>${esc(v.status)}</em>` : ''}</span><b class="num">${esc(C.brl(v.total))}</b></div>${v.itens.map(i => `<div class="ig-vd-i"><span class="num">${esc(i.q)}×</span><span>${esc(i.nome)}</span><span class="num mu">${i.un ? esc(C.brl(i.un)) + ' un.' : ''}</span><span class="num">${esc(C.brl(i.sub))}</span></div>`).join('') || '<div class="ig-vd-i"><span></span><span class="mu">Sem itens gravados</span></div>'}</div>`).join('')}</div>` : ''}
     ${r.linhas.length ? `<dl>${r.linhas.map(([a, b, c]) => `<dt class="${c === 'tot' ? 'tot' : ''}">${esc(a)}</dt><dd class="${c || ''}">${esc(b)}</dd>`).join('')}</dl>` : ''}${r.nota ? `<p>${esc(r.nota)}</p>` : ''}${r.ia ? '</details>' : ''}${!k && r.seguir?.length ? `<div class="ig-seg">${r.seguir.map(t => `<button type="button" data-seg="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}</div></div>`).join('')}
     <div class="ig-conv-f"><button class="lnk" id="igLimpa">Limpar conversa</button></div></div>`;
   el.querySelectorAll('[data-rir]').forEach(b => b.onclick = () => irOrdem(C, L[+b.dataset.rir].ir));
@@ -989,6 +1039,7 @@ function feed(C) {
 // o botão de cada ordem diz o que ele faz
 function botaoDe(ir) {
   if (!ir) return 'Abrir';
+  if (ir.rotulo) return ir.rotulo;
   const a = { abs: 'Montar lista', compra: 'Ver pedido', minmax: 'Revisar sugestões', loja: 'Ver produtos', margem: 'Corrigir preços', parado: 'Ver parados', meta: 'Ver metas' }, t = { nf: 'Lançar notas', cp: 'Ver contas', cx: 'Ver caixas', vid: 'Assistir', mov: 'Ver movimentações', fin: 'Abrir Financeiro', vend: 'Ver vendas', cfg: 'Configurar', pf: 'Ver portfólios', est: 'Ver estoque', app: 'Ver pedidos', abs: 'Montar lista' };
   return ir.tela ? (t[ir.tela] || 'Abrir') : (a[ir.aba] || 'Abrir');
 }
@@ -1687,10 +1738,10 @@ function abaMargem(C) {
     <section class="card" style="margin-bottom:16px"><h2 style="font-size:17px">Margem por loja</h2><p class="mu sm" style="margin:2px 0 8px">Últimos 90 dias. Desconta o custo das mercadorias e a taxa média de ${nf(A.cfg.taxa_media, 2)}% de cartão e Pix${G.taxasSalvas ? ' (taxas do Financeiro)' : ' (taxa padrão: ajuste em Financeiro › Taxas)'}.</p>
     <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Loja</th><th class="n">Vendeu</th><th class="n ig-hm">Custo</th><th class="n ig-hm">Taxas</th><th class="n">Lucro</th><th class="n">Margem</th><th class="n ig-hm">Com custo</th><th class="n ig-hm">Perdas</th></tr></thead><tbody>
     ${ML.map(x => `<tr><td><b>${esc(x.loja.nome)}</b></td><td class="n num">${brl(x.bruto)}</td><td class="n num ig-hm">${brl(Math.round(x.cmv))}</td><td class="n num ig-hm">${brl(x.taxas)}</td><td class="n num">${brl(Math.round(x.lucro))}</td><td class="n num"><b class="mg ${cor(x.margem)}">${x.margem == null ? '—' : nf(x.margem * 100, 1) + '%'}</b></td><td class="n num ig-hm ${x.cobertura < 0.9 ? 'mu' : ''}">${nf(x.cobertura * 100)}%</td><td class="n num ig-hm">${perdaLoja(x.loja.id) ? `<span style="color:var(--badt)">${brl(perdaLoja(x.loja.id))}</span>` : '<span class="mu">—</span>'}</td></tr>`).join('') || vazio('Ainda não há vendas para calcular a margem.')}
-    </tbody></table></div><p class="mu sm" style="margin-top:8px">"Com custo" é quanto das vendas tem custo conhecido. A margem conta só essa parte. Perdas são os vencidos e avariados registrados no app do abastecedor, pelo custo.</p></section>
-    ${P90?.produtos.length ? `<section class="card" style="margin-bottom:16px"><h2 style="font-size:17px">Produtos que mais deram perda</h2><p class="mu sm" style="margin:2px 0 8px">Vencidos e avariados nos últimos 90 dias. Produto que vence muito pede mínimo e máximo menores na loja.</p>
-    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Unidades</th><th class="n">Vencido</th><th class="n">Avariado</th><th class="n">Perda</th></tr></thead><tbody>
-    ${P90.produtos.slice(0, 30).map(x => `<tr><td><b>${esc(C.bonito(x.nome))}</b></td><td class="n num">${nf(x.q)}</td><td class="n num">${x.venc ? brl(x.venc) : '—'}</td><td class="n num">${x.avar ? brl(x.avar) : '—'}</td><td class="n num"><b style="color:var(--badt)">${brl(x.valor)}</b></td></tr>`).join('')}
+    </tbody></table></div><p class="mu sm" style="margin-top:8px">"Com custo" é quanto das vendas tem custo conhecido. A margem conta só essa parte. Perdas são os vencidos, avariados e quebras de estoque registrados, pelo custo.</p></section>
+    ${P90?.produtos.length ? `<section class="card" style="margin-bottom:16px"><h2 style="font-size:17px">Produtos que mais deram perda</h2><p class="mu sm" style="margin:2px 0 8px">Vencidos, avariados e quebras nos últimos 90 dias. Produto que vence muito pede mínimo e máximo menores na loja.</p>
+    <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Unidades</th><th class="n">Vencido</th><th class="n">Avariado</th><th class="n">Quebra</th><th class="n">Perda</th></tr></thead><tbody>
+    ${P90.produtos.slice(0, 30).map(x => `<tr><td><b>${esc(C.bonito(x.nome))}</b></td><td class="n num">${nf(x.q)}</td><td class="n num">${x.venc ? brl(x.venc) : '—'}</td><td class="n num">${x.avar ? brl(x.avar) : '—'}</td><td class="n num">${x.queb ? brl(x.queb) : '—'}</td><td class="n num"><b style="color:var(--badt)">${brl(x.valor)}</b></td></tr>`).join('')}
     </tbody></table></div></section>` : ''}
     ${A.abaixoCusto.length ? `<section class="card" style="margin-bottom:16px"><h2 style="font-size:17px;margin-bottom:10px">Vendendo abaixo do custo</h2>
     <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th>Loja</th><th class="n">Custo</th><th class="n">Preço</th><th class="n ig-hm">Prejuízo por semana</th><th>O que o cérebro viu</th></tr></thead><tbody>
