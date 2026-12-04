@@ -109,7 +109,7 @@ export async function telaConferencia(ctx, C, opt = {}) {
   if (rv.error) { C.innerHTML = `<p class="vazio">${esc(rv.error.message)}</p>`; return; }
   const semCob = !!rc.error;
   const disp = rd.data || [];
-  const nomeCaixa = (id, origem) => id ? (disp.find(d => d.id === id)?.nome || 'Caixa') : origem === 'app_cliente' ? 'App do cliente' : 'Sem caixa';
+  const nomeCaixa = (id, origem) => id ? (disp.find(d => d.id === id)?.nome || 'Caixa') : origem === 'app_cliente' ? 'App do cliente' : origem === 'importada_sac' ? 'Importada do SAC' : 'Sem caixa';
 
   // ---------- junta tudo por atendimento ----------
   const at = new Map();
