@@ -20,10 +20,13 @@ Deno.serve(async (req) => {
   const interno = req.headers.get("x-beep-interno") || "";
   const { data: chave } = await db.rpc("fiscal_chave_interna");
   if (!interno || !chave || !igual(interno, String(chave))) return json({ erro: "Não autorizado" }, 401);
-  let corpo: { max?: number } = {};
+  let corpo: { max?: number; ids?: string[] } = {};
   try { corpo = await req.json(); } catch { /* vazio */ }
   const max = Math.min(12, Math.max(1, Number(corpo.max) || 6));
-  const { data: fotos, error } = await db.from("produto_fotos").select("id,empresa_id,produto_id,path").eq("principal", true).is("padrao", null).order("id", { ascending: false }).limit(200);
+  // ids: padroniza primeiro estas fotos (uso manual, ex.: produtos recém-cadastrados)
+  let q = db.from("produto_fotos").select("id,empresa_id,produto_id,path").eq("principal", true).is("padrao", null);
+  if (Array.isArray(corpo.ids) && corpo.ids.length) q = q.in("id", corpo.ids.slice(0, 50).map(String));
+  const { data: fotos, error } = await q.order("id", { ascending: false }).limit(200);
   if (error) return json({ erro: error.message }, 500);
   const t0 = Date.now(), feitas: string[] = [], falhas: string[] = [];
   for (const f of fotos || []) {
