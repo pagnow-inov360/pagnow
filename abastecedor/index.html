@@ -69,6 +69,26 @@ select:focus,input:focus,textarea:focus{border-color:var(--y);box-shadow:0 0 0 3
 .info{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--p2);border:1px solid var(--line);font-size:13px;color:var(--mu);margin-bottom:14px}
 .info svg{margin-top:1px;color:var(--c,var(--y))}
 .info b{color:var(--ink)}
+/* entrada avulsa: loja de destino bem visível */
+.dest{position:relative;margin-bottom:14px;padding:14px 16px 16px;border-radius:var(--r);background:rgba(34,197,94,.07);border:1.5px solid rgba(34,197,94,.5)}
+.dest.vazio{background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.6)}
+.dest .rot{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ok)}
+.dest.vazio .rot{color:var(--warn)}
+.dest .nome{display:block;margin-top:6px;font:800 26px/1.15 Manrope,Inter,sans-serif;color:var(--ink);padding-right:96px}
+.dest.vazio .nome{color:var(--warn);font-size:20px}
+.dest .trocar{position:absolute;right:12px;top:50%;transform:translateY(-50%);height:40px;padding:0 14px;border-radius:12px;background:var(--p3);border:1px solid var(--line);font-size:14px;font-weight:700;display:flex;align-items:center}
+.dest select{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;cursor:pointer}
+.dest .de{display:block;margin-top:8px;font-size:13px;color:var(--mu)}.dest .de b{color:var(--ink)}
+.cfm{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.66)}
+.cfm .fo{width:100%;max-width:560px;max-height:88vh;overflow:auto;padding:22px var(--g) calc(18px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:var(--p1);border:1px solid var(--line);border-bottom:0}
+.cfm h3{margin:0;font:700 14px Inter;color:var(--mu)}
+.cfm .loja{margin:6px 0 4px;font:800 30px/1.1 Manrope,Inter,sans-serif;color:var(--ok)}
+.cfm .sub{margin:0 0 14px;font-size:14px;color:var(--mu)}
+.cfm .lst{display:grid;gap:0;margin-bottom:16px;padding:4px 14px;border-radius:14px;background:var(--p2);border:1px solid var(--line)}
+.cfm .lst div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.cfm .lst div:last-child{border:0}
+.cfm .lst b{font-variant-numeric:tabular-nums}
+.cfm .bts{display:grid;gap:8px}
+.btn.okv{background:var(--ok);border-color:var(--ok);color:#06240f}
 .info.warn{border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.07)}.info.warn svg{color:var(--warn)}
 .info.bad{border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.07)}.info.bad svg{color:var(--bad)}
 
@@ -255,6 +275,7 @@ const I={
  mic:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
  zerar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 9v6M9.5 12h5" transform="rotate(45 12 12)"/></svg>',
  i:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>',
+ entrada:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M12 9v7M8.8 12.8L12 16l3.2-3.2"/></svg>',
  conferir:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="11.5" cy="11.5" r="4"/><path d="M14.5 14.5l2.5 2.5"/></svg>',
 };
 
@@ -266,6 +287,7 @@ const TIPOS={
  avariado:{nome:'Produto avariado',curto:'Avariado',cor:'var(--warn)',ic:I.avaria,txt:'Sai do estoque e entra como perda (avaria), pelo custo.',de:'qualquer'},
  consumo:{nome:'Consumo de colaborador',curto:'Consumo',cor:'var(--vi)',ic:I.pessoa,txt:'Sai do estoque e fica no nome de quem consumiu, com o desconto dele, para descontar.',de:'qualquer'},
  contagem:{nome:'Contagem de estoque',curto:'Contagem',cor:'var(--blue)',ic:I.contar,txt:'Bipe e informe quanto tem de cada produto: o saldo passa a ser o contado.',de:'qualquer',ger:true},
+ entrada:{nome:'Entrada de produto avulsa',curto:'Entrada avulsa',cor:'var(--ok)',ic:I.entrada,txt:'Sai do estoque do CD e entra na loja, como um abastecimento.',de:'cd',para:'loja',envia:'abastecimento',ger:true},
  transferencia:{nome:'Trocar de loja',curto:'Troca de loja',cor:'var(--ok)',ic:I.troca,txt:'Sai de uma loja e entra em outra.',de:'loja',para:'loja'},
 };
 const ORDEM_MOV=['retorno','vencido','avariado','consumo','transferencia'];
@@ -486,7 +508,7 @@ async function gerarMinha(){const b=$('#lGerar');if(!navigator.onLine){toast('Pr
 function telaMov(){
  $('#app').innerHTML=`<div class="wrap">${topo('Movimentação de produto','Escolha o tipo')}
   <div class="cards">${ORDEM_MOV.map(k=>card(k,TIPOS[k].nome,TIPOS[k].txt,TIPOS[k].ic,TIPOS[k].cor)).join('')}</div>
-  ${D.papel==='dono'||D.papel==='gerente'?`<div class="secao">Gerência</div><div class="cards">${card('conf','Conferência de estoque','Bipe o produto e veja quantos o sistema diz que tem na loja. Se faltar na prateleira, registre a quebra',I.conferir,'var(--y)')}${card('contagem','Contagem de estoque','Conte os produtos de uma loja ou do CD: o saldo de cada um passa a ser o que você contou',I.contar,'var(--blue)')}${card('zerar','Zerar estoque','Deixa todos os produtos de uma loja ou do CD com saldo zero, para começar a contar do início',I.zerar,'var(--bad)')}</div>`:''}</div>`;
+  ${D.papel==='dono'||D.papel==='gerente'?`<div class="secao">Gerência</div><div class="cards">${card('entrada','Entrada de produto avulsa','Bipe um ou vários produtos com a quantidade: saem do estoque do CD e entram na loja que você escolher',I.entrada,'var(--ok)')}${card('conf','Conferência de estoque','Bipe o produto e veja quantos o sistema diz que tem na loja. Se faltar na prateleira, registre a quebra',I.conferir,'var(--y)')}${card('contagem','Contagem de estoque','Conte os produtos de uma loja ou do CD: o saldo de cada um passa a ser o que você contou',I.contar,'var(--blue)')}${card('zerar','Zerar estoque','Deixa todos os produtos de uma loja ou do CD com saldo zero, para começar a contar do início',I.zerar,'var(--bad)')}</div>`:''}</div>`;
  ligarVoltar();ligarCards();
 }
 
@@ -603,10 +625,17 @@ function origemPadrao(tipo){const T=TIPOS[tipo],ult=ls(()=>localStorage.getItem(
 function abrirForm(tipo){
  const T=TIPOS[tipo];F={tipo,id:uuid(),origem:origemPadrao(tipo),destino:'',colab:'',itens:[],obs:'',busca:''};
  if(T.para==='cd')F.destino=cds()[0]?.id||'';
- if(T.para==='loja'){const ult=ls(()=>localStorage.getItem('pn-abs-loja'));F.destino=(lojas().find(l=>l.id===ult&&l.id!==F.origem)||lojas().find(l=>l.id!==F.origem))?.id||''}
+if(tipo==='entrada'&&!(D.papel==='dono'||D.papel==='gerente')){ir('mov');return}
+ if(T.para==='loja'&&tipo!=='entrada'){const ult=ls(()=>localStorage.getItem('pn-abs-loja'));F.destino=(lojas().find(l=>l.id===ult&&l.id!==F.origem)||lojas().find(l=>l.id!==F.origem))?.id||''}
  ir('form');
 }
 function opcoes(lista,sel,vazio){return (vazio?`<option value="">${vazio}</option>`:'')+lista.map(l=>`<option value="${l.id}" ${l.id===sel?'selected':''}>${esc(l.nome)}${l.tipo==='cd'?' (CD)':''}</option>`).join('')}
+// entrada avulsa: a loja começa vazia (escolha obrigatória) e aparece grande, para não lançar na loja errada
+function blocoDestino(){const L=lojas(),C=cds(),nome=F.destino?nomeLocal(F.destino):'';
+ return `<div class="dest${F.destino?'':' vazio'}"><span class="rot">${F.destino?'Entra na loja':I.i+'Escolha a loja que recebe'}</span>
+  <span class="nome">${F.destino?esc(nome):'Toque para escolher'}</span><span class="trocar">${F.destino?'Trocar':'Escolher'}</span>
+  <select id="fDes" aria-label="Loja que recebe">${F.destino?'':'<option value="" selected disabled>Escolha a loja</option>'}${L.map(l=>`<option value="${l.id}" ${l.id===F.destino?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></div>
+  ${C.length>1?`<label class="campo"><span>Sai do CD</span><select id="fOri2">${opcoes(C,F.origem)}</select></label>`:`<p class="mu sm" style="margin:-4px 4px 14px">Sai do estoque de <b style="color:var(--ink)">${esc(C[0]?nomeLocal(C[0].id):'—')}</b></p>`}`}
 function telaForm(){
  const T=TIPOS[F.tipo];
  const deLista=T.de==='cd'?cds():T.de==='loja'?lojas():D.locais,paraLista=T.para==='cd'?cds():T.para==='loja'?lojas().filter(l=>l.id!==F.origem):[];
@@ -616,7 +645,7 @@ function telaForm(){
  if(F.tipo==='transferencia'&&lojas().length<2)aviso='É preciso ter acesso a duas lojas para trocar produto de loja.';
  $('#app').innerHTML=`<div class="wrap">${topo(T.nome,F.lista?'Lista do dia · '+esc(F.lista.nome):T.txt)}
   ${aviso?`<div class="info bad">${I.i}<div>${aviso}</div></div>`:''}
-  ${T.para?`<div class="rota"><label class="campo"><span>De</span><select id="fOri">${opcoes(deLista,F.origem)}</select></label><span class="fl">${I.dir}</span><label class="campo"><span>Para</span><select id="fDes">${opcoes(paraLista,F.destino,paraLista.length?'':'Nenhum')}</select></label></div>`
+  ${F.tipo==='entrada'?blocoDestino():T.para?`<div class="rota"><label class="campo"><span>De</span><select id="fOri">${opcoes(deLista,F.origem)}</select></label><span class="fl">${I.dir}</span><label class="campo"><span>Para</span><select id="fDes">${opcoes(paraLista,F.destino,paraLista.length?'':'Nenhum')}</select></label></div>`
    :`<label class="campo"><span>${F.tipo==='consumo'?'Saiu de':F.tipo==='contagem'?'Onde está contando':'Onde está o produto'}</span><select id="fOri">${opcoes(deLista,F.origem)}</select></label>`}
   ${F.tipo==='consumo'?`<label class="campo"><span>Quem consumiu</span><select id="fCol">${D.colab.length?`<option value="">Escolha o colaborador</option>`+D.colab.map(c=>`<option value="${c.id}" ${c.id===F.colab?'selected':''}>${esc(c.nome)}${c.funcao?' · '+esc(c.funcao):''}</option>`).join(''):'<option value="">Nenhum colaborador cadastrado</option>'}</select></label>
    ${D.colab.length?(col?`<div class="info" style="--c:var(--vi)">${I.pessoa.replace('<svg','<svg width="18" height="18"')}<div><b>${esc(col.nome)}</b> tem <b>${nf(col.desconto_pct)}% de desconto</b>. O valor já sai calculado para descontar dele.</div></div>`:''):`<div class="info warn">${I.i}<div>Cadastre os colaboradores no Painel, em Movimentações › Colaboradores, com o desconto de cada um.</div></div>`}`:''}
@@ -629,8 +658,9 @@ function telaForm(){
   </div>
   <div class="barra"><div class="in"><div class="resumo" id="fRes"></div><button class="btn pri" id="fOk" disabled>Registrar</button></div></div>`;
  ligarVoltar();
- const fo=$('#fOri');fo.onchange=()=>{F.origem=fo.value;if(F.destino===F.origem)F.destino='';if(T.para==='loja')F.destino=lojas().find(l=>l.id!==F.origem)?.id||'';telaForm()};
- const fd=$('#fDes');if(fd)fd.onchange=()=>{F.destino=fd.value;carregarSaldos();desenharItens()};
+ const fo=$('#fOri');if(fo)fo.onchange=()=>{F.origem=fo.value;if(F.destino===F.origem)F.destino='';if(T.para==='loja')F.destino=lojas().find(l=>l.id!==F.origem)?.id||'';telaForm()};
+ const fd=$('#fDes');if(fd)fd.onchange=()=>{F.destino=fd.value;if(F.tipo==='entrada'){telaForm();return}carregarSaldos();desenharItens()};
+ const fo2=$('#fOri2');if(fo2)fo2.onchange=()=>{F.origem=fo2.value;telaForm()};
  const fc=$('#fCol');if(fc)fc.onchange=()=>{F.colab=fc.value;telaForm()};
  $('#fObs').oninput=e=>F.obs=e.target.value;
  const bi=$('#fBusca');
@@ -683,7 +713,7 @@ function resumo(){const r=$('#fRes'),b=$('#fOk');if(!r)return;const n=F.itens.le
  if(F.tipo==='vencido'||F.tipo==='avariado')dir=`perda de <b>${brl(v.custo)}</b>`;
  else if(F.tipo==='contagem'){const sm=D.saldo.get(F.origem),dif=sm?F.itens.filter(x=>x.q!==(sm.get(x.p.id)||0)).length:0;dir=sm?(dif?`<b>${dif}</b> com diferença`:'tudo confere'):''}
  else if(F.tipo==='consumo')dir=F.colab?`descontar <b>${brl(v.cobrar)}</b>${v.d?` (${nf(v.d)}% off)`:''}`:'escolha quem consumiu';
- else dir=F.destino?`para ${esc(nomeLocal(F.destino))}`:'escolha o destino';
+ else dir=F.destino?`para ${esc(nomeLocal(F.destino))}`:F.tipo==='entrada'?'escolha a loja':'escolha o destino';
  r.innerHTML=`<span>${prod}</span><span>${dir}</span>`;
  const ok=n>0&&F.origem&&(!T.para||F.destino)&&(F.tipo!=='consumo'||F.colab);
  b.disabled=!ok;b.textContent=n?`Registrar: ${T.curto}`:'Registrar'}
@@ -760,10 +790,19 @@ function subirDitado(){const sobe=DT.itens.filter(x=>x.p);if(!sobe.length)return
  desenharDitado()}
 
 // ---------- registrar (direto ou pela fila do aparelho) ----------
-function montarP(){return {id:F.id,tipo:F.tipo,origem_id:F.origem,destino_id:F.destino||null,colaborador_id:F.colab||null,obs:F.obs.trim()||null,feito_em:new Date().toISOString(),itens:F.itens.map(x=>({produto_id:x.p.id,qtd:x.q}))}}
+function montarP(){const T=TIPOS[F.tipo],o=F.obs.trim();return {id:F.id,tipo:T.envia||F.tipo,origem_id:F.origem,destino_id:F.destino||null,colaborador_id:F.colab||null,obs:F.tipo==='entrada'?('Entrada avulsa'+(o?' · '+o:'')):(o||null),feito_em:new Date().toISOString(),itens:F.itens.map(x=>({produto_id:x.p.id,qtd:x.q}))}}
 const erroDeRede=e=>!navigator.onLine||/fetch|network|Failed|Load failed|timeout|abort/i.test(String(e?.message||e));
-async function confirmar(){const b=$('#fOk');if(b.disabled)return;b.disabled=true;b.textContent='Registrando…';
- const p=montarP(),v=valores(),info={p,v,origem:nomeLocal(F.origem),destino:F.destino?nomeLocal(F.destino):null,colab:D.colab.find(c=>c.id===F.colab)?.nome||null,n:F.itens.length,itens:F.itens.map(x=>({nome:x.p.nome,q:x.q}))};
+function confirmarLoja(){return new Promise(res=>{const n=F.itens.length,u=F.itens.reduce((a,x)=>a+x.q,0);
+ const el=document.createElement('div');el.className='cfm';el.innerHTML=`<div class="fo" role="dialog" aria-modal="true"><h3>Confira a loja antes de registrar</h3>
+  <div class="loja">${esc(nomeLocal(F.destino))}</div><p class="sub">${n} ${n===1?'produto':'produtos'} · ${nf(u)} ${u===1?'unidade':'unidades'} saem de ${esc(nomeLocal(F.origem))} e entram nesta loja.</p>
+  <div class="lst">${F.itens.slice(0,8).map(x=>`<div><span>${esc(bonito(x.p.nome))}</span><b>${nf(x.q)}</b></div>`).join('')}${n>8?`<div><span class="mu">e mais ${n-8}</span><b></b></div>`:''}</div>
+  <div class="bts"><button class="btn okv" data-s>Confirmar entrada em ${esc(nomeLocal(F.destino))}</button><button class="btn" data-n>Não é essa loja / voltar</button></div></div>`;
+ document.body.appendChild(el);const fim=v=>{el.remove();res(v)};
+ el.querySelector('[data-s]').onclick=()=>fim(true);el.querySelector('[data-n]').onclick=()=>fim(false);el.onclick=e=>{if(e.target===el)fim(false)}})}
+async function confirmar(){const b=$('#fOk');if(b.disabled)return;
+ if(F.tipo==='entrada'&&!(await confirmarLoja()))return;
+ b.disabled=true;b.textContent='Registrando…';
+ const p=montarP(),v=valores(),info={p,v,tipoApp:F.tipo,origem:nomeLocal(F.origem),destino:F.destino?nomeLocal(F.destino):null,colab:D.colab.find(c=>c.id===F.colab)?.nome||null,n:F.itens.length,itens:F.itens.map(x=>({nome:x.p.nome,q:x.q}))};
  ls(()=>localStorage.setItem('pn-abs-loja',TIPOS[F.tipo].para==='loja'?F.destino:F.origem));
  const lst=F.lista;if(lst)info.lista=lst;
  try{const r=await enviar(p);info.r=r;F=null;if(lst)marcarLoja(lst,p.id);ir('feito',info)}
@@ -778,7 +817,7 @@ async function enviarFila(){if(enviando||!navigator.onLine)return;const f=fila()
  enviarMarcas()}
 setInterval(()=>{enviarFila();enviarMarcas()},30000);
 
-function telaFeito(info){const T=TIPOS[info.p.tipo],v=info.r||{};
+function telaFeito(info){const T=TIPOS[info.tipoApp||info.p.tipo],v=info.r||{};
  const linhas=[['Tipo',T.curto],[info.destino?'De':'Local',info.origem]];
  if(info.destino)linhas.push(['Para',info.destino]);
  if(info.colab)linhas.push(['Colaborador',info.colab]);
@@ -791,7 +830,7 @@ function telaFeito(info){const T=TIPOS[info.p.tipo],v=info.r||{};
   <div class="quadro">${linhas.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
   <p class="mu sm" style="padding:0 4px">${info.itens.slice(0,6).map(x=>`${esc(bonito(x.nome))}: ${nf(x.q)}`).join(' · ')}${info.itens.length>6?' e outros':''}</p></div>
   <div class="barra"><div class="in">${info.lista?'<button class="btn pri" id="fLst">Voltar para a lista do dia</button>':`<button class="btn pri" id="fNova">${info.p.tipo==='contagem'?'Contar mais produtos':'Nova movimentação deste tipo'}</button>`}<button class="btn" id="fIni">Voltar ao início</button></div></div>`;
- if(info.lista)$('#fLst').onclick=()=>{tela='lista';telaLista();history.replaceState({t:'lista'},'')};else $('#fNova').onclick=()=>abrirForm(info.p.tipo);$('#fIni').onclick=()=>{tela='ini';telaIni();history.replaceState({t:'ini'},'')};
+ if(info.lista)$('#fLst').onclick=()=>{tela='lista';telaLista();history.replaceState({t:'lista'},'')};else $('#fNova').onclick=()=>abrirForm(info.tipoApp||info.p.tipo);$('#fIni').onclick=()=>{tela='ini';telaIni();history.replaceState({t:'ini'},'')};
 }
 
 // ---------- histórico (filtros e ordenação) ----------
