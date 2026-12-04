@@ -446,26 +446,26 @@ function fechamento(C, el, R, P) {
 }
 
 // ---------- perdas e consumo (vêm das movimentações do app do abastecedor) ----------
-// Perda = vencido + avariado pelo custo. Consumo sai do estoque pelo custo e volta o que for descontado do colaborador.
+// Perda = vencido + avariado + quebra de estoque pelo custo. Consumo sai do estoque pelo custo e volta o que for descontado do colaborador.
 async function perdasConsumo(C, el, R, P) {
   if (!el) return;
   const { sb, S, brl, esc, bonito } = C;
   let q = sb.from('movimentacoes').select('tipo,origem_id,itens,valor_custo,valor_cobrar,descontado_em').eq('empresa_id', S.emp.id).is('desfeita_em', null)
-    .in('tipo', ['vencido', 'avariado', 'consumo']).gte('criado_em', P.ini.toISOString()).lt('criado_em', P.fim.toISOString()).limit(5000);
+    .in('tipo', ['vencido', 'avariado', 'quebra', 'consumo']).gte('criado_em', P.ini.toISOString()).lt('criado_em', P.fim.toISOString()).limit(5000);
   if (F.loja) q = q.eq('origem_id', F.loja);
   const r = await q;
   if (r.error) { el.remove(); return; }
   const L = r.data, s = (t, k) => L.filter(m => t.includes(m.tipo)).reduce((a, m) => a + (m[k] || 0), 0);
-  const venc = s(['vencido'], 'valor_custo'), avar = s(['avariado'], 'valor_custo'), cCusto = s(['consumo'], 'valor_custo'), cCobrar = s(['consumo'], 'valor_cobrar');
+  const venc = s(['vencido'], 'valor_custo'), avar = s(['avariado'], 'valor_custo'), queb = s(['quebra'], 'valor_custo'), cCusto = s(['consumo'], 'valor_custo'), cCobrar = s(['consumo'], 'valor_cobrar');
   const pend = L.filter(m => m.tipo === 'consumo' && !m.descontado_em).reduce((a, m) => a + m.valor_cobrar, 0);
-  const efeito = -(venc + avar) - cCusto + cCobrar, res = R.tot.resultado + efeito;
+  const efeito = -(venc + avar + queb) - cCusto + cCobrar, res = R.tot.resultado + efeito;
   const porProd = new Map();
   for (const m of L) if (m.tipo !== 'consumo') for (const x of m.itens || []) { const a = porProd.get(x.produto_id) || { nome: x.nome, q: 0, v: 0 }; a.q += +x.qtd; a.v += Math.round(x.qtd * (x.custo_unit || 0)); porProd.set(x.produto_id, a); }
   const top = [...porProd.values()].sort((a, b) => b.v - a.v).slice(0, 5);
-  el.innerHTML = `<div class="fnch"><div><h2>Perdas e consumo</h2><p class="mu sm">Vencidos, avariados e consumo de colaboradores registrados no app do abastecedor, pelo custo.</p></div><button class="btn sm" id="fPerVer">Ver movimentações</button></div>
+  el.innerHTML = `<div class="fnch"><div><h2>Perdas e consumo</h2><p class="mu sm">Vencidos, avariados, quebras de estoque e consumo de colaboradores, pelo custo.</p></div><button class="btn sm" id="fPerVer">Ver movimentações</button></div>
     <div class="grid4" style="margin-top:6px">
-     <div class="kpi"><span>Vencidos</span><b class="num" style="color:${venc ? 'var(--badt)' : 'inherit'}">${brl(venc)}</b><small>${L.filter(m => m.tipo === 'vencido').length} registros</small></div>
-     <div class="kpi"><span>Avariados</span><b class="num" style="color:${avar ? 'var(--warnt)' : 'inherit'}">${brl(avar)}</b><small>${L.filter(m => m.tipo === 'avariado').length} registros</small></div>
+     <div class="kpi"><span>Vencidos e avariados</span><b class="num" style="color:${venc + avar ? 'var(--badt)' : 'inherit'}">${brl(venc + avar)}</b><small>vencido ${brl(venc)} · avariado ${brl(avar)}</small></div>
+     <div class="kpi"><span>Quebras de estoque</span><b class="num" style="color:${queb ? 'var(--badt)' : 'inherit'}">${brl(queb)}</b><small>${L.filter(m => m.tipo === 'quebra').length} registros · sumiu sem passar no caixa</small></div>
      <div class="kpi"><span>Consumo de colaboradores</span><b class="num">${brl(cCusto)}</b><small>a descontar ${brl(cCobrar)}${pend ? ` · falta ${brl(pend)}` : ''}</small></div>
      <div class="kpi"><span>Resultado depois disso</span><b class="num">${brl(res)}</b><small>${efeito ? (efeito < 0 ? 'menos ' : 'mais ') + brl(Math.abs(efeito)) + ' que o resultado das vendas' : 'sem perdas no período'}</small></div></div>
     ${top.length ? `<p class="mu sm" style="margin-top:12px">Mais perdidos: ${top.map(x => `${esc(bonito(x.nome))} ${x.q.toLocaleString('pt-BR')} un (${brl(x.v)})`).join(' · ')}</p>` : ''}`;
