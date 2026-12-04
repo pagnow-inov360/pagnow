@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
     const [{ data: precos }, { data: emp }, { data: loja }, { data: saldos }] = await Promise.all([
       db.from("precos_local").select("preco, ativo_no_mix, produtos!inner(id, nome, ean, unidade, ativo, idade_minima, categoria_id, esconder_lista, produto_codigos(ean, quantidade))").eq("local_id", d.local_id).eq("ativo_no_mix", true),
       db.from("empresas").select("nome_exibicao, cores, gravacao, dias_video, logo_path").eq("id", d.empresa_id).single(),
-      db.from("locais").select("nome, teste, sem_estoque").eq("id", d.local_id).single(),
+      db.from("locais").select("nome, teste, sem_estoque, caixa_sem_categorias").eq("id", d.local_id).single(),
       db.from("saldos_estoque").select("produto_id, saldo").eq("local_id", d.local_id),
     ]);
     await db.from("dispositivos").update({ ultimo_sinal: new Date().toISOString() }).eq("id", d.id);
@@ -157,7 +157,9 @@ Deno.serve(async (req) => {
     const saldo = new Map<string, number>();
     for (const m of saldos ?? []) saldo.set(m.produto_id, Number(m.saldo));
     const comSaldo = ativos.filter((p: any) => (saldo.get(p.produtos.id) ?? 0) > 0).length;
-    const controla = comSaldo >= Math.max(5, ativos.length * 0.3);
+    // "Só o que tem estoque" (loja nova ou pequena): vale desde o primeiro produto lançado, sem esperar os 30%
+    const estrito = loja?.sem_estoque === "so_estoque";
+    const controla = estrito || comSaldo >= Math.max(5, ativos.length * 0.3);
     const produtos = ativos.map((p: any) => ({
       id: p.produtos.id, nome: p.produtos.nome, preco: p.preco, unidade: p.produtos.unidade, maior18: p.produtos.idade_minima === 18, foto: fotos.get(p.produtos.id) ?? null,
       // código de caixa/pack (quantidade > 1) é só de compra: entra na nota fiscal, mas o bip dele no caixa não vende 1 unidade
@@ -172,12 +174,14 @@ Deno.serve(async (req) => {
     const { data: cats, error: eCats } = await db.from("categorias").select("id, nome, ordem").eq("empresa_id", d.empresa_id).is("pai_id", null).order("ordem", { ascending: true, nullsFirst: false }).order("nome");
     if (eCats) console.error("catalogo: categorias", eCats.message);
     const categorias = (cats ?? []).map((c: any) => ({ id: c.id, nome: c.nome }));
+    // loja com poucos itens (Painel › Caixas): sem categorias no caixa, só a lista de produtos na ordem dos mais vendidos
+    const semCats = !!loja?.caixa_sem_categorias;
     // "Mais vendidos": ranking da loja nos últimos 30 dias (dias com venda, depois compras e unidades), completado pela rede; o caixa filtra o que está à venda e mostra 10
-    const { data: mv, error: eMv } = await db.rpc("mais_vendidos_loja", { p_empresa: d.empresa_id, p_local: d.local_id, p_dias: 30, p_limite: 40 });
+    const { data: mv, error: eMv } = await db.rpc("mais_vendidos_loja", { p_empresa: d.empresa_id, p_local: d.local_id, p_dias: 30, p_limite: semCats ? 2000 : 40 });
     if (eMv) console.error("catalogo: mais vendidos", eMv.message);
     const mais_vendidos = (mv ?? []).map((m: any) => m.produto_id);
     const gravacao = { modo: emp?.gravacao ?? "intercorrencias", dias: emp?.dias_video ?? 3 };
-    return json({ empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, sem_estoque: loja?.sem_estoque === "esconder" ? "esconder" : "apagado", controla_estoque: controla, aparelho: d.nome, gravacao, produtos, categorias, mais_vendidos, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), atualizado: new Date().toISOString() });
+    return json({ empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, sem_estoque: loja?.sem_estoque === "esconder" || estrito ? "esconder" : "apagado", controla_estoque: controla, sem_categorias: semCats, aparelho: d.nome, gravacao, produtos, categorias, mais_vendidos, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), atualizado: new Date().toISOString() });
   }
 
   // preços sempre daqui: o aparelho nunca define o valor
