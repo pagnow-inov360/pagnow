@@ -543,3 +543,18 @@ function seguir(r, loja, A) {
   };
   return (S[r.tipo] || []).filter(Boolean).slice(0, 3);
 }
+
+// "quais itens foram vendidos no Benvinda às 21h17?", "o que vendeu hoje na Tríade?", "venda das 21:17"
+// devolve { loja, dia, hora: { h, m } | null } quando a pergunta pede os produtos de vendas; a busca é feita na tela
+export function pedidoItens(pergunta, lojas, hoje) {
+  const q = sa(pergunta).replace(/[?!.]+$/, '').trim();
+  if (!q || /mais vend|menos vend|acaba|margem|parad|ranking|comprar|falta/.test(q)) return null;
+  const hm = q.match(/\b(?:as|a|das|de|pelas|perto das)?\s*(\d{1,2})\s*(?:h|:|horas?\b)\s*(\d{2})?\b/);
+  const hora = hm && +hm[1] < 24 && (!hm[2] || +hm[2] < 60) ? { h: +hm[1], m: hm[2] != null ? +hm[2] : null } : null;
+  const pedeProd = /\b(itens?|produtos?|o que|que coisas?)\b/.test(q) && /\b(vend|compr|lev|sai)\w*/.test(q);
+  const pedeVenda = hora && /\b(vendas?|compras?|vendid\w*|vendeu|comprou|comprad\w*)\b/.test(q);
+  if (!pedeProd && !pedeVenda) return null;
+  const per = periodo(q, hoje);
+  if (per && per.de !== per.ate) return null; // período longo fica com o resumo de vendas
+  return { loja: acharLoja(q, lojas), dia: per ? per.de : hoje, hora };
+}
