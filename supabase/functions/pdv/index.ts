@@ -172,8 +172,12 @@ Deno.serve(async (req) => {
     const { data: cats, error: eCats } = await db.from("categorias").select("id, nome, ordem").eq("empresa_id", d.empresa_id).is("pai_id", null).order("ordem", { ascending: true, nullsFirst: false }).order("nome");
     if (eCats) console.error("catalogo: categorias", eCats.message);
     const categorias = (cats ?? []).map((c: any) => ({ id: c.id, nome: c.nome }));
+    // "Mais vendidos": ranking da loja nos últimos 30 dias (dias com venda, depois compras e unidades), completado pela rede; o caixa filtra o que está à venda e mostra 10
+    const { data: mv, error: eMv } = await db.rpc("mais_vendidos_loja", { p_empresa: d.empresa_id, p_local: d.local_id, p_dias: 30, p_limite: 40 });
+    if (eMv) console.error("catalogo: mais vendidos", eMv.message);
+    const mais_vendidos = (mv ?? []).map((m: any) => m.produto_id);
     const gravacao = { modo: emp?.gravacao ?? "intercorrencias", dias: emp?.dias_video ?? 3 };
-    return json({ empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, sem_estoque: loja?.sem_estoque === "esconder" ? "esconder" : "apagado", controla_estoque: controla, aparelho: d.nome, gravacao, produtos, categorias, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), atualizado: new Date().toISOString() });
+    return json({ empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, sem_estoque: loja?.sem_estoque === "esconder" ? "esconder" : "apagado", controla_estoque: controla, aparelho: d.nome, gravacao, produtos, categorias, mais_vendidos, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), atualizado: new Date().toISOString() });
   }
 
   // preços sempre daqui: o aparelho nunca define o valor
