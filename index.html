@@ -317,7 +317,7 @@ html.claro #cupomM .idade-box{background:#fff}
 @media (prefers-reduced-motion:reduce){.pulo{animation:none}.card{transition:none}}
 .espera-grade{min-height:67px;border-radius:18px;border:2px solid var(--line);background:rgba(22,22,22,.8);color:var(--w);font:700 20.4px Inter;display:flex;align-items:center;justify-content:center;gap:12px;width:min(100%,504px);margin:0 auto 14px}.espera-grade svg{width:26px;height:26px}
 /* QR do app do cliente na tela inicial (o dono da loja decide no Painel se o app só consulta ou também paga) */
-.app-qr{display:flex;align-items:center;gap:16px;padding:12px 20px 12px 12px;border-radius:20px;background:var(--k2);border:1px solid var(--line);text-align:left;width:min(100%,504px);margin:0 auto 14px}
+.app-qr{display:flex;align-items:center;gap:16px;padding:12px 20px 12px 12px;border-radius:20px;background:var(--k2);border:1px solid var(--line);text-align:left;width:min(100%,504px);margin:clamp(28px,5vh,64px) auto 14px}
 .app-qr[hidden]{display:none}
 .app-qr-cod{width:104px;height:104px;flex:none;background:#fff;border-radius:14px;padding:8px}.app-qr-cod svg{width:100%;height:100%;display:block}
 .app-qr-tx{display:flex;flex-direction:column;gap:4px}.app-qr-tx b{font:800 19px/1.2 Manrope,Inter,sans-serif;color:var(--w)}.app-qr-tx span{font:500 14.5px/1.35 Inter;color:var(--mu)}
@@ -834,7 +834,7 @@ function adicionar(p,ficar){if(!p)return;if(p.maior18&&!maior18Em){pedirIdade(p,
 function totalC(){return carrinho.reduce((s,i)=>s+i.preco*i.q,0)}
 function desenhar(){const n=carrinho.reduce((s,i)=>s+i.q,0);$('#contItens').textContent=n+(n===1?' item':' itens');$('#lista').innerHTML=carrinho.length?carrinho.map((i,k)=>`<div class="item"><div><b>${i.nome.replace(/</g,'&lt;')}</b><div class="mu">${brl(i.preco)} un.</div></div><b class="num" style="font-size:18px;align-self:center">${brl(i.preco*i.q)}</b><div class="qtd"><button data-k="${k}" data-d="-1" aria-label="Menos um">–</button><b>${i.q}</b><button data-k="${k}" data-d="1" aria-label="Mais um">+</button></div></div>`).join(''):(toque()?'<div class="vazio">Toque em "Produtos" para escolher.</div>':'<div class="vazio">Leia o código de barras do produto.<br>Sem código? Toque em "Sem código".</div>');$('#total').textContent=brl(totalC());$('#btnPagar').disabled=!carrinho.length}
 $('#lista').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const i=carrinho[+b.dataset.k];i.q+=+b.dataset.d;navigator.vibrate?.(25);avisarQtd(i.id,i.nome,Math.max(i.q,0));if(i.q<=0){carrinho.splice(+b.dataset.k,1);api('evento',{tipo:'item_removido',venda_id:vendaId,itens:[{id:i.id,nome:i.nome}]}).catch(()=>{})}desenhar()};
-$('#toqueEspera').onclick=e=>{if(e.target.closest('#logoSecreto'))return;if(toque()){abrirGrade();return}mostrar('carrinho');desenhar();falar('Olá! Passe o código de barras dos seus produtos.')};
+$('#toqueEspera').onclick=e=>{if(e.target.closest('#logoSecreto'))return;abrirGrade()};
 $('#btnCancelar').onclick=()=>cancelar('Compra cancelada');
 // ---------- grade de produtos: comprar tudo pela tela ----------
 let gCat='todos';const semAc=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
@@ -842,7 +842,7 @@ const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 function abrirGrade(){gCat=listaCats().cs.length>=2?'inicio':'todos';$('#qBusca').value='';$('#gBusca').classList.remove('tem');mostrar('buscaT');desenharCats();buscar('');$('#resBusca').scrollTop=0;falar(gCat==='inicio'?'Escolha a categoria do seu produto.':'Escolha o produto na tela. Toque no produto para adicionar.')}
 $('#btnBusca').onclick=abrirGrade;
 $('#esperaGrade').onclick=e=>{e.stopPropagation();abrirGrade()};
-$('#fecharBusca').onclick=()=>{if(toque()&&!carrinho.length){mostrar('espera');return}mostrar('carrinho');desenhar()};
+$('#fecharBusca').onclick=()=>{if(!carrinho.length){mostrar('espera');return}mostrar('carrinho');desenhar()};
 $('#gradeIr').onclick=()=>{mostrar('carrinho');desenhar()};
 $('#qBusca').oninput=e=>{$('#gBusca').classList.toggle('tem',!!e.target.value);if(e.target.value&&gCat!=='todos'&&gCat!=='inicio'){gCat='todos';desenharCats()}buscar(e.target.value);armarInatividade('buscaT')};
 $('#qBusca').onkeydown=e=>{const v=e.target.value.trim();if(e.key==='Enter'&&/^\d{6,}$/.test(v)){e.preventDefault();lido(v);e.target.value='';$('#gBusca').classList.remove('tem');buscar('')}};
