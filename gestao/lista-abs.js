@@ -1,7 +1,7 @@
 // Lista do abastecedor: o que tirar do CD e levar a cada loja, na ordem da rota.
 // Usada pelo Painel (Abastecimento › Enviar para o abastecedor) e pelo app do abastecedor
 // ("Gerar minha lista", quando o dono libera). Os dois usam a mesma Inteligência (inteligencia-motor.js).
-import { analisar, CFG_PADRAO } from './inteligencia-motor.js?v=12';
+import { analisar, CFG_PADRAO } from './inteligencia-motor.js?v=13';
 import { lerAgenda, janelaLoja, dataDe } from './logistica-agenda.js?v=5';
 import { ordenarPeloCD } from './rota.js?v=1';
 
@@ -36,7 +36,7 @@ export async function gerarNoAparelho(sb, empId, { todas = false } = {}) {
     sb.rpc('inteligencia_base_abastecedor', { p_empresa: empId }),
     sb.from('empresas').select('inteligencia').eq('id', empId).maybeSingle(),
     pag('locais', 'id,nome,tipo,ativo', c => c.order('nome')),
-    pag('produtos', 'id,nome,custo,ativo,fator_embalagem,unidade_compra', c => c.order('id')),
+    pag('produtos', 'id,nome,custo,ativo,fator_embalagem,unidade_compra,nao_controla_estoque', c => c.order('id')),
     pag('precos_local', 'produto_id,local_id,preco,ativo_no_mix,estoque_min,estoque_max,minmax_ajustado', c => c.order('produto_id').order('local_id')),
   ]);
   if (b.error) throw new Error(b.error.message);
