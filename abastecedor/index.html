@@ -334,7 +334,7 @@ async function carregar(){
  const q=async(t,sel,filtro=c=>c)=>{const out=[];for(let de=0;;de+=1000){const r=await filtro(sb.from(t).select(sel).eq('empresa_id',e)).range(de,de+999);if(r.error)throw r.error;out.push(...r.data);if(r.data.length<1000)return out}};
  const [loc,prod,cod,pr,col]=await Promise.all([
   q('locais','id,nome,tipo,ativo',c=>c.eq('ativo',true).order('nome')),
-  q('produtos','id,nome,ean,custo,custo_medio,ativo',c=>c.eq('ativo',true).order('nome').order('id')),
+  q('produtos','id,nome,ean,custo,custo_medio,ativo,nao_controla_estoque',c=>c.eq('ativo',true).order('nome').order('id')),
   q('produto_codigos','produto_id,ean',c=>c.order('produto_id')),
   q('precos_local','produto_id,local_id,preco,ativo_no_mix,estoque_min,estoque_max',c=>c.order('produto_id').order('local_id')),
   q('colaboradores','id,nome,funcao,desconto_pct,local_id,ativo',c=>c.eq('ativo',true).order('nome')).catch(()=>[]),
@@ -344,7 +344,8 @@ async function carregar(){
  montar(dados);
 }
 function montar({loc,prod,cod,pr,col}){
- D.locais=loc;D.prod=prod.map(p=>({...p,nb:sem(p.nome)}));D.colab=col||[];
+ // produto que não controla estoque (ex.: pão entregue direto na loja) fica fora do app: não se abastece, confere nem registra quebra
+ D.locais=loc;D.prod=prod.filter(p=>!p.nao_controla_estoque).map(p=>({...p,nb:sem(p.nome)}));D.colab=col||[];
  const porId=new Map(D.prod.map(p=>[p.id,p]));D.porId=porId;D.porCod=new Map();
  for(const p of D.prod)if(p.ean)D.porCod.set(nzCod(p.ean),p);
  for(const c of cod){const p=porId.get(c.produto_id);if(p&&c.ean)D.porCod.set(nzCod(c.ean),p)}
@@ -493,7 +494,7 @@ async function enviarMarcas(){if(marcando||!navigator.onLine)return;const m=marc
  catch(e){}finally{marcando=false}}
 async function gerarMinha(){const b=$('#lGerar');if(!navigator.onLine){toast('Precisa de internet para gerar a lista');return}
  b.disabled=true;b.innerHTML='Calculando com a Inteligência…';
- try{const {gerarNoAparelho}=await import('../gestao/lista-abs.js?v=3');
+ try{const {gerarNoAparelho}=await import('../gestao/lista-abs.js?v=4');
   const g=await gerarNoAparelho(sb,D.emp.id);
   if(!g.lojas.length){toast('Nada para levar agora: as lojas estão abastecidas');b.disabled=false;b.innerHTML=I.lista.replace('<svg','<svg width="22" height="22"')+'Gerar minha lista';return}
   const r=await sb.from('listas_abastecimento').insert({empresa_id:D.emp.id,dia:g.dia,origem:'app',para_user:D.user.id,criado_por:D.user.id,criado_por_email:D.user.email||null,lojas:g.lojas}).select('id,dia,origem,para_user,criado_por,criado_por_email,lojas,feito,status,criado_em').single();

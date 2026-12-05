@@ -204,7 +204,7 @@ Deno.serve(async (req) => {
 
   if (acao === "catalogo") {
     const [{ data: precos }, { data: mov }] = await Promise.all([
-      db.from("precos_local").select("preco, produtos!inner(id, nome, ean, ativo, idade_minima, categoria_id, produto_codigos(ean, quantidade))").eq("local_id", s.l.id).eq("ativo_no_mix", true),
+      db.from("precos_local").select("preco, produtos!inner(id, nome, ean, ativo, idade_minima, categoria_id, nao_controla_estoque, produto_codigos(ean, quantidade))").eq("local_id", s.l.id).eq("ativo_no_mix", true),
       db.from("saldos_estoque").select("produto_id, saldo").eq("local_id", s.l.id),
     ]);
     const saldo = new Map<string, number>();
@@ -234,7 +234,8 @@ Deno.serve(async (req) => {
       return { id: p.produtos.id, nome: p.produtos.nome, preco: p.preco, foto: fotos.get(p.produtos.id) ?? null, maior18: (p.produtos.idade_minima ?? 0) >= 18,
         // código de caixa/pack (quantidade > 1) é só de compra: não vende 1 unidade no bip
         codigos: [...new Set([p.produtos.ean, ...(p.produtos.produto_codigos ?? []).filter((c: any) => !(Number(c.quantidade) > 1)).map((c: any) => c.ean)].filter(Boolean))],
-        estoque: !controla ? null : q <= 0 ? "esgotado" : q <= poucos ? "poucos" : "tem" };
+        // produto que não controla estoque (ex.: pão entregue direto na loja): sem selo de esgotado, nunca some
+        estoque: !controla || p.produtos.nao_controla_estoque ? null : q <= 0 ? "esgotado" : q <= poucos ? "poucos" : "tem" };
     }).sort((a: any, b: any) => a.nome.localeCompare(b.nome, "pt-BR"))
       // loja com "tirar da prateleira sem estoque" (Painel › Caixas): esgotado não aparece no app até o estoque entrar
       .filter((p: any) => !(esconde && p.estoque === "esgotado"));

@@ -340,7 +340,7 @@ const VISTAS={log:{abas:['agenda','rota','enderecos'],h1:'Agenda e rota',p:'Dias
  qb:{abas:['qb'],h1:'Quebras de estoque',p:'Produto que sumiu da loja sem passar no caixa: furto, consumo sem registro ou erro de contagem. Cada quebra baixa o saldo, entra como perda pelo custo e pode ser desfeita.'},
  eq:{abas:['col'],h1:'Equipe',p:'Quem trabalha com você e o desconto de cada um no consumo.'},
  eqab:{abas:['abs'],h1:'Equipe',p:'Quem abastece as lojas: link do app, convites e quem pode montar a lista no celular.'}};
-const INT_V='35';
+const INT_V='36';
 // fator de compra pela unidade da nota (CX010, FD12…) e código de embalagem; carrega junto com o painel
 let LAG=null;import('./logistica-agenda.js?v=5').then(m=>LAG=m).catch(()=>{});
 const UN_LIKE=/^(U|UN|UND|UNID|UNIDADE|UNI|KG|KGS|G|GR|L|LT|ML|M|MT|M2|M3|PAR|PR)$/;
@@ -407,7 +407,7 @@ function telaNovaSenha(){
 async function carregar(){const e=S.emp.id;
  // o servidor devolve no máximo 1.000 linhas por consulta: busca em páginas até trazer tudo
  const q=async(t,sel='*',ord)=>{const out=[];for(let de=0;;de+=1000){let c=sb.from(t).select(sel).eq('empresa_id',e);c=ord?c.order(ord).order('id',{ascending:true}):c;const r=await c.range(de,de+999);if(r.error)return r;out.push(...r.data);if(r.data.length<1000)return {data:out,error:null}}};
- const [lc,pr,cd,cf,pc,pf,pi,gf]=await Promise.all([q('locais','id,nome,tipo,ativo,portfolio_id,app_consulta,app_compra,app_pendente,app_selecionados,contingencia_auto,ultimas_unidades'),q('produtos','id,ean,nome,ncm,cest,unidade,custo,ativo,grupo_fiscal_id,fator_embalagem,unidade_compra','nome'),q('produto_codigos','produto_id,ean,quantidade'),q('produto_codigos_fornecedor','produto_id,fornecedor_cnpj,codigo,fator'),q('precos_local','produto_id,local_id,preco,ativo_no_mix,estoque_min,estoque_max,minmax_ajustado'),q('portfolios','id,nome,descricao,cor','criado_em'),q('portfolio_itens','portfolio_id,produto_id,estoque_min,estoque_max'),q('grupos_fiscais','id,nome,csosn,cfop_saida,cst_pis_cofins','nome')]);
+ const [lc,pr,cd,cf,pc,pf,pi,gf]=await Promise.all([q('locais','id,nome,tipo,ativo,portfolio_id,app_consulta,app_compra,app_pendente,app_selecionados,contingencia_auto,ultimas_unidades'),q('produtos','id,ean,nome,ncm,cest,unidade,custo,ativo,grupo_fiscal_id,fator_embalagem,unidade_compra,nao_controla_estoque','nome'),q('produto_codigos','produto_id,ean,quantidade'),q('produto_codigos_fornecedor','produto_id,fornecedor_cnpj,codigo,fator'),q('precos_local','produto_id,local_id,preco,ativo_no_mix,estoque_min,estoque_max,minmax_ajustado'),q('portfolios','id,nome,descricao,cor','criado_em'),q('portfolio_itens','portfolio_id,produto_id,estoque_min,estoque_max'),q('grupos_fiscais','id,nome,csosn,cfop_saida,cst_pis_cofins','nome')]);
  for(const r of [lc,pr,cd,cf,pc,pf,pi,gf])if(r.error)throw r.error;
  S.locais=lc.data;S.produtos=pr.data;S.codigos=cd.data;S.codForn=cf.data;S.precos=pc.data;S.portfolios=pf.data;S.pitens=pi.data;S.grupos=gf.data}
 async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)||[])[1];if(kit){try{const m=await import('./kit.js?v=4');return m.telaKit({sb,$,esc,bonito,SB_URL,iniciar},kit)}catch(e){}}
@@ -453,7 +453,7 @@ const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,
  abrirAssistente:async e=>{const m=await import('./assistente.js?v=4');m.abrirAssistente(ctxBeep(),e)},resumoAssistente:async()=>{const m=await import('./assistente.js?v=3');return m.resumoAssistente(ctxBeep())}});
 // conta nova (sem produtos): abre os primeiros passos sozinho
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
-async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=29');m.iniciarAvisos(ctxBeep())}catch(e){}}
+async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=30');m.iniciarAvisos(ctxBeep())}catch(e){}}
 async function talvezAssistente(){if(S.papel!=='dono'||S.produtos.length)return;try{const c=ctxBeep(),r=await c.resumoAssistente();if(!r.concluido)c.abrirAssistente()}catch(e){}}
 async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=7');if(S.tela!==t0)return;await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
@@ -847,13 +847,16 @@ const prCent=v=>{const s=String(v??'').trim().replace(/\s|R\$/g,'');if(!s)return
 async function prCarregarExtras(force){
  const e=S.emp.id;
  const pag=async(t,sel,f)=>{const out=[];for(let de=0;;de+=1000){let c=sb.from(t).select(sel).eq('empresa_id',e);if(f)c=f(c);const r=await c.order('id').range(de,de+999);if(r.error)throw r.error;out.push(...r.data);if(r.data.length<1000)return out}};
- if(force||!PR.det){const data=await pag('produtos','id,ncm,cest,cfop_saida,origem,grupo_fiscal_id,custo,unidade,ativo,idade_minima,sem_nfce,esconder_lista');PR.det=new Map(data.map(x=>[x.id,x]))}
+ if(force||!PR.det){const data=await pag('produtos','id,ncm,cest,cfop_saida,origem,grupo_fiscal_id,custo,unidade,ativo,idade_minima,sem_nfce,esconder_lista,nao_controla_estoque');PR.det=new Map(data.map(x=>[x.id,x]))}
  if(force||!PR.fotos){const data=await pag('produto_fotos','produto_id,path',c=>c.eq('principal',true));PR.fotos=new Map(data.map(x=>[x.produto_id,x.path]))}
  if(force||!PR.grupos){const {data}=await sb.from('grupos_fiscais').select('id,nome,cfop_saida,csosn,cst_pis_cofins').eq('empresa_id',e).order('nome');PR.grupos=data||[]}}
 async function prUrls(paths){const falta=paths.filter(p=>p&&!PR.urls[p]);if(!falta.length)return;const {data}=await sb.storage.from('produtos').createSignedUrls(falta,3600);(data||[]).forEach(u=>{if(u.signedUrl)PR.urls[u.path]=u.signedUrl})}
 const prPrecos=pid=>S.precos.filter(p=>p.produto_id===pid);
 // filtros e ordem da lista de produtos (barra padrão)
 const prAtivo=p=>PR.det?.get(p.id)?.ativo??p.ativo;
+// produto que não controla estoque (ex.: pão entregue pelo fornecedor direto na loja): conta só nas vendas,
+// fica fora de saldo, mínimo e máximo, abastecimento, compras e alertas de estoque
+function naoCtl(id){if(S._ncBase!==S.produtos){S._ncBase=S.produtos;S._nc=new Set(S.produtos.filter(p=>p.nao_controla_estoque).map(p=>p.id))}return S._nc.has(id)}
 const prSemNcm=p=>{const d=PR.det?.get(p.id)||{};return !d.sem_nfce&&!/^\d{8}$/.test(d.ncm||'')};
 const prPrecoMin=p=>{const v=prPrecos(p.id).filter(x=>x.preco>0).map(x=>x.preco);return v.length?Math.min(...v):null};
 const prCusto=p=>{const c=+(PR.det?.get(p.id)?.custo??p.custo);return c>0?c:null};
@@ -902,7 +905,7 @@ async function telaProd(){const M=$('#main');
  const ini=PR.filtroPend;PR.filtroPend=null;if(ini)PR.pag=0;
  lista($('#prLista'),{id:'prod',itens:()=>S.produtos,ph:'Buscar por nome, código de barras ou NCM',unidade:'produtos',chipInicial:ini||null,nome:p=>p.nome,
   busca:p=>{const d=PR.det?.get(p.id)||{};return p.nome+' '+(p.ean||'')+' '+(d.ncm||'')+' '+S.codigos.filter(c=>c.produto_id===p.id).map(c=>c.ean).join(' ')},
-  chips:[{v:'todos',t:'Ativos',f:prAtivo},{v:'semfoto',t:'Sem foto',f:p=>prAtivo(p)&&!PR.fotos?.has(p.id)},{v:'sempreco',t:'Sem preço',f:p=>prAtivo(p)&&prPrecoMin(p)==null},{v:'semncm',t:'Sem NCM',f:p=>prAtivo(p)&&prSemNcm(p)},{v:'semnota',t:'Fora da nota',f:p=>prAtivo(p)&&!!PR.det?.get(p.id)?.sem_nfce},{v:'escondidos',t:'Só pelo bip',f:p=>prAtivo(p)&&!!PR.det?.get(p.id)?.esconder_lista},{v:'inativos',t:'Inativos',f:p=>!prAtivo(p)}],
+  chips:[{v:'todos',t:'Ativos',f:prAtivo},{v:'semfoto',t:'Sem foto',f:p=>prAtivo(p)&&!PR.fotos?.has(p.id)},{v:'sempreco',t:'Sem preço',f:p=>prAtivo(p)&&prPrecoMin(p)==null},{v:'semncm',t:'Sem NCM',f:p=>prAtivo(p)&&prSemNcm(p)},{v:'semnota',t:'Fora da nota',f:p=>prAtivo(p)&&!!PR.det?.get(p.id)?.sem_nfce},{v:'escondidos',t:'Só pelo bip',f:p=>prAtivo(p)&&!!PR.det?.get(p.id)?.esconder_lista},{v:'semest',t:'Sem controle de estoque',f:p=>prAtivo(p)&&!!(PR.det?.get(p.id)?.nao_controla_estoque??p.nao_controla_estoque),ocultarVazio:true},{v:'inativos',t:'Inativos',f:p=>!prAtivo(p)}],
   filtros:[...filtrosProduto(D,p=>p.id),
    {id:'loja',t:'À venda na loja',todos:'todas',sem:'Em nenhuma loja',val:prNoMix,nome:v=>S.locais.find(l=>l.id===v)?.nome||'—'},
    {id:'gf',t:'Grupo fiscal',todos:'todos',sem:'Sem grupo fiscal',val:p=>PR.det?.get(p.id)?.grupo_fiscal_id??p.grupo_fiscal_id,nome:v=>(PR.grupos||[]).find(g=>g.id===v)?.nome||'—'}],
@@ -917,7 +920,7 @@ async function prDesenhar(){
   const preco=vs.length?(Math.min(...vs)===Math.max(...vs)?brl(vs[0]):`${brl(Math.min(...vs))} – ${brl(Math.max(...vs))}`):'<span class="pill warn">Sem preço</span>';
   const ft=PR.fotos.get(p.id);
   return `<tr data-id="${p.id}"><td><div class="prthumb">${ft?`<img data-path="${esc(ft)}" alt="">`:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>`}</div></td>
-  <td><div class="stack"><b>${esc(p.nome)}</b><span class="mu sm num">${esc(p.ean||'sem código de barras')}${(d.ativo??p.ativo)?'':' · <span class="pill bad">Inativo</span>'}${d.esconder_lista?' · <span class="pill">Só pelo bip</span>':''}</span></div></td>
+  <td><div class="stack"><b>${esc(p.nome)}</b><span class="mu sm num">${esc(p.ean||'sem código de barras')}${(d.ativo??p.ativo)?'':' · <span class="pill bad">Inativo</span>'}${d.esconder_lista?' · <span class="pill">Só pelo bip</span>':''}${d.nao_controla_estoque?' · <span class="pill">Sem controle de estoque</span>':''}</span></div></td>
   <td class="hm num">${d.sem_nfce?'<span class="pill">Fora da nota</span>':/^\d{8}$/.test(d.ncm||'')?esc(d.ncm.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1.$2.$3')):'<span class="pill warn">Falta</span>'}</td>
   <td class="n num">${preco}</td><td class="hm"><span class="mu sm">${mix} de ${nLojas}</span></td>
   <td class="n"><button class="btn sm" data-ed="${p.id}">Editar</button></td></tr>`}).join(''):`<tr><td colspan="6"><div class="vazio">Nenhum produto encontrado.</div></td></tr>`;
@@ -951,7 +954,8 @@ function prEditar(pid){
     <div id="prBarras"></div>
     <label class="f">Outros códigos de barras <span class="mu" style="font-weight:400">(caixa, embalagem antiga; separe por vírgula)</span><input name="extras" value="${esc(extras.join(', '))}" inputmode="numeric">${deCompra.length?`<span class="mu sm">${deCompra.map(c=>`Caixa com ${+c.quantidade}: <span class="num">${esc(c.ean)}</span>`).join(' · ')} · código só de compra, não vende no caixa</span>`:''}</label>
     <label class="chk" style="justify-self:start"><input type="checkbox" name="maior18" ${(d.idade_minima??0)>=18?'checked':''}> Proibido para menores de 18 anos <span class="mu">· o caixa mostra o aviso e pede confirmação de idade</span></label>
-    <label class="chk" style="justify-self:start"><input type="checkbox" name="esconder" ${d.esconder_lista?'checked':''}> Esconder da lista <span class="mu">· vende só pelo bip ou pela busca digitada</span></label></section>
+    <label class="chk" style="justify-self:start"><input type="checkbox" name="esconder" ${d.esconder_lista?'checked':''}> Esconder da lista <span class="mu">· vende só pelo bip ou pela busca digitada</span></label>
+    <label class="chk" style="justify-self:start"><input type="checkbox" name="semest" ${d.nao_controla_estoque?'checked':''}> Não controla estoque <span class="mu">· entregue direto na loja pelo fornecedor (ex.: pão): conta só nas vendas, nunca some do caixa e fica fora de abastecimento e compras</span></label></section>
    <section class="prsec"><h3>Fiscal</h3>
     <div class="g3"><label class="f">NCM<input name="ncm" inputmode="numeric" maxlength="10" value="${esc(d.ncm||'')}" placeholder="8 dígitos"></label>
     <label class="f">CEST<input name="cest" inputmode="numeric" maxlength="9" value="${esc(d.cest||'')}" placeholder="opcional"></label>
@@ -1019,7 +1023,7 @@ async function prSalvar(pid,arquivo){
  if(dono)return err(`Esse código de barras já está em "${dono.nome}".`);
  const precos=[];for(const i of document.querySelectorAll('[data-pl]')){const v=prCent(i.value);if(Number.isNaN(v))return err('Preço inválido em uma das lojas. Use o formato 12,90.');if(v===0)return err('Preço zero não vale. Deixe em branco a loja que não vende o produto.');if(v!=null)precos.push({local_id:i.dataset.pl,preco:v,ativo_no_mix:document.querySelector(`[data-mx="${i.dataset.pl}"]`).checked})}
  const g=(PR.grupos||[]).find(x=>x.id===F.grupo.value);
- const dados={nome,ean:ean||null,unidade:F.unidade.value,custo,idade_minima:F.maior18.checked?18:null,sem_nfce:F.semnfce.checked,esconder_lista:F.esconder.checked,ncm:ncm||null,cest:cest||null,origem:+F.origem.value,grupo_fiscal_id:g?.id||null,cfop_saida:g?.cfop_saida||null,atualizado_em:new Date().toISOString()};
+ const dados={nome,ean:ean||null,unidade:F.unidade.value,custo,idade_minima:F.maior18.checked?18:null,sem_nfce:F.semnfce.checked,esconder_lista:F.esconder.checked,nao_controla_estoque:F.semest.checked,ncm:ncm||null,cest:cest||null,origem:+F.origem.value,grupo_fiscal_id:g?.id||null,cfop_saida:g?.cfop_saida||null,atualizado_em:new Date().toISOString()};
  if(ncm&&ncm!==(PR.det?.get(pid)?.ncm||'')){dados.ncm_sugerido=ncm;dados.ncm_fonte='Painel de gestão'}
  bt.disabled=true;bt.textContent='Salvando…';
  try{const e=S.emp.id;let id=pid;
@@ -1159,9 +1163,9 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
  if(vi.count)add('warn',IC.video,vez(vi.count,'1 ocorrência gravada hoje','# ocorrências gravadas hoje'),'Compras canceladas, abandonadas ou com pagamento recusado. Vale dar uma olhada.','Assistir','vid');
  const saldos=sl.data||[],porLoja=new Map();saldos.forEach(r=>{(porLoja.get(r.local_id)||porLoja.set(r.local_id,new Map()).get(r.local_id)).set(r.produto_id,+r.saldo)});
  const semEstoque=[],repor=[];let negativos=0;
- lojas().forEach(l=>{const sal=porLoja.get(l.id),mix=S.precos.filter(x=>x.local_id===l.id&&x.ativo_no_mix);if(!mix.length)return;
+ lojas().forEach(l=>{const sal=porLoja.get(l.id),mix=S.precos.filter(x=>x.local_id===l.id&&x.ativo_no_mix&&!naoCtl(x.produto_id));if(!mix.length)return;
   if(!sal||![...sal.values()].some(v=>v>0)){semEstoque.push(l);return}
-  negativos+=[...sal.values()].filter(v=>v<0).length;const n=mix.filter(x=>(sal.get(x.produto_id)||0)<(+x.estoque_min||0)).length;if(n)repor.push({l,n})});
+  negativos+=[...sal].filter(([id,v])=>v<0&&!naoCtl(id)).length;const n=mix.filter(x=>(sal.get(x.produto_id)||0)<(+x.estoque_min||0)).length;if(n)repor.push({l,n})});
  if(repor.length){const tot=repor.reduce((s,x)=>s+x.n,0);add('warn',IC.caixaP,vez(tot,'1 produto abaixo do mínimo','# produtos abaixo do mínimo')+` em ${vez(repor.length,'1 loja','# lojas')}`,repor.sort((a,b)=>b.n-a.n).slice(0,3).map(x=>`${x.l.nome} (${x.n})`).join(', ')+(repor.length>3?'…':''),'Montar abastecimento','abs','repor')}
  if(negativos)add('warn',IC.caixaP,vez(negativos,'1 produto com estoque negativo','# produtos com estoque negativo'),'Vendeu mais do que entrou no sistema. Normalmente falta lançar uma nota ou um abastecimento.','Ver estoque','est');
  if(semEstoque.length)add('info',IC.caixaP,vez(semEstoque.length,'1 loja ainda sem estoque no sistema','# lojas ainda sem estoque no sistema'),'A reposição só fica certa depois da primeira entrada: lance as notas de compra no CD e registre o que foi para cada loja.','Ver estoque','est');
@@ -1227,9 +1231,9 @@ async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();const conf
 
 // ---------- tela: financeiro (arquivo próprio, carregado só quando abre a tela) ----------
 async function telaCp(){const t0=S.tela;try{const m=await import('./contas.js?v=2');if(S.tela!==t0)return;await m.telaContas(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
-async function telaIAC(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=3');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'cad')}catch(e){telaErro(e)}}
-async function telaIAT(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=3');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'ate')}catch(e){telaErro(e)}}
-async function telaIAE(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=3');if(S.tela!==t0)return;await m.telaIAExterna(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaIAC(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=4');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'cad')}catch(e){telaErro(e)}}
+async function telaIAT(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=4');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'ate')}catch(e){telaErro(e)}}
+async function telaIAE(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=4');if(S.tela!==t0)return;await m.telaIAExterna(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaInt(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaInteligencia(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaFin(){const t0=S.tela;try{const m=await import('./financeiro.js?v=5');if(S.tela!==t0)return;await m.telaFinanceiro(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 
@@ -1239,8 +1243,8 @@ const telaErro=e=>{$('#main').innerHTML=`<p class="vazio">Não foi possível abr
 async function telaAbsLista(){const loja=ABS_LOJA;ABS_LOJA=null;const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'abs',{loja})}catch(e){telaErro(e)}}
 async function telaSeg(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaSeguranca(ctxBeep())}catch(e){telaErro(e)}}
 async function telaCup(){const t0=S.tela;try{const m=await import('./cupons.js?v=1');if(S.tela!==t0)return;await m.telaCupons(ctxBeep())}catch(e){telaErro(e)}}
-async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=7');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}
-async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=17');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}
+async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=8');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}
+async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=18');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}
 async function telaComp(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'compra')}catch(e){telaErro(e)}}
 
 // ---------- tela: estoque ----------
@@ -1264,7 +1268,7 @@ async function telaEst(){const M=$('#main');const locs=S.locais.filter(l=>l.ativ
  const saldo=new Map((sal||[]).map(s=>[s.produto_id,+s.saldo])),nomeP=id=>bonito(S.produtos.find(p=>p.id===id)?.nome||'—');
  const D=await dadosLista();if(!$('#eCorpo'))return;const prodDe=new Map(S.produtos.map(p=>[p.id,p]));
  const fProd=filtrosProduto(D,x=>x.id),buscaP=x=>{const p=prodDe.get(x.id);return (p?.nome||'')+' '+(p?.ean||'')+' '+S.codigos.filter(c=>c.produto_id===x.id).map(c=>c.ean).join(' ')};
- if(loc.tipo==='cd'){const linhas=S.produtos.filter(p=>p.ativo).map(p=>({id:p.id,p,s:saldo.get(p.id)||0,nome:bonito(p.nome)}));
+ if(loc.tipo==='cd'){const linhas=S.produtos.filter(p=>p.ativo&&!p.nao_controla_estoque).map(p=>({id:p.id,p,s:saldo.get(p.id)||0,nome:bonito(p.nome)}));
   C.innerHTML=`<div id="eLista"></div>`;
   lista($('#eLista'),{id:'estcd',itens:linhas,ph:'Buscar por nome ou código de barras',busca:buscaP,nome:x=>x.nome,unidade:'produtos',
    chips:[{v:'todos',t:'Todos'},{v:'zer',t:'Zerados',f:x=>x.s===0},{v:'neg',t:'Negativos',f:x=>x.s<0,ocultarVazio:true},{v:'com',t:'Com saldo',f:x=>x.s>0}],
@@ -1272,8 +1276,8 @@ async function telaEst(){const M=$('#main');const locs=S.locais.filter(l=>l.ativ
    ordens:[{v:'saldo',t:'Saldo',f:x=>x.s,dir:1},{v:'nome',t:'Nome',f:x=>x.nome,dir:1},{v:'cat',t:'Categoria',f:x=>nomeCat(D,x.id),dir:1},{v:'custo',t:'Valor em estoque',f:x=>x.s*(+x.p.custo||0),dir:-1}],
    desenhar:(L,el)=>{el.innerHTML=`<div class="tblwrap"><table class="tbl"><thead><tr><th>Produto</th><th class="hm">Categoria</th><th>Código</th><th class="n">Saldo no CD</th></tr></thead><tbody>${L.slice(0,400).map(x=>`<tr><td>${esc(x.nome)}</td><td class="hm mu">${esc(nomeCat(D,x.id)||'—')}</td><td class="mu">${esc(x.p.ean||'—')}</td><td class="n num"><b style="color:${x.s<=0?'var(--badt)':'inherit'}">${x.s.toLocaleString('pt-BR')}</b></td></tr>`).join('')||'<tr><td colspan="4" class="vazio">Nenhum produto neste filtro.</td></tr>'}</tbody></table></div>${L.length>400?`<p class="mu sm" style="margin-top:10px">Mostrando 400 de ${L.length}. Use a busca ou os filtros para achar o resto.</p>`:''}`}});
  return}
- const mix=S.precos.filter(x=>x.local_id===EST_LOCAL&&x.ativo_no_mix).map(x=>({id:x.produto_id,min:+x.estoque_min||0,max:+x.estoque_max||0,s:saldo.get(x.produto_id)||0}));
- const repor=mix.filter(x=>x.s<x.min).map(x=>({...x,levar:Math.max(0,x.max-x.s)})),fora=[...saldo].filter(([id,s])=>s>0&&!mix.some(x=>x.id===id));
+ const mix=S.precos.filter(x=>x.local_id===EST_LOCAL&&x.ativo_no_mix&&!naoCtl(x.produto_id)).map(x=>({id:x.produto_id,min:+x.estoque_min||0,max:+x.estoque_max||0,s:saldo.get(x.produto_id)||0}));
+ const repor=mix.filter(x=>x.s<x.min).map(x=>({...x,levar:Math.max(0,x.max-x.s)})),fora=[...saldo].filter(([id,s])=>s>0&&!naoCtl(id)&&!mix.some(x=>x.id===id));
  const pf=S.portfolios.find(p=>p.id===loc.portfolio_id);
  C.innerHTML=`<div class="grid4" style="margin-bottom:16px"><div class="kpi"><span>Portfólio</span><b style="font-size:18px">${esc(pf?.nome||'Nenhum')}</b></div><div class="kpi"><span>Produtos à venda</span><b class="num">${mix.length}</b></div><div class="kpi"><span>Abaixo do mínimo</span><b class="num" style="color:${repor.length?'var(--warnt)':'inherit'}">${repor.length}</b></div><div class="kpi"><span>Para recolher</span><b class="num">${fora.length}</b></div></div>
   ${repor.length?`<div class="faixa"><div><b>${repor.length} ${repor.length===1?'produto abaixo do mínimo':'produtos abaixo do mínimo'} na ${esc(loc.nome)}</b><p>A lista do que levar já está montada em Abastecimento, com o saldo do CD ao lado.</p></div><span class="sp"></span><button class="btn sm pri" id="eAbs">Montar abastecimento</button></div>`:''}
@@ -1295,7 +1299,7 @@ const AB={loja:null,q:'',filtro:'todos',ed:new Map(),vista:'loja'};
 const abNum=v=>{const t=String(v??'').trim().replace(',','.');if(t==='')return NaN;const n=Number(t);return Number.isInteger(n)&&n>=0&&n<=100000?n:NaN};
 function abBase(){const loc=S.locais.find(l=>l.id===AB.loja),prod=new Map(S.produtos.map(p=>[p.id,p]));
  const pf=new Map(S.pitens.filter(i=>i.portfolio_id===loc?.portfolio_id).map(i=>[i.produto_id,i]));
- return S.precos.filter(x=>x.local_id===AB.loja&&x.ativo_no_mix&&prod.get(x.produto_id)?.ativo!==false).map(x=>{const p=prod.get(x.produto_id),i=pf.get(x.produto_id);
+ return S.precos.filter(x=>x.local_id===AB.loja&&x.ativo_no_mix&&prod.get(x.produto_id)?.ativo!==false&&!prod.get(x.produto_id)?.nao_controla_estoque).map(x=>{const p=prod.get(x.produto_id),i=pf.get(x.produto_id);
   return {id:x.produto_id,nome:bonito(p?.nome||'—'),ean:p?.ean||'',min:+x.estoque_min||0,max:+x.estoque_max||0,aj:!!x.minmax_ajustado,pfMin:i?+i.estoque_min||0:null,pfMax:i?+i.estoque_max||0:null}}).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'))}
 // valores que a tela mostra: o que está sendo editado, ou o que está salvo
 function abAtual(r){const e=AB.ed.get(r.id);if(!e)return {min:r.min,max:r.max,aj:r.aj,mud:false};if(e.padrao)return {min:r.pfMin??r.min,max:r.pfMax??r.max,aj:false,mud:true};return {min:e.min,max:e.max,aj:true,mud:true}}
@@ -1782,7 +1786,7 @@ function telaCfg(){try{const a=sessionStorage.getItem('cfgAba');if(a){CFG_ABA=a;
    <div class="row" style="align-items:end;gap:12px;flex-wrap:wrap"><label class="f" style="width:150px">Markup (%)<input id="cfgMk" inputmode="decimal" value="${String(Math.round((1/(regra().divisor||.57)-1)*1000)/10).replace('.',',')}" ${dono?'':'disabled'}></label><label class="f" style="width:190px">Terminar o preço em<select id="cfgTerm" ${dono?'':'disabled'}>${[0,49,90,99].map(c=>`<option value="${c}" ${c===regra().terminacaoCentavos?'selected':''}>,${String(c).padStart(2,'0')}</option>`).join('')}</select></label><p class="mu sm" id="cfgMkEx" style="flex:1;min-width:200px;margin:0 0 10px"></p></div>
    ${dono?'<div class="row"><span class="sp"></span><button class="btn pri" id="salvarPreco">Salvar</button></div>':'<p class="mu sm">Só o dono pode mudar o markup.</p>'}</div>
   <div id="cfgAvisos"></div>`;
- import('./avisos.js?v=29').then(m=>{const el=$('#cfgAvisos');if(el)return m.cfgAvisos(ctxBeep(),el)}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
+ import('./avisos.js?v=30').then(m=>{const el=$('#cfgAvisos');if(el)return m.cfgAvisos(ctxBeep(),el)}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
  M.querySelectorAll('[data-ca]').forEach(b=>b.onclick=()=>{CFG_ABA=b.dataset.ca;M.querySelectorAll('[data-ca]').forEach(x=>x.classList.toggle('on',x===b));cfgMostrar()});cfgMostrar();
  $('#cartazCam').onclick=async()=>{const dias=S.emp.dias_video||3,g=S.emp.gravacao||'intercorrencias';$('#modal').classList.add('wide');
   modal(`<div id="cartaz" style="display:grid;gap:16px;justify-items:center;text-align:center;padding:10px">${await logoCartaz(52)}<div style="width:110px;height:110px;border-radius:30px;background:var(--y);display:grid;place-items:center"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><rect x="2" y="7" width="14" height="10" rx="2"/><path d="M16 11l6-3v8l-6-3"/><circle cx="9" cy="12" r="2.2"/></svg></div>

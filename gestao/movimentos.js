@@ -238,8 +238,10 @@ function novaQuebra(C) {
   const lojasQ = S.locais.filter(l => l.ativo).sort((a, b) => (a.tipo === 'cd') - (b.tipo === 'cd') || a.nome.localeCompare(b.nome, 'pt-BR'));
   if (!lojasQ.length) { toast('Cadastre uma loja primeiro'); return; }
   const N = { id: crypto.randomUUID(), loc: (lojasQ.find(l => l.id === G.qloc) || lojasQ[0]).id, itens: [], mot: 'furto', obs: '' };
-  const porCod = new Map(); for (const p of S.produtos) if (p.ean) porCod.set(p.ean, p);
-  for (const c of S.codigos || []) { const p = S.produtos.find(x => x.id === c.produto_id); if (p) porCod.set(c.ean, p); }
+  // produto que não controla estoque (ex.: pão entregue direto na loja) não entra em quebra
+  const prods = S.produtos.filter(p => !p.nao_controla_estoque);
+  const porCod = new Map(); for (const p of prods) if (p.ean) porCod.set(p.ean, p);
+  for (const c of S.codigos || []) { const p = prods.find(x => x.id === c.produto_id); if (p) porCod.set(c.ean, p); }
   const custoDe = p => +(p.custo_medio || p.custo || 0);
   const $m = s => document.querySelector('#mbox ' + s);
   document.getElementById('modal').classList.add('wide');
@@ -281,7 +283,7 @@ function novaQuebra(C) {
   };
   const bi = $m('#nqBusca');
   bi.oninput = () => { const v = bi.value.trim(), el = $m('#nqSug'); if (v.length < 2 || porCod.has(v)) { el.innerHTML = ''; return; }
-    const t = semAc(v), R = S.produtos.filter(p => p.ativo !== false && (semAc(p.nome).includes(t) || (p.ean || '').includes(v))).slice(0, 12);
+    const t = semAc(v), R = prods.filter(p => p.ativo !== false && (semAc(p.nome).includes(t) || (p.ean || '').includes(v))).slice(0, 12);
     el.innerHTML = R.map(p => `<button type="button" data-p="${p.id}"><span>${esc(bonito(p.nome))}</span><small>${esc(p.ean || '')}</small></button>`).join('') || '<button type="button" disabled><span class="mu">Nenhum produto</span></button>';
     el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => add(S.produtos.find(p => p.id === b.dataset.p))); };
   bi.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const p = porCod.get(bi.value.trim()); if (p) add(p); else { const f = $m('#nqSug [data-p]'); if (f) f.click(); else if (bi.value.trim()) toast('Código não cadastrado'); } } };

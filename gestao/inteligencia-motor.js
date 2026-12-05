@@ -148,7 +148,8 @@ export function analisar(base, cad, cfgIn = {}) {
     const mix = cad.precos.filter(p => p.local_id === l.id && p.ativo_no_mix);
     for (const pl of mix) {
       const p = prod.get(pl.produto_id);
-      if (!p || p.ativo === false) continue;
+      // inativo ou sem controle de estoque (ex.: pão entregue direto na loja): fora de estoque, abastecimento e compras
+      if (!p || p.ativo === false || p.nao_controla_estoque) continue;
       const r = ritmo(l.id, p.id), s = saldoDe(l.id, p.id), v = vendas.get(l.id + '|' + p.id);
       const dias = s.q == null ? null : diasAte(s.q, r, i?.fator);
       const max = n(pl.estoque_max), min = n(pl.estoque_min);

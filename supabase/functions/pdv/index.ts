@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
 
   if (acao === "catalogo") {
     const [{ data: precos }, { data: emp }, { data: loja }, { data: saldos }] = await Promise.all([
-      db.from("precos_local").select("preco, ativo_no_mix, produtos!inner(id, nome, ean, unidade, ativo, idade_minima, categoria_id, esconder_lista, produto_codigos(ean, quantidade))").eq("local_id", d.local_id).eq("ativo_no_mix", true),
+      db.from("precos_local").select("preco, ativo_no_mix, produtos!inner(id, nome, ean, unidade, ativo, idade_minima, categoria_id, esconder_lista, nao_controla_estoque, produto_codigos(ean, quantidade))").eq("local_id", d.local_id).eq("ativo_no_mix", true),
       db.from("empresas").select("nome_exibicao, cores, gravacao, dias_video, logo_path").eq("id", d.empresa_id).single(),
       db.from("locais").select("nome, teste, sem_estoque, caixa_sem_categorias, caixa_toque, caixa_so_pix").eq("id", d.local_id).single(),
       db.from("saldos_estoque").select("produto_id, saldo").eq("local_id", d.local_id),
@@ -168,7 +168,8 @@ Deno.serve(async (req) => {
       // "esconder da lista": fora da lista e dos cards, mas vende pelo bip e aparece quando o cliente digita na busca
       oculto: !!p.produtos.esconder_lista,
       // saldo na loja (null = loja sem controle de estoque). Sem estoque: some ou fica apagado na tela, conforme a loja; o bipe vende sempre
-      estoque: controla ? (saldo.get(p.produtos.id) ?? 0) : null,
+      // produto que não controla estoque (Painel › Produtos, ex.: pão entregue direto na loja) vai sempre null: nunca some nem fica apagado
+      estoque: controla && !p.produtos.nao_controla_estoque ? (saldo.get(p.produtos.id) ?? 0) : null,
     }));
     // categorias principais da empresa (cards da tela "Escolha os produtos"); se a leitura falhar, o caixa só não mostra os cards
     const { data: cats, error: eCats } = await db.from("categorias").select("id, nome, ordem").eq("empresa_id", d.empresa_id).is("pai_id", null).order("ordem", { ascending: true, nullsFirst: false }).order("nome");
