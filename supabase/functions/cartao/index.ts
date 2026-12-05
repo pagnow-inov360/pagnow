@@ -559,7 +559,7 @@ Deno.serve(async (req) => {
     let passo = PASSO_SINAL;
     if (hBrt >= 22 || hBrt < 6) {
       let vendeu = false;
-      if (hBrt >= 5) {
+      if (hBrt === 5) { // só entre 5h e 6h (às 22h–23h o dia ainda é o de antes)
         // a partir das 5h, a primeira venda aprovada devolve o sinal ao padrão
         const cincoH = Date.UTC(brt.getUTCFullYear(), brt.getUTCMonth(), brt.getUTCDate(), 5) + 3 * 3600_000;
         const { data: va } = await db.from("cobrancas_cartao").select("id").eq("dispositivo_id", d.id).eq("status", "aprovado").gte("criado_em", new Date(cincoH).toISOString()).limit(1);
