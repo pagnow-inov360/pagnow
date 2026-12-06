@@ -177,8 +177,8 @@ Deno.serve(async (req) => {
     const categorias = (cats ?? []).map((c: any) => ({ id: c.id, nome: c.nome }));
     // loja com poucos itens (Painel › Caixas): sem categorias no caixa, só a lista de produtos na ordem dos mais vendidos
     const semCats = !!loja?.caixa_sem_categorias || !!loja?.caixa_toque;
-    // "Mais vendidos": ranking da loja nos últimos 30 dias (dias com venda, depois compras e unidades), completado pela rede; o caixa filtra o que está à venda e mostra 10
-    const { data: mv, error: eMv } = await db.rpc("mais_vendidos_loja", { p_empresa: d.empresa_id, p_local: d.local_id, p_dias: 30, p_limite: semCats ? 2000 : 40 });
+    // "Mais vendidos": ranking da loja nos últimos 30 dias (dias com venda, depois compras e unidades), completado pela rede; vai o ranking inteiro porque o caixa ordena todas as listas (Todos e cada categoria) por ele; a categoria "Mais vendidos" mostra só os 12 primeiros
+    const { data: mv, error: eMv } = await db.rpc("mais_vendidos_loja", { p_empresa: d.empresa_id, p_local: d.local_id, p_dias: 30, p_limite: 2000 });
     if (eMv) console.error("catalogo: mais vendidos", eMv.message);
     const mais_vendidos = (mv ?? []).map((m: any) => m.produto_id);
     const gravacao = { modo: emp?.gravacao ?? "intercorrencias", dias: emp?.dias_video ?? 3 };
