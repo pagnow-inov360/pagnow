@@ -283,6 +283,24 @@ input[type=file]{font-size:13px;color:var(--mu)}input[type=file]::file-selector-
  .cupom{padding:16px}.cupom-ac{grid-template-columns:1fr 1fr}.cupom-ac .btn{min-height:48px}
  .barra{padding:12px;gap:10px}.barra .f{min-width:0!important;flex:1 1 100%}.barra .mu.sm{display:none}.barra .btn.pri{flex:1 1 100%;min-height:48px;justify-content:center}
 }
+.etqgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.etqlado{position:sticky;top:16px;display:grid;gap:16px;padding:18px}
+.etqprev{background:repeating-linear-gradient(45deg,var(--p2),var(--p2) 6px,var(--p1) 6px,var(--p1) 12px);border:1px solid var(--line);border-radius:12px;padding:18px 12px;display:grid;place-items:center;min-height:150px}
+.etqpapel{display:grid;place-items:center;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 24px rgba(0,0,0,.18);border-radius:3px;overflow:hidden}
+.etqrot{font-size:13px;color:var(--mu);font-weight:500}
+.etqseg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.etqseg button{min-height:36px;border-radius:9px;font-weight:600;font-size:13px;color:var(--mu)}
+.etqseg button.on{background:var(--p3);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.etqres{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.etqres b{font:800 26px/1 Manrope,Inter,sans-serif;letter-spacing:-.02em}.etqres span{color:var(--mu);font-size:13px}
+.etqaviso{display:grid;gap:6px;justify-items:start;margin-top:10px;padding:12px 14px;border-radius:12px;border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.08)}.etqaviso span{font-size:13px;color:var(--mu)}
+.etqtbl tbody tr{cursor:pointer}.etqtbl tbody tr.on{background:rgba(255,214,10,.07)}
+.etqtbl input[type=checkbox],.etqlado input[type=checkbox]{width:18px;height:18px;accent-color:var(--y);cursor:pointer}
+.etqqtd{display:inline-grid;grid-template-columns:30px 44px 30px;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--p2);overflow:hidden}
+.etqqtd button{height:32px;font-size:17px;font-weight:600;color:var(--mu)}.etqqtd button:hover{color:var(--ink);background:var(--p3)}
+.etqqtd input{height:32px;width:44px;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);background:transparent;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;padding:0;min-height:0;border-radius:0}
+.etqqtd.off{opacity:.38}.etqpm{display:none}
+@media(max-width:700px){.etqtbl th:nth-child(2),.etqtbl td:nth-child(2){display:none}.etqtbl th,.etqtbl td{padding-left:8px!important;padding-right:8px!important}.etqtbl th:nth-child(4),.etqtbl td:nth-child(4){display:none}.etqpm{display:block!important;font-weight:700;font-size:13px}.etqqtd{grid-template-columns:26px 34px 26px}.etqqtd input{width:34px}.etqtbl b{font-size:13px}}
+@media(max-width:1100px){.etqgrid{grid-template-columns:1fr}.etqlado{position:static;order:-1}}
 </style>
 </head>
 <body>
@@ -329,10 +347,10 @@ const ICON={qr:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
  up:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'};
 
 // ---------- estado ----------
-const TELAS=['ini','ag','int','iae','iac','iat','comp','ped','nf','abs','est','mov','qb','mm','log','vend','vconf','cup','fin','rec','cp','prod','pf','forn','eq','eqab','cx','seg','app','ads','vid','cfg'];
+const TELAS=['ini','ag','int','iae','iac','iat','comp','ped','nf','abs','est','mov','qb','mm','log','vend','vconf','cup','fin','rec','cp','prod','etq','pf','forn','eq','eqab','cx','seg','app','ads','vid','cfg'];
 // Menu pela ordem do dia (01/12): cada item do menu pode ter abas que abrem telas já existentes.
 // GRUPOS: item do menu -> abas [tela, nome]. VISTAS: recorte de telas com abas internas (Logística e Movimentações).
-const GRUPOS={comp:[['comp','Lista de compras'],['ped','Pedidos feitos']],est:[['est','Saldos'],['mm','Mínimo e máximo'],['mov','Movimentações'],['qb','Quebras']],vend:[['vend','Resumo do dia'],['vconf','Conferir com vídeo'],['cup','Cupons de desconto'],['vid','Vídeos de segurança']],fin:[['fin','Resultado'],['rec','Recebíveis'],['cp','Contas a pagar']],cx:[['cx','Aparelhos'],['seg','Segurança']],app:[['app','Lojas e clientes'],['iat','Atendente'],['ads','Anúncios']],prod:[['prod','Produtos'],['ag','Importar e organizar'],['iac','Organizar com IA']],eq:[['eq','Colaboradores'],['eqab','Abastecedores']]};
+const GRUPOS={comp:[['comp','Lista de compras'],['ped','Pedidos feitos']],est:[['est','Saldos'],['mm','Mínimo e máximo'],['mov','Movimentações'],['qb','Quebras']],vend:[['vend','Resumo do dia'],['vconf','Conferir com vídeo'],['cup','Cupons de desconto'],['vid','Vídeos de segurança']],fin:[['fin','Resultado'],['rec','Recebíveis'],['cp','Contas a pagar']],cx:[['cx','Aparelhos'],['seg','Segurança']],app:[['app','Lojas e clientes'],['iat','Atendente'],['ads','Anúncios']],prod:[['prod','Produtos'],['etq','Etiquetas'],['ag','Importar e organizar'],['iac','Organizar com IA']],eq:[['eq','Colaboradores'],['eqab','Abastecedores']]};
 const MENU_DE={};for(const [g,ts] of Object.entries(GRUPOS))for(const [t] of ts)MENU_DE[t]=g;MENU_DE.iae='int';
 const VISTAS={log:{abas:['agenda','rota','enderecos'],h1:'Agenda e rota',p:'Dias de compra, entrega e abastecimento de cada loja, e a rota do carro. A Inteligência usa essas datas para calcular o que comprar e o que levar.'},
  ped:{abas:['pedidos'],h1:'Pedidos feitos',p:'Pedidos aos fornecedores que estão a caminho, com a data prevista de chegada. Ao lançar a nota, o pedido sai daqui.'},
@@ -446,7 +464,7 @@ function navegar(t){if(S.tela==='mm'&&t!=='mm'&&AB.ed.size){if(!confirmar('Há a
 function abasGrupo(){const el=$('#gnav');if(!el)return;const g=MENU_DE[S.tela],ts=g&&GRUPOS[g];el.hidden=!ts;if(!ts){el.innerHTML='';return}
  el.innerHTML=ts.map(([t,n])=>`<button type="button" data-g="${t}" class="${t===S.tela?'on':''}" ${t===S.tela?'aria-current="page"':''}>${n}</button>`).join('');
  el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{if(b.dataset.g!==S.tela)navegar(b.dataset.g)})}
-function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,iac:telaIAC,iat:telaIAT,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,vconf:telaVend,cup:telaCup,fin:telaFin,rec:telaRec,cp:telaCp,prod:telaProd,est:telaEst,mov:telaMov,qb:telaMov,eq:telaMov,eqab:telaMov,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
+function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,iac:telaIAC,iat:telaIAT,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,vconf:telaVend,cup:telaCup,fin:telaFin,rec:telaRec,cp:telaCp,prod:telaProd,etq:telaEtq,est:telaEst,mov:telaMov,qb:telaMov,eq:telaMov,eqab:telaMov,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
 
 // ---------- agente "Configurar minha loja" (arquivo próprio, carregado só quando abre a tela) ----------
 const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,precoSugerido,regra,lojas,carregar,render,
@@ -982,7 +1000,7 @@ function prEditar(pid){
  $('#prF').onsubmit=e=>{e.preventDefault();prSalvar(pid,arquivo)};
  prLigarBarras(p)}
 // código de barras no cadastro: leitor USB/Bluetooth (digita e dá Enter), câmera, gerar código interno e baixar a imagem
-let BARRAS=null;const modBarras=async()=>BARRAS||(BARRAS=await import('./barras.js?v=1'));
+let BARRAS=null;const modBarras=async()=>BARRAS||(BARRAS=await import('./barras.js?v=2'));
 function prLigarBarras(p){const F=$('#prF');if(!F)return;const ie=F.ean,ix=F.extras;let pararCam=null;
  const desenhar=async()=>{const el=$('#prBarras');if(!el)return;const c=soDig(ie.value);
   if(c.length!==13){el.innerHTML='';return}let m;try{m=await modBarras()}catch(_){return}
@@ -1043,6 +1061,89 @@ async function prSalvar(pid,arquivo){
   fechar();toast(pid?'Produto salvo. Os caixas atualizam em até 10 minutos.':'Produto cadastrado. Os caixas recebem em até 10 minutos.');
   await carregar();await prCarregarExtras(true);telaProd()}
  catch(x){bt.disabled=false;bt.textContent=pid?'Salvar alterações':'Cadastrar produto';err('Não foi possível salvar: '+(x.message||x))}}
+
+// ---------- tela: etiquetas (Produtos › Etiquetas) ----------
+// Código de barras para o caixa e QR para o cliente: o QR abre a ficha do produto no app da loja (nome, foto e preço).
+// Feito para artesanato e outros produtos sem código de fábrica: gera o código interno em lote e imprime em A4 ou rolo.
+let ETQM=null;const modEtq=async()=>ETQM||(ETQM=await import('./etiquetas.js?v=1'));
+const ETQ={sel:new Map(),cfg:(()=>{try{return JSON.parse(localStorage.getItem('pn_etq')||'{}')||{}}catch(_){return{}}})()};
+const etqSalvarCfg=()=>{try{localStorage.setItem('pn_etq',JSON.stringify(ETQ.cfg))}catch(_){}};
+const etqEan=e=>{const c=soDig(e);return c.length===12?'0'+c:c};
+const etqTemBarras=p=>/^\d{13}$/.test(etqEan(p.ean))&&BARRAS?.eanValido?BARRAS.eanValido(etqEan(p.ean)):/^\d{13}$/.test(etqEan(p.ean));
+const etqPreco=(pid,loja)=>{const x=S.precos.find(y=>y.produto_id===pid&&y.local_id===loja);return x&&x.ativo_no_mix&&x.preco>0?x.preco:null};
+async function telaEtq(){const M=$('#main'),t0=S.tela;
+ M.innerHTML=`<div class="head"><div><h1>Etiquetas</h1><p>Código de barras para o caixa e QR para o cliente ver nome, foto e preço no próprio celular.</p></div></div><div class="vazio">Carregando produtos…</div>`;
+ let D;try{[D]=await Promise.all([dadosLista(),prCarregarExtras(),modBarras(),modEtq()])}catch(e){const v=M.querySelector('.vazio');if(v)v.textContent='Não foi possível carregar: '+e.message;return}
+ if(S.tela!==t0)return;
+ const L=lojas();if(!L.length){M.querySelector('.vazio').textContent='Cadastre uma loja para imprimir etiquetas.';return}
+ const C=ETQ.cfg;if(!L.some(l=>l.id===C.loja))C.loja=L[0].id;if(!ETQM.FORMATOS[C.formato])C.formato='a4';if(!ETQM.MODELOS[C.modelo])C.modelo='ambos';if(C.comPreco==null)C.comPreco=true;
+ const aVenda=()=>S.produtos.filter(p=>prAtivo(p)&&etqPreco(p.id,C.loja)!=null);
+ for(const id of [...ETQ.sel.keys()])if(!aVenda().some(p=>p.id===id))ETQ.sel.delete(id);
+ M.innerHTML=`<div class="head"><div><h1>Etiquetas</h1><p>Código de barras para o caixa e QR para o cliente ver nome, foto e preço no próprio celular.</p></div>${L.length>1?`<label class="f" style="min-width:220px">Loja (preço e QR)<select id="etLoja">${L.map(l=>`<option value="${l.id}" ${l.id===C.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></label>`:''}</div>
+  <div class="etqgrid"><div id="etLista" style="min-width:0"></div>
+  <aside class="card etqlado"><div class="etqprev"><div class="etqpapel" id="etPrev"></div></div>
+   <div class="stack" style="gap:6px"><span class="etqrot">Modelo</span><div class="etqseg" id="etMod">${Object.entries(ETQM.MODELOS).map(([k,t])=>`<button type="button" data-m="${k}" class="${C.modelo===k?'on':''}">${esc(t.replace('Código de barras e QR','Barras e QR').replace('Só código de barras','Só barras').replace('Só QR para o cliente','Só QR'))}</button>`).join('')}</div></div>
+   <label class="f">Papel<select id="etFmt">${Object.entries(ETQM.FORMATOS).map(([k,f])=>`<option value="${k}" ${C.formato===k?'selected':''}>${esc(f.nome)}</option>`).join('')}</select></label>
+   <div class="row" style="gap:8px"><label class="chk"><input type="checkbox" id="etPreco" ${C.comPreco?'checked':''}> Mostrar o preço</label><label class="chk" id="etPularBox"><span>Já usadas na folha</span><input type="number" id="etPular" min="0" max="20" value="0" inputmode="numeric" style="width:52px;min-height:28px;padding:0 6px"></label></div>
+   <div id="etResumo"></div>
+   <button class="btn pri" id="etImp" style="width:100%">Imprimir etiquetas</button>
+   <p class="mu sm" style="margin:0">Na janela de impressão, use <b>tamanho real (100%)</b> e margens <b>nenhuma</b>. Teste numa folha comum antes de usar a de etiquetas.</p>
+  </aside></div>`;
+ const sel=$('#etLoja');if(sel)sel.onchange=()=>{C.loja=sel.value;etqSalvarCfg();telaEtq()};
+ $('#etMod').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{C.modelo=b.dataset.m;etqSalvarCfg();$('#etMod').querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x===b));etqLado()});
+ $('#etFmt').onchange=e=>{C.formato=e.target.value;etqSalvarCfg();etqLado()};$('#etPreco').onchange=e=>{C.comPreco=e.target.checked;etqSalvarCfg();etqLado()};$('#etPular').oninput=()=>etqLado(true);
+ $('#etImp').onclick=etqImprimir;
+ const semFab=p=>!soDig(p.ean)||/^2\d{12}$/.test(soDig(p.ean));
+ lista($('#etLista'),{id:'etq',itens:aVenda,ph:'Buscar por nome ou código de barras',unidade:'produtos',nome:p=>p.nome,
+  busca:p=>p.nome+' '+(p.ean||''),
+  chips:[{v:'todos',t:'À venda na loja'},{v:'semfab',t:'Sem código de fábrica',f:semFab},{v:'semcod',t:'Sem código',f:p=>!soDig(p.ean),ocultarVazio:true},{v:'sel',t:'Selecionados',f:p=>ETQ.sel.has(p.id)}],
+  filtros:filtrosProduto(D,p=>p.id),
+  ordens:[{v:'nome',t:'Nome',f:p=>p.nome,dir:1},{v:'preco',t:'Preço',f:p=>etqPreco(p.id,C.loja),dir:-1},{v:'cat',t:'Categoria',f:p=>nomeCat(D,p.id),dir:1}],
+  desenhar:(LL,el)=>{ETQ.lista=LL;etqDesenhar(el)}});
+ etqLado()}
+async function etqDesenhar(el){const LL=ETQ.lista||[],C=ETQ.cfg,mostra=LL.slice(0,300),todos=mostra.length&&mostra.every(p=>ETQ.sel.has(p.id));
+ el.innerHTML=`<div class="tblwrap"><table class="tbl etqtbl"><thead><tr><th style="width:44px"><input type="checkbox" id="etTodos" aria-label="Selecionar todos da lista" ${todos?'checked':''}></th><th style="width:56px"></th><th>Produto</th><th class="n">Preço</th><th class="n" style="width:120px">Etiquetas</th></tr></thead><tbody>${mostra.length?mostra.map(p=>{const q=ETQ.sel.get(p.id),c=soDig(p.ean),ft=PR.fotos?.get(p.id);
+  return `<tr data-id="${p.id}" class="${q?'on':''}"><td><input type="checkbox" data-ck="${p.id}" ${q?'checked':''} aria-label="Selecionar ${esc(p.nome)}"></td><td><div class="prthumb">${ft?`<img data-path="${esc(ft)}" alt="">`:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>`}</div></td>
+  <td><div class="stack"><b>${esc(p.nome)}</b><span class="mu sm num">${c?esc(c)+(/^2\d{12}$/.test(c)?' · código interno':''):'<span class="pill warn">Sem código de barras</span>'}</span><span class="etqpm num">${brl(etqPreco(p.id,C.loja))}</span></div></td>
+  <td class="n num">${brl(etqPreco(p.id,C.loja))}</td>
+  <td class="n"><div class="etqqtd${q?'':' off'}"><button type="button" data-mn="${p.id}" aria-label="Menos uma">−</button><input data-q="${p.id}" inputmode="numeric" value="${q||1}" aria-label="Quantidade de etiquetas"><button type="button" data-ms="${p.id}" aria-label="Mais uma">+</button></div></td></tr>`}).join(''):`<tr><td colspan="5"><div class="vazio">Nenhum produto à venda nesta loja com esse filtro.</div></td></tr>`}</tbody></table></div>${LL.length>300?`<p class="mu sm" style="margin-top:10px">Mostrando 300 de ${LL.length.toLocaleString('pt-BR')}. Use a busca ou os filtros para achar o resto.</p>`:''}`;
+ const marcar=(id,on,q)=>{if(on)ETQ.sel.set(id,Math.max(1,Math.min(500,q||ETQ.sel.get(id)||1)));else ETQ.sel.delete(id);const tr=el.querySelector(`tr[data-id="${id}"]`);if(tr){tr.classList.toggle('on',on);tr.querySelector('.etqqtd').classList.toggle('off',!on);tr.querySelector('[data-ck]').checked=on;tr.querySelector('[data-q]').value=ETQ.sel.get(id)||1}etqLado()};
+ el.querySelector('#etTodos').onchange=e=>{mostra.forEach(p=>marcar(p.id,e.target.checked))};
+ el.querySelectorAll('[data-ck]').forEach(i=>i.onchange=()=>marcar(i.dataset.ck,i.checked));
+ el.querySelectorAll('tbody tr[data-id]').forEach(tr=>tr.onclick=e=>{if(e.target.closest('input,button'))return;const id=tr.dataset.id;marcar(id,!ETQ.sel.has(id))});
+ el.querySelectorAll('[data-q]').forEach(i=>i.oninput=()=>{const v=parseInt(soDig(i.value)||'0',10);if(v>0)marcar(i.dataset.q,true,v)});
+ el.querySelectorAll('[data-mn],[data-ms]').forEach(b=>b.onclick=()=>{const id=b.dataset.mn||b.dataset.ms,q=(ETQ.sel.get(id)||(b.dataset.ms?0:2))+(b.dataset.ms?1:-1);if(q<1)marcar(id,false);else marcar(id,true,q)});
+ const imgs=[...el.querySelectorAll('img[data-path]')];await prUrls(imgs.map(i=>i.dataset.path));imgs.forEach(i=>{const u=PR.urls[i.dataset.path];if(u)i.src=u})}
+const etqItem=p=>{const c=etqEan(p.ean);return{nome:bonito(p.nome),preco:etqPreco(p.id,ETQ.cfg.loja),ean:c,link:ETQM.linkProduto(BASE,ETQ.cfg.loja,c)}};
+const etqMarca=()=>S.emp.nome_exibicao||lojas().find(l=>l.id===ETQ.cfg.loja)?.nome||'';
+let etqPrevT=0;
+async function etqLado(soResumo){const C=ETQ.cfg,F=ETQM.FORMATOS[C.formato],ids=[...ETQ.sel.keys()],ps=ids.map(id=>S.produtos.find(p=>p.id===id)).filter(Boolean);
+ const tot=ps.reduce((s,p)=>s+(ETQ.sel.get(p.id)||1),0),semCod=ps.filter(p=>!soDig(p.ean)),semBar=ps.filter(p=>soDig(p.ean)&&!etqTemBarras(p));
+ const pb=$('#etPularBox');if(pb)pb.hidden=!F.folha;const pular=F.folha?Math.max(0,Math.min(F.folha.cols*F.folha.rows-1,parseInt($('#etPular')?.value||'0',10)||0)):0;
+ const folhas=F.folha?Math.ceil((tot+pular)/(F.folha.cols*F.folha.rows)):0;
+ const R=$('#etResumo');if(!R)return;
+ R.innerHTML=`<div class="etqres"><b class="num">${tot.toLocaleString('pt-BR')}</b><span>${tot===1?'etiqueta':'etiquetas'} de ${ps.length} ${ps.length===1?'produto':'produtos'}${F.folha&&tot?` · ${folhas} ${folhas===1?'folha':'folhas'}`:''}</span></div>
+  ${semCod.length?`<div class="etqaviso"><b>${semCod.length===1?'1 produto sem código de barras':semCod.length+' produtos sem código de barras'}</b><span>Gere um código interno da sua empresa. Ele fica gravado no cadastro e o caixa já vende pelo bip.</span><button class="btn sm" id="etGerar">Gerar ${semCod.length===1?'código':semCod.length+' códigos'}</button></div>`:''}
+  ${semBar.length&&C.modelo!=='qr'?`<p class="mu sm" style="margin:0">${semBar.length===1?'1 produto tem':semBar.length+' produtos têm'} código de fábrica curto (EAN-8): a etiqueta sai só com o QR. Use o código da própria embalagem no caixa.</p>`:''}`;
+ const g=$('#etGerar');if(g)g.onclick=()=>etqGerar(semCod.map(p=>p.id));
+ $('#etImp').disabled=!tot||!!semCod.length;
+ if(soResumo)return;
+ clearTimeout(etqPrevT);etqPrevT=setTimeout(async()=>{const el=$('#etPrev');if(!el)return;
+  const p=ps.find(x=>soDig(x.ean))||ps[0]||(ETQ.lista||[]).find(x=>soDig(x.ean))||(ETQ.lista||[])[0];
+  const it=p?{...etqItem(p)}:{nome:'Nome do produto',preco:4990,ean:'2000000000015',link:BASE+'cliente/'};if(!soDig(it.ean))it.ean='2000000000015';
+  let h='';try{h=await ETQM.etiquetaHtml(it,{formato:C.formato,modelo:C.modelo,marca:etqMarca(),comPreco:C.comPreco})}catch(e){h=`<p class="mu sm">Prévia indisponível: ${esc(e.message)}</p>`}
+  if(!$('#etPrev'))return;const k=Math.min(2.2,250/(F.w*3.7795));el.innerHTML=`<style>${ETQM.CSS}</style><div style="width:${F.w*k}mm;height:${F.h*k}mm"><div style="transform:scale(${k});transform-origin:0 0">${h}</div></div>`},60)}
+async function etqGerar(ids){const b=$('#etGerar');if(b){b.disabled=true;b.textContent='Gerando…'}
+ const usados=new Set([...S.produtos.map(p=>soDig(p.ean)),...S.codigos.map(c=>soDig(c.ean))].filter(Boolean));let ok=0,falha='';
+ for(const id of ids){const p=S.produtos.find(x=>x.id===id);if(!p||soDig(p.ean))continue;
+  try{const c=BARRAS.gerarInterno(usados);const r=await sb.from('produtos').update({ean:c,atualizado_em:new Date().toISOString()}).eq('id',id).eq('empresa_id',S.emp.id).or('ean.is.null,ean.eq.').select('id');if(r.error)throw r.error;if(!r.data?.length)throw new Error('sem permissão para alterar o cadastro');usados.add(c);p.ean=c;ok++}
+  catch(e){falha=e.message||String(e);break}}
+ toast(falha?`Gerei ${ok} e parei: ${falha}`:`${ok===1?'Código gerado':ok+' códigos gerados'}. Os caixas recebem em até 10 minutos.`);
+ if(S.tela==='etq')telaEtq()}
+async function etqImprimir(){const C=ETQ.cfg,ps=[...ETQ.sel.keys()].map(id=>S.produtos.find(p=>p.id===id)).filter(p=>p&&soDig(p.ean));if(!ps.length)return;
+ const b=$('#etImp');b.disabled=true;b.textContent='Preparando…';
+ try{const n=await ETQM.imprimir(ps.map(p=>({...etqItem(p),qtd:ETQ.sel.get(p.id)||1})),{formato:C.formato,modelo:C.modelo,marca:etqMarca(),comPreco:C.comPreco,pular:parseInt($('#etPular')?.value||'0',10)||0});toast(`${n} ${n===1?'etiqueta pronta':'etiquetas prontas'} para imprimir`)}
+ catch(e){toast(e.message)}finally{b.disabled=false;b.textContent='Imprimir etiquetas'}}
 
 // ---------- tela: portfólios ----------
 function itensDe(pid){return S.pitens.filter(i=>i.portfolio_id===pid)}

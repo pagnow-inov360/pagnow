@@ -28,7 +28,7 @@ export function gerarInterno(usados) {
   throw new Error('Não consegui gerar um código livre');
 }
 
-function barrasBits(c) {
+export function barrasBits(c) {
   const p = PAR[+c[0]];
   let s = '101';
   for (let i = 1; i <= 6; i++) s += (p[i - 1] === 'L' ? L : G)[+c[i]];

@@ -130,7 +130,24 @@ html.claro{--bg:#f5f5f3;--k1:#ffffff;--k2:#ffffff;--k3:#ebebe8;--line:#e0e0dc;--
 html.claro .prod .foto.sem{background:linear-gradient(145deg,#f0f0ed,#e6e6e2)}
 html.claro .nav{background:rgba(255,255,255,.94)}
 html.claro .toast{color:#fff}
+html.claro .ficha-est.tem{color:#15803d}html.claro .ficha-est.poucos{color:#b45309}html.claro .ficha-est.esg{color:#b91c1c}
+html.claro .sk{background:linear-gradient(90deg,#ececea,#f6f6f4,#ececea);background-size:200% 100%}
 html.claro .cont span{color:#3f3f46}html.claro .cont.on .ic{color:#fff}
+.ficha{display:grid;gap:18px;padding-bottom:12px}
+.ficha-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.ficha-foto{aspect-ratio:1;width:100%;background:#fff;border-radius:24px;border:1px solid var(--line);position:relative;overflow:hidden;display:grid;place-items:center}
+.ficha-foto img{position:absolute;inset:8%;width:84%;height:84%;object-fit:contain}
+.ficha-foto.sem{background:linear-gradient(145deg,var(--k2),var(--k1));font:800 96px Manrope,Inter,sans-serif;color:var(--y)}
+.ficha-info{display:grid;gap:8px;justify-items:start}
+.ficha-info h1{font-size:26px;line-height:1.2}
+.ficha-preco{font:800 38px/1.1 Manrope,Inter,sans-serif;color:var(--y);letter-spacing:-.02em}
+.ficha-est{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:600;background:var(--k2);border:1px solid var(--line);color:var(--mu)}
+.ficha-est.tem{color:var(--ok);border-color:rgba(34,197,94,.35);background:rgba(34,197,94,.08)}
+.ficha-est.poucos{color:var(--warn);border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.08)}
+.ficha-est.esg{color:var(--bad);border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.08)}
+.ficha-acao{display:grid;gap:12px;text-align:center}
+.sk{background:linear-gradient(90deg,var(--k1),var(--k2),var(--k1));background-size:200% 100%;animation:sk 1.2s linear infinite}.ficha-foto.sk{border:0}
+@keyframes sk{to{background-position:-200% 0}}
 </style>
 </head>
 <body>
@@ -184,6 +201,8 @@ function corDaMarca(hex,claro){const m=/^#?([0-9a-f]{6})$/i.exec(String(hex||'')
 function pintarCor(){const claro=loja?.tema==='claro',c=corDaMarca(loja?.cor,claro),r=document.documentElement.style;document.documentElement.classList.toggle('claro',claro);
  const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=claro?'#f5f5f3':'#0b0b0b';
  if(c){r.setProperty('--y',c.hex);r.setProperty('--yr',c.rgb);r.setProperty('--yt',c.texto)}else{r.removeProperty('--y');r.removeProperty('--yr');r.removeProperty('--yt')}if(loja?.empresa)document.title=loja.empresa}
+// QR da etiqueta do produto (#l=<loja>&p=<código>): abre a ficha com nome, foto e preço, sem precisar entrar
+let fichaCod=(location.hash.match(/[#&]p=(\d{8,14})/)||[])[1]||null;
 const m=location.hash.match(/l=([0-9a-f-]{36})/i);if(m){loja={id:m[1]};ls.set('bc-loja',loja);ls.set('bc-loja-qr',{id:m[1],em:Date.now()});const cx=location.hash.match(/c=([0-9a-f-]{36})/i);if(cx)ls.set('bc-caixa',{id:cx[1],em:Date.now()});else ls.del('bc-caixa');history.replaceState(null,'',location.pathname)}
 // app instalado no celular com o nome e o ícone da empresa da loja (white label): manifest e ícone vêm da função app-marca
 const MARCA=API.replace(/\/cliente$/,'/app-marca');
@@ -213,6 +232,21 @@ async function telaEntrada(modo,msg=''){$('#nav').style.display='none';
  $('#fEnt').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),bt=e.target.querySelector('button[type=submit]');$('#msg').textContent='';
   if(!/^\d{4}$/.test(f.pin)){$('#msg').textContent='A senha deve ter 4 números';return}if(modo==='cadastrar'&&f.pin!==f.pin2){$('#msg').textContent='As senhas não são iguais';return}if(modo==='cadastrar'&&!f.termos){$('#msg').textContent='Para continuar, aceite os Termos e a Política de privacidade';return}
   bt.disabled=true;try{const r=await api(modo,{loja:loja.id,nome:f.nome,unidade:f.unidade,cpf:f.cpf,pin:f.pin,termos:!!f.termos});token=r.token;ls.set('bc-token',token);await iniciar()}catch(err){$('#msg').textContent=err.message;bt.disabled=false}}}
+
+// ---------- ficha do produto (QR da etiqueta) ----------
+// Quem lê o QR com a câmera do celular vê o produto na hora, com a marca da loja. Não pede cadastro.
+async function telaFicha(cod){fichaCod=null;$('#nav').style.display='none';
+ $('#app').innerHTML=`<div class="ficha"><div class="ficha-topo">${logoImg()}</div><div class="ficha-foto sk"></div><div class="sk" style="height:28px;width:70%;border-radius:8px"></div><div class="sk" style="height:34px;width:40%;border-radius:8px"></div></div>`;
+ let r;try{r=await api('produto',{loja:loja.id,codigo:cod})}catch(e){$('#app').innerHTML=`<div class="ok-tela"><div>${logoImg('style="height:44px"')}<h1 style="margin-top:24px;font-size:22px">${esc(e.message)}</h1><button class="btn" style="margin-top:20px" id="fVer">Ver os produtos da loja</button></div></div>`;$('#fVer').onclick=()=>iniciar();return}
+ loja={...loja,id:r.loja.id,nome:r.loja.nome,empresa:r.empresa,logo:r.logo||null,cor:r.cor||null,tema:r.tema||null};ls.set('bc-loja',loja);marcaDoApp();
+ const p=r.produto,lj=(/^loja\b/i.test(r.loja.nome||'')?'':'Loja ')+esc(r.loja.nome);
+ const est=p?.estoque==='esgotado'?'<span class="ficha-est esg">Em falta no momento</span>':p?.estoque==='poucos'?'<span class="ficha-est poucos">Últimas unidades</span>':p?.estoque==='tem'?'<span class="ficha-est tem">Disponível na loja</span>':'';
+ $('#app').innerHTML=p?`<div class="ficha"><div class="ficha-topo">${logoImg()}<span class="mu sm">${lj}</span></div>
+  <div class="ficha-foto${p.foto?'':' sem'}">${p.foto?`<img src="${esc(p.foto)}" alt="${esc(bonito(p.nome))}">`:esc(p.nome.trim().charAt(0).toUpperCase())}</div>
+  <div class="ficha-info"><h1>${esc(bonito(p.nome))}</h1><div class="ficha-preco num">${brl(p.preco)}</div>${est}${p.maior18?'<span class="ficha-est">Venda só para maiores de 18 anos</span>':''}</div>
+  <div class="ficha-acao"><p class="mu sm">Para levar, passe o código de barras da etiqueta no caixa da loja.</p><button class="btn y" id="fVer">Ver todos os produtos</button></div></div>`
+ :`<div class="ok-tela"><div>${logoImg('style="height:44px"')}<h1 style="margin-top:24px;font-size:22px">Produto não encontrado nesta loja</h1><p class="mu" style="margin-top:8px">Ele pode ter saído da venda. Confira o preço no caixa da loja.</p><button class="btn" style="margin-top:20px" id="fVer">Ver os produtos da loja</button></div></div>`;
+ $('#fVer').onclick=()=>{window.scrollTo(0,0);iniciar()}}
 
 // ---------- app ----------
 async function iniciar(){if(!token){telaEntrada(ls.get('bc-ja',false)?'entrar':'cadastrar');return}
@@ -441,7 +475,7 @@ async function checarStatus(){if(!me||document.visibilityState!=='visible')retur
  if(!emPix&&!document.querySelector('.verde')){if(!r.perm.compra&&aba==='carrinho')aba='produtos';render()}}catch(e){}}
 setInterval(checarStatus,20000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-iniciar();
+if(fichaCod&&loja?.id)telaFicha(fichaCod);else iniciar();
 })();
 </script>
 </body>

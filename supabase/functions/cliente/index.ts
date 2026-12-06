@@ -106,6 +106,38 @@ Deno.serve(async (req) => {
     return json({ loja: { id: l.id, nome: l.nome }, empresa: e?.nome_exibicao ?? "", logo: await logoAssinado(e?.logo_path), cor: e?.cores?.principal ?? null, tema: e?.cores?.tema ?? null, contingencia: cont });
   }
 
+  // ficha pública do produto (QR da etiqueta, ex.: artesanato): nome, foto, preço e disponibilidade na loja,
+  // sem precisar criar acesso. Só lojas com o app liberado; o código vale para o produto principal ou extra.
+  if (acao === "produto") {
+    if (!uuidOk(b.loja)) return erro("Link da loja inválido");
+    const cod = String(b.codigo ?? "").replace(/\D/g, "");
+    if (cod.length < 8 || cod.length > 14) return erro("Código do produto inválido");
+    const l = await lojaInfo(b.loja);
+    if (!l || !(l.app_consulta || await contingencia(l.id))) return erro("Esta loja ainda não liberou o app", 404);
+    const z = cod.replace(/^0+/, ""), vs = [...new Set([cod, z, z.padStart(8, "0"), z.padStart(12, "0"), z.padStart(13, "0"), z.padStart(14, "0")])];
+    const [{ data: p1 }, { data: p2 }] = await Promise.all([
+      db.from("produtos").select("id").eq("empresa_id", l.empresa_id).in("ean", vs).eq("ativo", true).limit(1),
+      db.from("produto_codigos").select("produto_id, quantidade").eq("empresa_id", l.empresa_id).in("ean", vs),
+    ]);
+    const pid = p1?.[0]?.id ?? (p2 ?? []).find((c: any) => !(Number(c.quantidade) > 1))?.produto_id;
+    const { data: e } = await db.from("empresas").select("nome_exibicao, logo_path, cores").eq("id", l.empresa_id).single();
+    const marca = { loja: { id: l.id, nome: l.nome }, empresa: e?.nome_exibicao ?? "", logo: await logoAssinado(e?.logo_path), cor: e?.cores?.principal ?? null, tema: e?.cores?.tema ?? null };
+    if (!pid) return json({ ...marca, produto: null });
+    const [{ data: pr }, { data: fo }, { data: sd }] = await Promise.all([
+      db.from("precos_local").select("preco, ativo_no_mix, produtos!inner(id, nome, ativo, idade_minima, nao_controla_estoque)").eq("local_id", l.id).eq("produto_id", pid).maybeSingle(),
+      db.from("produto_fotos").select("path").eq("empresa_id", l.empresa_id).eq("produto_id", pid).eq("principal", true).limit(1),
+      db.from("saldos_estoque").select("saldo").eq("local_id", l.id).eq("produto_id", pid).maybeSingle(),
+    ]);
+    const prod: any = pr?.produtos;
+    if (!pr || !pr.ativo_no_mix || !prod?.ativo || !(pr.preco > 0)) return json({ ...marca, produto: null });
+    let foto = null;
+    if (fo?.[0]?.path) { const { data: u } = await db.storage.from("produtos").createSignedUrl(fo[0].path, 60 * 60 * 24); foto = u?.signedUrl ?? null; }
+    // disponibilidade: só afirma o que o estoque lançado mostra (sem saldo e sem controle estrito, não diz "em falta")
+    const q = Number(sd?.saldo ?? 0), poucos = Number.isInteger(l.ultimas_unidades) ? l.ultimas_unidades : 3;
+    const estoque = prod.nao_controla_estoque ? null : q > 0 ? (q <= poucos ? "poucos" : "tem") : l.sem_estoque === "so_estoque" ? "esgotado" : null;
+    return json({ ...marca, produto: { id: prod.id, nome: prod.nome, preco: pr.preco, foto, estoque, maior18: (prod.idade_minima ?? 0) >= 18 } });
+  }
+
   if (acao === "cadastrar") {
     if (!uuidOk(b.loja)) return erro("Link da loja inválido");
     const l = await lojaInfo(b.loja);
