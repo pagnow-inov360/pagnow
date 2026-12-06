@@ -618,7 +618,7 @@ function pintarPrateleira(C, el) {
 const MODELOS_AT = [['cliente', 'Atendimento ao cliente da loja'], ['suporte', 'Suporte do sistema (para donos)'], ['vendas', 'Vendas do sistema']];
 function abaAtendente(C) {
   const { $, esc, S } = C, el = $('#iaeCorpo'), ia = H.intel.ia || {}, dono = S.papel === 'dono';
-  if (!ia.ativo || !PROV[ia.provedor]) { el.innerHTML = `<div class="card" style="max-width:640px"><h2 style="font-size:18px">Conecte uma IA primeiro</h2><p class="mu" style="margin-top:6px">O atendente usa a mesma conexão do ChatGPT ou do Claude.</p></div>`; return; }
+  if (!ia.ativo || !PROV[ia.provedor]) { el.innerHTML = `<div class="card" style="max-width:640px"><h2 style="font-size:18px">Conecte uma IA primeiro</h2><p class="mu" style="margin-top:6px">O atendente de teste usa a mesma conexão do ChatGPT ou do Claude. A atendente do WhatsApp (abaixo) usa a IA do INOV Chat e funciona sem ela.</p></div><div id="atWhats" style="margin-top:16px"></div>`; cardWhats(C); return; }
   const at = { nome: 'Bia', tom: 'próximo, simpático e direto', modelo: 'cliente', regras: '', ...(H.intel.ia_atendente || {}) };
   const lojas = (S.locais || []).filter(l => l.tipo === 'loja' && l.ativo);
   H.atChat = H.atChat || [];
@@ -631,7 +631,7 @@ function abaAtendente(C) {
       <label class="f">Jeito de falar<input class="iae-in" id="atTom" value="${esc(at.tom)}" maxlength="80" ${dono ? '' : 'disabled'}></label>
       <label class="f">Regras da sua loja (opcional)<textarea class="iae-in" id="atRegras" rows="4" maxlength="1200" style="padding:10px 12px;min-height:96px" placeholder="Ex.: horário de reposição, como pedir um produto, contato da equipe" ${dono ? '' : 'disabled'}>${esc(at.regras)}</textarea></label>
       <div class="uses"><div class="iae-sw"><span><b>App do cliente</b><small>Botão "Ajuda" na tela da loja. Liga na próxima etapa, depois dos testes.</small></span><span class="pill">em breve</span></div>
-        <div class="iae-sw"><span><b>WhatsApp</b><small>Pelo INOV Chat, com o mesmo atendente.</small></span><span class="pill">em breve</span></div></div>
+        <div class="iae-sw"><span><b>WhatsApp</b><small>Pelo INOV Chat: consulta produtos e cobra por Pix. Configure no quadro abaixo.</small></span><span class="pill ok">disponível</span></div></div>
       ${dono ? '<div class="row" style="justify-content:flex-end"><button class="btn pri" id="atSalvar">Salvar atendente</button></div>' : ''}
     </div>
     <div class="card" style="display:grid;gap:12px;align-content:start">
@@ -639,7 +639,8 @@ function abaAtendente(C) {
       <div class="iae-chat" id="atChat">${H.atChat.map(m => m.eu ? `<div class="iae-m iae-me">${esc(m.t)}</div>` : m.pensando ? `<div class="iae-m iae-ai"><div class="iae-pen"><i></i><i></i><i></i>digitando…</div></div>` : `<div class="iae-m iae-ai${m.erro ? ' iae-err' : ''}"><div class="iae-who">${esc(m.erro ? 'Não deu certo' : at.nome)}</div>${formatar(C, m.t)}</div>`).join('') || '<p class="mu sm">Ex.: "Paguei no Pix e a tela ficou vermelha", "Quanto custa a Coca lata?", "Comprei um iogurte vencido".</p>'}</div>
       <form class="iae-ask" id="atAsk" autocomplete="off"><input id="atQ" placeholder="Escreva como cliente" maxlength="600"><button class="btn pri sm" type="submit">Enviar</button></form>
       ${H.atChat.length ? '<button class="btn sm" id="atLimpa" style="justify-self:start">Começar de novo</button>' : ''}
-    </div></div>`;
+    </div></div><div id="atWhats" style="margin-top:16px"></div>`;
+  cardWhats(C);
   const ler = () => ({ nome: $('#atNome').value.trim() || 'Bia', tom: $('#atTom').value.trim(), modelo: $('#atMod').value, regras: $('#atRegras').value.trim() });
   if ($('#atSalvar')) $('#atSalvar').onclick = async () => {
     try { const intel = await lerIntel(C); const r = await C.sb.from('empresas').update({ inteligencia: { ...intel, ia_atendente: ler() } }).eq('id', S.emp.id).select('id'); if (r.error || !r.data?.length) throw new Error(r.error?.message || 'sem permissão'); H.intel = await lerIntel(C); C.toast('Atendente salvo'); } catch (e) { C.toast(e.message); }
@@ -654,6 +655,59 @@ function abaAtendente(C) {
     try { const r = await chamar(C, { acao: 'atendente', mensagem: q, historico: hist, perfil, loja: H.atLoja || lojas[0]?.id }); H.atChat[H.atChat.length - 1] = { t: r.texto, par: { q, r: r.texto } }; }
     catch (e) { H.atChat[H.atChat.length - 1] = { erro: true, t: e.message }; }
     H.ocupado = false; abaAtendente(C); C.$('#atQ')?.focus();
+  };
+}
+
+// ---------------- Atendente no WhatsApp (INOV Chat) ----------------
+// A atendente do INOV Chat chama a função cartao com uma chave própria da empresa (só o hash fica no banco).
+// Ela consulta preço e estoque das lojas liberadas e, com "Cobrar por Pix" ligado, manda o Pix dos itens que o
+// cliente consumiu. Pago o Pix, a venda entra como venda normal da loja (origem "atendente"), com nota e baixa no estoque.
+const URL_ATENDENTE = SB_URL + '/functions/v1/cartao';
+async function cardWhats(C) {
+  const { $, esc, S } = C, box = $('#atWhats'); if (!box) return;
+  const dono = S.papel === 'dono', lojas = (S.locais || []).filter(l => l.tipo === 'loja' && l.ativo);
+  const nomeLoja = id => lojas.find(l => l.id === id)?.nome || 'loja desativada';
+  const { data: ks, error } = await C.sb.from('atendente_chaves').select('id,nome,fim,cobrar,lojas,ativo,criado_em,ultimo_uso_em').eq('empresa_id', S.emp.id).order('criado_em', { ascending: false });
+  if (!$('#atWhats')) return;
+  if (error) { box.innerHTML = `<div class="card"><h2 style="font-size:18px">Atendente no WhatsApp</h2><p class="mu sm" style="margin-top:6px">${/does not exist|não existe/i.test(error.message) ? 'Esta função está sendo ligada no servidor. Volte em alguns minutos.' : esc(error.message)}</p></div>`; return; }
+  const ativas = (ks || []).filter(k => k.ativo), nova = H.chaveNova;
+  box.innerHTML = `<div class="card" style="display:grid;gap:14px">
+    <div class="iae-st"><h2 style="font-size:18px">Atendente no WhatsApp (INOV Chat)</h2><span class="pill ok">Pix real</span></div>
+    <p class="mu sm">A atendente do INOV Chat consulta preço e estoque das lojas abaixo e, se você deixar, manda o Pix dos itens que o cliente diz que consumiu. Quando o Pix cai, a venda entra como venda normal da loja, com nota fiscal e baixa no estoque. O preço sai sempre do PagNow, nunca da conversa.</p>
+    ${nova ? `<div class="card" style="background:var(--p2);display:grid;gap:8px"><b>Chave criada. Copie agora: ela não aparece de novo.</b>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><code class="num" id="atKey" style="word-break:break-all;flex:1;min-width:240px">${esc(nova)}</code><button class="btn sm pri" id="atCopia">Copiar chave</button></div>
+      <small class="mu">Endereço para o INOV Chat: <code>${esc(URL_ATENDENTE)}</code> · método POST · cabeçalho <code>x-pagnow-chave</code> com a chave acima.</small></div>` : ''}
+    ${ativas.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Chave</th><th>Lojas</th><th>Cobrar por Pix</th><th>Último uso</th><th></th></tr></thead><tbody>${ativas.map(k => `<tr>
+      <td><b>${esc(k.nome)}</b><br><small class="mu num">pna_…${esc(k.fim)}</small></td>
+      <td><small>${k.lojas?.length ? k.lojas.map(nomeLoja).map(esc).join(', ') : 'Todas as lojas ativas'}</small></td>
+      <td>${dono ? `<label class="chk"><input type="checkbox" data-cob="${k.id}" ${k.cobrar ? 'checked' : ''}> ${k.cobrar ? 'Ligado' : 'Só consulta'}</label>` : k.cobrar ? 'Ligado' : 'Só consulta'}</td>
+      <td class="num"><small>${k.ultimo_uso_em ? dataHora(k.ultimo_uso_em) : 'ainda não usada'}</small></td>
+      <td style="text-align:right">${dono ? `<button class="btn sm" data-off="${k.id}">Desligar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma chave ativa. Crie uma para ligar a atendente do INOV Chat.</p>'}
+    ${dono ? `<details ${ativas.length ? '' : 'open'}><summary style="cursor:pointer;font-weight:600">Criar chave para o INOV Chat</summary>
+      <div style="display:grid;gap:12px;margin-top:12px">
+        <label class="f">Nome da chave<input class="iae-in" id="atKNome" value="INOV Chat" maxlength="60"></label>
+        <div class="f">Lojas que a atendente atende<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${lojas.map(l => `<label class="chk"><input type="checkbox" data-kl="${l.id}" checked> ${esc(l.nome)}</label>`).join('')}</div></div>
+        <label class="chk" style="justify-self:start"><input type="checkbox" id="atKCob" checked> Pode cobrar por Pix</label>
+        <div class="row" style="justify-content:flex-end"><button class="btn pri" id="atKCriar">Criar chave</button></div>
+      </div></details>` : '<p class="mu sm">Só o dono cria e desliga chaves.</p>'}
+  </div>`;
+  if ($('#atCopia')) $('#atCopia').onclick = async () => { try { await navigator.clipboard.writeText(nova); C.toast('Chave copiada'); } catch { C.toast('Selecione a chave e copie'); } };
+  box.querySelectorAll('[data-cob]').forEach(i => i.onchange = async () => {
+    const { error: e } = await C.sb.rpc('atendente_chave_mudar', { p_id: i.dataset.cob, p_cobrar: i.checked });
+    C.toast(e ? e.message : i.checked ? 'Cobrança por Pix ligada' : 'Agora a atendente só consulta produtos'); cardWhats(C);
+  });
+  box.querySelectorAll('[data-off]').forEach(b => b.onclick = async () => {
+    if (!confirm('Desligar esta chave? A atendente do INOV Chat para de consultar e de cobrar na hora.')) return;
+    const { error: e } = await C.sb.rpc('atendente_chave_mudar', { p_id: b.dataset.off, p_desligar: true });
+    C.toast(e ? e.message : 'Chave desligada'); H.chaveNova = null; cardWhats(C);
+  });
+  if ($('#atKCriar')) $('#atKCriar').onclick = async e => {
+    const marcadas = [...box.querySelectorAll('[data-kl]')].filter(i => i.checked).map(i => i.dataset.kl);
+    if (!marcadas.length) { C.toast('Marque pelo menos uma loja'); return; }
+    e.target.disabled = true;
+    const { data, error: er } = await C.sb.rpc('atendente_chave_criar', { p_empresa: S.emp.id, p_nome: $('#atKNome').value, p_cobrar: $('#atKCob').checked, p_lojas: marcadas.length === lojas.length ? null : marcadas });
+    if (er) { C.toast(er.message); e.target.disabled = false; return; }
+    H.chaveNova = data.chave; cardWhats(C);
   };
 }
 
