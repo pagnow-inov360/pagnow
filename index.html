@@ -1411,9 +1411,29 @@ const linkApp=()=>{if(!loja?.id)return '';const cx=ls.get('bp-caixa-id','');retu
 async function sinal(){if(!token)return;if(!navigator.onLine){marcarRede(false);return}
  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),15000);
  try{const r=await fetch(SB_URL+'/rest/v1/rpc/caixa_sinal',{method:'POST',headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token}),signal:ac.signal});
-  falhasSinal=0;if(r.ok){const j=await r.json().catch(()=>null);if(j&&j.ok&&!!j.contingencia!==contUsa){contUsa=!!j.contingencia;ls.set('bp-cont',contUsa)}if(j?.ok&&j.caixa&&j.caixa!==ls.get('bp-caixa-id',''))ls.set('bp-caixa-id',j.caixa)}
+  falhasSinal=0;if(r.ok){const j=await r.json().catch(()=>null);if(j&&j.ok&&!!j.contingencia!==contUsa){contUsa=!!j.contingencia;ls.set('bp-cont',contUsa)}if(j?.ok&&j.caixa&&j.caixa!==ls.get('bp-caixa-id',''))ls.set('bp-caixa-id',j.caixa);if(j?.ok)estoqueVersao(j)}
   marcarRede(true);prepararQr()}
  catch(e){if(++falhasSinal>=3)marcarRede(false)}finally{clearTimeout(t)}}
+// Estoque na hora: abastecimento, entrada ou contagem da loja avisam o caixa pelo Realtime (canal pn-loja-<loja>).
+// O aviso não traz dados: o caixa confere no caixa_sinal (com o token dele) se mudou e só então baixa a lista.
+// Nunca no meio de uma compra: espera o caixa voltar à tela inicial. Sem aviso, o sinal de 30 s e os 10 min continuam.
+let estPend=false,estAlvo=null,estUlt=0,estBaixando=false,rtWs=null,rtHb=null,rtTent=0,rtTopico='';
+const caixaLivre=()=>!carrinho.length&&['espera','contT'].includes(document.querySelector('.tela.on')?.id);
+function estoqueVersao(j){if(j.loja)rtLigar(j.loja);if(!j.estoque_em)return;const v=ls.get('bp-est-em',null);if(v===j.estoque_em)return;
+ if(v===null&&!estAlvo){ls.set('bp-est-em',j.estoque_em);return}estAlvo=j.estoque_em;estPend=true;estoqueTenta()}
+async function estoqueTenta(){if(!estPend||estBaixando||!caixaLivre())return;estBaixando=true;const alvo=estAlvo;
+ try{if(await sincronizar(true)){ls.set('bp-est-em',alvo);if(estAlvo===alvo)estPend=false}}finally{estBaixando=false}}
+setInterval(estoqueTenta,4000);
+function estoqueAvisado(){const a=Date.now();if(a-estUlt<3000){clearTimeout(estoqueAvisado.t);estoqueAvisado.t=setTimeout(estoqueAvisado,3000);return}estUlt=a;sinal()}
+function rtLigar(lojaId){if(!lojaId||!('WebSocket' in window))return;const tp='realtime:pn-loja-'+lojaId;if(tp===rtTopico&&rtWs&&rtWs.readyState<2)return;rtTopico=tp;
+ try{const o=rtWs;rtWs=null;o&&o.close()}catch(e){}clearInterval(rtHb);
+ let ws;try{ws=new WebSocket(SB_URL.replace(/^http/,'ws')+'/realtime/v1/websocket?apikey='+encodeURIComponent(SB_PUB)+'&vsn=1.0.0')}catch(e){return}rtWs=ws;
+ const env=(topic,event,payload)=>{try{ws.readyState===1&&ws.send(JSON.stringify({topic,event,payload,ref:String(Date.now())}))}catch(e){}};
+ ws.onopen=()=>{rtTent=0;env(tp,'phx_join',{config:{broadcast:{self:false,ack:false},presence:{key:''},private:false}});rtHb=setInterval(()=>env('phoenix','heartbeat',{}),25000)};
+ ws.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.topic===tp&&m.event==='broadcast')estoqueAvisado()}catch(x){}};
+ ws.onclose=()=>{clearInterval(rtHb);if(rtWs!==ws)return;rtWs=null;setTimeout(()=>{if(!rtWs)rtLigar(rtTopico.slice(17))},Math.min(60000,3000*2**rtTent++))};
+ ws.onerror=()=>{try{ws.close()}catch(e){}}}
+window.addEventListener('online',()=>{if(rtTopico)rtLigar(rtTopico.slice(17))});
 // "Sistema fora do ar": o caixa avisa na hora em que o PagNow abre, sai da tela ou volta (o servidor manda o aviso se ficar fora mais de 1 min)
 async function infoCaixa(){const i={web:1};try{const N=window.BeepNativo;if(N&&N.disponivel){i.v=N.versao();i.q=JSON.parse(N.quiosqueEstado());if(N.bateriaLivre)i.bat=!!N.bateriaLivre()}}catch(e){}try{const ks=await caches.keys();const n=ks.map(k=>+((/^beep-caixa-v(\d+)$/.exec(k)||[])[1]||0));if(n.length)i.sw=Math.max(...n)}catch(e){}return i}
 async function telaEstado(e){if(!token)return;const info=e==='fora'?null:await infoCaixa();try{fetch(SB_URL+'/rest/v1/rpc/caixa_tela',{method:'POST',keepalive:true,headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token,p_estado:e,p_info:info})}).catch(()=>{})}catch(x){}}
