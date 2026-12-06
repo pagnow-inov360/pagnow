@@ -235,10 +235,13 @@ Deno.serve(async (req) => {
   if (acao === "sair") { await db.from("sessoes_cliente").delete().eq("token_hash", s.tokHash); return json({ ok: true }); }
 
   if (acao === "catalogo") {
-    const [{ data: precos }, { data: mov }] = await Promise.all([
+    const [{ data: precos }, { data: mov }, { data: mv }] = await Promise.all([
       db.from("precos_local").select("preco, produtos!inner(id, nome, ean, ativo, idade_minima, categoria_id, nao_controla_estoque, produto_codigos(ean, quantidade))").eq("local_id", s.l.id).eq("ativo_no_mix", true),
       db.from("saldos_estoque").select("produto_id, saldo").eq("local_id", s.l.id),
+      // mesmo ranking do caixa (últimos 30 dias, por dias com venda): a lista do app vai do mais vendido da loja para baixo
+      db.rpc("mais_vendidos_loja", { p_empresa: s.c.empresa_id, p_local: s.l.id, p_dias: 30, p_limite: 2000 }),
     ]);
+    const rank = new Map<string, number>((mv ?? []).map((m: any, i: number) => [m.produto_id, i]));
     const saldo = new Map<string, number>();
     for (const m of mov ?? []) saldo.set(m.produto_id, Number(m.saldo));
     const ativos = (precos ?? []).filter((p: any) => p.produtos.ativo);
@@ -268,7 +271,8 @@ Deno.serve(async (req) => {
         codigos: [...new Set([p.produtos.ean, ...(p.produtos.produto_codigos ?? []).filter((c: any) => !(Number(c.quantidade) > 1)).map((c: any) => c.ean)].filter(Boolean))],
         // produto que não controla estoque (ex.: pão entregue direto na loja): sem selo de esgotado, nunca some
         estoque: !controla || p.produtos.nao_controla_estoque ? null : q <= 0 ? "esgotado" : q <= poucos ? "poucos" : "tem" };
-    }).sort((a: any, b: any) => a.nome.localeCompare(b.nome, "pt-BR"))
+    // ordem: mais vendido da loja primeiro; sem venda no fim, em ordem alfabética; em falta por último (igual ao caixa)
+    }).sort((a: any, b: any) => (a.estoque === "esgotado" ? 1 : 0) - (b.estoque === "esgotado" ? 1 : 0) || (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9) || a.nome.localeCompare(b.nome, "pt-BR"))
       // loja com "tirar da prateleira sem estoque" (Painel › Caixas): esgotado não aparece no app até o estoque entrar
       .filter((p: any) => !(esconde && p.estoque === "esgotado"));
     // avise-me: o que o cliente pediu e o que já voltou ao estoque (avisa uma vez só)
