@@ -701,7 +701,7 @@ function telaForm(){
  const bi=$('#fBusca');
  bi.oninput=()=>{F.busca=bi.value;sugerir()};
  bi.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=bi.value.trim();if(!v)return;
-  const p=acharCodigo(v);if(p){adicionar(p);bi.value='';F.busca='';sugerir()}else if(/^\d{6,14}$/.test(soNum(v))&&soNum(v)===v){vibra([80,60,80]);toast('Código '+v+' não cadastrado');bi.select()}else{const L=buscar(v);if(L.length===1){adicionar(L[0]);bi.value='';F.busca='';sugerir()}}}};
+  const p=acharCodigo(v);if(p){adicionar(p);bi.value='';F.busca='';sugerir()}else if(/^\d{6,14}$/.test(soNum(v))&&soNum(v)===v){acharCodigoAtualizando(v).then(p2=>{if(p2){adicionar(p2);bi.value='';F.busca='';sugerir()}else{vibra([80,60,80]);toast('Código '+v+' não cadastrado');bi.select()}})}else{const L=buscar(v);if(L.length===1){adicionar(L[0]);bi.value='';F.busca='';sugerir()}}}};
  $('#fCam').onclick=()=>abrirCam(p=>adicionar(p,true));
  $('#fMic').onclick=abrirDitado;
  $('#fOk').onclick=confirmar;
@@ -710,6 +710,12 @@ function telaForm(){
 }
 async function carregarSaldos(){const ids=[F.origem,F.destino].filter(Boolean);await Promise.all(ids.map(id=>saldos(id)));if(tela==='form')desenharItens()}
 function acharCodigo(v){const c=nzCod(v);return c.length>=4?D.porCod.get(c):null}
+// código não achado: o cadastro pode ter mudado com o app aberto (produto reativado, código novo). Baixa os produtos de novo e tenta outra vez.
+let ultCarga=Date.now(),cargaEmCurso=null;
+function recarregarProdutos(minSeg=15){if(cargaEmCurso)return cargaEmCurso;if(Date.now()-ultCarga<minSeg*1000||!navigator.onLine)return Promise.resolve(false);
+ cargaEmCurso=carregar().then(()=>{ultCarga=Date.now();return true}).catch(()=>false).finally(()=>{cargaEmCurso=null});return cargaEmCurso}
+async function acharCodigoAtualizando(v){const p=acharCodigo(v);if(p)return p;return (await recarregarProdutos(0))?acharCodigo(v):null}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&D.emp)recarregarProdutos(120).then(ok=>{if(ok&&tela==='ini')ir('ini')})});
 function buscar(t){const q=sem(t).trim();if(q.length<2)return [];const ps=q.split(/\s+/);return D.prod.filter(p=>ps.every(w=>p.nb.includes(w))).slice(0,8)}
 function sugerir(){const el=$('#fSug');if(!el)return;const v=F.busca.trim();
  if(!v||acharCodigo(v)){el.innerHTML='';return}
@@ -807,7 +813,7 @@ function desenharDitado(){const el=document.getElementById('dit');if(!el)return;
  bi.onfocus=pausaVoz;
  bi.oninput=()=>{const v=bi.value.trim();if(!v||acharCodigo(v)){sg.innerHTML='';return}sg.innerHTML=buscar(v).map(p=>`<button data-p="${p.id}"><span>${esc(bonito(p.nome))}</span><small>${esc(p.ean||'')}</small></button>`).join('');sg.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{bi.value='';sg.innerHTML='';bipDitado(D.porId.get(b.dataset.p))})};
  bi.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const v=bi.value.trim();if(!v)return;const p=acharCodigo(v);
-  if(p){bi.value='';sg.innerHTML='';bipDitado(p)}else if(soNum(v)===v){vibra([80,60,80]);toast('Código '+v+' não cadastrado');bi.select()}else{const L=buscar(v);if(L.length===1){bi.value='';sg.innerHTML='';bipDitado(L[0])}}};
+  if(p){bi.value='';sg.innerHTML='';bipDitado(p)}else if(soNum(v)===v){acharCodigoAtualizando(v).then(p2=>{if(p2){bi.value='';sg.innerHTML='';bipDitado(p2)}else{vibra([80,60,80]);toast('Código '+v+' não cadastrado');bi.select()}})}else{const L=buscar(v);if(L.length===1){bi.value='';sg.innerHTML='';bipDitado(L[0])}}};
  $('#dCam').onclick=()=>{pausaVoz();abrirCam(p=>bipDitado(p,true))};
  if(DT.foco){DT.foco=false;bi.focus()}
 }
@@ -1004,7 +1010,9 @@ async function abrirCam(aoLer,umSo){const gen=++camGen;camAberta=true;
    if(c&&c!==ult){if(c===cand)vezes++;else{cand=c;vezes=1}
     if(vezes>=2){ult=c;falta=0;vezes=0;cand='';const p=D.porCod.get(nzCod(c)),u=$('#kU');
      if(p){const q=aoLer(p);if(u){u.className='ult ok';u.innerHTML=`<b>${esc(bonito(p.nome))}</b>${typeof q==='string'?' · '+esc(q):q?` · ${nf(q)} ${q===1?'unidade':'unidades'}`:''}`}}
-     else{vibra([80,60,80]);if(u){u.className='ult bad';u.textContent='Código '+c+' não cadastrado'}}}}
+     else{if(u){u.className='ult';u.textContent='Procurando '+c+' no cadastro…'}
+      acharCodigoAtualizando(c).then(p2=>{if(gen!==camGen)return;if(p2){const q=aoLer(p2);if(u){u.className='ult ok';u.innerHTML=`<b>${esc(bonito(p2.nome))}</b>${typeof q==='string'?' · '+esc(q):q?` · ${nf(q)} ${q===1?'unidade':'unidades'}`:''}`}}
+       else{vibra([80,60,80]);if(u){u.className='ult bad';u.textContent='Código '+c+' não cadastrado'}}})}}}
   }catch(e){}}
   if(gen===camGen)setTimeout(loop,90)};loop();
 }
