@@ -179,24 +179,8 @@ export async function atendente(x: Ctx, req: Request, b: Record<string, any>) {
     return x.json({ lojas: (await lojasDa(x, k)).map((l) => ({ id: l.id, nome: l.nome })) });
   }
 
-  const ld = await lojaDe(x, k, b.loja ?? b.loja_id);
-  if (ld.erro) return ld.erro;
-  const loja = ld.l;
-  const itens = await catalogo(x, k, loja);
-
-  if (b.acao === "atendente_produtos") {
-    const achou = buscar(itens, b.busca ?? b.nome ?? b.termo, Math.min(Number(b.limite) || 8, 15));
-    return x.json({ loja: { id: loja.id, nome: loja.nome }, produtos: achou.map(vitrine), ...(achou.length ? {} : { aviso: "Nenhum produto com esse nome nesta loja. Peça outro nome ou a marca." }) });
-  }
-
-  if (b.acao === "atendente_cotar") {
-    const m: any = montarItens(x, itens, b.itens);
-    if (m.erro) return x.erro(m.erro);
-    if (m.duvidas) return x.json({ loja: { id: loja.id, nome: loja.nome }, precisa_escolher: m.duvidas });
-    return x.json({ loja: { id: loja.id, nome: loja.nome }, itens: m.linhas.map((l: any) => ({ produto_id: l.produto_id, nome: l.nome, quantidade: l.quantidade, preco: brl(l.preco_unit), subtotal: brl(l.preco_unit * l.quantidade) })), total: brl(m.total), total_centavos: m.total, resumo: m.texto, tem_bebida_alcoolica: m.maior18 });
-  }
-
-  if (b.acao === "atendente_pix" || b.acao === "atendente_status" || b.acao === "atendente_cancelar") {
+  // consultar ou cancelar um Pix não depende da loja
+  if (b.acao === "atendente_status" || b.acao === "atendente_cancelar") {
     const tk = (await x.credencial(k.empresa_id)).token;
     if (tk.length <= 20) return x.erro("O Pix ainda não está configurado nesta empresa", 503);
     const contato = contatoDe(b.contato ?? b.telefone);
@@ -229,6 +213,30 @@ export async function atendente(x: Ctx, req: Request, b: Record<string, any>) {
       return x.json(await respostaPix(x, c));
     }
 
+    return x.erro("Ação desconhecida");
+  }
+
+  const ld = await lojaDe(x, k, b.loja ?? b.loja_id);
+  if (ld.erro) return ld.erro;
+  const loja = ld.l;
+  const itens = await catalogo(x, k, loja);
+
+  if (b.acao === "atendente_produtos") {
+    const achou = buscar(itens, b.busca ?? b.nome ?? b.termo, Math.min(Number(b.limite) || 8, 15));
+    return x.json({ loja: { id: loja.id, nome: loja.nome }, produtos: achou.map(vitrine), ...(achou.length ? {} : { aviso: "Nenhum produto com esse nome nesta loja. Peça outro nome ou a marca." }) });
+  }
+
+  if (b.acao === "atendente_cotar") {
+    const m: any = montarItens(x, itens, b.itens);
+    if (m.erro) return x.erro(m.erro);
+    if (m.duvidas) return x.json({ loja: { id: loja.id, nome: loja.nome }, precisa_escolher: m.duvidas });
+    return x.json({ loja: { id: loja.id, nome: loja.nome }, itens: m.linhas.map((l: any) => ({ produto_id: l.produto_id, nome: l.nome, quantidade: l.quantidade, preco: brl(l.preco_unit), subtotal: brl(l.preco_unit * l.quantidade) })), total: brl(m.total), total_centavos: m.total, resumo: m.texto, tem_bebida_alcoolica: m.maior18 });
+  }
+
+  if (b.acao === "atendente_pix") {
+    const tk = (await x.credencial(k.empresa_id)).token;
+    if (tk.length <= 20) return x.erro("O Pix ainda não está configurado nesta empresa", 503);
+    const contato = contatoDe(b.contato ?? b.telefone);
     // ---------- gerar o Pix ----------
     if (!k.cobrar) return x.erro("Este atendente só consulta produtos. A cobrança por Pix está desligada no Painel.", 403);
     if (Deno.env.get("MP_PIX_DESLIGADO") === "true") return x.erro("Pix desligado no momento", 409);
