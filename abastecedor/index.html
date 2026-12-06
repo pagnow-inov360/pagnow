@@ -150,6 +150,39 @@ select:focus,input:focus,textarea:focus{border-color:var(--y);box-shadow:0 0 0 3
 .tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--c,var(--y))}
 .tag i{width:8px;height:8px;border-radius:3px;background:currentColor}
 .h.des{opacity:.55}.h.err{border-color:rgba(239,68,68,.4)}
+button.h{width:100%;text-align:left;transition:border-color .15s,transform .1s}button.h:active{transform:scale(.99)}button.h:hover{border-color:#3a3e48}
+.h .l1 .dt{display:inline-flex;align-items:center;gap:2px}.h .l1 .dt svg{width:16px;height:16px;margin-right:-4px;color:var(--mu2)}
+/* detalhe da movimentação (folha que sobe) */
+.det .fo{padding-top:10px}
+.det .puxa{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 14px}
+.det .cab{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.det .cab span:last-child{font-size:12.5px;color:var(--mu);white-space:nowrap}
+.det h2{margin:8px 0 2px;font:800 22px/1.2 Manrope,Inter,sans-serif}
+.det .desf{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);color:var(--bad);font-size:13px}
+.det .rt{display:grid;grid-template-columns:1fr 24px 1fr;align-items:center;gap:8px;margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--p2);border:1px solid var(--line)}
+.det .rt.um{grid-template-columns:1fr}
+.det .rt span{display:block;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu2)}
+.det .rt b{display:block;margin-top:2px;font:700 15px/1.25 Manrope,Inter,sans-serif}
+.det .rt .fl{color:var(--mu2);display:grid;place-items:center}
+.det .rt>div:last-child:not(:first-child){text-align:right}
+.det .qd{margin:10px 0 0;padding:2px 14px}.det .qd div{padding:10px 0}
+.det .lbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 8px;min-height:34px}
+.det .lbar .secao{margin:0 2px}
+.det .lbar select{width:auto;min-height:34px;height:34px;padding:0 32px 0 12px;border-radius:10px;font-size:13px;background-position:right 12px center}
+.det .busca{min-height:44px;margin-bottom:8px;font-size:15px}
+.det .its{border-radius:14px;background:var(--p2);border:1px solid var(--line);padding:0 14px}
+.det .di{display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.det .di:last-child{border:0}
+.det .di b{font-weight:600;font-size:14.5px;line-height:1.3}
+.det .di small{grid-column:1;color:var(--mu);font-size:12.5px}
+.det .di .q{grid-row:1/3;grid-column:2;font:800 20px Manrope,Inter,sans-serif;font-variant-numeric:tabular-nums;text-align:right}
+.det .di .q.neg{color:var(--bad)}.det .di .q.pos{color:var(--ok)}
+.det .di:not(:has(small)) .q{grid-row:1}
+.det .tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:12px 4px 0;font-size:13px;color:var(--mu)}
+.det .tot b{font:700 15px Manrope,Inter,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.det .obs{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--p2);border:1px solid var(--line);font-size:13.5px;color:var(--mu)}
+.det .obs b{color:var(--ink);font-weight:600}
+.det .bts{margin-top:18px}
 
 /* consulta */
 .loc{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:13px 14px;border-radius:14px;background:var(--p1);border:1px solid var(--line)}
@@ -382,7 +415,8 @@ function ir(t,arg){tela=t;window.scrollTo(0,0);
  ({ini:telaIni,abs:telaAbs,lista:telaLista,mov:telaMov,form:telaForm,hist:telaHist,cons:telaCons,zerar:telaZerar,conf:telaConf,feito:()=>telaFeito(arg)})[t]();
  if(t!=='ini')history.pushState({t},'')}
 // botão Voltar do celular: volta um nível (form → card do assunto → início)
-addEventListener('popstate',()=>{if(camAberta){fecharCam();history.pushState({t:tela},'');return}
+addEventListener('popstate',()=>{if(DH.aberto){fecharDet();return}
+ if(camAberta){fecharCam();history.pushState({t:tela},'');return}
  if(DT.aberto){fecharDitado();history.pushState({t:tela},'');return}
  if(tela==='form'&&F?.itens.length&&!confirm('Sair sem registrar? Os produtos bipados se perdem.')){history.pushState({t:tela},'');return}
  const pai={form:F?.lista?'lista':F?.tipo==='abastecimento'?'abs':'mov',cons:'abs',lista:'abs',zerar:'mov',conf:'mov'}[tela]||'ini';F=null;tela=pai;window.scrollTo(0,0);({ini:telaIni,abs:telaAbs,mov:telaMov,lista:telaLista})[pai]()});
@@ -841,13 +875,14 @@ async function telaHist(){
  $('#app').innerHTML=`<div class="wrap">${topo('Histórico','Últimos 60 dias')}
   <div class="chips" id="hTipo"><button data-t="" class="${!H.tipo?'on':''}">Todos</button>${Object.entries(TIPOS).map(([k,t])=>`<button data-t="${k}" class="${H.tipo===k?'on':''}">${t.curto}</button>`).join('')}</div>
   <div class="par" style="margin-bottom:12px"><select id="hLoc"><option value="">Todos os locais</option>${opcoes(D.locais,H.loc)}</select><select id="hOrd"><option value="rec" ${H.ord==='rec'?'selected':''}>Mais recentes</option><option value="ant" ${H.ord==='ant'?'selected':''}>Mais antigas</option><option value="val" ${H.ord==='val'?'selected':''}>Maior valor</option><option value="prod" ${H.ord==='prod'?'selected':''}>Mais produtos</option></select></div>
-  ${f.length?`<div class="secao">Neste aparelho, para enviar</div><div class="cards" id="hFila">${f.map(x=>`<div class="h ${x.erro?'err':''}"><div class="l1"><span class="tag" style="--c:${TIPOS[x.p.tipo].cor}"><i></i>${TIPOS[x.p.tipo].curto}</span><span>${new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></div><small>${esc(x.origem)}${x.destino?' → '+esc(x.destino):''} · ${x.n} ${x.n===1?'produto':'produtos'}</small>${x.erro?`<small style="color:var(--bad)">Recusado: ${esc(x.erro)}</small><button class="lnk sm" style="justify-self:start" data-desc="${x.p.id}">Descartar</button>`:'<small>Aguardando internet</small>'}</div>`).join('')}</div>`:''}
+  ${f.length?`<div class="secao">Neste aparelho, para enviar</div><div class="cards" id="hFila">${f.map(x=>`<div class="h ${x.erro?'err':''}" data-hf="${x.p.id}" role="button" tabindex="0" style="cursor:pointer"><div class="l1"><span class="tag" style="--c:${TIPOS[x.p.tipo].cor}"><i></i>${TIPOS[x.p.tipo].curto}</span><span class="dt">${new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${I.seta}</span></div><small>${esc(x.origem)}${x.destino?' → '+esc(x.destino):''} · ${x.n} ${x.n===1?'produto':'produtos'}</small>${x.erro?`<small style="color:var(--bad)">Recusado: ${esc(x.erro)}</small><button class="lnk sm" style="justify-self:start" data-desc="${x.p.id}">Descartar</button>`:'<small>Aguardando internet</small>'}</div>`).join('')}</div>`:''}
   <div class="secao">No sistema</div><div class="cards" id="hLista"><p class="mu sm">Carregando…</p></div></div>`;
  ligarVoltar();
  document.querySelectorAll('#hTipo button').forEach(b=>b.onclick=()=>{H.tipo=b.dataset.t;telaHist()});
  $('#hLoc').onchange=e=>{H.loc=e.target.value;desenharHist()};$('#hOrd').onchange=e=>{H.ord=e.target.value;desenharHist()};
+ document.querySelectorAll('[data-hf]').forEach(b=>b.onclick=e=>{if(e.target.closest('[data-desc]'))return;const x=fila().find(y=>y.p.id===b.dataset.hf);if(x)abrirDet(deFila(x))});
  document.querySelectorAll('[data-desc]').forEach(b=>b.onclick=()=>{if(!confirm('Descartar esta movimentação? Ela não foi para o sistema.'))return;gravarFila(fila().filter(x=>x.p.id!==b.dataset.desc));telaHist()});
- try{let q=sb.from('movimentacoes').select('id,tipo,origem_id,destino_id,colaborador_nome,qtd_produtos,valor_custo,valor_cobrar,itens,usuario_email,criado_em,desfeita_em,descontado_em').eq('empresa_id',D.emp.id).gte('criado_em',new Date(Date.now()-60*864e5).toISOString()).order('criado_em',{ascending:false}).limit(300);
+ try{let q=sb.from('movimentacoes').select('*').eq('empresa_id',D.emp.id).gte('criado_em',new Date(Date.now()-60*864e5).toISOString()).order('criado_em',{ascending:false}).limit(300);
   if(D.papel==='repositor')q=q.eq('usuario_id',D.user.id);
   const {data,error}=await q;if(error)throw error;H.dados=data}catch(e){H.dados=null;const el=$('#hLista');if(el)el.innerHTML=`<p class="mu sm">${erroDeRede(e)?'Sem internet para buscar o histórico.':esc(e.message)}</p>`;return}
  desenharHist()}
@@ -855,10 +890,62 @@ function desenharHist(){const el=$('#hLista');if(!el||!H.dados)return;
  let L=H.dados.filter(m=>(!H.tipo||m.tipo===H.tipo)&&(!H.loc||m.origem_id===H.loc||m.destino_id===H.loc));
  const val=m=>m.tipo==='consumo'?m.valor_cobrar:m.valor_custo;
  L.sort({rec:(a,b)=>b.criado_em.localeCompare(a.criado_em),ant:(a,b)=>a.criado_em.localeCompare(b.criado_em),val:(a,b)=>val(b)-val(a),prod:(a,b)=>b.qtd_produtos-a.qtd_produtos}[H.ord]);
- el.innerHTML=L.map(m=>{const T=TIPOS[m.tipo]||(m.tipo==='quebra'?TQ:TZ),it=(m.itens||[]);return `<div class="h ${m.desfeita_em?'des':''}"><div class="l1"><span class="tag" style="--c:${T.cor}"><i></i>${T.curto}${m.desfeita_em?' · desfeita':''}</span><span>${new Date(m.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></div>
+ el.innerHTML=L.map(m=>{const T=TIPOS[m.tipo]||(m.tipo==='quebra'?TQ:TZ),it=(m.itens||[]);return `<button class="h ${m.desfeita_em?'des':''}" data-hd="${m.id}" aria-label="Ver detalhes"><div class="l1"><span class="tag" style="--c:${T.cor}"><i></i>${T.curto}${m.desfeita_em?' · desfeita':''}</span><span class="dt">${new Date(m.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${I.seta}</span></div>
   <b style="font-size:14px">${esc(nomeLocal(m.origem_id))}${m.destino_id?' → '+esc(nomeLocal(m.destino_id)):''}${m.colaborador_nome?' · '+esc(m.colaborador_nome):''}</b>
   <small>${it.slice(0,3).map(x=>`${esc(bonito(x.nome))}: ${nf(x.qtd)}`).join(' · ')}${it.length>3?` e mais ${it.length-3}`:''}</small>
-  <small>${m.qtd_produtos} ${m.qtd_produtos===1?'produto':'produtos'}${m.tipo==='vencido'||m.tipo==='avariado'||m.tipo==='quebra'?' · perda '+brl(m.valor_custo):''}${m.tipo==='consumo'?` · descontar ${brl(m.valor_cobrar)}${m.descontado_em?' (já descontado)':''}`:''}${D.papel!=='repositor'&&m.usuario_email?' · '+esc(m.usuario_email.split('@')[0]):''}</small></div>`}).join('')||'<div class="vazio">Nada registrado com esses filtros.</div>'}
+  <small>${m.qtd_produtos} ${m.qtd_produtos===1?'produto':'produtos'}${m.tipo==='vencido'||m.tipo==='avariado'||m.tipo==='quebra'?' · perda '+brl(m.valor_custo):''}${m.tipo==='consumo'?` · descontar ${brl(m.valor_cobrar)}${m.descontado_em?' (já descontado)':''}`:''}${D.papel!=='repositor'&&m.usuario_email?' · '+esc(m.usuario_email.split('@')[0]):''}</small></button>`}).join('')||'<div class="vazio">Nada registrado com esses filtros.</div>';
+ el.querySelectorAll('[data-hd]').forEach(b=>b.onclick=()=>{const m=H.dados.find(x=>x.id===b.dataset.hd);if(m)abrirDet(m)})}
+
+// ---------- detalhe de uma movimentação: tudo o que entrou ou saiu ----------
+const DH={aberto:false,m:null,q:'',ord:'nome'};
+const dataLonga=d=>{const x=new Date(d);return x.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')+', '+x.toLocaleDateString('pt-BR')+' às '+x.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
+// movimentação ainda no aparelho: monta no mesmo formato da que já está no sistema
+function deFila(x){const its=(x.p.itens||[]).map(i=>{const p=D.porId?.get(i.produto_id);return {produto_id:i.produto_id,nome:p?.nome||'Produto',qtd:i.qtd,custo_unit:p?(+p.custo_medio||+p.custo||0):0}});
+ return {tipo:x.p.tipo,origem_id:x.p.origem_id,destino_id:x.p.destino_id,colaborador_nome:x.colab||null,itens:its,qtd_produtos:its.length,criado_em:x.em,obs:x.p.obs,motivo:x.p.motivo,usuario_email:D.user?.email,valor_custo:its.reduce((s,i)=>s+Math.round(i.qtd*i.custo_unit),0),fila:true,erro:x.erro}}
+function abrirDet(m){DH.m=m;DH.q='';DH.ord='nome';
+ if(!DH.aberto){DH.aberto=true;history.pushState({t:tela,det:1},'')}
+ document.getElementById('det')?.remove();
+ const T=TIPOS[m.tipo]||(m.tipo==='quebra'?TQ:m.tipo==='zerar'?TZ:{nome:m.tipo,curto:m.tipo,cor:'var(--mu)'}),ger=D.papel!=='repositor';
+ const it=m.itens||[],un=it.reduce((s,x)=>s+(+x.qtd||0),0),perda=['vencido','avariado','quebra','zerar'].includes(m.tipo);
+ const quem=m.usuario_email?m.usuario_email.split('@')[0]:'—';
+ const linhas=[['Quem registrou',quem]];
+ if(m.colaborador_nome)linhas.push(['Colaborador',m.colaborador_nome+(m.desconto_pct?` · ${nf(m.desconto_pct)}% de desconto`:'')]);
+ if(m.feito_em&&Math.abs(new Date(m.feito_em)-new Date(m.criado_em))>5*6e4)linhas.push(['Feito no aparelho',dataLonga(m.feito_em)]);
+ if(m.motivo)linhas.push(['Motivo',MOTIVOS[m.motivo]||m.motivo]);
+ if(m.tipo==='consumo'){if(m.valor_venda)linhas.push(['Preço de venda',brl(m.valor_venda)]);linhas.push(['A descontar',brl(m.valor_cobrar)+(m.descontado_em?' · já descontado':'')])}
+ if(ger&&m.valor_custo)linhas.push([perda?'Perda pelo custo':m.tipo==='contagem'?'Ajuste pelo custo':'Valor pelo custo',brl(m.valor_custo)]);
+ const rota=m.destino_id?`<div class="rt"><div><span>Saiu de</span><b>${esc(nomeLocal(m.origem_id))}</b></div><div class="fl">${I.seta}</div><div><span>Entrou em</span><b>${esc(nomeLocal(m.destino_id))}</b></div></div>`
+  :`<div class="rt um"><div><span>${m.tipo==='contagem'?'Contado em':m.tipo==='zerar'?'Zerado em':'Saiu de'}</span><b>${esc(nomeLocal(m.origem_id))}</b></div></div>`;
+ const d=document.createElement('div');d.className='cfm det';d.id='det';
+ d.innerHTML=`<div class="fo" role="dialog" aria-modal="true" aria-label="Detalhes da movimentação"><div class="puxa"></div>
+  <div class="cab"><span class="tag" style="--c:${T.cor}"><i></i>${esc(T.curto)}</span><span>${m.fila?'No aparelho, para enviar':''}</span></div>
+  <h2>${esc(T.nome)}</h2><p class="mu sm">${dataLonga(m.criado_em)}</p>
+  ${m.desfeita_em?`<div class="desf">Desfeita em ${dataLonga(m.desfeita_em)}${m.desfeita_motivo?` · ${esc(m.desfeita_motivo)}`:''}. O estoque voltou como estava.</div>`:''}
+  ${m.erro?`<div class="desf">Recusada pelo sistema: ${esc(m.erro)}</div>`:''}
+  ${rota}
+  <div class="quadro qd">${linhas.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
+  ${m.obs?`<div class="obs"><b>Observação:</b> ${esc(m.obs)}</div>`:''}
+  <div class="lbar"><div class="secao">${it.length} ${it.length===1?'produto':'produtos'} · ${m.tipo==='contagem'?(n=>`${n} com diferença`)(it.filter(x=>+x.qtd).length):`${nf(un)} ${un===1?'unidade':'unidades'}`}</div>${it.length>1?`<select id="dtOrd" aria-label="Ordenar"><option value="nome">Nome</option><option value="qmais">Maior quantidade</option><option value="qmenos">Menor quantidade</option>${ger?'<option value="val">Maior valor</option>':''}</select>`:''}</div>
+  ${it.length>8?'<input type="search" class="busca" id="dtBusca" placeholder="Buscar produto nesta movimentação" autocomplete="off">':''}
+  <div class="its" id="dtIts"></div>
+  <div class="bts"><button class="btn" id="dtFechar">Fechar</button></div></div>`;
+ document.body.appendChild(d);document.body.style.overflow='hidden';
+ d.onclick=e=>{if(e.target===d)history.back()};$('#dtFechar').onclick=()=>history.back();
+ if($('#dtOrd'))$('#dtOrd').onchange=e=>{DH.ord=e.target.value;desenharDet()};
+ if($('#dtBusca'))$('#dtBusca').oninput=e=>{DH.q=e.target.value;desenharDet()};
+ desenharDet()}
+function desenharDet(){const m=DH.m,el=$('#dtIts');if(!el)return;const ger=D.papel!=='repositor',q=sem(DH.q.trim());
+ const val=x=>Math.abs((+x.qtd||0)*(+x.custo_unit||0));
+ let L=(m.itens||[]).filter(x=>!q||sem(x.nome||'').includes(q));
+ L.sort({nome:(a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'),qmais:(a,b)=>Math.abs(b.qtd)-Math.abs(a.qtd),qmenos:(a,b)=>Math.abs(a.qtd)-Math.abs(b.qtd),val:(a,b)=>val(b)-val(a)}[DH.ord]);
+ el.innerHTML=L.map(x=>{const sub=[];
+  if(x.antes!=null)sub.push(`sistema ${nf(x.antes)} → contado ${nf(x.contado)}`);
+  else if(x.sistema!=null)sub.push(`sistema ${nf(x.sistema)} · prateleira ${nf(x.contado)}`);
+  if(m.tipo==='consumo'&&x.preco_unit)sub.push(`preço ${brl(x.preco_unit)}`);
+  if(ger&&x.custo_unit&&x.antes==null)sub.push(`custo ${brl(x.custo_unit)}${Math.abs(x.qtd)>1?' · total '+brl(Math.round(Math.abs(x.qtd)*x.custo_unit)):''}`);
+  const cont=m.tipo==='contagem',cls=cont?(x.qtd<0?'neg':x.qtd>0?'pos':''):'';
+  return `<div class="di"><b>${esc(bonito(x.nome))}</b>${sub.length?`<small>${sub.join(' · ')}</small>`:''}<span class="q ${cls}">${cont&&x.qtd>0?'+':''}${nf(x.qtd)}</span></div>`}).join('')||'<p class="mu sm" style="padding:12px 0">Nenhum produto com esse nome.</p>'}
+function fecharDet(){DH.aberto=false;document.getElementById('det')?.remove();document.body.style.overflow=''}
 
 // ---------- ver produto na prateleira ----------
 const CO={loja:null,p:null};

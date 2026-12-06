@@ -1,6 +1,6 @@
 // App do abastecedor: guarda as telas no aparelho para abrir com a internet oscilando.
 // Sempre tenta a rede primeiro; sem rede, usa a cópia guardada. Chamadas ao Supabase nunca são cacheadas.
-const V = 'pagnow-abastecedor-v14';
+const V = 'pagnow-abastecedor-v15';
 const ARQ = ['./', './index.html', './manifest.webmanifest', '../logo-claro.png', 'icone.svg', 'icone-192.png', 'apple-touch-icon.png', '../cliente/camera.js?v=1', './ditado.js?v=1'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(ARQ)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('pagnow-abastecedor-') && k !== V).map((k) => caches.delete(k))))); self.clients.claim(); });
