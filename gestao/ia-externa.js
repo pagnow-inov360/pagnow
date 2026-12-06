@@ -248,13 +248,15 @@ function abaAssistente(C, modo) {
   $('#iaeNovo').onchange = e => { const fs = [...e.target.files].slice(0, 3); e.target.value = ''; if (fs.length) tarefaNovo(C, fs); };
   $('#iaeFotos').onchange = e => { const fs = [...e.target.files].slice(0, 8); e.target.value = ''; if (fs.length) tarefaFotos(C, fs); };
 }
+// pergunta sobre como usar o sistema ou o que ele faz: vai com o manual, sem o dono precisar trocar de modo
+const sobreOSistema = q => /\b(como (eu )?(faço|fazer|uso|usar|configuro|configurar|cadastro|cadastrar|ativo|ativar|emito|emitir|corrijo|corrigir|instalo|instalar)|onde (fica|vejo|acho|encontro|clico)|como funciona|para que serve|pra que serve|tem como|dá para|da pra|dá pra|consegue|passo a passo|tutorial|manual)\b/i.test(q);
 // pedidos de tarefa escritos na pergunta vão direto para a tarefa certa
 function rotear(C, q) {
   const t = q.toLowerCase();
   if (/\bncm\b/.test(t) && /(preench|complet|coloc|sugir|falt|sem)/.test(t)) return tarefa(C, 'ncm');
   if (/categori/.test(t) && /(organiz|preench|coloc|sem|arrum)/.test(t)) return tarefa(C, 'categoria');
   if (/foto/.test(t) && /(coloc|subi|envi|carreg|produto)/.test(t)) return tarefa(C, 'fotos');
-  if (H.modo === 'ajuda') return perguntar(C, q, { modo: 'ajuda', acoes: ['copiar'] });
+  if (H.modo === 'ajuda' || sobreOSistema(q)) return perguntar(C, q, { modo: 'ajuda', acoes: ['copiar'] });
   return perguntar(C, q, { acoes: ['copiar'] });
 }
 function pintarChat(C) {
@@ -303,7 +305,7 @@ function formatar(C, t) {
 async function perguntar(C, q, o = {}) {
   if (H.ocupado) return;
   H.ocupado = true; botoes(C, true);
-  const hist = H.chat.filter(m => m.par).slice(-6).map(m => m.par);
+  const hist = H.chat.filter(m => m.par).slice(-10).map(m => m.par);
   H.chat.push({ eu: true, t: o.rotulo || q }, { pensando: true, t: 'Lendo os números da Inteligência…' }); pintarChat(C);
   try {
     const m = await import('./inteligencia.js?v=36');
@@ -316,7 +318,7 @@ async function perguntar(C, q, o = {}) {
     }
     H.chat[H.chat.length - 1].t = 'Pensando…'; pintarChat(C);
     const r = await chamar(C, { acao: 'perguntar', pergunta: q, historico: hist, dados, modo: o.modo || null });
-    H.chat[H.chat.length - 1] = { t: r.texto, par: { q: o.rotulo || q, r: r.texto.slice(0, 3000) }, ouvir: true, acoes: o.acoes || ['copiar'], titulo: o.rotulo || null };
+    H.chat[H.chat.length - 1] = { t: r.texto, par: { q: o.rotulo || q, r: r.texto.slice(0, 6000) }, ouvir: true, acoes: o.acoes || ['copiar'], titulo: o.rotulo || null };
     if (o.ouvir) falar(r.texto);
   } catch (e) { H.chat[H.chat.length - 1] = { erro: true, t: e.message }; }
   botoes(C, false);

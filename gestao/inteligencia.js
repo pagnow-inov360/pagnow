@@ -10,7 +10,7 @@ import { montarLista, lojasDeHoje } from './lista-abs.js?v=4';
 
 // listas para executar moram em telas próprias do menu Mercadoria (abrem pela mesma análise)
 // a IA externa (ChatGPT ou Claude), quando conectada: análises prontas dentro de cada tela
-const iaX = () => import('./ia-externa.js?v=4');
+const iaX = () => import('./ia-externa.js?v=5');
 const IA_CHIPS = ['resumo', 'comparar', 'demanda', 'preco', 'vencer', 'mes', 'planograma', 'alerta'];
 const TELA_DE = { abs: 'abs', compra: 'comp', minmax: 'mm', seg: 'seg' };
 const AREAS2 = { ...AREAS, sis: 'Sistema e fiscal' };
