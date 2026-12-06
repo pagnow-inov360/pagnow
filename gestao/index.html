@@ -1231,9 +1231,9 @@ async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();const conf
 
 // ---------- tela: financeiro (arquivo próprio, carregado só quando abre a tela) ----------
 async function telaCp(){const t0=S.tela;try{const m=await import('./contas.js?v=2');if(S.tela!==t0)return;await m.telaContas(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
-async function telaIAC(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=4');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'cad')}catch(e){telaErro(e)}}
-async function telaIAT(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=4');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'ate')}catch(e){telaErro(e)}}
-async function telaIAE(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=4');if(S.tela!==t0)return;await m.telaIAExterna(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaIAC(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=5');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'cad')}catch(e){telaErro(e)}}
+async function telaIAT(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=5');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'ate')}catch(e){telaErro(e)}}
+async function telaIAE(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=5');if(S.tela!==t0)return;await m.telaIAExterna(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaInt(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaInteligencia(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaFin(){const t0=S.tela;try{const m=await import('./financeiro.js?v=5');if(S.tela!==t0)return;await m.telaFinanceiro(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 

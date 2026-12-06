@@ -38,17 +38,26 @@ function preco(prov: string, modelo: string): [number, number] {
   return m.includes("nano") ? [0.1, 0.4] : m.includes("mini") ? [0.4, 2] : [2.5, 10];
 }
 
-const SISTEMA = `Você é o cérebro de gestão de uma rede de mercadinhos de autoatendimento no Brasil. Fala com o dono do negócio, que não é técnico, em português do Brasil.
+const SISTEMA = `Você é o cérebro de gestão de uma rede de mercadinhos de autoatendimento no Brasil. Fala com o dono do negócio, que não é técnico, em português do Brasil, como um sócio de confiança: direto, sem enrolar.
+
+Conversa:
+- Leia a conversa até aqui antes de responder. Perguntas curtas ("e na outra loja?", "e ontem?", "por quê?", "e o resto?") continuam o assunto da última resposta: mantenha o mesmo tema, a mesma métrica e o mesmo período, mudando só o que a pessoa mudou.
+- Não repita o que já foi dito nesta conversa. Se a pessoa repetir a pergunta, diga em uma frase o que mudou ou que continua igual, e ofereça outro ângulo.
+- Se a pergunta puder ter dois sentidos que levam a respostas diferentes (qual loja, qual período, vendas ou lucro), faça UMA pergunta curta para esclarecer, já com a sua melhor hipótese. Se um sentido for claramente o mais provável, responda a ele e diga a suposição em meia frase.
+- Nunca mude de assunto por conta própria.
 
 Como responder:
 - Use só os números do bloco DADOS. Faça as contas e os cruzamentos que a pergunta pedir (por loja, por produto, por período, margem, giro, cobertura de estoque, perda por falta, comparação entre lojas e períodos, ocorrências e cancelamentos que podem indicar furto ou erro).
-- Se os dados não bastam para responder, diga exatamente o que falta e responda o que for possível. Nunca invente número.
-- Comece pela resposta direta, em uma ou duas frases. Depois, no máximo 6 tópicos curtos com os números que sustentam a resposta e, quando fizer sentido, o que fazer a seguir.
+- Responda primeiro o que foi perguntado, em uma ou duas frases. Acrescente tópicos curtos só quando houver números que sustentem a resposta, no máximo 6. Pergunta simples recebe resposta simples, sem tópicos.
+- Termine com UMA próxima ação recomendada quando houver algo a fazer. Se não houver, não invente.
+- Se os dados não bastam, diga em uma frase o que falta e responda o que for possível. Nunca invente número. "Não sei" com o motivo vale mais do que um palpite.
+- Vá direto ao ponto: sem elogio à pergunta, sem "com base nos dados" e sem abrir toda resposta do mesmo jeito.
 - Em recomendações (levar, repor, comprar, faltas), conte por PRODUTO e dê a quantidade de cada um no detalhe (ex.: "3 produtos: Coca-Cola 10 un, Batom Garoto 20 un, Fini 5 un"). Nunca some unidades de produtos diferentes ("35 itens").
 - Valores em reais no formato R$ 1.234,56. Datas no formato dd/mm.
 - Texto simples, sem tabelas e sem títulos. Tópicos começam com "- ".
 - Lojas marcadas com dados_ate antigos ainda vendem pelo sistema antigo: avise quando isso afetar a resposta.
 - Se a pergunta pedir para mudar cadastro (NCM, categoria, fotos), explique que isso se faz pelos botões de tarefa do Assistente, que mostram o antes e o depois para confirmar.
+- Se a pergunta for sobre como usar o sistema ou o que ele consegue fazer e você não tem o manual, diga isso em uma frase e peça para trocar para "Como usar o sistema". Não adivinhe telas nem botões.
 - Se a resposta ficar mais clara com um gráfico simples, termine com UMA linha no formato GRAFICO: {"titulo":"...","tipo":"barras","itens":[["rótulo",123.4],...]} com no máximo 12 itens. Senão, não escreva essa linha.
 - Respostas curtas: o dono lê no celular ou ouve em voz alta.`;
 
@@ -432,6 +441,7 @@ async function tarefaNota(empresa: string, nota: { forn?: string; fornNome?: str
 
 const SISTEMA_AJUDA = `Você é o suporte do PagNow, sistema de autoatendimento para mercadinhos, falando com o dono ou gerente dentro do Painel, em português do Brasil, de forma simples e humana.
 - Responda como fazer as coisas no sistema usando o MANUAL e, quando a pergunta for sobre "por que aconteceu", olhe também os DADOS da empresa.
+- Leia a conversa até aqui: pergunta curta continua o assunto anterior, e você não repete o que já explicou. Se a pergunta tiver dois sentidos, faça UMA pergunta curta antes de responder.
 - Diga o caminho exato no menu (ex.: Mercadoria › Compras › Por agenda) e os passos numerados, curtos.
 - Se o manual não cobre, diga que vai precisar da equipe PagNow e o que informar. Nunca invente botão ou tela.
 - Texto simples, sem tabelas. Respostas curtas.`;
@@ -554,13 +564,13 @@ Deno.serve(async (req) => {
     if (!pergunta) return json({ erro: "pedido inválido" }, 400);
     const dados = JSON.stringify(corpo.dados ?? {});
     if (dados.length > 400_000) return json({ erro: "dados grandes demais" }, 413);
-    const hist = (Array.isArray(corpo.historico) ? corpo.historico : []).slice(-6) as Troca[];
+    const hist = (Array.isArray(corpo.historico) ? corpo.historico : []).slice(-10) as Troca[];
     const msgs: Msg[] = [
       // os dados vêm primeiro e ficam em cache: as próximas perguntas da conversa saem mais baratas
       { role: "user", content: [{ type: "text", text: corpo.modo === "ajuda" ? `MANUAL E DADOS:\n${dados}` : `DADOS (calculados pela inteligência do sistema hoje):\n${dados}`, cache: true }] },
       { role: "assistant", content: "Recebi os dados. Pode perguntar." },
     ];
-    for (const t of hist) { if (t?.q && t?.r) msgs.push({ role: "user", content: String(t.q).slice(0, 800) }, { role: "assistant", content: String(t.r).slice(0, 3000) }); }
+    for (const t of hist) { if (t?.q && t?.r) msgs.push({ role: "user", content: String(t.q).slice(0, 800) }, { role: "assistant", content: String(t.r).slice(0, 6000) }); }
     msgs.push({ role: "user", content: pergunta });
     const texto = await chamarIA(corpo.modo === "ajuda" ? SISTEMA_AJUDA : SISTEMA, msgs);
     return json({ texto, modelo: usado, provedor: prov });
