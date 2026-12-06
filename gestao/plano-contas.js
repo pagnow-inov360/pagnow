@@ -41,7 +41,7 @@ const PISTAS = [
   ['ocupacao', /aluguel|condominio|energia|luz|enel|agua|cagece|internet|telefone|iptu/],
   ['pessoal', /salario|folha|fgts|inss|ferias|13|vale|beneficio|pro-?labore|funcionario|colaborador|rescis/],
   ['operacao', /manutenc|limpeza|frete|combustivel|gasolina|embalag|conserto|peca|uniforme|seguranca|vigilan|camera/],
-  ['adm', /contador|contabil|sistema|software|aplicativo|assinatura|escritorio|cartorio|advog|honorario/],
+  ['adm', /seguro|contador|contabil|sistema|software|aplicativo|assinatura|escritorio|cartorio|advog|honorario/],
   ['vendas', /marketing|anuncio|instagram|google|panfleto|comiss|brinde|propaganda/],
   ['financeiro', /juro|multa|tarifa|banco|iof|emprestimo|financiamento/],
   ['investimento', /equipamento|reforma|instalac|geladeira|freezer|tablet|maquininha|obra|movel/],
