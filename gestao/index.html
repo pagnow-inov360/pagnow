@@ -1124,7 +1124,7 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
   seguro(sb.from('avisos_estoque').select('produto_id',{count:'exact',head:true}).eq('empresa_id',e).is('avisado_em',null)),
   seguro(apiNf('status')),seguro(apiPag('status')),
   seguro(sb.from('nfce').select('status,criado_em').eq('empresa_id',e).in('status',['rejeitada','fila','contingencia']).limit(500)),
-  seguro(import('./contas.js?v=2').then(m=>m.avisosContas(ctxBeep()))),
+  seguro(import('./contas.js?v=3').then(m=>m.avisosContas(ctxBeep()))),
   seguro(fotosTodas()),iaConectada()]);
  if(S.tela!=='ini'||!$('#iLj'))return;
  $('#iHora').textContent='Atualizado às '+hora(new Date().toISOString());
@@ -1232,7 +1232,7 @@ async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();const conf
 
 // ---------- tela: financeiro (arquivo próprio, carregado só quando abre a tela) ----------
 async function telaRec(){const t0=S.tela;try{const m=await import('./recebiveis.js?v=1');if(S.tela!==t0)return;await m.telaRecebiveis(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
-async function telaCp(){const t0=S.tela;try{const m=await import('./contas.js?v=2');if(S.tela!==t0)return;await m.telaContas(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaCp(){const t0=S.tela;try{const m=await import('./contas.js?v=3');if(S.tela!==t0)return;await m.telaContas(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaIAC(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=5');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'cad')}catch(e){telaErro(e)}}
 async function telaIAT(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=5');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'ate')}catch(e){telaErro(e)}}
 async function telaIAE(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=5');if(S.tela!==t0)return;await m.telaIAExterna(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
