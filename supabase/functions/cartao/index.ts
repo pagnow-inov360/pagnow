@@ -7,6 +7,7 @@
 //   repetir a chamada (rede caiu, toque duplo) nunca cria uma segunda cobrança na maquininha.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { aplicarCupom, codigoCupom } from "../_shared/desconto.ts";
+import { atendente, qrImagem } from "./atendente.ts";
 import { ABERTOS, FINAIS, assinaturaValida, cobrancaDaReferencia, dataOk, descricaoLoja, lerOrdem, lerPix, motivo, pagadorLoja, reais, referencia } from "../_shared/mp.ts";
 import { corpoStone, lerStone, msgStone, stone } from "../_shared/stone.ts";
 
@@ -28,7 +29,7 @@ const SEM_RESPOSTA = "Maquininha não respondeu em 20 s";
 const EXPIRA_PIX = "PT30M";
 // O Mercado Pago pede um e-mail de pagador no Pix. O cliente do caixa é anônimo: vai um e-mail fixo da operação.
 const EMAIL_PIX = () => (Deno.env.get("MP_PIX_EMAIL_PAGADOR") ?? "").trim() || "cliente.caixa@beepsmart.com.br";
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info, x-pagnow-chave", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const erro = (m: string, s = 400, extra: Record<string, unknown> = {}) => json({ erro: m, ...extra }, s);
 const uuidOk = (s: unknown) => typeof s === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
@@ -487,8 +488,12 @@ async function appCliente(req: Request, b: Record<string, any>) {
   return erro("Ação desconhecida");
 }
 
+const ctxAtendente = { db, json, erro, sha256, uuidOk, agora, credencial, enviarOrdem, aplicarOrdem, atualizar, cancelarNoMp, encerrarAnterior, msgMp };
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  // imagem do QR do Pix gerado pelo atendente (link assinado, enviado como foto no WhatsApp)
+  if (req.method === "GET" && new URL(req.url).searchParams.has("qr")) return qrImagem(ctxAtendente, new URL(req.url));
   if (req.method !== "POST") return erro("use POST", 405);
   if (new URL(req.url).searchParams.get("wh") === "1") return webhook(req);
   if (new URL(req.url).searchParams.get("wh") === "stone") return webhookStone(req);
@@ -496,6 +501,8 @@ Deno.serve(async (req) => {
   let b: Record<string, any>;
   try { b = await req.json(); } catch { return erro("JSON inválido"); }
   if (typeof b.acao === "string" && b.acao.startsWith("app_")) return appCliente(req, b);
+  // atendente externo (INOV Chat / WhatsApp): consulta produtos e cobra por Pix com a chave do atendente da empresa
+  if (typeof b.acao === "string" && b.acao.startsWith("atendente_")) return atendente(ctxAtendente, req, b);
   const d = await aparelho(req);
   if (!d) return erro("Aparelho não autorizado. Ative de novo.", 401);
   const acao = b.acao;
