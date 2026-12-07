@@ -573,7 +573,7 @@ html.claro .c-card,html.claro .vit,html.claro .lista{box-shadow:0 1px 2px rgba(0
     <button class="btn g" id="admTela">Como travar o celular no caixa</button>
     <button class="btn g" id="admQuiosque" style="display:none">Modo quiosque deste tablet</button>
     <button class="btn g" id="admMic">Liberar microfone (atendimento por áudio)</button>
-    <button class="btn g" id="admMaq">Maquininha de cartão (Mercado Pago)</button>
+    <button class="btn g" id="admMaq">Maquininha de cartão</button>
     <button class="btn bad" id="admSair">Desativar este aparelho</button>
   </div>
   <p class="mu" style="margin-top:14px;font-size:13px">Vendas no cartão pela maquininha Mercado Pago e no Pix com QR do Mercado Pago são reais. Sem a credencial do Mercado Pago, o pagamento é simulado e a venda fica marcada como teste. Falta a NFC-e.</p>
@@ -583,11 +583,15 @@ html.claro .c-card,html.claro .vit,html.claro .lista{box-shadow:0 1px 2px rgba(0
 <section class="tela" id="maqT">
   <div class="topo"><h2>Maquininha de cartão</h2><button class="pill" id="fecharMaq">Voltar</button></div>
   <div class="cartao">
-    <div><b>Mercado Pago Point</b><br><span class="mu" id="maqStatus">Verificando…</span></div>
+    <div><b id="maqTitulo">Mercado Pago Point</b><br><span class="mu" id="maqStatus">Verificando…</span></div>
+    <div id="maqPb" style="display:none;flex-direction:column;gap:10px">
+      <button class="btn g" id="maqPbConfig">Parear e testar a Moderninha</button>
+      <p class="mu" style="font-size:13px;line-height:1.45">Ligue a Moderninha Pro 2, ative o Bluetooth dela e toque no botão: escolha a maquininha na lista, entre na conta PagBank (a senha vai direto para o PagBank) e faça uma cobrança de teste.</p>
+    </div>
     <div id="maqAviso" role="alert" style="display:none;border:1px solid #e0a400;background:#fff8e1;color:#5c4400;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.45"></div>
     <div id="maqLista" style="display:flex;flex-direction:column;gap:10px"></div>
     <button class="btn g" id="maqBuscar">Procurar maquininhas da conta</button>
-    <p class="mu" style="font-size:13px;line-height:1.45">A maquininha precisa estar ligada, com internet e logada na conta do Mercado Pago. Ao escolher, ela entra no modo caixa (PDV): reinicie a maquininha depois para valer.</p>
+    <p class="mu" id="maqMpDica" style="font-size:13px;line-height:1.45">Vale para Point Smart e Point Pro 3. A maquininha precisa estar ligada, com internet e logada na conta do Mercado Pago. Ao escolher, ela entra no modo caixa (PDV): reinicie a maquininha depois para valer.</p>
   </div>
 </section>
 
@@ -947,11 +951,20 @@ setInterval(async()=>{if(!(mpCfg&&mpCfg.pronto)||mpCfg.teste||pagReal||carrinho.
  ultSinalPoint=Date.now();try{await apiCartao('acordar')}catch(e){}},60000);
 async function carregarMp(){if(!token)return;try{mpCfg=await apiCartao('config');ls.set('bp-mp',mpCfg)}catch(e){mpCfg=ls.get('bp-mp',null)}ajustarFormas()}
 async function abrirMaq(){mostrar('maqT');$('#maqLista').innerHTML='';maqAvisar('');$('#maqStatus').textContent='Verificando…';await carregarMp();
- const c=mpCfg;$('#maqStatus').textContent=!c?'Sem conexão com o servidor':!c.credencial?'Falta cadastrar a credencial do Mercado Pago no servidor':c.terminal?('Ligada: '+c.terminal+(c.teste?' (modo teste)':'')):'Nenhuma maquininha ligada a este caixa'}
+ const c=mpCfg,pb=pagbankCx();$('#maqPb').style.display=pb?'flex':'none';['#maqBuscar','#maqMpDica'].forEach(x=>$(x).style.display=pb?'none':'');
+ if(pb){$('#maqTitulo').textContent='Moderninha Pro 2 · PagBank';const s=statusNativo();
+  $('#maqStatus').textContent=!NATIVO?'Abra o caixa pelo app Android do PagNow: a Moderninha conversa com o tablet por Bluetooth.':s&&s.cartao?('Pareada: '+(s.maquininha||'Moderninha')+(s.bluetooth?'':' · Bluetooth do tablet desligado')):'Nenhuma Moderninha pareada com este tablet';
+  $('#maqPbConfig').style.display=NATIVO?'':'none';return}
+ $('#maqTitulo').textContent='Mercado Pago Point';
+ $('#maqStatus').textContent=!c?'Sem conexão com o servidor':!c.credencial?'Falta cadastrar a credencial do Mercado Pago no servidor':c.terminal?('Ligada: '+nomeTerminal(c.terminal)+(c.teste?' (modo teste)':'')):'Nenhuma maquininha ligada a este caixa'}
+$('#maqPbConfig').onclick=()=>{try{NATIVO.configurar()}catch(e){maqAvisar('Não foi possível abrir a configuração da Moderninha. Atualize o app PagNow.')}};
+// nome legível da Point: o id do Mercado Pago vem como FABRICANTE_MODELO__SÉRIE
+function nomeTerminal(id){id=String(id||'').replace(/[^A-Za-z0-9_-]/g,'');const [m,ser]=id.split('__');if(!ser)return id;const mod=m.replace(/_/g,' ');
+ const nome=/N950/i.test(m)?'Point Smart':'Point';return nome+' · '+mod+' · '+ser}
 $('#maqBuscar').onclick=async()=>{const b=$('#maqBuscar');b.disabled=true;b.textContent='Procurando…';try{const r=await apiCartao('terminais');
- $('#maqLista').innerHTML=r.terminais.length?r.terminais.map(t=>`<button class="opcao" data-id="${t.id.replace(/[^A-Za-z0-9_]/g,'')}" style="justify-content:space-between"><span>${t.virtual?'Maquininha virtual (teste)':t.id.replace(/[^A-Za-z0-9_]/g,'')}</span><span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mu" style="font-size:12px">${t.id===r.atual?'ligada a este caixa':''}</span><span style="font-size:12px;font-weight:600;color:${t.modo==='PDV'?'#1b7a3a':'#a15c00'}">${maqModo(t)}</span></span></button>`).join(''):'<p class="mu">Nenhuma maquininha nesta conta. Confira se ela está logada na conta do Mercado Pago.</p>'}
+ $('#maqLista').innerHTML=r.terminais.length?r.terminais.map(t=>`<button class="opcao" data-id="${t.id.replace(/[^A-Za-z0-9_-]/g,'')}" style="justify-content:space-between"><span>${t.virtual?'Maquininha virtual (teste)':nomeTerminal(t.id)}</span><span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="mu" style="font-size:12px">${t.id===r.atual?'ligada a este caixa':''}</span><span style="font-size:12px;font-weight:600;color:${t.modo==='PDV'?'#1b7a3a':'#a15c00'}">${maqModo(t)}</span></span></button>`).join(''):'<p class="mu">Nenhuma maquininha nesta conta. Confira se ela está logada na conta do Mercado Pago.</p>'}
  catch(e){$('#maqLista').innerHTML=`<p class="mu">${String(e.message).replace(/</g,'&lt;')}</p>`}b.disabled=false;b.textContent='Procurar maquininhas da conta'};
-$('#maqLista').onclick=async e=>{const b=e.target.closest('.opcao[data-id]');if(!b)return;b.disabled=true;try{const r=await apiCartao('vincular',{terminal_id:b.dataset.id});await abrirMaq();if(r.aviso)maqAvisar(r.aviso+' Confira se a maquininha está ligada a uma loja e a um caixa no app do Mercado Pago (Seu negócio > Lojas e caixas).');else{toast('Maquininha ligada');$('#maqBuscar').click();if(r.reiniciar)maqAvisar('Pronto. Agora reinicie a maquininha. Depois confira nela em Mais opções > Configurações > Modo de vinculação: tem que estar "Ponto de Venda (PDV)".')}}catch(err){maqAvisar(err.message);b.disabled=false}};
+$('#maqLista').onclick=async e=>{const b=e.target.closest('.opcao[data-id]');if(!b)return;b.disabled=true;try{const r=await apiCartao('vincular',{terminal_id:b.dataset.id});await abrirMaq();if(r.aviso)maqAvisar(r.aviso+' Confira se a maquininha está ligada a uma loja e a um caixa no app do Mercado Pago (Seu negócio > Lojas e caixas).');else{toast('Maquininha ligada');$('#maqBuscar').click();if(r.reiniciar)maqAvisar('Pronto. Agora reinicie a maquininha. Depois confira nas configurações dela o modo de vinculação: tem que estar "Ponto de Venda (PDV)".')}}catch(err){maqAvisar(err.message);b.disabled=false}};
 function maqAvisar(m){const a=$('#maqAviso');a.textContent=m;a.style.display=m?'block':'none'}
 function maqModo(t){if(t.virtual)return 'modo caixa (PDV)';if(t.modo==='PDV')return 'modo caixa (PDV)';const semLoja=!t.loja||!t.caixa;return (t.modo==='STANDALONE'?'modo avulso':'modo não definido')+(semLoja?' · sem loja/caixa no app':'')}
 async function cobrarMP(f,maq){if(pagReal)return;clearTimeout(inativo);
@@ -1059,11 +1072,13 @@ $('#cupomCod').addEventListener('input',()=>armarInatividade('pagamento'));
 // ---------- cartão de verdade na maquininha (só no app Android com a maquininha configurada) ----------
 let pagReal=null;
 function statusNativo(){try{return NATIVO?JSON.parse(NATIVO.status()):null}catch(e){return null}}
-function cartaoReal(){if(soPix())return false;if(mpCfg&&mpCfg.pronto)return true;const s=statusNativo();return !!(s&&s.cartao)}
+const pagbankCx=()=>typeof cat!=='undefined'&&cat?.maquininha==='pagbank';
+// cartão: Point/Stone pela nuvem, ou Moderninha Pro 2 do PagBank pelo app Android (Bluetooth) quando o Painel escolheu PagBank para este caixa
+function cartaoReal(){if(soPix())return false;if(pagbankCx()){const s=statusNativo();return !!(NATIVO&&s&&s.cartao)}return !!(mpCfg&&mpCfg.pronto)}
 // pagamento simulado só existe em loja de teste (o servidor também recusa nas outras)
 function ajustarFormas(){const real=cartaoReal(),sim=!real&&!!cat?.loja_teste&&!soPix(),nada=!real&&!sim&&!pixReal();const px=document.querySelector('.forma[data-f="pix"]');if(px)px.style.display=(real||!sim)&&!pixReal()?'none':'';document.querySelectorAll('.forma[data-f="debito"],.forma[data-f="credito"]').forEach(x=>x.style.display=real||sim?'':'none');const sp=$('#semPagamento');if(sp)sp.style.display=nada?'':'none';$('#formas').classList.toggle('so-pix',!real&&!sim&&pixReal()); /* caixa real nunca mostra Pix simulado */const av=$('#avisoSimulado');if(av)av.style.display=sim?'':'none';const ss=$('#seloSim');if(ss)ss.style.display=sim?'':'none';const t=document.querySelector('.forma[data-f="tapon"]');if(t)t.style.display=sim?'':'none';document.querySelectorAll('.forma[data-f="debito"] small,.forma[data-f="credito"] small').forEach(x=>x.textContent=real?'Na maquininha ao lado':'Na maquininha')}
 function telaCobranca(msg,sub,botoes){$('#cobranca').innerHTML=`<div class="pag-real"><div class="pag-anel" aria-hidden="true"></div><p style="font-size:20px;font-weight:600" id="pagMsg">${msg}</p><p class="mu" style="font-size:14px" id="pagSub">${sub||''}</p>${botoes||''}</div>`}
-async function cobrarCartao(f){if(mpCfg&&mpCfg.pronto)return cobrarMP(f);if(pagReal)return;if(cupom){toast('Com cupom, pague com Pix ou na maquininha do Mercado Pago');return}clearTimeout(inativo);const nome=f==='debito'?'débito':'crédito';
+async function cobrarCartao(f){if(mpCfg&&mpCfg.pronto&&!pagbankCx())return cobrarMP(f);if(pagReal)return;if(!(pagbankCx()&&NATIVO)){toast('Cartão indisponível neste caixa. Use o Pix ou chame o responsável.');return}if(cupom){toast('Com cupom, pague com Pix');return}clearTimeout(inativo);const nome=f==='debito'?'débito':'crédito';
  const itens=carrinho.map(i=>({produto_id:i.id,quantidade:i.q}));let total=totalC();
  telaCobranca('Preparando o pagamento…','Total '+brl(total));
  pagReal={id:'p'+Date.now().toString(36),forma:f,total,cancelado:false};

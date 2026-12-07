@@ -32,7 +32,7 @@ async function ativacao(codigo: string) {
 async function aparelho(req: Request) {
   const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (tok.length < 40) return null;
-  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, nome, ativo").eq("token_hash", await sha256(tok)).maybeSingle();
+  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, nome, ativo, maquininha_principal").eq("token_hash", await sha256(tok)).maybeSingle();
   return data && data.ativo ? data : null;
 }
 
@@ -186,7 +186,9 @@ Deno.serve(async (req) => {
     const { data: tv, error: eTv } = await db.from("dispositivos").select("trava").eq("id", d.id).maybeSingle();
     if (eTv) console.error("catalogo: trava", eTv.message);
     const trava = (tv as any)?.trava?.ligada !== false;
-    return json({ trava, empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, sem_estoque: loja?.sem_estoque === "esconder" || estrito ? "esconder" : "apagado", controla_estoque: controla, sem_categorias: semCats, toque: !!loja?.caixa_toque, so_pix: !!loja?.caixa_so_pix, aparelho: d.nome, gravacao, produtos, categorias, mais_vendidos, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), atualizado: new Date().toISOString() });
+    // maquininha do caixa escolhida no Painel: "pagbank" = Moderninha Pro 2 pelo app Android (Bluetooth); as outras vão pela função cartao
+    const maquininha = (d as any).maquininha_principal ?? "mercadopago";
+    return json({ trava, maquininha, empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, sem_estoque: loja?.sem_estoque === "esconder" || estrito ? "esconder" : "apagado", controla_estoque: controla, sem_categorias: semCats, toque: !!loja?.caixa_toque, so_pix: !!loja?.caixa_so_pix, aparelho: d.nome, gravacao, produtos, categorias, mais_vendidos, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), atualizado: new Date().toISOString() });
   }
 
   // preços sempre daqui: o aparelho nunca define o valor
@@ -251,11 +253,13 @@ Deno.serve(async (req) => {
     // Venda paga de verdade entra só pela função "cartao" (Mercado Pago confirma cartão e Pix no servidor).
     // Aqui sobram dois caminhos, ambos sem prova de pagamento:
     //  - simulado: só em loja marcada como teste (locais.teste); grava como venda de teste.
-    //  - maquininha PagBank (o tablet informa o NSU): desligado, a não ser que PDV_PERMITIR_PAGBANK=true.
+    //  - maquininha PagBank (Moderninha Pro 2 por Bluetooth; o tablet informa o NSU): só no caixa em que o dono
+    //    escolheu PagBank no Painel (ou com PDV_PERMITIR_PAGBANK=true). A venda fica marcada para conferir no extrato do PagBank.
     // As mensagens contêm "inválid" para o caixa não mostrar compra finalizada nem guardar na fila.
     const { data: loc } = await db.from("locais").select("teste").eq("id", d.local_id).maybeSingle();
     if (simulado && !loc?.teste) return erro("Pagamento simulado inválido nesta loja. Use o cartão na maquininha ou o Pix.", 403);
-    if (!simulado && Deno.env.get("PDV_PERMITIR_PAGBANK") !== "true") return erro("Pagamento inválido: este caixa só aceita cartão e Pix pelo Mercado Pago.", 403);
+    const pagbank = (d as any).maquininha_principal === "pagbank" || Deno.env.get("PDV_PERMITIR_PAGBANK") === "true";
+    if (!simulado && !pagbank) return erro("Pagamento inválido: este caixa não está configurado para a Moderninha do PagBank. Escolha a maquininha no Painel › Caixas.", 403);
     const cartao = !simulado ? (b.cartao ?? {}) : null;
     if (!simulado) {
       if (forma === "pix") return erro("Pix real ainda não está ligado neste aparelho", 403);
@@ -278,7 +282,7 @@ Deno.serve(async (req) => {
     const linhas = c.linhas.map((l: any) => ({ ...l, venda_id: b.id, empresa_id: d.empresa_id }));
     const agora = new Date().toISOString();
     const limpo = (x: any, n = 40) => (typeof x === "string" ? x.trim().slice(0, n) : null) || null;
-    const { error: e1 } = await db.from("vendas").insert({ id: b.id, empresa_id: d.empresa_id, local_id: d.local_id, dispositivo_id: d.id, iniciada_em: b.iniciada_em ?? agora, finalizada_em: agora, status: "paga", total, desconto: cp ? cp.desconto : 0, origem: "telefone", teste: simulado, observacao: divergente ? `Valor cobrado na maquininha (${pago}) diferente do total (${total}) — conferir` : null });
+    const { error: e1 } = await db.from("vendas").insert({ id: b.id, empresa_id: d.empresa_id, local_id: d.local_id, dispositivo_id: d.id, iniciada_em: b.iniciada_em ?? agora, finalizada_em: agora, status: "paga", total, desconto: cp ? cp.desconto : 0, origem: "telefone", teste: simulado, observacao: simulado ? null : [divergente ? `Valor cobrado na maquininha (${pago}) diferente do total (${total})` : null, "PagBank: conferir no extrato"].filter(Boolean).join(" · ") });
     if (e1) return erro("Não foi possível gravar a venda", 500);
     await db.from("venda_itens").insert(linhas);
     await db.from("pagamentos").insert({

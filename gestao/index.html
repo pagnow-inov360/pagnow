@@ -1501,17 +1501,18 @@ async function telaCx(){const M=$('#main');
   $('#okOff').onclick=async()=>{const r=await sb.from('dispositivos').update({ativo:false}).eq('id',d.id).select('id');if(r.error||!r.data?.length)return toast('Não foi possível desativar'+(r.error?': '+r.error.message:''));fechar();toast('Caixa desativado');telaCx()}})
  box.querySelectorAll('[data-qsq]').forEach(b=>b.onclick=()=>modalQuiosque(data.find(x=>x.id===b.dataset.qsq)))
  box.querySelectorAll('[data-maq]').forEach(b=>b.onclick=()=>modalMaquininha(data.find(x=>x.id===b.dataset.maq)))}})}
-// ---------- maquininhas do caixa: Point (Mercado Pago) e Stone no mesmo caixa ----------
-const MAQ_NOME={mercadopago:'Point',stone:'Stone'};
-function maqResumo(d){if(!('stone_serial' in d))return '<span class="mu">—</span>';const mp=!!d.mp_terminal_id,st=!!d.stone_serial;if(!mp&&!st)return '<span class="mu">Nenhuma</span>';
+// ---------- maquininhas do caixa: o contratante escolhe por caixa (Point do Mercado Pago, Moderninha Pro 2 do PagBank ou Stone) ----------
+const MAQ_NOME={mercadopago:'Point',stone:'Stone',pagbank:'Moderninha · PagBank'};
+function maqResumo(d){if(!('stone_serial' in d))return '<span class="mu">—</span>';if(d.maquininha_principal==='pagbank')return '<b>Moderninha · PagBank</b><br><span class="mu sm">Bluetooth no tablet</span>';const mp=!!d.mp_terminal_id,st=!!d.stone_serial;if(!mp&&!st)return '<span class="mu">Nenhuma</span>';
  const pri=d.maquininha_principal==='stone'&&st?'stone':mp?'mercadopago':'stone';
  return `<b>${MAQ_NOME[pri]}</b>${mp&&st?`<br><span class="mu sm">reserva: ${MAQ_NOME[pri==='stone'?'mercadopago':'stone']}</span>`:''}`}
 function modalMaquininha(d){const mp=d.mp_terminal_id||'';
- modal(`<h2>Maquininhas · ${esc(d.nome)}</h2><p class="mu">O caixa pode ter as duas. A principal recebe a cobrança; se ela não responder em 20 segundos, o caixa manda sozinho para a reserva. O cliente só aperta Crédito ou Débito.</p>
+ modal(`<h2>Maquininhas · ${esc(d.nome)}</h2><p class="mu">Escolha qual maquininha cobra o cartão neste caixa. Point e Stone podem ficar juntas: a principal recebe a cobrança e, se não responder em 20 segundos, o caixa manda sozinho para a reserva. O Pix continua pelo Mercado Pago em qualquer opção.</p>
   <div style="display:grid;gap:12px;margin-top:6px">
    <div class="card" style="padding:12px 14px"><b>Point · Mercado Pago</b><p class="mu sm" style="margin-top:4px">${mp?'Ligada: '+esc(mp):'Nenhuma ligada. Liga-se no próprio tablet: 5 toques no logo › PIN › Maquininha de cartão.'}</p></div>
    <label class="f">Número de série da Stone Smart<input id="stSerial" value="${esc(d.stone_serial||'')}" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Etiqueta atrás da maquininha (SERIAL)" style="text-transform:uppercase"></label>
-   <label class="f">Maquininha principal<select id="maqPri"><option value="mercadopago" ${d.maquininha_principal!=='stone'?'selected':''}>Point · Mercado Pago</option><option value="stone" ${d.maquininha_principal==='stone'?'selected':''}>Stone</option></select></label>
+   <label class="f">Maquininha principal<select id="maqPri"><option value="mercadopago" ${!['stone','pagbank'].includes(d.maquininha_principal)?'selected':''}>Point · Mercado Pago (Point Smart ou Point Pro 3)</option><option value="pagbank" ${d.maquininha_principal==='pagbank'?'selected':''}>Moderninha Pro 2 · PagBank (Bluetooth)</option><option value="stone" ${d.maquininha_principal==='stone'?'selected':''}>Stone Smart</option></select></label>
+   <p class="mu sm">Moderninha Pro 2: pareada por Bluetooth no tablet do caixa (5 toques no logo › PIN › Maquininha de cartão › Parear e testar). Só ela cobra o cartão neste caixa, sem reserva, e cada venda fica marcada para conferir no extrato do PagBank.</p>
    <p class="mu sm">A Stone Smart só cobra depois que a chave da Stone estiver em Configurações › Maquininha Stone, com o app de pagamento dela na tela "Aguardando pagamentos".</p>
    <p class="mu sm" id="maqErro" style="color:var(--bad);display:none"></p></div>
   <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn" data-close>Cancelar</button><button class="btn pri" id="maqOk">Salvar</button></div>`);
@@ -1520,7 +1521,7 @@ function modalMaquininha(d){const mp=d.mp_terminal_id||'';
   if(pri==='stone'&&!ser){E.textContent='Para a Stone ser a principal, informe o número de série dela.';E.style.display='block';return}
   const b=$('#maqOk');b.disabled=true;const r=await sb.from('dispositivos').update({stone_serial:ser||null,maquininha_principal:pri}).eq('id',d.id).select('id');b.disabled=false;
   if(r.error||!r.data?.length){E.textContent=r.error?.code==='23505'?'Essa Stone já está ligada a outro caixa. Tire de lá primeiro.':'Não foi possível salvar'+(r.error?': '+r.error.message:'');E.style.display='block';return}
-  fechar();toast('Maquininhas salvas. O caixa atualiza em até 1 minuto.');telaCx()}}
+  fechar();toast(pri==='pagbank'?'Salvo. O caixa passa a usar a Moderninha em até 10 minutos (ou na hora em Administração › Atualizar produtos e preços).':'Maquininhas salvas. O caixa atualiza em até 1 minuto.');telaCx()}}
 function modalQuiosque(d){const lig=!!d.qlig,temPin=!!d.qpin;
  modal(`<h2>Modo quiosque · ${esc(d.nome)}</h2><p class="mu">Prende o tablet no PagNow: ele abre sozinho quando o tablet liga e só sai com o PIN (5 toques no canto superior esquerdo da tela). Vale para o app Android do PagNow.</p>
   <label class="opt" style="margin-top:16px"><input type="checkbox" id="qLig" ${lig?'checked':''}><span><b>Quiosque ligado</b><small>Desligado, o tablet volta a ser usado normalmente.</small></span></label>
