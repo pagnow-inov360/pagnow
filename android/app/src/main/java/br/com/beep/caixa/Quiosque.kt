@@ -280,11 +280,14 @@ object Quiosque {
                 val f = IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_HOME); addCategory(Intent.CATEGORY_DEFAULT) }
                 d.addPersistentPreferredActivity(c, f, inicio)
                 d.addUserRestriction(c, UserManager.DISALLOW_SAFE_BOOT)
+                // trava antifurto: ninguém zera o tablet pelos Ajustes
+                d.addUserRestriction(c, UserManager.DISALLOW_FACTORY_RESET)
                 // tela sempre ligada na tomada (1 = carregador, 2 = USB, 4 = sem fio)
                 d.setGlobalSetting(c, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, "7")
             } else {
                 d.clearPackagePersistentPreferredActivities(c, app.packageName)
                 d.clearUserRestriction(c, UserManager.DISALLOW_SAFE_BOOT)
+                d.clearUserRestriction(c, UserManager.DISALLOW_FACTORY_RESET)
             }
         } catch (e: Throwable) { Diag.log("quiosque: política falhou: ${e.message}") }
     }

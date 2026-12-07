@@ -440,7 +440,7 @@ html.claro .c-card,html.claro .vit,html.claro .lista{box-shadow:0 1px 2px rgba(0
   <button class="espera-grade" id="esperaGrade"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Escolher produtos pela tela</button>
   <button class="espera-grade espera-voz" id="esperaVoz"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="ev-t" id="esperaVozTxt">Atendimento por voz</span></button>
   <div class="app-qr" id="appQr" hidden><div class="app-qr-cod" id="appQrCod"></div><div class="app-qr-tx"><b>Baixe e instale seu app</b><span>Aponte a câmera do celular para o código e veja os produtos da loja</span></div></div>
-  <p class="mu espera-aviso"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 10l4.6-2.7a.6.6 0 0 1 .9.5v8.4a.6.6 0 0 1-.9.5L15.5 14"/><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/></svg><span>Ambiente monitorado por câmeras</span><span id="avisoSimulado"> · teste: pagamento simulado</span></p>
+  <p class="mu espera-aviso"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 10l4.6-2.7a.6.6 0 0 1 .9.5v8.4a.6.6 0 0 1-.9.5L15.5 14"/><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/></svg><span>Ambiente monitorado por câmeras</span><span id="avisoTrava" hidden>· tablet com alarme: grava vídeo e áudio se for retirado</span><span id="avisoSimulado"> · teste: pagamento simulado</span></p>
   <div class="assina"><span>Desenvolvido por</span><img class="le" src="site/marca/logo-fundo-escuro.svg" alt="PagNow"><img class="lc" src="site/marca/logo-fundo-claro.svg" alt="PagNow"></div>
 </section>
 
@@ -594,6 +594,33 @@ html.claro .c-card,html.claro .vit,html.claro .lista{box-shadow:0 1px 2px rgba(0
 <div class="rosto" id="rosto"><video id="vRosto" playsinline muted autoplay></video><span>VOCÊ ESTÁ SENDO FILMADO</span></div>
 <input id="leitor" inputmode="none" autocomplete="off" aria-hidden="true" tabindex="-1">
 <div class="toast" id="toast"></div>
+<style>
+.trava-pre{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:90;display:none;align-items:center;gap:12px;padding:12px 18px 12px 14px;border-radius:999px;background:#2a1606;border:1px solid #8a4b10;color:#ffd9a8;font:600 16px/1.25 Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.trava-pre.on{display:flex}.trava-pre svg{width:22px;height:22px;flex:none;color:#ff9f2e}
+.trava{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));background:radial-gradient(120% 90% at 50% 0%,#c4141b 0%,#7d0a0f 55%,#3a0406 100%);color:#fff;text-align:center}
+.trava.on{display:flex}.trava.pisca{animation:travaPisca 1s steps(2,end) infinite}
+@keyframes travaPisca{50%{background:radial-gradient(120% 90% at 50% 0%,#ff2a32 0%,#a50d14 55%,#4a0508 100%)}}
+.trava-sel{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35)}.trava-sel svg{width:44px;height:44px}
+.trava h2{font:800 clamp(30px,5vw,46px)/1.05 Manrope,Inter,sans-serif;letter-spacing:-.01em}
+.trava p{max-width:620px;font:500 clamp(16px,2.2vw,20px)/1.4 Inter,sans-serif;opacity:.92}
+.trava-rec{display:inline-flex;align-items:center;gap:10px;padding:8px 16px;border-radius:999px;background:rgba(0,0,0,.35);font:700 15px/1 Inter;letter-spacing:.04em;text-transform:uppercase}.trava-rec i{width:12px;height:12px;border-radius:50%;background:#fff;animation:travaPisca2 1s infinite}
+@keyframes travaPisca2{50%{opacity:.2}}
+.trava-pin{display:grid;gap:12px;justify-items:center;margin-top:4px}
+.trava-pin output{min-width:240px;height:58px;border-radius:16px;background:rgba(0,0,0,.35);display:grid;place-items:center;font:800 30px/1 Manrope,Inter;letter-spacing:.4em;padding-left:.4em}
+.trava-tec{display:grid;grid-template-columns:repeat(3,76px);gap:10px}.trava-tec button{height:62px;border-radius:16px;background:rgba(255,255,255,.14);font:700 24px/1 Inter}.trava-tec button:active{background:rgba(255,255,255,.3)}
+.trava-erro{min-height:20px;font:600 15px/1.2 Inter;color:#ffd0d0}
+.espera-aviso #avisoTrava{font-weight:500;font-size:14.4px}
+</style>
+<div class="trava-pre" id="travaPre" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12z"/></svg><span>Tablet fora do carregador. Recoloque para manter a proteção antifurto.</span></div>
+<div class="trava" id="travaAlarme" role="alertdialog" aria-live="assertive">
+  <div class="trava-sel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 19h18z"/><path d="M12 10v4M12 17h.01"/></svg></div>
+  <h2 id="travaTit">Alarme antifurto</h2>
+  <p id="travaTxt">Este tablet foi retirado do lugar. A câmera está gravando vídeo e áudio e o responsável pela loja já foi avisado.</p>
+  <span class="trava-rec"><i></i>Gravando vídeo e áudio</span>
+  <div class="trava-pin"><output id="travaPinV" aria-label="PIN digitado"></output>
+    <div class="trava-tec" id="travaTec"></div>
+    <span class="trava-erro" id="travaErro">Responsável: digite o PIN para desarmar</span></div>
+</div>
 
 <script src="vendor/qrcode.js"></script>
 <script>
@@ -755,7 +782,7 @@ const kitSemPin=()=>token&&!ls.get('bp-pin',null)&&ls.get('bp-kit',null);
 // ---------- catálogo e fila ----------
 // fotos baixadas uma por vez: em internet lenta, não tomam a banda do sinal e das vendas (já guardadas, saem do cache na hora)
 let fotosRodando=false;async function baixarFotos(l){if(fotosRodando)return;fotosRodando=true;try{for(const u of l){try{await fetch(u,{mode:'cors'})}catch(e){}}}finally{fotosRodando=false}}
-async function sincronizar(silencioso){carregarMp();try{const r=await api('catalogo');cat={...r,mapa:null};ls.set('bp-cat',cat);aplicarModoToque();ajustarFormas();quiosqueDoPainel(r.quiosque);aplicarVozLoja();vozDaLojaFala();guardarLogo();setTimeout(()=>(r.midia||[]).filter(a=>!a.video).forEach(a=>fetch(a.midia,{mode:'cors'}).catch(()=>{})),800);setTimeout(()=>baixarFotos(r.produtos.filter(p=>p.foto).map(p=>p.foto)),1500);$('#lojaNome').textContent=r.loja||loja?.nome||'—';if(!silencioso)toast(r.produtos.length+' produtos atualizados');return true}catch(e){if(!silencioso)toast('Sem internet: usando a lista salva');return false}}
+async function sincronizar(silencioso){carregarMp();try{const r=await api('catalogo');cat={...r,mapa:null};ls.set('bp-cat',cat);aplicarModoToque();ajustarFormas();quiosqueDoPainel(r.quiosque);if(NATIVO&&typeof NATIVO.travaLigada==='function'&&typeof r.trava==='boolean'){try{NATIVO.travaLigada(r.trava);$('#avisoTrava').hidden=!r.trava}catch(e){}}aplicarVozLoja();vozDaLojaFala();guardarLogo();setTimeout(()=>(r.midia||[]).filter(a=>!a.video).forEach(a=>fetch(a.midia,{mode:'cors'}).catch(()=>{})),800);setTimeout(()=>baixarFotos(r.produtos.filter(p=>p.foto).map(p=>p.foto)),1500);$('#lojaNome').textContent=r.loja||loja?.nome||'—';if(!silencioso)toast(r.produtos.length+' produtos atualizados');return true}catch(e){if(!silencioso)toast('Sem internet: usando a lista salva');return false}}
 const nz=c=>String(c).replace(/\D/g,'').replace(/^0+/,'');
 function porCodigo(c){if(!cat)return null;const k=nz(c);return cat.produtos.find(p=>p.codigos.some(x=>nz(x)===k))||null}
 async function enviarFila(){if(!fila.length)return;const resto=[];for(const v of fila){try{await api('venda',v)}catch(e){if(!/inválid|sem preço|vazio/i.test(e.message))resto.push(v)}}fila=resto;ls.set('bp-fila',fila);atualizarRede()}
@@ -1439,6 +1466,54 @@ window.addEventListener('online',()=>{if(rtTopico)rtLigar(rtTopico.slice(17))});
 async function infoCaixa(){const i={web:1};try{const N=window.BeepNativo;if(N&&N.disponivel){i.v=N.versao();i.q=JSON.parse(N.quiosqueEstado());if(N.bateriaLivre)i.bat=!!N.bateriaLivre()}}catch(e){}try{const ks=await caches.keys();const n=ks.map(k=>+((/^beep-caixa-v(\d+)$/.exec(k)||[])[1]||0));if(n.length)i.sw=Math.max(...n)}catch(e){}return i}
 async function telaEstado(e){if(!token)return;const info=e==='fora'?null:await infoCaixa();try{fetch(SB_URL+'/rest/v1/rpc/caixa_tela',{method:'POST',keepalive:true,headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token,p_estado:e,p_info:info})}).catch(()=>{})}catch(x){}}
 window.beepSaiuTela=()=>telaEstado('fora');
+// ---------- trava antifurto (app Android): alarme, gravação de vídeo e áudio e aviso ao dono ----------
+// O app avisa em window.beepTrava(fase, motivo): pre (fora do carregador), alarme, desligando, normal, desarmado.
+// Durante o alarme a câmera frontal grava vídeo e áudio por até 3 min, em pedaços curtos que sobem enquanto há
+// internet (os primeiros segundos, com o rosto de quem pegou, ficam salvos mesmo se o tablet for levado). Sem
+// internet, os pedaços ficam guardados no tablet e sobem quando ele se conectar de novo.
+const TR={fase:'normal',motivo:'',gravando:false,parar:null,pin:'',enviando:false,db:null};
+const TR_GRAVA_MS=180000;
+function trDb(){if(TR.db)return TR.db;TR.db=new Promise(res=>{try{const r=indexedDB.open('pagnow-trava',1);r.onupgradeneeded=()=>r.result.createObjectStore('clips',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});return TR.db}
+const trMem=[];
+async function trGuardar(c){const db=await trDb();if(!db){trMem.push(c);return}await new Promise(res=>{try{const t=db.transaction('clips','readwrite');t.objectStore('clips').add(c);t.oncomplete=res;t.onerror=()=>{trMem.push(c);res()}}catch(e){trMem.push(c);res()}})}
+async function trLista(){const db=await trDb();const l=trMem.map((c,i)=>({...c,mem:i}));if(!db)return l;return new Promise(res=>{try{const q=db.transaction('clips').objectStore('clips').getAll();q.onsuccess=()=>res([...(q.result||[]),...l]);q.onerror=()=>res(l)}catch(e){res(l)}})}
+async function trApagar(c){if(c.mem!==undefined){trMem[c.mem]=null;return}const db=await trDb();if(!db)return;await new Promise(res=>{try{const t=db.transaction('clips','readwrite');t.objectStore('clips').delete(c.id);t.oncomplete=res;t.onerror=res}catch(e){res()}})}
+// eventos (alarme, desligando, desarmado) que não chegaram ao servidor: reenviados junto com os vídeos
+function trEvento(fase,motivo){const ev={fase,motivo,em:new Date().toISOString()};api('alarme',ev).catch(()=>{const l=ls.get('bp-trava-ev',[]);l.push(ev);ls.set('bp-trava-ev',l.slice(-20))})}
+async function trEnviar(){if(TR.enviando||!token||!navigator.onLine)return;TR.enviando=true;try{
+ const evs=ls.get('bp-trava-ev',[]);while(evs.length){await api('alarme',{...evs[0],atrasado:true});evs.shift();ls.set('bp-trava-ev',evs)}
+ for(const c of await trLista()){if(!c||!c.blob)continue;const v=await api('video_inicio',{motivo:'alarme',tipo:c.tipo,inicio:c.ini,fim:c.fim});
+  if(v.url){const up=await fetch(v.url,{method:'PUT',headers:{'content-type':c.tipo,'x-upsert':'false'},body:c.blob});if(!up.ok)throw new Error('envio '+up.status);await api('video_fim',{id:v.id,bytes:c.blob.size})}
+  await trApagar(c)}
+ for(let i=trMem.length-1;i>=0;i--)if(trMem[i]===null)trMem.splice(i,1)}catch(e){setTimeout(trEnviar,20000)}finally{TR.enviando=false}}
+addEventListener('online',()=>setTimeout(trEnviar,1500));setTimeout(trEnviar,8000);setInterval(trEnviar,60000);
+function trPedaco(st,ms){return new Promise(res=>{const tipo=['video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||'';let r;try{r=new MediaRecorder(st,{mimeType:tipo||undefined,videoBitsPerSecond:450000,audioBitsPerSecond:32000})}catch(e){return res(null)}
+ const p=[],ini=new Date();let ok=false;r.ondataavailable=e=>{if(e.data&&e.data.size)p.push(e.data)};r.onstop=()=>{if(ok)return;ok=true;res({blob:new Blob(p,{type:(tipo||r.mimeType||'video/webm').split(';')[0]}),ini,fim:new Date()})};
+ const fim=()=>{try{if(r.state!=='inactive')r.stop()}catch(e){}};TR.parar=fim;r.start();setTimeout(fim,ms)})}
+async function trGravar(){if(TR.gravando||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return;TR.gravando=true;const ate=Date.now()+TR_GRAVA_MS;let st=null;
+ try{fecharMic()}catch(e){}
+ try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}catch(e){try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640}},audio:false})}catch(e2){}}
+ if(!st){TR.gravando=false;return}
+ // pedaços de 5 s no começo (sobem logo) e de 10 s depois
+ let n=0;while(TR.gravando&&Date.now()<ate){const c=await trPedaco(st,n<6?5000:10000);n++;if(c&&c.blob.size>1500){await trGuardar({blob:c.blob,tipo:c.blob.type||'video/webm',ini:c.ini.toISOString(),fim:c.fim.toISOString()});trEnviar()}if(!c)break}
+ st.getTracks().forEach(t=>t.stop());TR.gravando=false;TR.parar=null}
+function trPararGravacao(){TR.gravando=false;try{TR.parar&&TR.parar()}catch(e){}}
+function trTecla(k){const E=$('#travaErro');if(k==='⌫')TR.pin=TR.pin.slice(0,-1);else if(k==='OK'){if(TR.pin.length<4)return;let ok=false;try{ok=!!NATIVO.travaDesarmar(TR.pin)}catch(e){}TR.pin='';if(!ok){E.textContent='PIN errado. Depois de 5 erros, espere 1 minuto.'}}else if(TR.pin.length<6)TR.pin+=k;$('#travaPinV').textContent='•'.repeat(TR.pin.length)}
+$('#travaTec').innerHTML=['1','2','3','4','5','6','7','8','9','⌫','0','OK'].map(k=>`<button type="button" data-tk="${k}" aria-label="${k==='⌫'?'Apagar':k}">${k}</button>`).join('');
+$('#travaTec').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-tk]');if(!b)return;e.preventDefault();e.stopPropagation();trTecla(b.dataset.tk)});
+['pointerdown','keydown'].forEach(t=>$('#travaAlarme').addEventListener(t,e=>e.stopPropagation()));
+const TR_TXT={movimento:'Este tablet foi retirado do lugar.',religou:'Este tablet foi desligado sem o PIN e acabou de religar.',teste:'Teste do alarme antifurto.'};
+function trMostrar(fase,motivo){const A=$('#travaAlarme');$('#travaPre').classList.toggle('on',fase==='pre');
+ if(fase==='alarme'){$('#travaTit').textContent=motivo==='teste'?'Teste do alarme':'Alarme antifurto';$('#travaTxt').textContent=(TR_TXT[motivo]||TR_TXT.movimento)+' A câmera está gravando vídeo e áudio e o responsável pela loja já foi avisado.';$('#travaErro').textContent='Responsável: digite o PIN para desarmar';TR.pin='';$('#travaPinV').textContent='';A.classList.add('on','pisca');try{calar()}catch(e){}}
+ else A.classList.remove('on','pisca')}
+window.beepTrava=(fase,motivo)=>{const antes=TR.fase;
+ if(fase==='desligando'){try{fetch(API,{method:'POST',keepalive:true,headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({acao:'alarme',fase:'desligando',motivo:'desligou',em:new Date().toISOString()})}).catch(()=>{})}catch(e){}return}
+ TR.fase=fase==='desarmado'?'normal':fase;TR.motivo=motivo||'';trMostrar(TR.fase,motivo);
+ if(fase==='alarme'&&antes!=='alarme'){trEvento('alarme',motivo||'movimento');trGravar()}
+ if(fase==='desarmado'&&antes==='alarme'){trPararGravacao();trEvento('desarmado',motivo||'')}
+ if(fase==='normal'&&antes==='alarme')trPararGravacao()};
+// ao abrir o caixa: retoma a situação da trava (o app pode ter recarregado no meio de um alarme) e o aviso da placa
+if(NATIVO&&typeof NATIVO.travaEstado==='function'){try{const s=JSON.parse(NATIVO.travaEstado());if(s.ligada)$('#avisoTrava').hidden=false;if(s.estado==='alarme')setTimeout(()=>window.beepTrava('alarme',s.motivo),1500);else if(s.estado==='pre')trMostrar('pre','')}catch(e){}}
 function marcarRede(on){semRede=!on;atualizarRede();const t=document.querySelector('.tela.on')?.id;
  if(!on&&t==='espera'&&emContingencia()){fecharDescanso();mostrar('contT');falar('O caixa está sem internet. Para comprar, leia o QR code com o seu celular.')}
  else if(on&&t==='contT')mostrar('espera')}

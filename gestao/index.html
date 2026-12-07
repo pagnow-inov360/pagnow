@@ -1481,7 +1481,7 @@ async function telaCx(){const M=$('#main');
  $('#novoCx').onclick=gerarCodigo;import('./kit.js?v=4').then(m=>m.cartaoFabrica({sb,$,esc,toast,modal,fechar,SB_URL},$('#cxFab'))).catch(()=>{});
  const lerCx=c=>sb.from('dispositivos').select(c).eq('empresa_id',S.emp.id).order('ativo',{ascending:false}).order('ultimo_sinal',{ascending:false,nullsFirst:false});
  // se o banco ainda não tem a coluna do quiosque, a lista de caixas continua abrindo
- let {data,error}=await lerCx('id,nome,local_id,ultimo_sinal,ativo,ativado_em,tipo,qlig:quiosque->ligado,qpin:quiosque->tem_pin,qpag:quiosque->>pagina,qem:quiosque->>atualizado,mp_terminal_id,stone_serial,maquininha_principal');
+ let {data,error}=await lerCx('id,nome,local_id,ultimo_sinal,ativo,ativado_em,tipo,qlig:quiosque->ligado,qpin:quiosque->tem_pin,qpag:quiosque->>pagina,qem:quiosque->>atualizado,qtrava:trava->ligada,mp_terminal_id,stone_serial,maquininha_principal');
  if(error)({data,error}=await lerCx('id,nome,local_id,ultimo_sinal,ativo,ativado_em,tipo'));const C=$('#cCorpo');if(!C)return;if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}
  const agora=Date.now(),nome=id=>S.locais.find(l=>l.id===id)?.nome||'—',dono=S.papel==='dono';
  const st=d=>{if(!d.ativo)return '<span class="pill">Desativado</span>';const m=d.ultimo_sinal?(agora-new Date(d.ultimo_sinal))/6e4:1e9;return m<3?'<span class="pill ok">Online</span>':m<1440?'<span class="pill warn">Sem sinal há '+(m<60?Math.round(m)+' min':Math.round(m/60)+' h')+'</span>':'<span class="pill bad">Offline</span>'};
@@ -1526,6 +1526,7 @@ function modalQuiosque(d){const lig=!!d.qlig,temPin=!!d.qpin;
   <label class="opt" style="margin-top:16px"><input type="checkbox" id="qLig" ${lig?'checked':''}><span><b>Quiosque ligado</b><small>Desligado, o tablet volta a ser usado normalmente.</small></span></label>
   <div class="g2" style="margin-top:14px"><label class="f">Tela que abre<select id="qPag"><option value="caixa" ${d.qpag!=='vendedor'?'selected':''}>Autoatendimento</option><option value="vendedor" ${d.qpag==='vendedor'?'selected':''}>Vendedor</option></select></label>
   <label class="f">${temPin?'Novo PIN (opcional)':'PIN do quiosque'}<input id="qPin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="${temPin?'manter o atual':'4 a 6 números'}"></label></div>
+  <label class="opt" style="margin-top:14px"><input type="checkbox" id="qTrava" ${d.qtrava!==false?'checked':''}><span><b>Trava antifurto</b><small>Com o quiosque ligado: se o tablet sair do carregador e for mexido, ou for desligado sem o PIN, toca uma sirene, a câmera grava vídeo e áudio (até 3 min, guardado 30 dias) e você recebe um aviso no celular. O PIN do quiosque desarma por 30 minutos. Ponha na loja a placa "Ambiente monitorado por câmera e áudio".</small></span></label>
   <p class="mu sm" style="margin-top:10px">${d.qem?'Última mudança: '+new Date(d.qem).toLocaleString('pt-BR')+'. ':''}O tablet recebe em até 10 minutos, ou na hora em Administração › Atualizar produtos e preços.</p><p class="erro" id="qErr"></p>
   <div class="row"><span class="sp"></span><button class="btn" data-close>Cancelar</button><button class="btn pri" id="qOk">Salvar</button></div>`);
  $('#qPin').oninput=e=>e.target.value=e.target.value.replace(/\D/g,'').slice(0,6);
@@ -1533,8 +1534,9 @@ function modalQuiosque(d){const lig=!!d.qlig,temPin=!!d.qpin;
   if(pin&&!/^\d{4,6}$/.test(pin))return E.textContent='O PIN tem de 4 a 6 números.';
   if(pin&&(new Set(pin).size===1||'0123456789'.includes(pin)||'9876543210'.includes(pin)))return E.textContent='PIN fácil demais de adivinhar. Escolha outro.';
   if(quer&&!pin&&!temPin)return E.textContent='Defina o PIN para ligar o quiosque.';
-  const b=$('#qOk');b.disabled=true;const {error}=await sb.rpc('caixa_quiosque',{p_dispositivo:d.id,p_ligado:quer,p_pin:pin||null,p_pagina:$('#qPag').value});b.disabled=false;
-  if(error)return E.textContent=error.message;fechar();toast(quer?'Quiosque ligado. O tablet recebe em até 10 minutos.':'Quiosque desligado.');telaCx()}}
+  const b=$('#qOk');b.disabled=true;const {error}=await sb.rpc('caixa_quiosque',{p_dispositivo:d.id,p_ligado:quer,p_pin:pin||null,p_pagina:$('#qPag').value});
+  const tq=$('#qTrava').checked;let eT=null;if(!error&&tq!==(d.qtrava!==false))({error:eT}=await sb.rpc('caixa_trava',{p_dispositivo:d.id,p_ligada:tq}));b.disabled=false;
+  if(error||eT)return E.textContent=(error||eT).message;fechar();toast(quer?'Quiosque ligado. O tablet recebe em até 10 minutos.':'Quiosque desligado.');telaCx()}}
 // atendimento por áudio por loja: 1) botão no caixa; 2) entendimento pela IA externa (Inteligência › IA externa)
 async function vozLojas(){const C=$('#cVoz');if(!C)return;const dono=S.papel==='dono';
  const [{data:ls,error},{data:e}]=await Promise.all([sb.from('locais').select('id,nome,voz_audio,voz_ia,voz_fala').eq('empresa_id',S.emp.id).eq('tipo','loja').eq('ativo',true).order('nome'),sb.from('empresas').select('ia:inteligencia->ia').eq('id',S.emp.id).maybeSingle()]);
@@ -1614,9 +1616,9 @@ async function gerarCodigo(){const {data:{session}}=await sb.auth.getSession();c
 
 // ---------- tela: vídeos de segurança ----------
 let VID={loja:'',motivo:''};
-const MOTIVO={cancelada:'Cancelada',abandonada:'Abandonada',recusada:'Pagamento recusado',paga:'Paga'};
+const MOTIVO={alarme:'Alarme antifurto',cancelada:'Cancelada',abandonada:'Abandonada',recusada:'Pagamento recusado',paga:'Paga'};
 async function telaVid(){const M=$('#main');
- M.innerHTML=`<div class="head"><div><h1>Vídeos de segurança</h1><p>Gravações da câmera do caixa. Ficam guardadas por ${S.emp.dias_video||3} dias e depois são apagadas.</p></div></div><div id="vidCorpo"><p class="vazio">Carregando…</p></div>`;
+ M.innerHTML=`<div class="head"><div><h1>Vídeos de segurança</h1><p>Gravações da câmera do caixa. Ficam guardadas por ${S.emp.dias_video||3} dias e depois são apagadas. As do alarme antifurto (vídeo e áudio) ficam 30 dias.</p></div></div><div id="vidCorpo"><p class="vazio">Carregando…</p></div>`;
  let q=sb.from('videos_seguranca').select('id,local_id,path,motivo,inicio,fim,bytes,venda_id').eq('empresa_id',S.emp.id).eq('enviado',true).order('inicio',{ascending:false}).limit(500);
  const {data,error}=await q;const C=$('#vidCorpo');if(!C)return;if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}
  const nome=id=>S.locais.find(l=>l.id===id)?.nome||'—',dur=v=>{const s=Math.max(0,Math.round((new Date(v.fim)-new Date(v.inicio))/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
