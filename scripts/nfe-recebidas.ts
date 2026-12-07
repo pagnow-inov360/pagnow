@@ -7,6 +7,8 @@
 // O repositório é público: este script NÃO imprime certificado, chave, CNPJ, fornecedor nem conteúdo de nota. Só contagens.
 // Rodar: BEEP_PONTE=... node --experimental-strip-types scripts/nfe-recebidas.ts
 import https from "node:https";
+import tls from "node:tls";
+import { X509Certificate } from "node:crypto";
 import forge from "node-forge";
 import { agoraBR, assinar, campo, envEvento, soap } from "../supabase/functions/_shared/nfce.ts";
 import { AN, distPorChave, distPorNsu, gunzipB64, infEventoCiencia, lerDist, lerDoc, soapDist } from "../supabase/functions/_shared/dfe.ts";
@@ -39,11 +41,71 @@ function lerPfx(pfxB64: string, senha: string): Cred {
   };
 }
 
-function post(c: Cred, url: string, corpo: string, acao: string): Promise<string> {
+// Alguns servidores da SEFAZ não mandam o certificado intermediário (o navegador busca sozinho; o Node não).
+// Quando isso acontece, buscamos os intermediários pelo endereço que o próprio certificado indica (AIA "CA Issuers")
+// e tentamos de novo. Segurança: só entram na lista certificados que NÃO são raiz (autoassinados); a cadeia
+// continua tendo de terminar numa raiz que o Node já confia. Se a cadeia termina numa raiz nova que o Node ainda
+// não conhece (ex.: Let's Encrypt "Root YR", de 2025), usamos a versão dela assinada pela raiz antiga (cross-sign),
+// que também não é autoassinada e por isso não pode ser forjada.
+const cadeiaExtra = new Map<string, string[]>();
+const CROSS_SIGN: Record<string, string> = {
+  "C=US\nO=ISRG\nCN=Root YR": "https://letsencrypt.org/certs/gen-y/root-yr-by-x1.der",
+  "C=US\nO=ISRG\nCN=Root YE": "https://letsencrypt.org/certs/gen-y/root-ye-by-x2.der",
+};
+function aiaUrl(info: string | undefined) {
+  return (info ?? "").split("\n").map((l) => l.match(/^CA Issuers - URI:(.+)$/)?.[1]?.trim()).find(Boolean);
+}
+const raizesNode = new Set(tls.rootCertificates.map((r) => new X509Certificate(r).subject));
+async function baixarCert(url: string) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) throw new Error(`certificado intermediário indisponível (${r.status})`);
+  let buf = Buffer.from(await r.arrayBuffer());
+  if (buf.toString("latin1").startsWith("-----BEGIN")) buf = Buffer.from(buf.toString("latin1").replace(/-----[^-]+-----|\s/g, ""), "base64");
+  return new X509Certificate(buf);
+}
+async function buscarIntermediarios(host: string): Promise<string[]> {
+  const folha: tls.PeerCertificate = await new Promise((ok, falha) => {
+    const s = tls.connect({ host, port: 443, servername: host, rejectUnauthorized: false }, () => { ok(s.getPeerCertificate(false)); s.end(); });
+    s.setTimeout(20_000, () => s.destroy(new Error("SEFAZ não respondeu em 20 s")));
+    s.on("error", falha);
+  });
+  const pems: string[] = [];
+  let url: string | undefined = (folha.infoAccess as Record<string, string[]> | undefined)?.["CA Issuers - URI"]?.[0];
+  for (let i = 0; i < 4 && url; i++) {
+    let x = await baixarCert(url);
+    if (x.subject === x.issuer) { // raiz: nunca confiar numa raiz baixada; usar a cross-sign, se for conhecida
+      const cross = CROSS_SIGN[x.subject];
+      if (!cross || raizesNode.has(x.subject)) break;
+      x = await baixarCert(cross);
+      if (x.subject === x.issuer) break;
+    }
+    pems.push(x.toString());
+    console.log(`cadeia de ${host}: "${x.subject.split("\n").find((l) => l.startsWith("CN="))}" (emitido por "${x.issuer.split("\n").find((l) => l.startsWith("CN="))}") buscado`);
+    if (raizesNode.has(x.issuer)) break;
+    url = aiaUrl(x.infoAccess);
+  }
+  return pems;
+}
+
+async function post(c: Cred, url: string, corpo: string, acao: string): Promise<string> {
+  const host = new URL(url).hostname;
+  try {
+    return await postUma(c, url, corpo, acao);
+  } catch (err) {
+    const code = (err as any)?.code;
+    if (cadeiaExtra.has(host) || !["UNABLE_TO_GET_ISSUER_CERT_LOCALLY", "UNABLE_TO_VERIFY_LEAF_SIGNATURE"].includes(code)) throw err;
+    cadeiaExtra.set(host, await buscarIntermediarios(host));
+    return await postUma(c, url, corpo, acao);
+  }
+}
+
+function postUma(c: Cred, url: string, corpo: string, acao: string): Promise<string> {
   const u = new URL(url);
+  const extra = cadeiaExtra.get(u.hostname);
   return new Promise((ok, falha) => {
     const req = https.request({
       host: u.hostname, path: u.pathname, method: "POST", key: c.key, cert: c.cert, timeout: 30_000,
+      ...(extra?.length ? { ca: [...tls.rootCertificates, ...extra] } : {}),
       headers: { "Content-Type": `application/soap+xml; charset=utf-8; action="${acao}"`, "Content-Length": Buffer.byteLength(corpo) },
     }, (res) => {
       let t = ""; res.setEncoding("utf8"); res.on("data", (d) => (t += d));
@@ -139,7 +201,7 @@ for (const e of ini.empresas ?? []) {
   for (let i = 0; i < docs.length || i === 0; i += 40) {
     const parte = docs.slice(i, i + 40), ultima = i + 40 >= docs.length;
     const r = await ponte("ponte_resultado", { ...res, docs: parte, ciencias: i === 0 ? res.ciencias : [], final: ultima });
-    if (ultima) console.log(`empresa ${String(e.empresa_id).slice(0, 8)}: ${docs.length} documentos, ${res.ciencias.length} ciências, ${r.xmls ?? 0} XML novos${res.erro ? ", aviso: " + (res.erro.startsWith("SEFAZ") ? res.erro : "falha de conexão") : ""}`);
+    if (ultima) console.log(`empresa ${String(e.empresa_id).slice(0, 8)}: ${docs.length} documentos, ${res.ciencias.length} ciências, ${r.xmls ?? 0} XML novos${res.erro ? ", aviso: " + (res.erro.startsWith("SEFAZ") ? res.erro : "falha de conexão (" + res.erro.slice(0, 80) + ")") : ""}`);
     if (ultima) break;
   }
 }
