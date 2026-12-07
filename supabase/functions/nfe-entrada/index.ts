@@ -139,7 +139,7 @@ async function disparar(emp: string) {
     return { disparado: false, proxima_em: ctl.proxima_em, mensagem: `A SEFAZ só permite nova busca às ${hora(ctl.proxima_em)} (regra de 1 hora entre consultas sem novidade).` };
   const { data: tok } = await db.rpc("dfe_github_token");
   if (!tok) return { disparado: false, mensagem: "Falta ligar o botão ao GitHub (token github_dispatch no cofre)." };
-  const r = await fetch("https://api.github.com/repos/tomamorim-gif/beep-caixa/actions/workflows/nfe-recebidas.yml/dispatches", {
+  const r = await fetch("https://api.github.com/repos/pagnow-inov360/pagnow/actions/workflows/nfe-recebidas.yml/dispatches", {
     method: "POST", signal: AbortSignal.timeout(15_000),
     headers: { Authorization: `Bearer ${tok}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "beep-caixa" },
     body: JSON.stringify({ ref: "main" }),
