@@ -1499,8 +1499,8 @@ async function trGravar(){if(TR.gravando||!navigator.mediaDevices?.getUserMedia|
  st.getTracks().forEach(t=>t.stop());TR.gravando=false;TR.parar=null}
 function trPararGravacao(){TR.gravando=false;try{TR.parar&&TR.parar()}catch(e){}}
 function trTecla(k){const E=$('#travaErro');if(k==='⌫')TR.pin=TR.pin.slice(0,-1);else if(k==='OK'){if(TR.pin.length<4)return;let ok=false;try{ok=!!NATIVO.travaDesarmar(TR.pin)}catch(e){}TR.pin='';if(!ok){E.textContent='PIN errado. Depois de 5 erros, espere 1 minuto.'}}else if(TR.pin.length<6)TR.pin+=k;$('#travaPinV').textContent='•'.repeat(TR.pin.length)}
-$('#travaTec').innerHTML=['1','2','3','4','5','6','7','8','9','⌫','0','OK'].map(k=>`<button type="button" data-k="${k}" aria-label="${k==='⌫'?'Apagar':k}">${k}</button>`).join('');
-$('#travaTec').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-k]');if(!b)return;e.preventDefault();e.stopPropagation();trTecla(b.dataset.k)});
+$('#travaTec').innerHTML=['1','2','3','4','5','6','7','8','9','⌫','0','OK'].map(k=>`<button type="button" data-tk="${k}" aria-label="${k==='⌫'?'Apagar':k}">${k}</button>`).join('');
+$('#travaTec').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-tk]');if(!b)return;e.preventDefault();e.stopPropagation();trTecla(b.dataset.tk)});
 ['pointerdown','keydown'].forEach(t=>$('#travaAlarme').addEventListener(t,e=>e.stopPropagation()));
 const TR_TXT={movimento:'Este tablet foi retirado do lugar.',religou:'Este tablet foi desligado sem o PIN e acabou de religar.',teste:'Teste do alarme antifurto.'};
 function trMostrar(fase,motivo){const A=$('#travaAlarme');$('#travaPre').classList.toggle('on',fase==='pre');

@@ -352,10 +352,11 @@ Deno.serve(async (req) => {
     const tv = ((dv as any)?.trava ?? {}) as Record<string, any>;
     if (tv.ligada === false && motivo !== "teste") return json({ ignorado: true });
     // o mesmo aviso no máximo 1 vez a cada 2 minutos por caixa
-    const ult = tv.avisos?.[fase];
+    const chave = `${fase}:${motivo}`;
+    const ult = tv.avisos?.[chave];
     if (ult && Date.now() - Date.parse(ult) < 2 * 60000) return json({ ok: true, repetido: true });
-    await db.from("dispositivos").update({ trava: { ...tv, avisos: { ...(tv.avisos ?? {}), [fase]: new Date().toISOString() } } }).eq("id", d.id);
-    const { error } = await db.rpc("avisos_caixa2", { p_disp: d.id, p_evento: "alarme", p_desde: em, p_tipo: `${fase}:${motivo}`, p_reaberto: b.atrasado === true });
+    await db.from("dispositivos").update({ trava: { ...tv, avisos: { ...(tv.avisos ?? {}), [chave]: new Date().toISOString() } } }).eq("id", d.id);
+    const { error } = await db.rpc("avisos_caixa2", { p_disp: d.id, p_evento: "alarme", p_desde: em, p_tipo: chave, p_reaberto: b.atrasado === true });
     if (error) console.error("alarme: aviso", error.message);
     return json({ ok: true });
   }
