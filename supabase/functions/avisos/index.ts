@@ -166,7 +166,7 @@ function duracao(ms: number) {
 async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: string, reaberto: boolean) {
   const evento = eventoIn === "fora" ? "internet" : eventoIn;
   const tipo = tipoIn === "sistema" ? "sistema" : "internet";
-  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou", "maquininha"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
+  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou", "maquininha", "alarme"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
   const { data: d } = await db.from("dispositivos").select("id,nome,empresa_id,local_id").eq("id", dispId).maybeSingle();
   if (!d) return { enviados: 0 };
   const { data: emp } = await db.from("empresas").select("id,inteligencia").eq("id", d.empresa_id).maybeSingle();
@@ -179,6 +179,17 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
   let av: { titulo: string; texto: string; tela: string; chave: string };
   if (evento === "internet") av = { titulo: `Loja sem internet: ${nome}`, texto: `O caixa parou de mandar sinal às ${quando}. Confira a internet da loja e se o tablet está ligado.`, tela: "cx", chave };
   else if (evento === "maquininha") av = { titulo: `Maquininha não respondeu: ${nome}`, texto: `Uma compra no cartão às ${quando} não chegou na maquininha em 20 s. O cliente foi orientado a apertar o botão do lado dela ou pagar com Pix. Confira se a maquininha está ligada, acesa e com internet.`, tela: "cx", chave: "maquininha-" + d.id };
+  else if (evento === "alarme") {
+    // trava antifurto do tablet: tipo = "fase:motivo"; reaberto = o aviso chegou atrasado (tablet estava sem internet)
+    const [fase, motivo] = tipoIn.split(":");
+    const atraso = reaberto ? " Este aviso chegou atrasado: o tablet estava sem internet." : "";
+    const ch = "alarme-" + d.id + "-" + fase;
+    if (fase === "desligando") av = { titulo: `Tablet desligado sem PIN: ${nome}`, texto: `Desligaram o tablet do caixa às ${quando} sem o PIN. Confira a câmera da loja. Quando ele ligar de novo, a sirene toca e a câmera grava.${atraso}`, tela: "cx", chave: ch };
+    else if (fase === "desarmado") av = { titulo: `Alarme desarmado: ${nome}`, texto: `O alarme do tablet foi desarmado com o PIN às ${hora(new Date().toISOString())}. A trava volta sozinha em 30 minutos.`, tela: "vid", chave: ch };
+    else if (motivo === "teste") av = { titulo: `Teste do alarme: ${nome}`, texto: `O alarme antifurto foi testado às ${quando}. Se você recebeu este aviso, está funcionando. O vídeo do teste fica em Vídeos de segurança.`, tela: "vid", chave: ch };
+    else if (motivo === "religou") av = { titulo: `ALARME: tablet religado sem PIN em ${nome}`, texto: `O tablet do caixa foi desligado sem o PIN e ligou de novo às ${quando}. A sirene está tocando e a câmera grava vídeo e áudio. Veja em Vídeos de segurança.${atraso}`, tela: "vid", chave: ch };
+    else av = { titulo: `ALARME: tablet retirado em ${nome}`, texto: `O tablet do caixa saiu do carregador e foi mexido às ${quando}. A sirene está tocando e a câmera grava vídeo e áudio. Veja em Vídeos de segurança e confira a câmera da loja.${atraso}`, tela: "vid", chave: ch };
+  }
   else if (evento === "sistema") av = { titulo: `Sistema fora do ar: ${nome}`, texto: `O PagNow saiu da tela às ${quando} e o tablet está liberado. Confira a câmera da loja e volte o PagNow para a tela.`, tela: "cx", chave };
   else av = {
     titulo: `${tipo === "sistema" ? "Sistema de volta" : reaberto ? "Sistema de volta" : "Internet de volta"}: ${nome}`,

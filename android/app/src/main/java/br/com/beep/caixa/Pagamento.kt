@@ -24,6 +24,7 @@ class BeepApp : Application() {
         super.onCreate()
         Diag.iniciar(this)
         Quiosque.iniciar(this)
+        Trava.iniciar(this)
         Pagamento.iniciar(this)
     }
 }

@@ -69,6 +69,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // alarme antifurto: o caixa aparece e acende a tela mesmo com o tablet bloqueado
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
+        else window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
 
@@ -133,6 +136,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        Trava.aoMudar = { fase, motivo -> js("window.beepTrava&&window.beepTrava(${q(fase)},${q(motivo)})") }
         pedirPermissoesIniciais()
         prepararEscuta()
         paginaAberta = Quiosque.pagina
@@ -215,7 +219,7 @@ class MainActivity : AppCompatActivity() {
     // fora da tela (Início, outro app, app fechado): com o quiosque ligado, o caixa volta sozinho em 5 min
     override fun onStop() { Quiosque.saiuDaTela(); super.onStop() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web.saveState(outState) }
-    override fun onDestroy() { tts?.shutdown(); reconhecedor?.destroy(); web.destroy(); super.onDestroy() }
+    override fun onDestroy() { Trava.aoMudar = null; tts?.shutdown(); reconhecedor?.destroy(); web.destroy(); super.onDestroy() }
 
     // voz mais natural em português do Brasil instalada no tablet: só vozes que funcionam sem internet
     // (a internet da loja é instável), maior qualidade e menor atraso; se nada servir, fica a voz padrão
@@ -339,6 +343,12 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread { if (Quiosque.aplicarDoPainel(json, this@MainActivity)) abrirPaginaCerta() }
         }
         @JavascriptInterface fun quiosqueEstado(): String = Quiosque.estado().toString()
+        /** Trava antifurto: {"estado":"normal|pre|alarme","motivo":…,"ligada":…,"armada":…}. */
+        @JavascriptInterface fun travaEstado(): String = Trava.estadoJson().toString()
+        /** Trava antifurto ligada ou desligada pelo Painel (vem junto com o catálogo). */
+        @JavascriptInterface fun travaLigada(sim: Boolean) { runOnUiThread { Trava.definirLigada(sim) } }
+        /** Desarma o alarme com o PIN do quiosque (30 min de manutenção). */
+        @JavascriptInterface fun travaDesarmar(pin: String): Boolean = Trava.desarmar(pin.filter { it.isDigit() }.take(6))
         /** Abre a área do responsável (o menu do caixa pode chamar). */
         @JavascriptInterface fun abrirQuiosque() { runOnUiThread { this@MainActivity.abrirQuiosque() } }
 

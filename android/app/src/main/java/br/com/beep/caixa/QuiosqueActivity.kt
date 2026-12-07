@@ -84,6 +84,9 @@ class QuiosqueActivity : AppCompatActivity() {
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) telaCheia() }
 
+    private val mao = android.os.Handler(android.os.Looper.getMainLooper())
+    private fun horaBr(ms: Long) = java.text.SimpleDateFormat("HH:mm", java.util.Locale("pt", "BR")).format(java.util.Date(ms))
+
     private fun voltarAoCaixa(recarregar: Boolean = false) {
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT).putExtra("recarregar", recarregar))
         finish()
@@ -201,7 +204,7 @@ class QuiosqueActivity : AppCompatActivity() {
             Modo.ENTRAR -> {
                 if (Quiosque.esperaRestante() > 0) { mostrarEspera(); return }
                 if (pin.length < 4) return erro("O PIN tem pelo menos 4 números.")
-                if (Quiosque.conferirPin(pin)) telaOpcoes()
+                if (Quiosque.conferirPin(pin)) { Trava.manutencao(); telaOpcoes() }
                 else if (Quiosque.esperaRestante() > 0) { digitado.clear(); desenharPontos(); mostrarEspera() }
                 else erro("PIN errado. Tente de novo.")
             }
@@ -284,6 +287,25 @@ class QuiosqueActivity : AppCompatActivity() {
             .also { if (!ligado) (it.layoutParams as LinearLayout.LayoutParams).topMargin = 0 })
         b4.addView(botao("Recarregar o caixa", false) { voltarAoCaixa(recarregar = true) })
         if (ligado) b4.addView(texto("Nos ajustes, o quiosque volta a travar sozinho em ${Quiosque.PAUSA_MIN} minutos.", 13, cinza).apply { setPadding(0, dp(10), 0, 0) })
+
+        // 5. trava antifurto
+        val bt = bloco(col, "Trava antifurto")
+        val tAte = Trava.manutencaoAte
+        bt.addView(linhaInfo(
+            if (!Trava.ligada) "Desligada pelo Painel" else if (!ligado) "Só funciona com o quiosque ligado" else if (Trava.emManutencao()) "Em manutenção até ${horaBr(tAte)}" else "Armada",
+            "Fora do carregador e mexido, ou desligado sem PIN: sirene, gravação de vídeo e áudio e aviso no celular do dono. Com o PIN, fica ${Trava.MANUTENCAO_MIN} minutos em manutenção para abastecer, mexer ou desligar o tablet.",
+            if (Trava.ligada && ligado && !Trava.emManutencao()) verde else amarelo))
+        if (Trava.ligada && ligado) {
+            if (Trava.emManutencao()) bt.addView(botao("Armar agora", false) { Trava.encerrarManutencao(); telaOpcoes("Trava armada.") })
+            bt.addView(botao("Testar o alarme", false) {
+                AlertDialog.Builder(this)
+                    .setTitle("Testar o alarme?")
+                    .setMessage("A sirene toca alto, a câmera grava e o dono recebe o aviso. Para parar, digite o PIN na tela vermelha.")
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Testar") { _, _ -> voltarAoCaixa(); mao.postDelayed({ Trava.testar() }, 800) }
+                    .show()
+            })
+        }
 
         if (total) {
             val b5 = bloco(col, "Liberar este tablet")
