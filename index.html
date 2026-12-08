@@ -872,7 +872,8 @@ $('#btnCancelar').onclick=()=>cancelar('Compra cancelada');
 // ---------- grade de produtos: comprar tudo pela tela ----------
 let gCat='todos';const semAc=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function abrirGrade(){gCat=listaCats().cs.length>=2?'inicio':'todos';$('#qBusca').value='';$('#gBusca').classList.remove('tem');mostrar('buscaT');desenharCats();buscar('');$('#resBusca').scrollTop=0;falar(gCat==='inicio'?'Escolha a categoria do seu produto.':'Escolha o produto na tela. Toque no produto para adicionar.')}
+// padrão em todos os caixas (pedido de Tom, 08/12): tocar na tela inicial, em "Escolher produtos pela tela" ou em "Produtos" abre direto a grade com todos os produtos (do mais vendido para baixo); as categorias ficam na barra de cima, com o atalho "Categorias" para os cards
+function abrirGrade(){gCat='todos';$('#qBusca').value='';$('#gBusca').classList.remove('tem');mostrar('buscaT');desenharCats();buscar('');$('#resBusca').scrollTop=0;falar(gCat==='inicio'?'Escolha a categoria do seu produto.':'Escolha o produto na tela. Toque no produto para adicionar.')}
 $('#btnBusca').onclick=abrirGrade;
 $('#esperaGrade').onclick=e=>{e.stopPropagation();abrirGrade()};
 $('#fecharBusca').onclick=()=>{if(!carrinho.length){mostrar('espera');return}mostrar('carrinho');desenhar()};
