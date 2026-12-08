@@ -1307,7 +1307,7 @@ function abaCompraAgenda(C) {
   });
   A2.querySelectorAll('[data-usar]').forEach(b => b.onclick = () => { const x = L.find(z => z.p.id === b.dataset.usar); salvarEmb(C, b.dataset.usar, { tipo: x ? tipoEmb(x, true) : 'caixa', fator: +b.dataset.f, ok: true }); });
   A2.querySelectorAll('[data-conf]').forEach(b => b.onclick = () => { const x = L.find(z => z.p.id === b.dataset.conf); salvarEmb(C, b.dataset.conf, { tipo: tipoEmb(x), fator: null, ok: true }); });
-  $('#igIAemb').onclick = () => preencherEmbalagens(C);
+  const ie = $('#igIAemb'); if (ie) ie.onclick = () => preencherEmbalagens(C);
   // as sugestões da nota chegam depois (busca as notas uma vez a cada 5 minutos)
   if (!G.fb) baseFornecedores(C).then(() => { if ((G.modo || G.aba) === 'compra' && G.compraModo !== 'forn' && $('#igAba')) aba(C); }).catch(() => {});
 }
