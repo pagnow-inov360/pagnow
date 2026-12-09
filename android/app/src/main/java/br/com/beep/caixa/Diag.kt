@@ -32,7 +32,10 @@ object Diag {
 
     fun iniciar(ctx: Context) {
         aparelho = try { "a-" + (Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) ?: "?").take(10) } catch (e: Throwable) { "?" }
-        log("app aberto · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}")
+        // "tablet ligado há" mostra se o tablet reiniciou; a versão do WebView mostra se ele foi atualizado
+        val ligadoHa = SystemClock.elapsedRealtime() / 60_000
+        val webview = try { if (android.os.Build.VERSION.SDK_INT >= 26) android.webkit.WebView.getCurrentWebViewPackage()?.versionName ?: "?" else "?" } catch (e: Throwable) { "?" }
+        log("app aberto · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} · tablet ligado há ${ligadoHa / 60}h${ligadoHa % 60}min · WebView $webview")
         envio.scheduleWithFixedDelay({ enviar() }, 3, 3, TimeUnit.SECONDS)
         // vigia da tela: se a thread principal ficar 4 s sem responder, registra onde ela está parada
         vigia.scheduleWithFixedDelay({
