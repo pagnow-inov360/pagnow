@@ -135,14 +135,20 @@ object Trava : SensorEventListener {
     }
 
     /**
-     * Apertaram o botão de desligar (toque curto apaga a tela): com a trava armada, a tela acende de novo.
-     * Na tomada a tela não apaga sozinha (quiosque), então apagar na tomada é o botão. Fora da tomada só
-     * reacende durante o aviso ou o alarme (numa queda de energia a tela pode apagar para poupar bateria).
+     * Apertaram o botão de desligar (toque curto apaga a tela). Na tomada a tela do caixa não apaga sozinha
+     * (quiosque), então apagar na tomada é sempre o botão: com o quiosque ligado a tela acende de novo na hora,
+     * com ou sem a trava, e também em manutenção (para desligar de verdade, segurar o botão). Só não acende
+     * durante a pausa de Ajustes do Android. Fora da tomada só reacende durante o aviso ou o alarme
+     * (numa queda de energia a tela pode apagar para poupar bateria).
      */
+    private var ultimoAvisoTela = 0L
     private fun telaApagou() {
-        if (!armada() && estado == "normal") return
-        if (estado == "normal" && !naTomada()) return
-        ui.postDelayed({ acordarTela() }, 250)
+        val tomada = naTomada()
+        val reacender = (estado != "normal") || (tomada && Quiosque.ligado && !Quiosque.emPausa())
+        if (!reacender) return
+        val agora = SystemClock.elapsedRealtime()
+        if (agora - ultimoAvisoTela > 60_000L) { ultimoAvisoTela = agora; Diag.log("tela apagada pelo botão: acendendo de novo") }
+        ui.postDelayed({ acordarTela(); Quiosque.voltarParaFrente() }, 250)
     }
 
     // ---------- desligar sem PIN ----------

@@ -14,6 +14,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
+import android.view.WindowManager
+import android.view.View
+import android.view.Gravity
+import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -277,9 +281,38 @@ object Quiosque {
     /** Abre o caixa por cima de tudo (fim da pausa, tablet ligado, app atualizado). */
     fun voltarParaFrente() {
         if (!ligado) return
+        // com a permissão de sobreposição, uma janelinha invisível por alguns segundos garante que o Android
+        // deixe o caixa abrir por cima da tela inicial (regra nova do Android 15+)
+        val janela = janelaInvisivel()
         try {
-            app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         } catch (e: Throwable) { Diag.log("quiosque: não abriu o caixa: ${e.message}") }
+        if (janela != null) ui.postDelayed({ try { (app.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(janela) } catch (_: Throwable) {} }, 4000)
+    }
+
+    private fun janelaInvisivel(): View? {
+        if (Build.VERSION.SDK_INT < 26 || protecaoTotal() || !Settings.canDrawOverlays(app)) return null
+        return try {
+            val v = View(app)
+            val lp = WindowManager.LayoutParams(1, 1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT)
+            lp.gravity = Gravity.TOP or Gravity.START
+            (app.getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(v, lp)
+            v
+        } catch (e: Throwable) { Diag.log("quiosque: janela invisível falhou: ${e.message}"); null }
+    }
+
+    /** O caixa está na tela agora (MainActivity entre onResume e onPause). */
+    @Volatile var naTela = false
+
+    /**
+     * Continua tentando: enquanto o caixa não aparecer na tela (o Android pode barrar a abertura, a tela
+     * inicial pode ficar por cima depois de ligar), tenta de novo a cada minuto. Para quando o caixa aparece,
+     * no quiosque desligado ou na pausa de ajustes.
+     */
+    fun insistir(emMs: Long = VIGIA_MS) {
+        if (!ligado || emPausa()) return
+        alarme(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + emMs, VOLTAR, 9, exato = true)
     }
 
     private fun travado(a: Activity): Boolean {
@@ -354,8 +387,11 @@ class InicioReceiver : BroadcastReceiver() {
         if (Quiosque.religarSeHora(forcar = intent.action == Intent.ACTION_BOOT_COMPLETED)) return
         if (intent.action == Quiosque.RELIGAR) return
         if (Quiosque.ligado) {
+            if (intent.action == Quiosque.VOLTAR && Quiosque.naTela) return
             Diag.log("quiosque: ${intent.action?.substringAfterLast('.')} → abrindo o caixa")
             Quiosque.voltarParaFrente()
+            // confere de novo: se o caixa não aparecer, tenta outra vez (logo depois de ligar, em 20 s)
+            Quiosque.insistir(if (intent.action == Intent.ACTION_BOOT_COMPLETED) 20_000L else Quiosque.VIGIA_MS)
         }
     }
 }

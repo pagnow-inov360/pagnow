@@ -200,6 +200,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume(); web.onResume()
         abrirPaginaCerta()
+        Quiosque.naTela = true
         Quiosque.voltouATela()
         mao.removeCallbacks(vigia); mao.post(vigia)
         Quiosque.religarSeHora()
@@ -232,6 +233,7 @@ class MainActivity : AppCompatActivity() {
     private fun abrirQuiosque() = startActivity(Intent(this, QuiosqueActivity::class.java))
     // avisa o servidor que o PagNow saiu da tela ("Sistema fora do ar"); a volta é avisada pelo beepNativoVoltou no onResume
     override fun onPause() {
+        Quiosque.naTela = false
         mao.removeCallbacks(vigia)
         if (!webMorta) { web.evaluateJavascript("window.beepSaiuTela&&window.beepSaiuTela()", null); web.onPause() }
         super.onPause()
