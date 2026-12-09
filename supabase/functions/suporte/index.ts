@@ -30,6 +30,7 @@ const brl = (c: number) => "R$ " + (Number(c || 0) / 100).toFixed(2).replace("."
 const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const hora = (t: string | null) => t ? new Date(t).toLocaleString("pt-BR", { timeZone: "America/Fortaleza", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : null;
 const ONLINE_S = 90; // mesmo prazo da contingência: 90 s sem sinal = caixa fora do ar
+const ANTIGO_MS = 3 * 864e5; // sem sinal há 3 dias e com aparelho mais novo do mesmo tipo na loja
 
 async function sha256(t: string) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
@@ -178,13 +179,20 @@ async function acLojas(emp: string) {
     : lic === "teste" && e?.teste_ate && Date.parse(e.teste_ate) > agora ? { situacao: "teste grátis", teste_ate: hora(e.teste_ate) }
     : { situacao: lic === "bloqueada" ? "bloqueada" : "vencida", teste_ate: hora(e?.teste_ate ?? null),
         leia: "Assinatura vencida ou bloqueada: caixas e app do cliente ficam pausados até a equipe ativar. Não é problema de internet: abra chamado tipo comercial." };
+  // Caixa trocado ou reinstalado continua cadastrado: só vale o aparelho em uso, senão o atendente trata o antigo como "fora do ar" (26/12).
+  const doLocal = (l: any) => (disp ?? []).filter((d: any) => d.local_id === l.id);
+  const sinal = (d: any) => (d.ultimo_sinal ? Date.parse(d.ultimo_sinal) : 0);
+  const antigo = (d: any) => agora - sinal(d) > ANTIGO_MS && doLocal({ id: d.local_id }).some((o: any) => o.tipo === d.tipo && sinal(o) > sinal(d));
+  const soLojas = lojas.filter((l) => l.tipo === "loja" && !l.teste);
   return {
     assinatura,
+    resumo: `${soLojas.length} ${soLojas.length === 1 ? "loja" : "lojas"}${lojas.some((l) => l.tipo === "cd") ? " e o centro de distribuição (não é loja)" : ""}`,
+    total_de_lojas: soLojas.length, nomes_das_lojas: soLojas.map((l) => l.nome),
     lojas: lojas.map((l) => ({
       loja_id: l.id, nome: l.nome, tipo: l.tipo === "cd" ? "centro de distribuição" : "loja", loja_de_teste: !!l.teste,
       aceita_venda_sem_sistema: !!l.contingencia_auto, caixa_so_pix: !!l.caixa_so_pix,
       em_contingencia_desde: hora((cont ?? []).find((c: any) => c.local_id === l.id)?.inicio ?? null),
-      caixas: (disp ?? []).filter((d: any) => d.local_id === l.id).map((d: any) => {
+      caixas: doLocal(l).filter((d: any) => !antigo(d)).map((d: any) => {
         const seg = d.ultimo_sinal ? Math.round((agora - Date.parse(d.ultimo_sinal)) / 1000) : null;
         return {
           nome: d.nome, aparelho: d.tipo === "vendedor" ? "PDV do vendedor" : "caixa de autoatendimento",
@@ -195,6 +203,25 @@ async function acLojas(emp: string) {
       }),
     })),
   };
+}
+
+// Meia-noite de hoje no fuso da empresa, em ISO (sem fixar fuso).
+function inicioDoDia(fuso: string, agora = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: fuso, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(agora).map((x) => [x.type, x.value]));
+  const desvio = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(agora.getTime() / 1000) * 1000;
+  return new Date(Date.UTC(+p.year, +p.month - 1, +p.day) - desvio).toISOString();
+}
+
+// Total do dia por loja: sem isto o atendente soma só as 10 últimas vendas da lista e erra o faturamento.
+async function totaisDeHoje(emp: string, lojas: any[]) {
+  if (!lojas.length) return null;
+  const { data: f } = await db.rpc("fuso_de", { p_empresa: emp, p_local: lojas.length === 1 ? lojas[0].id : null });
+  const fuso = typeof f === "string" && f ? f : "America/Sao_Paulo";
+  const desde = inicioDoDia(fuso);
+  const { data, error } = await db.from("vendas").select("local_id, total").eq("empresa_id", emp).in("local_id", lojas.map((l) => l.id)).eq("status", "paga").eq("teste", false).gte("finalizada_em", desde).limit(5000);
+  if (error) { console.error("totaisDeHoje", error.message); return null; }
+  const por = lojas.map((l) => { const v = (data ?? []).filter((x: any) => x.local_id === l.id); return { loja: l.nome, vendas: v.length, total: brl(v.reduce((a: number, x: any) => a + x.total, 0)) }; });
+  return { vendas_pagas: (data ?? []).length, total: brl((data ?? []).reduce((a: number, x: any) => a + x.total, 0)), por_loja: por };
 }
 
 async function acVendas(emp: string, b: any) {
@@ -209,6 +236,7 @@ async function acVendas(emp: string, b: any) {
   const { data } = await q;
   const nomes = new Map((await lojasDa(emp)).map((l) => [l.id, l.nome]));
   return {
+    hoje: await totaisDeHoje(emp, b.loja ? lojas : (await lojasDa(emp)).filter((l) => l.tipo === "loja" && !l.teste)),
     vendas: (data ?? []).map((v: any) => ({
       venda_id: v.id, loja: nomes.get(v.local_id), quando: hora(v.finalizada_em || v.iniciada_em), situacao: v.status, total: brl(v.total), desconto: v.desconto ? brl(v.desconto) : null,
       origem: v.origem, teste: !!v.teste,
