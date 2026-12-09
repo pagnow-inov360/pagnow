@@ -3,8 +3,8 @@
 const SB_URL = 'https://gdnvjpmpfgautrmtkjmx.supabase.co';
 const URL_SUPORTE = SB_URL + '/functions/v1/suporte';
 const H = { chaveNova: null, adm: null };
-const ACAO = { quem: 'Identificou o contato', lojas: 'Lojas e caixas', vendas: 'Vendas', produto: 'Produto', notas: 'Notas fiscais', pagamentos: 'Pagamentos', chamado: 'Chamado para a equipe' };
-const TIPO = { erro_sistema: 'Erro do sistema', dinheiro: 'Dinheiro', loja_parada: 'Loja parada', pessoa: 'Pediu uma pessoa', comercial: 'Comercial', outro: 'Outro' };
+const ACAO = { quem: 'Identificou o contato', lojas: 'Lojas e caixas', vendas: 'Vendas', produto: 'Produto', notas: 'Notas fiscais', pagamentos: 'Pagamentos', chamado: 'Chamado para a equipe', ocorrencia: 'Aviso da Bia (cliente na loja)', ocorrencias: 'Viu ocorrências abertas', resolver_ocorrencia: 'Resolveu ocorrência', pedir_ajuda: 'Pediu ajuda à equipe' };
+const TIPO = { erro_sistema: 'Erro do sistema', dinheiro: 'Dinheiro', loja_parada: 'Loja parada', pessoa: 'Pediu uma pessoa', comercial: 'Comercial', ocorrencia_loja: 'Ocorrência na loja', outro: 'Outro' };
 const quando = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const telBonito = t => { const d = String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : t; };
 const faltaTabela = e => /does not exist|não existe|schema cache/i.test(e?.message || '');
@@ -97,16 +97,25 @@ async function chaves(C) {
   C.mostrar?.();
 }
 
+// ocorrência da Bia: loja, quantos clientes avisaram, resolução ou pedido de ajuda
+function ocInfo(r, esc) {
+  if (r.tipo_chamado !== 'ocorrencia_loja') return '';
+  const e = r.entrada || {}, x = r.resultado || {}, n = (e.avisos || []).length;
+  return `<br><small class="mu">${esc(e.loja || 'loja não informada')} · ${n} ${n === 1 ? 'aviso' : 'avisos'} de cliente</small>`
+    + (x.resolucao ? `<br><small><b>Resolução (${esc(x.resolvido_por || '')}):</b> ${esc(x.resolucao)}</small>` : '')
+    + (x.status === 'pediu_ajuda' ? `<br><small><span class="pill bad">Precisa de você</span> ${esc(x.pedido_por || '')}: ${esc(x.pedido_de_ajuda || '')}</small>` : '');
+}
+
 async function chamados(C) {
   const { $, esc } = C, box = $('#supChamados'); if (!box) return;
-  const { data, error } = await C.sb.from('suporte_registros').select('id,atendente,telefone,entrada,tipo_chamado,criado_em,resolvido_em,empresas(nome_exibicao,razao_social)').eq('chamado', true).order('criado_em', { ascending: false }).limit(40);
+  const { data, error } = await C.sb.from('suporte_registros').select('id,atendente,telefone,entrada,resultado,tipo_chamado,criado_em,resolvido_em,empresas(nome_exibicao,razao_social)').eq('chamado', true).order('criado_em', { ascending: false }).limit(40);
   if (!$('#supChamados')) return;
-  const topo = `<h2 style="font-size:18px">Chamados do suporte · todas as empresas</h2><p class="mu sm">O que Caio e Téo mandaram para a equipe. Marque como resolvido depois de retornar ao cliente.</p>`;
+  const topo = `<h2 style="font-size:18px">Chamados do suporte · todas as empresas</h2><p class="mu sm">O que Caio e Téo mandaram para a equipe e os avisos de clientes que a Bia passou ao suporte. Cada ocorrência mostra a resolução escrita por Caio ou Téo, ou o pedido de ajuda.</p>`;
   if (error) { box.innerHTML = topo + `<p class="mu sm">${esc(error.message)}</p>`; return; }
   box.innerHTML = topo + (data.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Quando</th><th>Empresa e contato</th><th>Chamado</th><th></th></tr></thead><tbody>${data.map(r => `<tr>
     <td class="num"><small>${quando(r.criado_em)}</small></td>
     <td>${esc(r.entrada?.empresa_nome || r.empresas?.nome_exibicao || r.empresas?.razao_social || r.entrada?.empresa_informada || 'Número não cadastrado')}<br><small class="mu num">${esc(r.entrada?.nome || '')} ${esc(telBonito(r.entrada?.telefone_completo || r.telefone))}</small></td>
-    <td><span class="pill ${r.resolvido_em ? 'ok' : r.tipo_chamado === 'outro' || r.tipo_chamado === 'comercial' ? 'new' : 'warn'}">${esc(TIPO[r.tipo_chamado] || 'Outro')}</span><br><small>${esc(r.entrada?.resumo || '')}</small>${r.entrada?.detalhes ? `<br><small class="mu">${esc(r.entrada.detalhes)}</small>` : ''}</td>
+    <td><span class="pill ${r.resolvido_em ? 'ok' : r.tipo_chamado === 'outro' || r.tipo_chamado === 'comercial' ? 'new' : 'warn'}">${esc(TIPO[r.tipo_chamado] || 'Outro')}</span><br><small>${esc(r.entrada?.resumo || '')}</small>${r.entrada?.detalhes ? `<br><small class="mu">${esc(r.entrada.detalhes)}</small>` : ''}${ocInfo(r, esc)}</td>
     <td style="text-align:right">${r.resolvido_em ? '<small class="mu">resolvido</small>' : `<button class="btn sm" data-res="${r.id}">Resolvido</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum chamado.</p>');
   box.querySelectorAll('[data-res]').forEach(b => b.onclick = async () => {
     const { error: e } = await C.sb.rpc('suporte_chamado_resolver', { p_id: b.dataset.res });

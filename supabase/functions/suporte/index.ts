@@ -8,6 +8,11 @@
 // - O telefone precisa estar cadastrado pelo dono da empresa em Configurações › Suporte. Só a empresa
 //   desse número aparece; número desconhecido só consegue abrir chamado.
 // - Toda chamada fica registrada em suporte_registros (a empresa vê no Painel).
+// Ocorrências da Bia (09/12): a Bia (atendente do cliente final, chave pna_ da empresa) registra com
+// acao "ocorrencia" o problema que o cliente viu na loja (caixa, maquininha). Fica um chamado
+// "ocorrencia_loja" com o diagnóstico da loja na hora. Caio e Téo (chave pns_) pegam com "ocorrencias",
+// consultam a empresa da ocorrência mandando ocorrencia_id (sem telefone de dono) e fecham com
+// "resolver_ocorrencia" (escrevem a resolução) ou "pedir_ajuda" (vai para Tom).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -192,26 +197,149 @@ async function acPagamentos(emp: string, b: any) {
   };
 }
 
+// ---------- ocorrências da Bia ----------
+async function biaChaveDe(req: Request, b: Record<string, any>) {
+  const bruto = (req.headers.get("x-pagnow-chave") ?? (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "")).trim();
+  const ok = (t: string) => /^pna_[0-9a-f]{48}$/.test(t);
+  const tok = ok(bruto) ? bruto : typeof b.chave === "string" && ok(b.chave.trim()) ? b.chave.trim() : "";
+  if (!tok) return null;
+  const { data: k } = await db.from("atendente_chaves").select("id, empresa_id, nome, lojas, ativo").eq("token_hash", await sha256(tok)).maybeSingle();
+  return k && k.ativo ? k : null;
+}
+
+async function biaOcorrencia(k: any, b: any) {
+  const problema = String(b.problema ?? b.resumo ?? "").trim().slice(0, 600);
+  if (problema.length < 5) return json({ erro: "Escreva em problema o que o cliente contou (ex.: maquininha não liga no caixa da entrada)" }, 400);
+  const telCli = String(b.telefone ?? b.contato ?? "").replace(/\D/g, "");
+  const quem = telCli ? mascara(telCli) : "cliente";
+  const { count } = await db.from("suporte_registros").select("id", { count: "exact", head: true }).eq("empresa_id", k.empresa_id).eq("acao", "ocorrencia").gte("criado_em", new Date(Date.now() - 60_000).toISOString());
+  if ((count ?? 0) >= 10) return json({ erro: "Muitos avisos seguidos. Aguarde um minuto." }, 429);
+  let { lojas } = await lojaDe(k.empresa_id, b.loja);
+  if (Array.isArray(k.lojas) && k.lojas.length) lojas = lojas.filter((l: any) => k.lojas.includes(l.id));
+  const loja = lojas.length === 1 ? lojas[0] : null;
+  const { data: emp } = await db.from("empresas").select("nome_exibicao, razao_social").eq("id", k.empresa_id).maybeSingle();
+  const empresa_nome = emp?.nome_exibicao || emp?.razao_social || "Empresa";
+  const diag = loja ? (await acLojas(k.empresa_id)).lojas.find((l: any) => l.loja_id === loja.id) ?? null : null;
+  const aviso = { quando: hora(new Date().toISOString()), problema, cliente: String(b.cliente_nome ?? "").slice(0, 60) || null, telefone: quem };
+  // mesma loja com ocorrência aberta nas últimas 2 h: junta o aviso nela (vários clientes avisando o mesmo caixa)
+  if (loja) {
+    const { data: aberta } = await db.from("suporte_registros").select("id, entrada").eq("empresa_id", k.empresa_id).eq("tipo_chamado", "ocorrencia_loja").is("resolvido_em", null)
+      .gte("criado_em", new Date(Date.now() - 2 * 3600_000).toISOString()).filter("entrada->>loja_id", "eq", loja.id).order("criado_em", { ascending: false }).limit(1).maybeSingle();
+    if (aberta) {
+      const e = aberta.entrada ?? {};
+      const avisos = [...(e.avisos ?? []), aviso].slice(-20);
+      await db.from("suporte_registros").update({ entrada: { ...e, avisos } }).eq("id", aberta.id);
+      return json({ ok: true, ocorrencia_id: aberta.id, ja_avisado: true, avisos: avisos.length, mensagem_para_cliente: "O suporte já está cuidando desse problema e vai resolver o mais rápido possível." });
+    }
+  }
+  const entrada = { resumo: problema, loja: loja?.nome ?? (String(b.loja ?? "").slice(0, 80) || null), loja_id: loja?.id ?? null, empresa_nome, origem: "Bia", avisos: [aviso] };
+  const { data: novo, error } = await db.from("suporte_registros").insert({
+    empresa_id: k.empresa_id, chave_id: null, atendente: "Bia" + (k.nome ? ` (${k.nome})` : ""), telefone: quem, acao: "ocorrencia", nivel: 0,
+    entrada, resultado: { status: "aberta", diagnostico: diag }, ok: true, chamado: true, tipo_chamado: "ocorrencia_loja",
+  }).select("id").single();
+  if (error) return json({ erro: "Não consegui registrar agora. Tente de novo em instantes." }, 500);
+  return json({
+    ok: true, ocorrencia_id: novo.id, loja: entrada.loja,
+    mensagem_para_cliente: "Já avisei o suporte e eles vão resolver o mais rápido possível.",
+    texto_para_suporte: `Ocorrência ${novo.id} · ${empresa_nome}${entrada.loja ? " · " + entrada.loja : ""}: ${problema}`,
+  });
+}
+
+async function ocorrenciaDe(id: unknown) {
+  if (!uuidOk(id)) return null;
+  const { data } = await db.from("suporte_registros").select("id, empresa_id, entrada, resultado, resolvido_em, criado_em").eq("id", id).eq("tipo_chamado", "ocorrencia_loja").maybeSingle();
+  return data;
+}
+
+async function acOcorrencias(empresa: string | null) {
+  let q = db.from("suporte_registros").select("id, empresa_id, entrada, resultado, criado_em").eq("tipo_chamado", "ocorrencia_loja").is("resolvido_em", null)
+    .gte("criado_em", new Date(Date.now() - 7 * 864e5).toISOString()).order("criado_em", { ascending: true }).limit(20);
+  if (empresa) q = q.eq("empresa_id", empresa);
+  const { data } = await q;
+  return {
+    abertas: (data ?? []).map((o: any) => ({
+      ocorrencia_id: o.id, empresa: o.entrada?.empresa_nome, loja: o.entrada?.loja, problema: o.entrada?.resumo, aberta_em: hora(o.criado_em),
+      avisos_de_clientes: (o.entrada?.avisos ?? []).length, situacao: o.resultado?.status === "pediu_ajuda" ? "esperando Tom" : "aberta",
+      diagnostico_na_hora: o.resultado?.diagnostico ?? null,
+    })),
+    leia: "Para cada uma: consulte lojas (mandando ocorrencia_id) para ver se continua, faça o que der, e feche com resolver_ocorrencia (escreva a resolução) ou pedir_ajuda.",
+  };
+}
+
 const TIPOS = ["erro_sistema", "dinheiro", "loja_parada", "pessoa", "comercial", "outro"];
+const SEM_TELEFONE = ["ocorrencias", "resolver_ocorrencia", "pedir_ajuda"];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ erro: "Use POST" }, 405);
   let b: Record<string, any> = {};
   try { b = await req.json(); } catch { return json({ erro: "Corpo JSON inválido" }, 400); }
+  const acao = String(b.acao ?? "").replace(/^(suporte|pagnow)_/, "");
   const k = await chaveDe(req, b);
-  if (!k) return json({ erro: "Chave do suporte inválida ou desligada" }, 401);
-  const acao = String(b.acao ?? "").replace(/^suporte_/, "");
+  if (!k) {
+    // Bia (chave pna_ da empresa) só registra ocorrência
+    const bia = await biaChaveDe(req, b);
+    if (bia && ["ocorrencia", "avisar_suporte"].includes(acao)) return await biaOcorrencia(bia, b);
+    if (bia) return json({ erro: "A chave da atendente só pode usar a ação ocorrencia" }, 403);
+    return json({ erro: "Chave do suporte inválida ou desligada" }, 401);
+  }
   const telefone = String(b.telefone ?? b.contato ?? "").replace(/\D/g, "");
   const tel = telChave(telefone);
-  if (!tel) return json({ erro: "Falta o telefone do WhatsApp de quem está conversando (campo telefone)" }, 400);
+  const oc = b.ocorrencia_id ? await ocorrenciaDe(b.ocorrencia_id) : null;
+  if (b.ocorrencia_id && !oc) return json({ erro: "Ocorrência não encontrada" }, 404);
+  const interno = !tel && (SEM_TELEFONE.includes(acao) || !!oc); // atendimento de ocorrência da Bia, sem dono na conversa
+  if (!tel && !interno) return json({ erro: "Falta o telefone do WhatsApp de quem está conversando (campo telefone). Para ocorrência da Bia, mande ocorrencia_id." }, 400);
+  const quemTel = interno ? "interno" : telefone;
   const entrada = Object.fromEntries(Object.entries(b).filter(([c]) => !["chave", "telefone", "contato"].includes(c)));
 
   // limite: 40 chamadas por minuto por número
-  const { count } = await db.from("suporte_registros").select("id", { count: "exact", head: true }).eq("chave_id", k.id).eq("telefone", mascara(telefone)).gte("criado_em", new Date(Date.now() - 60_000).toISOString());
+  const { count } = await db.from("suporte_registros").select("id", { count: "exact", head: true }).eq("chave_id", k.id).eq("telefone", mascara(quemTel)).gte("criado_em", new Date(Date.now() - 60_000).toISOString());
   if ((count ?? 0) >= 40) return json({ erro: "Muitas consultas seguidas. Aguarde um minuto." }, 429);
 
-  const contatos = await contatosDe(tel);
+  const contatos = interno ? [] : await contatosDe(tel!);
+
+  // ---------- ocorrências da Bia: listar, fechar, pedir ajuda ----------
+  if (acao === "ocorrencias") {
+    if (!interno && !contatos.length) return json({ conhecido: false, erro: "Este WhatsApp não está cadastrado no suporte de nenhuma empresa." }, 403);
+    const emp = interno ? null : (contatos.find((x) => x.empresa_id === b.empresa_id) ?? contatos[0]).empresa_id;
+    const r = await acOcorrencias(emp);
+    await registrar(k, emp, quemTel, acao, entrada, { abertas: r.abertas.length });
+    return json(r);
+  }
+  if (acao === "resolver_ocorrencia" || acao === "pedir_ajuda") {
+    if (!oc) return json({ erro: "Mande ocorrencia_id (veja em ocorrencias)" }, 400);
+    if (!interno && !contatos.some((x) => x.empresa_id === oc.empresa_id)) return json({ erro: "Essa ocorrência não é da empresa deste contato" }, 403);
+    if (oc.resolvido_em) return json({ ok: true, ja_resolvida: true, resolucao: oc.resultado?.resolucao ?? null });
+    const texto = String(acao === "resolver_ocorrencia" ? b.resolucao ?? "" : b.motivo ?? b.resolucao ?? "").trim().slice(0, 1500);
+    if (texto.length < 10) return json({ erro: acao === "resolver_ocorrencia" ? "Escreva em resolucao o que foi verificado e feito" : "Escreva em motivo o que já foi verificado e por que precisa de ajuda" }, 400);
+    const agora = new Date().toISOString();
+    const res = acao === "resolver_ocorrencia"
+      ? { ...(oc.resultado ?? {}), status: "resolvida", resolucao: texto, resolvido_por: k.nome, resolvido_em: hora(agora) }
+      : { ...(oc.resultado ?? {}), status: "pediu_ajuda", pedido_de_ajuda: texto, pedido_por: k.nome, pedido_em: hora(agora) };
+    await db.from("suporte_registros").update({ resultado: res, ...(acao === "resolver_ocorrencia" ? { resolvido_em: agora } : {}) }).eq("id", oc.id);
+    await registrar(k, oc.empresa_id, quemTel, acao, entrada, { ocorrencia_id: oc.id });
+    return json({ ok: true, ocorrencia_id: oc.id, situacao: res.status, mensagem: acao === "resolver_ocorrencia" ? "Resolução registrada no relatório." : "Pedido de ajuda registrado para Tom." });
+  }
+  if (interno) {
+    // consultas na empresa da ocorrência
+    const emp = oc!.empresa_id;
+    let r: any;
+    try {
+      switch (acao) {
+        case "lojas": { r = await acLojas(emp); const lid = oc!.entrada?.loja_id; if (lid) r = { loja_da_ocorrencia: r.lojas.find((l: any) => l.loja_id === lid) ?? null, outras_lojas: r.lojas.filter((l: any) => l.loja_id !== lid) }; break; }
+        case "vendas": r = await acVendas(emp, b); break;
+        case "produto": r = await acProduto(emp, b); break;
+        case "notas": r = await acNotas(emp, b); break;
+        case "pagamentos": r = await acPagamentos(emp, b); break;
+        default: return json({ erro: "Com ocorrencia_id dá para usar: lojas, vendas, produto, notas, pagamentos, resolver_ocorrencia, pedir_ajuda" }, 400);
+      }
+    } catch (e) {
+      await registrar(k, emp, quemTel, acao, entrada, { erro: String((e as Error).message ?? e) }, false);
+      return json({ erro: "Não consegui consultar agora. Tente de novo em instantes; se repetir, use pedir_ajuda." }, 500);
+    }
+    await registrar(k, emp, quemTel, acao, entrada, r?.erro ? r : { ok: true }, !r?.erro);
+    return json({ empresa: oc!.entrada?.empresa_nome, ocorrencia_id: oc!.id, ...r }, r?.erro ? 422 : 200);
+  }
 
   // chamado para a equipe PagNow: vale até para número desconhecido
   if (acao === "chamado") {
@@ -244,7 +372,7 @@ Deno.serve(async (req) => {
       case "produto": r = await acProduto(c.empresa_id, b); break;
       case "notas": r = await acNotas(c.empresa_id, b); break;
       case "pagamentos": r = await acPagamentos(c.empresa_id, b); break;
-      default: return json({ erro: "Ação desconhecida", acoes: ["quem", "lojas", "vendas", "produto", "notas", "pagamentos", "chamado"] }, 400);
+      default: return json({ erro: "Ação desconhecida", acoes: ["quem", "lojas", "vendas", "produto", "notas", "pagamentos", "chamado", "ocorrencias", "resolver_ocorrencia", "pedir_ajuda"] }, 400);
     }
   } catch (e) {
     await registrar(k, c.empresa_id, telefone, acao, entrada, { erro: String((e as Error).message ?? e) }, false);

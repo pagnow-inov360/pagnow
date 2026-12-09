@@ -1893,7 +1893,7 @@ function telaCfg(){try{const a=sessionStorage.getItem('cfgAba');if(a){CFG_ABA=a;
    <div class="row" style="align-items:end;gap:12px;flex-wrap:wrap"><label class="f" style="width:150px">Markup (%)<input id="cfgMk" inputmode="decimal" value="${String(Math.round((1/(regra().divisor||.57)-1)*1000)/10).replace('.',',')}" ${dono?'':'disabled'}></label><label class="f" style="width:190px">Terminar o preço em<select id="cfgTerm" ${dono?'':'disabled'}>${[0,49,90,99].map(c=>`<option value="${c}" ${c===regra().terminacaoCentavos?'selected':''}>,${String(c).padStart(2,'0')}</option>`).join('')}</select></label><p class="mu sm" id="cfgMkEx" style="flex:1;min-width:200px;margin:0 0 10px"></p></div>
    ${dono?'<div class="row"><span class="sp"></span><button class="btn pri" id="salvarPreco">Salvar</button></div>':'<p class="mu sm">Só o dono pode mudar o markup.</p>'}</div>
   <div id="cfgAvisos"></div><div id="cfgSuporte"></div>`;
- import('./suporte.js?v=1').then(m=>{const el=$('#cfgSuporte');if(el)return m.cfgSuporte({...ctxBeep(),mostrar:cfgMostrar},el)}).catch(()=>{});
+ import('./suporte.js?v=2').then(m=>{const el=$('#cfgSuporte');if(el)return m.cfgSuporte({...ctxBeep(),mostrar:cfgMostrar},el)}).catch(()=>{});
  import('./avisos.js?v=30').then(m=>{const el=$('#cfgAvisos');if(el)return m.cfgAvisos(ctxBeep(),el)}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
  M.querySelectorAll('[data-ca]').forEach(b=>b.onclick=()=>{CFG_ABA=b.dataset.ca;M.querySelectorAll('[data-ca]').forEach(x=>x.classList.toggle('on',x===b));cfgMostrar()});cfgMostrar();
  $('#cartazCam').onclick=async()=>{const dias=S.emp.dias_video||3,g=S.emp.gravacao||'intercorrencias';$('#modal').classList.add('wide');
