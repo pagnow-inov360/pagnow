@@ -102,6 +102,17 @@ class MainActivity : AppCompatActivity() {
                 // links externos (anúncios, WhatsApp) não saem do caixa: o caixa é de uso público
                 return true
             }
+            // o motor da página (WebView) caiu ou foi atualizado: sem isto o Android fecha o app inteiro.
+            // Abre o caixa de novo na hora, com uma página nova.
+            @androidx.annotation.RequiresApi(26)
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                Diag.log("motor da página caiu (${if (detail.didCrash()) "erro" else "memória"}): reabrindo o caixa")
+                try { (view.parent as? android.view.ViewGroup)?.removeView(view); view.destroy() } catch (_: Throwable) {}
+                webMorta = true
+                startActivity(Intent(this@MainActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                finish()
+                return true
+            }
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
@@ -182,10 +193,15 @@ class MainActivity : AppCompatActivity() {
         if (hasFocus) telaCheia()
     }
 
+    // vigia: renova a cada minuto o alarme que traz o caixa de volta se o app for fechado sem aviso
+    private var webMorta = false
+    private val vigia = object : Runnable { override fun run() { Quiosque.vigiar(); mao.postDelayed(this, 60_000L) } }
+
     override fun onResume() {
         super.onResume(); web.onResume()
         abrirPaginaCerta()
         Quiosque.voltouATela()
+        mao.removeCallbacks(vigia); mao.post(vigia)
         Quiosque.religarSeHora()
         Quiosque.garantir(this)
         js("window.beepNativoVoltou&&window.beepNativoVoltou()")
@@ -215,11 +231,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun abrirQuiosque() = startActivity(Intent(this, QuiosqueActivity::class.java))
     // avisa o servidor que o PagNow saiu da tela ("Sistema fora do ar"); a volta é avisada pelo beepNativoVoltou no onResume
-    override fun onPause() { web.evaluateJavascript("window.beepSaiuTela&&window.beepSaiuTela()", null); web.onPause(); super.onPause() }
+    override fun onPause() {
+        mao.removeCallbacks(vigia)
+        if (!webMorta) { web.evaluateJavascript("window.beepSaiuTela&&window.beepSaiuTela()", null); web.onPause() }
+        super.onPause()
+    }
     // fora da tela (Início, outro app, app fechado): com o quiosque ligado, o caixa volta sozinho em 5 min
     override fun onStop() { Quiosque.saiuDaTela(); super.onStop() }
-    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web.saveState(outState) }
-    override fun onDestroy() { Trava.aoMudar = null; tts?.shutdown(); reconhecedor?.destroy(); web.destroy(); super.onDestroy() }
+    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); if (!webMorta) web.saveState(outState) }
+    override fun onDestroy() { Trava.aoMudar = null; tts?.shutdown(); reconhecedor?.destroy(); if (!webMorta) web.destroy(); super.onDestroy() }
 
     // voz mais natural em português do Brasil instalada no tablet: só vozes que funcionam sem internet
     // (a internet da loja é instável), maior qualidade e menor atraso; se nada servir, fica a voz padrão

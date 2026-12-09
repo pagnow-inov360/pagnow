@@ -3,6 +3,7 @@ package br.com.beep.caixa
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.app.admin.DeviceAdminReceiver
 import android.app.admin.DevicePolicyManager
@@ -160,10 +161,33 @@ object Quiosque {
     /** O caixa voltou para a frente: não precisa mais trazer de volta. */
     fun voltouATela() = cancelarAlarme(VOLTAR, 9)
 
+    /**
+     * Vigia: enquanto o caixa está na tela, empurra para a frente (a cada minuto) um alarme que o traz de volta.
+     * Se o app for fechado sem aviso (o Android mata o app quando atualiza o "Android System WebView",
+     * falta de memória), ninguém renova o alarme e o caixa volta sozinho em até VIGIA_MIN minutos,
+     * por cima da tela de bloqueio.
+     */
+    const val VIGIA_MIN = 3
+    fun vigiar() {
+        if (!ligado || emPausa()) return
+        alarme(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + VIGIA_MIN * 60_000L, VOLTAR, 9)
+    }
+
+    /** O Android deixa o app abrir sozinho (vindo de um alarme) só com proteção total ou com a permissão "sobrepor a outros apps". */
+    fun podeAbrirSozinho(): Boolean = protecaoTotal() || (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(app))
+
+    /** O tablet tem PIN/senha/padrão do Android. Depois de reiniciar, nenhum app abre até alguém digitar. */
+    fun temPinAndroid(): Boolean = try {
+        Build.VERSION.SDK_INT >= 23 && (app.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure
+    } catch (_: Throwable) { false }
+
     private fun intencao(acao: String, cod: Int): PendingIntent = PendingIntent.getBroadcast(app, cod,
         Intent(app, InicioReceiver::class.java).setAction(acao), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun alarme(tipo: Int, quando: Long, acao: String, cod: Int) {
-        try { (app.getSystemService(Context.ALARM_SERVICE) as AlarmManager).set(tipo, quando, intencao(acao, cod)) }
+        try {
+            val am = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(tipo, quando, intencao(acao, cod)) else am.set(tipo, quando, intencao(acao, cod))
+        }
         catch (e: Throwable) { Diag.log("quiosque: alarme falhou: ${e.message}") }
     }
     private fun cancelarAlarme(acao: String, cod: Int) {
@@ -198,6 +222,7 @@ object Quiosque {
         .put("protecao", if (protecaoTotal()) "total" else "basica").put("pausa", emPausa())
         .put("religa", religarEm > 0L)
         .put("painel", doPainelEm ?: JSONObject.NULL)
+        .put("pin_android", temPinAndroid()).put("abre_sozinho", podeAbrirSozinho())
 
     // ---------- travar e soltar ----------
     /** Chamado sempre que o caixa volta para a frente: se o quiosque está ligado, trava. */
@@ -315,6 +340,8 @@ class AdminQuiosque : DeviceAdminReceiver()
 class InicioReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Quiosque.iniciar(ctx)
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) Diag.log("tablet ligou/reiniciou (quiosque ${if (Quiosque.ligado) "ligado" else "desligado"})")
+        if (intent.action == Quiosque.VOLTAR && Quiosque.ligado && !Quiosque.emPausa()) Diag.log("vigia: caixa fora da tela, trazendo de volta (abre sozinho: ${Quiosque.podeAbrirSozinho()})")
         // caixa fora da tela há 5 min: durante a pausa de ajustes não traz de volta (o fim da pausa traz)
         if (intent.action == Quiosque.VOLTAR && Quiosque.emPausa()) return
         if (intent.action != Quiosque.VOLTAR) Quiosque.encerrarPausa()

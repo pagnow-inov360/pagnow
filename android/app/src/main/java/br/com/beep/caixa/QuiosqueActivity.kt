@@ -256,6 +256,27 @@ class QuiosqueActivity : AppCompatActivity() {
             if (total) "Este tablet foi preparado para o PagNow: a barra do Android some e não há como sair sem o PIN."
             else "Neste tablet o Android pede para fixar o app. Para travar de verdade, prepare o tablet como mostra o guia de instalação.",
             if (total) verde else amarelo))
+        // o que impede o caixa de voltar sozinho depois de fechar ou de o tablet reiniciar
+        if (!Quiosque.podeAbrirSozinho()) {
+            b1.addView(linhaInfo("Falta permitir que o caixa volte sozinho",
+                "Se o app fechar (atualização do Android, falta de memória), o caixa só volta sozinho com esta permissão. Toque abaixo e ligue \"Permitir sobreposição\" para o PagNow.",
+                amarelo))
+            b1.addView(botao("Permitir que o caixa volte sozinho", true) {
+                if (ligado) Quiosque.pausar(this)
+                try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Throwable) {}
+                finish()
+            })
+        }
+        if (Quiosque.temPinAndroid()) {
+            b1.addView(linhaInfo("Tablet com PIN do Android",
+                "Se o tablet reiniciar, ele para na tela \"Insira o PIN\" e o caixa não abre até alguém digitar. O PIN do quiosque já protege o caixa: tire o do Android em Segurança › Bloqueio de tela › Nenhum.",
+                amarelo))
+            b1.addView(botao("Abrir o bloqueio de tela do Android", false) {
+                if (ligado) Quiosque.pausar(this)
+                try { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Throwable) {}
+                finish()
+            })
+        }
         Quiosque.doPainelEm?.let { quando ->
             b1.addView(texto("Última configuração vinda do Painel: ${dataBr(quando)}.", 13, cinza).apply { setPadding(0, dp(12), 0, 0) })
         }
