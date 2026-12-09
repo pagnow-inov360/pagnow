@@ -106,6 +106,7 @@ function entender(txt) {
   if (/produtos?\s+(inativos|desativados)/.test(n)) return { tipo: 'filtroProd', filtro: 'inativos' };
 
   if (/^(cadastrar|novo|criar|adicionar|incluir)\s+(um\s+)?produto/.test(n)) return { tipo: 'novoProduto', nome: n.replace(/^(cadastrar|novo|criar|adicionar|incluir)\s+(um\s+)?produto\s*/, '') };
+  if (/(nova|criar|cadastrar|adicionar|incluir)\s+(uma\s+)?(nova\s+)?(loja|unidade|ponto de venda)/.test(n)) return { tipo: 'novaLoja' };
   if (/(novo|ativar|instalar|adicionar)\s+(um\s+)?(novo\s+)?(caixa|tablet|aparelho)|codigo de ativacao|gerar codigo/.test(n)) return { tipo: 'novoCaixa' };
 
   m = n.match(/(venda|vendas|faturamento|faturei|vendi|vendeu|vendemos)(.*)$/);
@@ -185,6 +186,7 @@ const ACOES = {
   filtroProd(it) { C.setFiltroProd(it.filtro); ir('prod'); },
   novoProduto(it) { ir('prod', () => { C.novoProduto(); if (it.nome) { const f = document.querySelector('#prF [name=nome]'); if (f) f.value = C.bonito(it.nome); } }); },
   novoCaixa() { ir('cx', () => C.gerarCodigo()); },
+  novaLoja() { ir('cx', () => C.novaLoja()); },
   repor(it) { if (it.loja) C.setLojaAbs(it.loja.id); ir('abs'); },
 
   async vendas(it, R) {

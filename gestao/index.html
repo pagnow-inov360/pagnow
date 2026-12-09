@@ -469,7 +469,7 @@ function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.na
 
 // ---------- agente "Configurar minha loja" (arquivo próprio, carregado só quando abre a tela) ----------
 const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,precoSugerido,regra,lojas,carregar,render,
- ir:t=>ir(t),setFiltroProd:k=>{PR.filtroPend=k;PR.pag=0;if(LST.prod){LST.prod.chip=k;LST.prod.q=''}},setDiaVendas:d=>{VD.dia=d},setLocalEstoque:id=>{EST_LOCAL=id},setLojaAbs:id=>{ABS_LOJA=id},verSugestoesMM:()=>{AB.vista='sug'},contarAcoes:n=>{const e=$('#navAcoes');if(e){e.hidden=!n;e.textContent=n>99?'99+':n}},novoProduto:()=>prEditar(null),editarProduto:id=>prEditar(id),gerarCodigo,apiPag,apiNf,cartaoMp,cartaoNf,
+ ir:t=>ir(t),setFiltroProd:k=>{PR.filtroPend=k;PR.pag=0;if(LST.prod){LST.prod.chip=k;LST.prod.q=''}},setDiaVendas:d=>{VD.dia=d},setLocalEstoque:id=>{EST_LOCAL=id},setLojaAbs:id=>{ABS_LOJA=id},verSugestoesMM:()=>{AB.vista='sug'},contarAcoes:n=>{const e=$('#navAcoes');if(e){e.hidden=!n;e.textContent=n>99?'99+':n}},novoProduto:()=>prEditar(null),editarProduto:id=>prEditar(id),gerarCodigo,novaLoja,apiPag,apiNf,cartaoMp,cartaoNf,
  abrirAssistente:async e=>{const m=await import('./assistente.js?v=4');m.abrirAssistente(ctxBeep(),e)},resumoAssistente:async()=>{const m=await import('./assistente.js?v=3');return m.resumoAssistente(ctxBeep())}});
 // conta nova (sem produtos): abre os primeiros passos sozinho
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
@@ -477,7 +477,7 @@ async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serv
 async function talvezAssistente(){if(S.papel!=='dono'||S.produtos.length)return;try{const c=ctxBeep(),r=await c.resumoAssistente();if(!r.concluido)c.abrirAssistente()}catch(e){}}
 async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=7');if(S.tela!==t0)return;await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
-async function abrirCmd(t=''){try{const m=await import('./comando.js?v=4');m.abrirComando(ctxBeep(),t)}catch(e){toast('Não foi possível abrir: '+e.message)}}
+async function abrirCmd(t=''){try{const m=await import('./comando.js?v=5');m.abrirComando(ctxBeep(),t)}catch(e){toast('Não foi possível abrir: '+e.message)}}
 addEventListener('keydown',e=>{if(!S.emp||!$('#main'))return;const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k==='k'){e.preventDefault();abrirCmd()}else if(k==='/'&&!/input|textarea|select/i.test(document.activeElement?.tagName||'')&&!$('#modal').classList.contains('on')){e.preventDefault();abrirCmd()}});
 addEventListener('unhandledrejection',e=>{if($('#modal')?.classList.contains('cmdmodal'))toast(e.reason?.message||'Não deu certo')});
 
@@ -1478,8 +1478,8 @@ function abLote(L){const F=AB.ctl?AB.ctl.aplicar():L;if(!F.length)return toast('
 
 // ---------- tela: caixas ----------
 async function telaCx(){const M=$('#main');
- M.innerHTML=`<div class="head"><div><h1>Caixas</h1><p>Aparelhos ativados em cada loja. Gere um código para ativar um caixa novo.</p></div><button class="btn pri" id="novoCx">+ Ativar caixa novo</button></div><div id="cCorpo"><p class="vazio">Carregando…</p></div><div id="cxFab"></div>`;
- $('#novoCx').onclick=gerarCodigo;import('./kit.js?v=4').then(m=>m.cartaoFabrica({sb,$,esc,toast,modal,fechar,SB_URL},$('#cxFab'))).catch(()=>{});
+ M.innerHTML=`<div class="head"><div><h1>Caixas</h1><p>Lojas e aparelhos ativados em cada uma. Crie uma loja nova ou gere um código para ativar um caixa.</p></div><div class="row">${S.papel==='dono'?'<button class="btn" id="novaLoja">+ Nova loja</button>':''}<button class="btn pri" id="novoCx">+ Ativar caixa novo</button></div></div><div id="cCorpo"><p class="vazio">Carregando…</p></div><div id="cxFab"></div>`;
+ $('#novoCx').onclick=gerarCodigo;if($('#novaLoja'))$('#novaLoja').onclick=novaLoja;import('./kit.js?v=4').then(m=>m.cartaoFabrica({sb,$,esc,toast,modal,fechar,SB_URL},$('#cxFab'))).catch(()=>{});
  const lerCx=c=>sb.from('dispositivos').select(c).eq('empresa_id',S.emp.id).order('ativo',{ascending:false}).order('ultimo_sinal',{ascending:false,nullsFirst:false});
  // se o banco ainda não tem a coluna do quiosque, a lista de caixas continua abrindo
  let {data,error}=await lerCx('id,nome,local_id,ultimo_sinal,ativo,ativado_em,tipo,qlig:quiosque->ligado,qpin:quiosque->tem_pin,qpag:quiosque->>pagina,qem:quiosque->>atualizado,qtrava:trava->ligada,mp_terminal_id,stone_serial,maquininha_principal');
@@ -1606,6 +1606,8 @@ async function listaContingencias(){const C=$('#cCont');if(!C)return;const {data
  const nome=id=>S.locais.find(l=>l.id===id)?.nome||'—';
  C.innerHTML=`<table class="tbl"><thead><tr><th>Loja</th><th>Caiu</th><th>Voltou</th><th class="n">Duração</th><th class="n">Vendas no app</th></tr></thead><tbody>${data.map(c=>{const vs=vendas.filter(v=>v.local_id===c.local_id&&v.finalizada_em>=c.inicio&&(!c.fim||v.finalizada_em<=c.fim)),t=vs.reduce((a,v)=>a+v.total,0);
   return `<tr><td><b>${esc(nome(c.local_id))}</b><span class="mu" style="display:block;font-size:12px">${c.dispositivo_id?'Caixa '+esc(c.dispositivos?.nome||''):'Todos os caixas'}</span></td><td class="num">${hm(c.inicio)}</td><td>${c.fim?`<span class="num">${hm(c.fim)}</span>`:'<span class="pill warn">Ainda sem internet</span>'}</td><td class="n num">${duracao(c.inicio,c.fim)}</td><td class="n num">${vs.length?`${vs.length} · <b>${brl(t)}</b>`:'<span class="mu">0</span>'}</td></tr>`}).join('')||'<tr><td colspan="5" class="vazio">Nenhuma queda registrada.</td></tr>'}</tbody></table>`}
+// Nova loja com mix, preços e configuração de uma loja modelo (só o dono). Depois de criar, a tela de Caixas recarrega.
+async function novaLoja(){try{const m=await import('./nova-loja.js?v=1');await m.abrirNovaLoja({...ctxBeep(),depois:()=>{if(S.tela==='cx')telaCx()}})}catch(e){toast('Não foi possível abrir: '+e.message)}}
 async function gerarCodigo(){const {data:{session}}=await sb.auth.getSession();const r=await fetch(SB_URL+'/functions/v1/gestao',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+session.access_token},body:JSON.stringify({acao:'gerar_ativacao'})});const j=await r.json();if(!r.ok)return toast(j.erro||'Não foi possível gerar');
  const link=`${BASE}#c=${j.codigo}`;let qr='';try{const {default:Q}=await import('https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/+esm');const q=Q(0,'M');q.addData(link);q.make();qr=q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){}
  modal(`<h2>Código para ativar um caixa</h2><p class="mu">Leia o QR com a câmera do tablet ou do celular: ele abre o caixa com o código preenchido. Vale uma vez, até ${new Date(j.expira_em).toLocaleString('pt-BR')}.</p>

@@ -195,6 +195,7 @@ Mixes de produtos prontos (ex.: "Condomínio médio"). Cada loja usa um. Criar, 
 
 ### Caixas
 Aparelhos ativados em cada loja: nome, situação (online, sem sinal há X, desativado), quiosque, último sinal, ativado em.
+- **+ Nova loja** (só o dono): nome, CEP/endereço e **loja modelo**. A loja nasce com o mix, os preços, o mínimo e máximo e a configuração do caixa da modelo (tela, voz, produtos sem estoque, só Pix, app do cliente e contingência). Não copia estoque, caixas nem maquininha. **Preencher com a Inteligência** escolhe como modelo a loja que mais vendeu em 30 dias e completa o endereço pelo CEP. Também por "nova loja" na barra Buscar.
 - **+ Ativar caixa novo:** gera QR e código (vale uma vez, até a hora mostrada). Para PDV do vendedor, usar o link `/vendedor/`.
 - **Desativar:** corta o acesso do aparelho na hora (ex.: celular perdido). Para voltar, ativa de novo com código novo.
 - **Quiosque:** liga/desliga, tela que abre (Autoatendimento/Vendedor), PIN.
