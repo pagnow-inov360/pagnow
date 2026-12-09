@@ -193,9 +193,9 @@ class MainActivity : AppCompatActivity() {
         if (hasFocus) telaCheia()
     }
 
-    // vigia: renova a cada minuto o alarme que traz o caixa de volta se o app for fechado sem aviso
+    // vigia: renova a cada 20 s o alarme que traz o caixa de volta se o app for fechado sem aviso
     private var webMorta = false
-    private val vigia = object : Runnable { override fun run() { Quiosque.vigiar(); mao.postDelayed(this, 60_000L) } }
+    private val vigia = object : Runnable { override fun run() { Quiosque.vigiar(); mao.postDelayed(this, Quiosque.RENOVA_MS) } }
 
     override fun onResume() {
         super.onResume(); web.onResume()
@@ -236,7 +236,7 @@ class MainActivity : AppCompatActivity() {
         if (!webMorta) { web.evaluateJavascript("window.beepSaiuTela&&window.beepSaiuTela()", null); web.onPause() }
         super.onPause()
     }
-    // fora da tela (Início, outro app, app fechado): com o quiosque ligado, o caixa volta sozinho em 5 min
+    // fora da tela (Início, outro app, app fechado): com o quiosque ligado, o caixa volta sozinho em 1 min
     override fun onStop() { Quiosque.saiuDaTela(); super.onStop() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); if (!webMorta) web.saveState(outState) }
     override fun onDestroy() { Trava.aoMudar = null; tts?.shutdown(); reconhecedor?.destroy(); if (!webMorta) web.destroy(); super.onDestroy() }
