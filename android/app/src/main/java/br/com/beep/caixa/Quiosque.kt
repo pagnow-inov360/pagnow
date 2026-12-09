@@ -153,24 +153,26 @@ object Quiosque {
     }
 
     // ---------- PagNow fora da tela ----------
-    /** O caixa saiu da tela (botão Início, outro app, app fechado): com o quiosque ligado, volta sozinho em VOLTA_MIN min. */
+    /** O caixa saiu da tela (botão Início, outro app, app fechado): com o quiosque ligado, volta sozinho em 1 min. */
     fun saiuDaTela() {
         if (!ligado || emPausa()) return
-        alarme(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + VOLTA_MIN * 60_000L, VOLTAR, 9)
+        alarme(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + VIGIA_MS, VOLTAR, 9, exato = true)
     }
     /** O caixa voltou para a frente: não precisa mais trazer de volta. */
     fun voltouATela() = cancelarAlarme(VOLTAR, 9)
 
     /**
-     * Vigia: enquanto o caixa está na tela, empurra para a frente (a cada minuto) um alarme que o traz de volta.
+     * Vigia: enquanto o caixa está na tela, empurra para a frente (a cada 20 s) um alarme que o traz de volta.
      * Se o app for fechado sem aviso (o Android mata o app quando atualiza o "Android System WebView",
-     * falta de memória), ninguém renova o alarme e o caixa volta sozinho em até VIGIA_MIN minutos,
+     * falta de memória), ninguém renova o alarme e o caixa volta sozinho em até 1 minuto,
      * por cima da tela de bloqueio.
      */
-    const val VIGIA_MIN = 3
+    /** Tempo para o caixa voltar sozinho (pedido de Tom 09/12: 1 minuto). O vigia renova a cada RENOVA_MS. */
+    const val VIGIA_MS = 60_000L
+    const val RENOVA_MS = 20_000L
     fun vigiar() {
         if (!ligado || emPausa()) return
-        alarme(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + VIGIA_MIN * 60_000L, VOLTAR, 9)
+        alarme(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + VIGIA_MS, VOLTAR, 9, exato = true)
     }
 
     /** O Android deixa o app abrir sozinho (vindo de um alarme) só com proteção total ou com a permissão "sobrepor a outros apps". */
@@ -183,10 +185,13 @@ object Quiosque {
 
     private fun intencao(acao: String, cod: Int): PendingIntent = PendingIntent.getBroadcast(app, cod,
         Intent(app, InicioReceiver::class.java).setAction(acao), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    private fun alarme(tipo: Int, quando: Long, acao: String, cod: Int) {
+    private fun alarme(tipo: Int, quando: Long, acao: String, cod: Int, exato: Boolean = false) {
         try {
             val am = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(tipo, quando, intencao(acao, cod)) else am.set(tipo, quando, intencao(acao, cod))
+            // alarme exato: o Android não adia (o comum pode atrasar alguns minutos)
+            val podeExato = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+            if (exato && podeExato && Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(tipo, quando, intencao(acao, cod))
+            else if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(tipo, quando, intencao(acao, cod)) else am.set(tipo, quando, intencao(acao, cod))
         }
         catch (e: Throwable) { Diag.log("quiosque: alarme falhou: ${e.message}") }
     }
