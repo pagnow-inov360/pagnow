@@ -145,7 +145,7 @@ img.marca-propria{width:auto;object-fit:contain;border-radius:0}
 #espera .logoG.marca-texto{height:min(10vh,84px)}
 .pulso{width:120px;height:120px;border-radius:50%;background:var(--y);color:var(--yt);display:grid;place-items:center;animation:p 2.2s ease-in-out infinite}
 .pulso svg{width:56px;height:56px}.pulso .ic-toque,.modo-toque .pulso .ic-bip{display:none}.modo-toque .pulso .ic-toque{display:block}
-.modo-toque #esperaGrade,.modo-toque .vit-vazio svg{display:none}.formas.so-pix{grid-template-columns:1fr}.formas.so-pix .forma[data-f="pix"]{min-height:120px}
+.modo-toque #esperaGrade,.modo-toque .vit-vazio svg{display:none}.formas.so-pix{grid-template-columns:1fr}.formas.so-pix .forma[data-f="pix"]{min-height:120px}#pagamento .formas.so-pix{display:none}
 @keyframes p{0%,100%{box-shadow:0 0 0 0 rgba(var(--yr),.45)}50%{box-shadow:0 0 0 26px rgba(var(--yr),0)}}
 @media (prefers-reduced-motion:reduce){.pulso{animation:none}}
 /* câmera */
@@ -490,7 +490,7 @@ html.claro .c-card,html.claro .vit,html.claro .lista{box-shadow:0 1px 2px rgba(0
 <!-- pagamento -->
 <section class="tela" id="pagamento">
   <div class="topo"><button class="voltar-grande" id="voltarCarrinho" aria-label="Voltar para o carrinho"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Carrinho</button><span class="selo-sim" id="seloSim" style="display:none">PAGAMENTO SIMULADO</span></div>
-  <h1>Como quer pagar?</h1>
+  <h1 id="pagTit">Como quer pagar?</h1>
   <div class="total"><span class="mu">Total</span><span class="num" id="totalPag">R$ 0,00</span></div>
   <div class="cupom-linha" id="cupomLinha"></div>
   <p id="semPagamento" class="mu" style="display:none;text-align:center;font-size:18px;margin:18px 0">Pagamento indisponível neste caixa agora. Chame o responsável pela loja.</p>
@@ -929,7 +929,7 @@ function fecharIdade(ok){const pend=idadePend;idadePend=null;$('#idade').classLi
 $('#idadeSim').onclick=()=>fecharIdade(true);$('#idadeNao').onclick=()=>fecharIdade(false);
 
 // ---------- pagamento (simulado) ----------
-$('#btnPagar').onclick=()=>{clearTimeout(vozT);ajustarFormas();vozPend.clear();forma=null;document.querySelectorAll('.forma').forEach(f=>f.classList.remove('on'));atualizarPag();mostrar('pagamento');falar(resumoFalado()+(cupom?' Com o cupom, total: ':' Total: ')+valorFalado(totalPagar())+(cupom&&!cupom.total?'. Toque em finalizar compra.':'. Escolha como quer pagar.'));if(cupom)refrescarCupom()};
+$('#btnPagar').onclick=()=>{clearTimeout(vozT);ajustarFormas();vozPend.clear();forma=null;document.querySelectorAll('.forma').forEach(f=>f.classList.remove('on'));atualizarPag();mostrar('pagamento');if(soPixDireto()){if(cupom)refrescarCupom().then(irPixDireto);else irPixDireto();return}falar(resumoFalado()+(cupom?' Com o cupom, total: ':' Total: ')+valorFalado(totalPagar())+(cupom&&!cupom.total?'. Toque em finalizar compra.':'. Escolha como quer pagar.'));if(cupom)refrescarCupom()};
 $('#voltarCarrinho').onclick=()=>{if(pagReal){toast('Aguarde: pagamento em andamento na maquininha');return}mostrar('carrinho')};
 $('#formas').onclick=e=>{const b=e.target.closest('.forma');if(!b||pagReal||(cupom&&!cupom.total))return;forma=b.dataset.f;if(forma==='pix'&&pixReal()){document.querySelectorAll('.forma').forEach(f=>f.classList.toggle('on',f===b));cobrarMP('pix');return}if(cartaoReal()&&(forma==='credito'||forma==='debito')){document.querySelectorAll('.forma').forEach(f=>f.classList.toggle('on',f===b));cobrarCartao(forma);return}document.querySelectorAll('.forma').forEach(f=>f.classList.toggle('on',f===b));const txt={pix:'Abra o app do seu banco e leia o QR',debito:'Insira ou aproxime o cartão na maquininha',credito:'Insira ou aproxime o cartão na maquininha',tapon:'Encoste o cartão na parte de trás do aparelho'}[forma];
  $('#cobranca').innerHTML=(forma==='pix'?`<div class="qr" aria-label="QR do Pix (simulado)">${qrFake()}</div>`:'')+`<p style="font-size:18px">${txt}</p><p class="mu" style="font-size:13px">Teste: nada será cobrado. Escolha o resultado:</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%"><button class="btn bad" id="simNeg">Recusado</button><button class="btn ok" id="simOk">Aprovado</button></div>`;falar(txt);
@@ -982,9 +982,12 @@ async function cobrarMP(f,maq){if(pagReal)return;clearTimeout(inativo);
  mpAcompanhar()}
 // Pix de verdade: QR gerado pelo Mercado Pago; a venda só fecha quando o Mercado Pago confirma o pagamento
 function pixReal(){return !!(mpCfg&&mpCfg.pix)}
+// loja que não aceita cartão: não pergunta a forma, já abre o QR do Pix
+function soPixDireto(){return !!$('#formas')?.classList.contains('so-pix')&&pixReal()}
+function irPixDireto(){if(!soPixDireto()||pagReal||(cupom&&!cupom.total)||document.querySelector('.tela.on')?.id!=='pagamento')return false;forma='pix';document.querySelectorAll('.forma').forEach(f=>f.classList.toggle('on',f.dataset.f==='pix'));cobrarMP('pix');return true}
 function telaPix(r){const img=typeof r.pix_qr_img==='string'&&/^[A-Za-z0-9+/=]+$/.test(r.pix_qr_img)?r.pix_qr_img:'';
  $('#cobranca').innerHTML=`<div class="pag-real"><div class="qr" style="width:240px;height:240px;padding:10px">${img?`<img alt="QR do Pix" src="data:image/png;base64,${img}" style="width:100%;height:100%;image-rendering:pixelated">`:''}</div><p style="font-size:20px;font-weight:600" id="pagMsg">Pague com Pix</p><p class="mu" style="font-size:14px" id="pagSub">Abra o app do seu banco, escolha Pix e leia o QR · ${brl(r.total)}</p><button class="btn bad" id="pagCancelar" style="margin-top:12px">Cancelar</button></div>`;
- falar('Abra o app do seu banco, escolha Pix e leia o código na tela.');
+ falar((soPixDireto()?'Total: '+valorFalado(r.total)+'. ':'')+'Abra o app do seu banco, escolha Pix e leia o código na tela.');
  requestAnimationFrame(()=>$('#pagCancelar')?.scrollIntoView({block:'end',behavior:'smooth'}));
  $('#pagCancelar').onclick=async()=>{if(!pagReal||pagReal.cancelando)return;pagReal.cancelando=true;$('#pagMsg').textContent='Cancelando…';$('#pagCancelar').disabled=true;try{const c=await apiCartao('cancelar',{cobranca:pagReal.cobranca});if(!mpTratar(c)&&c.pedido==='nao_cancelou')cancelVolta('Não consegui cancelar. Tente de novo.')}catch(e){cancelVolta(navigator.onLine?'Não consegui cancelar agora. Tente de novo.':'Sem internet no caixa.')}}}
 async function mpAcompanhar(){const p=pagReal;if(!p||!p.mp)return;let falhasRede=0;
@@ -1025,8 +1028,8 @@ function mpTratar(c){const p=pagReal;if(!p)return true;const st=c.status;
   if(st==='cancelado'&&p.paraReserva){cobrarMP(p.forma,'reserva');return true}
   if(st==='cancelado'&&p.paraPix&&pixReal()){forma='pix';document.querySelectorAll('.forma').forEach(f=>f.classList.toggle('on',f.dataset.f==='pix'));cobrarMP('pix');return true}
   const tit=st==='recusado'?'Pagamento não aprovado':st==='expirado'?'Tempo esgotado':'Pagamento cancelado';
-  telaCobranca(tit,c.mensagem||'Tente de novo ou escolha outra forma.',btnsFalha());ligarFalha(p.forma);
-  falar(tit+'. Tente de novo ou escolha outra forma.');navigator.vibrate?.([200,80,200]);return true}
+  telaCobranca(tit,c.mensagem||(soPixDireto()?'Gere outro Pix para pagar.':'Tente de novo ou escolha outra forma.'),btnsFalha());ligarFalha(p.forma);
+  falar(tit+(soPixDireto()?'. Toque em gerar outro Pix.':'. Tente de novo ou escolha outra forma.'));navigator.vibrate?.([200,80,200]);return true}
  const m=$('#pagMsg'),sb=$('#pagSub');
  if(st==='verificar'){if(m)m.textContent='Confira a tela da maquininha'}
  else if(st==='na_maquininha'){if(m&&!p.cancelando)m.textContent='Siga as instruções na maquininha';if(sb)sb.textContent=(p.forma==='debito'?'Débito':'Crédito à vista')+' · '+brl(p.total)}
@@ -1041,7 +1044,7 @@ function itensVenda(){return carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))
 function desenharCupom(){const el=$('#cupomLinha');if(!el)return;
  if(!cupom){el.innerHTML=`<button class="cupom-btn" id="cupomAbrir">${ICO_CUPOM}Tenho um cupom de desconto</button>`;$('#cupomAbrir').onclick=abrirCupom;return}
  el.innerHTML=`<div class="cupom-ok">${ICO_CUPOM_OK}<span><b>${esc(cupom.nome)}</b><small>Cupom ${esc(cupom.codigo)} aplicado</small></span><b class="num">− ${brl(cupom.desconto)}</b><button id="cupomTirar">Tirar</button></div>`;
- $('#cupomTirar').onclick=()=>{if(pagReal){toast('Aguarde: pagamento em andamento');return}cupom=null;atualizarPag();falar('Cupom retirado. Total: '+valorFalado(totalC()))}}
+ $('#cupomTirar').onclick=()=>{if(pagReal){toast('Aguarde: pagamento em andamento');return}cupom=null;atualizarPag();if(irPixDireto())return;falar('Cupom retirado. Total: '+valorFalado(totalC()))}}
 function atualizarPag(){$('#totalPag').textContent=brl(totalPagar());desenharCupom();if(pagReal)return;const zero=!!cupom&&!cupom.total;
  $('#formas').style.display=zero?'none':'';const sp=$('#semPagamento');if(sp&&zero)sp.style.display='none';else ajustarFormas();
  forma=null;document.querySelectorAll('.forma').forEach(f=>f.classList.remove('on'));
@@ -1053,7 +1056,7 @@ function fecharCupom(){const m=$('#cupomM');if(m)m.classList.remove('on');try{$(
 async function usarCupom(){const i=$('#cupomCod'),b=$('#cupomUsar'),cod=i.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
  if(cod.length<4){$('#cupomErr').textContent='Digite o código completo do cupom';return}
  b.disabled=true;b.textContent='Conferindo…';$('#cupomErr').textContent='';armarInatividade('pagamento');
- try{const r=await api('cupom',{cupom:cod,itens:itensVenda()});cupom=r.cupom;fecharCupom();atualizarPag();
+ try{const r=await api('cupom',{cupom:cod,itens:itensVenda()});cupom=r.cupom;fecharCupom();atualizarPag();if(irPixDireto())return;
   falar('Cupom aplicado. Desconto de '+valorFalado(cupom.desconto)+'. '+(cupom.total?'Total: '+valorFalado(cupom.total)+'. Escolha como quer pagar.':'Esta compra não tem valor a pagar. Toque em finalizar compra.'))}
  catch(e){$('#cupomErr').textContent=navigator.onLine?e.message:'Sem internet. Tente de novo.'}
  finally{b.disabled=false;b.textContent='Aplicar cupom'}}
@@ -1077,7 +1080,7 @@ const pagbankCx=()=>typeof cat!=='undefined'&&cat?.maquininha==='pagbank';
 // cartão: Point/Stone pela nuvem, ou Moderninha Pro 2 do PagBank pelo app Android (Bluetooth) quando o Painel escolheu PagBank para este caixa
 function cartaoReal(){if(soPix())return false;if(pagbankCx()){const s=statusNativo();return !!(NATIVO&&s&&s.cartao)}return !!(mpCfg&&mpCfg.pronto)}
 // pagamento simulado só existe em loja de teste (o servidor também recusa nas outras)
-function ajustarFormas(){const real=cartaoReal(),sim=!real&&!!cat?.loja_teste&&!soPix(),nada=!real&&!sim&&!pixReal();const px=document.querySelector('.forma[data-f="pix"]');if(px)px.style.display=(real||!sim)&&!pixReal()?'none':'';document.querySelectorAll('.forma[data-f="debito"],.forma[data-f="credito"]').forEach(x=>x.style.display=real||sim?'':'none');const sp=$('#semPagamento');if(sp)sp.style.display=nada?'':'none';$('#formas').classList.toggle('so-pix',!real&&!sim&&pixReal()); /* caixa real nunca mostra Pix simulado */const av=$('#avisoSimulado');if(av)av.style.display=sim?'':'none';const ss=$('#seloSim');if(ss)ss.style.display=sim?'':'none';const t=document.querySelector('.forma[data-f="tapon"]');if(t)t.style.display=sim?'':'none';document.querySelectorAll('.forma[data-f="debito"] small,.forma[data-f="credito"] small').forEach(x=>x.textContent=real?'Na maquininha ao lado':'Na maquininha')}
+function ajustarFormas(){const real=cartaoReal(),sim=!real&&!!cat?.loja_teste&&!soPix(),nada=!real&&!sim&&!pixReal();const px=document.querySelector('.forma[data-f="pix"]');if(px)px.style.display=(real||!sim)&&!pixReal()?'none':'';document.querySelectorAll('.forma[data-f="debito"],.forma[data-f="credito"]').forEach(x=>x.style.display=real||sim?'':'none');const sp=$('#semPagamento');if(sp)sp.style.display=nada?'':'none';$('#formas').classList.toggle('so-pix',!real&&!sim&&pixReal());const pt=$('#pagTit');if(pt)pt.textContent=!real&&!sim&&pixReal()?'Pague com Pix':'Como quer pagar?'; /* caixa real nunca mostra Pix simulado */const av=$('#avisoSimulado');if(av)av.style.display=sim?'':'none';const ss=$('#seloSim');if(ss)ss.style.display=sim?'':'none';const t=document.querySelector('.forma[data-f="tapon"]');if(t)t.style.display=sim?'':'none';document.querySelectorAll('.forma[data-f="debito"] small,.forma[data-f="credito"] small').forEach(x=>x.textContent=real?'Na maquininha ao lado':'Na maquininha')}
 function telaCobranca(msg,sub,botoes){$('#cobranca').innerHTML=`<div class="pag-real"><div class="pag-anel" aria-hidden="true"></div><p style="font-size:20px;font-weight:600" id="pagMsg">${msg}</p><p class="mu" style="font-size:14px" id="pagSub">${sub||''}</p>${botoes||''}</div>`}
 async function cobrarCartao(f){if(mpCfg&&mpCfg.pronto&&!pagbankCx())return cobrarMP(f);if(pagReal)return;if(!(pagbankCx()&&NATIVO)){toast('Cartão indisponível neste caixa. Use o Pix ou chame o responsável.');return}if(cupom){toast('Com cupom, pague com Pix');return}clearTimeout(inativo);const nome=f==='debito'?'débito':'crédito';
  const itens=carrinho.map(i=>({produto_id:i.id,quantidade:i.q}));let total=totalC();
@@ -1090,14 +1093,14 @@ async function cobrarCartao(f){if(mpCfg&&mpCfg.pronto&&!pagbankCx())return cobra
  try{NATIVO.cobrar(pagReal.id,total,f)}catch(e){pagResultado(pagReal.id,{ok:false,mensagem:'Não foi possível falar com a maquininha',codigo:'PONTE'})}}
 window.beepPagEvento=(id,m)=>{if(!pagReal||id!==pagReal.id)return;const e=$('#pagMsg');if(e&&m)e.textContent=m;if(/senha/i.test(m||''))falar('Digite a senha na maquininha.')};
 window.beepPagResultado=(id,r)=>pagResultado(id,r);
-function btnsFalha(){return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:12px"><button class="btn" id="pagOutra">Outra forma</button><button class="btn ok" id="pagDeNovo">Tentar de novo</button></div>`}
+function btnsFalha(){if(soPixDireto())return `<button class="btn ok" id="pagDeNovo" style="margin-top:12px;width:100%">Gerar outro Pix</button>`;return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:12px"><button class="btn" id="pagOutra">Outra forma</button><button class="btn ok" id="pagDeNovo">Tentar de novo</button></div>`}
 function ligarFalha(f){const a=$('#pagDeNovo'),b=$('#pagOutra');if(a)a.onclick=()=>{const x=f||forma;if(x==='pix'&&pixReal())cobrarMP('pix');else cobrarCartao(x)};if(b)b.onclick=()=>{forma=null;document.querySelectorAll('.forma').forEach(x=>x.classList.remove('on'));$('#cobranca').innerHTML=resumoPag()};armarInatividade('pagamento')}
 async function pagResultado(id,r){if(!pagReal||id!==pagReal.id)return;const p=pagReal;pagReal=null;
  if(r&&r.ok){await registrarCartao(p,r);return}
  const msg=p.cancelado?'Pagamento cancelado':(r&&r.mensagem)||'Pagamento não aprovado';
  api('evento',{tipo:'pagamento_negado',venda_id:vendaId,itens:carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}))}).catch(()=>{});
  telaCobranca(p.cancelado?'Pagamento cancelado':'Pagamento não aprovado',msg,btnsFalha());ligarFalha(p.forma);
- falar(p.cancelado?'Pagamento cancelado.':'Pagamento não aprovado. Tente de novo ou escolha outra forma.');navigator.vibrate?.([200,80,200])}
+ falar(p.cancelado?'Pagamento cancelado.':soPixDireto()?'Pagamento não aprovado. Toque em gerar outro Pix.':'Pagamento não aprovado. Tente de novo ou escolha outra forma.');navigator.vibrate?.([200,80,200])}
 async function registrarCartao(p,r){const tot=p.total;
  const v={id:vendaId,iniciada_em:iniciada,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q})),forma:p.forma,simulado:false,maior18_confirmado_em:maior18Em,cartao:{valor:Number(r.valor)||tot,nsu:String(r.nsu||''),transacao:String(r.transacao||''),autorizacao:String(r.autorizacao||''),bandeira:String(r.bandeira||'')}};
  // o cartão já foi cobrado: a venda nunca se perde (vai para a fila se a internet falhar)
