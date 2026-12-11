@@ -109,6 +109,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--y);box-shadow:0 0 0 3
 .it b{display:block;font-weight:600;font-size:14.5px;line-height:1.3}
 .it small{display:block;color:var(--mu);font-size:12.5px;margin-top:2px}
 .it small em{font-style:normal;color:var(--warn)}
+.it small i.nv,.card small i.nv{font-style:normal;font-weight:700;color:var(--ok)}
 .qt{display:grid;grid-template-columns:38px 54px 38px;align-items:center;border-radius:12px;background:var(--p2);border:1px solid var(--line);overflow:hidden}
 .qt button{height:40px;display:grid;place-items:center;color:var(--ink);font-size:20px;font-weight:600}
 .qt input{height:40px;min-height:0;border:0;border-radius:0;background:transparent;text-align:center;padding:0;font:700 16px Manrope,Inter;box-shadow:none!important}
@@ -482,8 +483,8 @@ function desenharListas(){const el=$('#lCorpo');if(!el)return;const L=listasHoje
  el.innerHTML=L.map(x=>{const feitas=x.lojas.filter(l=>feitaLoja(x,l.local_id)).length,n=x.lojas.length;
   const quem=x.origem==='app'?(x.criado_por===D.user.id?'Gerada por você':'Gerada no celular'):'Enviada pelo Painel';
   return `<div class="secao" style="display:flex;justify-content:space-between;gap:10px"><span>${quem}${x.criado_em?' · '+new Date(x.criado_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}</span><span>${feitas} de ${n} ${n===1?'loja':'lojas'}</span></div>
-  <div class="cards">${x.lojas.slice().sort((a,b)=>a.ordem-b.ordem).map(l=>{const ok=feitaLoja(x,l.local_id),u=l.itens.filter(i=>i.urgente).length;
-   return `<button class="card lj${ok?' ok':''}" data-l="${x.id}|${l.local_id}" style="--c:${ok?'var(--ok)':'var(--y)'}"><span class="ic num">${ok?I.ok.replace(/width="44" height="44"/,'width="24" height="24"'):l.ordem}</span><span><b>${esc(l.nome)}</b><small>${l.itens.length} ${l.itens.length===1?'produto':'produtos'}${u?` · <em>${u} ${u===1?'urgente':'urgentes'}</em>`:''}${ok?' · feito':''}</small></span><span class="seta">${I.seta}</span></button>`}).join('')}</div>
+  <div class="cards">${x.lojas.slice().sort((a,b)=>a.ordem-b.ordem).map(l=>{const ok=feitaLoja(x,l.local_id),u=l.itens.filter(i=>i.urgente).length,nv=l.itens.filter(i=>i.novo).length;
+   return `<button class="card lj${ok?' ok':''}" data-l="${x.id}|${l.local_id}" style="--c:${ok?'var(--ok)':'var(--y)'}"><span class="ic num">${ok?I.ok.replace(/width="44" height="44"/,'width="24" height="24"'):l.ordem}</span><span><b>${esc(l.nome)}</b><small>${l.itens.length} ${l.itens.length===1?'produto':'produtos'}${u?` · <em>${u} ${u===1?'urgente':'urgentes'}</em>`:''}${nv?` · <i class="nv">${nv} ${nv===1?'novo':'novos'} na loja</i>`:''}${ok?' · feito':''}</small></span><span class="seta">${I.seta}</span></button>`}).join('')}</div>
   ${x.criado_por===D.user.id||D.papel!=='repositor'?`<div class="lfim"><button class="lnk sm bad" data-exc="${x.id}">Excluir esta lista</button></div>`:''}`}).join('');
  el.querySelectorAll('[data-exc]').forEach(b=>b.onclick=()=>excluirLista(L.find(x=>x.id===b.dataset.exc)));
  el.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const [lid,loc]=b.dataset.l.split('|');abrirLista(L.find(x=>x.id===lid),loc)});
@@ -510,7 +511,7 @@ function desenharFalta(){const el=$('#fLista');if(!el||!F?.lista)return;
  const falta=F.lista.itens.map(i=>({...i,f:Math.max(0,i.qtd-(tem.get(i.produto_id)||0))})).filter(i=>i.f>0);
  const tot=F.lista.itens.length,ok=tot-falta.length;
  el.innerHTML=`<div class="secao" style="display:flex;justify-content:space-between;margin-top:6px"><span>Falta pegar${falta.length?` (${falta.length})`:''}</span><span>${ok} de ${tot} ${tot===1?'produto':'produtos'}</span></div>
-  ${falta.length?`<div class="itens">${falta.map(i=>`<button class="it fal" data-f="${i.produto_id}"><div><b>${esc(bonito(i.p?.nome||i.nome))}</b><small>${i.urgente?'<em>Urgente</em> · ':''}${i.f<i.qtd?`faltam ${nf(i.f)} de ${nf(i.qtd)}`:'bipe ou toque para pegar tudo'}</small></div><span class="qtl num">${nf(i.f)}</span></button>`).join('')}</div>`
+  ${falta.length?`<div class="itens">${falta.map(i=>`<button class="it fal" data-f="${i.produto_id}"><div><b>${esc(bonito(i.p?.nome||i.nome))}</b><small>${i.urgente?'<em>Urgente</em> · ':''}${i.novo?'<i class="nv">Novo na loja</i> · ':''}${i.f<i.qtd?`faltam ${nf(i.f)} de ${nf(i.qtd)}`:'bipe ou toque para pegar tudo'}</small></div><span class="qtl num">${nf(i.f)}</span></button>`).join('')}</div>`
    :'<div class="info" style="--c:var(--ok)">'+I.ok.replace(/width="44" height="44"/,'width="18" height="18"')+'<div><b>Tudo da lista pego.</b> Confira e toque em Registrar.</div></div>'}
   ${F.itens.length?'<div class="secao" style="margin-top:18px">Já pegou</div>':''}`;
  el.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const i=F.lista.itens.find(y=>y.produto_id===b.dataset.f);if(!i?.p){toast('Produto fora do cadastro deste aparelho');return}
