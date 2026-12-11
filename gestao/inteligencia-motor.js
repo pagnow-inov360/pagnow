@@ -10,6 +10,10 @@ export const CFG_PADRAO = {
   parado_dias: 30,          // sem venda há tantos dias = parado
   compra_sem_venda_dias: 0, // fora da compra: sem venda na rede há mais de tantos dias (0 = desligado)
   margem_alvo: 35,          // % de margem que o dono considera saudável
+  // opções do abastecimento (Painel › Abastecimento; valem também para a lista gerada no celular)
+  abs_modo: 'ideal',        // ideal = Inteligência | max = completa até o máximo | min = só até o mínimo | vendido = repõe o que vende até a próxima visita
+  abs_novos: true,          // leva produtos do mix que a loja nunca teve e que o CD tem
+  abs_limitar_cd: true,     // não manda levar mais do que o CD tem
 };
 
 import { janelaCompra, janelaLoja, agendaDoProduto, aCaminho, embDoCodigo, embPadrao } from './logistica-agenda.js?v=5';
@@ -103,8 +107,12 @@ export function analisar(base, cad, cfgIn = {}) {
   const vendeEm = new Map();
   for (const v of base.produtos || []) if (n(v.q90) > 0) (vendeEm.get(v.local_id) ?? vendeEm.set(v.local_id, new Set()).get(v.local_id)).add(v.produto_id);
   const todosVendidos = new Set((base.produtos || []).filter(v => n(v.q90) > 0 && prod.get(v.produto_id)?.ativo !== false).map(v => v.produto_id));
+  // loja: mede só pelos produtos ativos que venderam nas últimas 4 semanas (o histórico antigo, de antes da
+  // contagem, trazia produtos que nem estão mais na loja e derrubava a confiança de uma loja já contada)
+  const recentes = new Map();
+  for (const v of base.produtos || []) if (n(v.q28) > 0 && prod.get(v.produto_id)?.ativo !== false) (recentes.get(v.local_id) ?? recentes.set(v.local_id, new Set()).get(v.local_id)).add(v.produto_id);
   for (const l of cad.locais) {
-    const alvo = l.tipo === 'cd' ? todosVendidos : (vendeEm.get(l.id) || new Set());
+    const alvo = l.tipo === 'cd' ? todosVendidos : (recentes.get(l.id)?.size ? recentes.get(l.id) : (vendeEm.get(l.id) || new Set()));
     let com = 0, tot = 0;
     for (const pid of alvo) { const s = saldoBruto(l.id, pid); if (s.q == null) continue; tot++; if (s.q > 0) com++; }
     if (tot) confianca.set(l.id, { ok: com / tot >= 0.5, com, tot });
@@ -164,8 +172,19 @@ export function analisar(base, cad, cfgIn = {}) {
       else if (r > 0 && dias <= ciclo) status = 'acaba';
       else if (r === 0 && i && i.dias >= cfg.parado_dias && s.q > 0) status = 'parado';
       const alvo = Math.max(max, Math.ceil(r * (ciclo + cfg.seguranca)));
-      // sem saldo confiável: repõe o que foi vendido no ciclo (modo "pelo que foi vendido")
-      const levar = s.q == null ? Math.ceil((sumiu ? rPrev : r) * ciclo) : Math.max(0, Math.ceil(alvo - s.q));
+      // quanto levar, pela opção escolhida no Painel (sem saldo confiável na loja, sempre "pelo que vende")
+      const vendeCiclo = Math.ceil((sumiu ? rPrev : r) * ciclo);
+      const modo = cfg.abs_modo || 'ideal';
+      let pedido = s.q == null || modo === 'vendido' ? vendeCiclo
+        : modo === 'max' ? (max > 0 ? Math.max(0, max - s.q) : Math.max(0, Math.ceil(alvo - s.q)))
+        : modo === 'min' ? (min > 0 && s.q < min ? min - s.q : 0)
+        : Math.max(0, Math.ceil(alvo - s.q));
+      // novo na loja: está no mix, nunca vendeu nem teve estoque aqui, e o CD tem
+      const cdS = cd ? saldoBruto(cd.id, p.id) : { q: null };
+      const novo = cfg.abs_novos !== false && !v && s.q != null && s.q <= 0 && cdS.fonte === 'pagnow' && cdS.q > 0;
+      if (novo) { pedido = max > 0 ? Math.max(0, max - s.q) : 3; status = 'novo'; }
+      // sem passar do que o CD tem (o que faltar vai para "Comprar para o CD")
+      const levar = cfg.abs_limitar_cd !== false && cdS.fonte === 'pagnow' ? Math.min(pedido, Math.max(0, cdS.q)) : pedido;
       // aprende o mín/máx: falta antes do próximo abastecimento => sobe; sobra para mais de um mês => desce
       let ajuste = null;
       const ideal = Math.ceil(r * (ciclo + cfg.seguranca));
@@ -173,7 +192,7 @@ export function analisar(base, cad, cfgIn = {}) {
       else if (r > 0 && max > 0 && i && i.dias >= 28 && max > r * 30 && max - Math.max(ideal, min) >= 3) ajuste = { tipo: 'descer', de: max, para: Math.max(ideal, min, 1) };
       else if (r > 0 && !max) ajuste = { tipo: 'definir', de: 0, para: Math.max(ideal, 1) };
       itensLoja.push({
-        loja: l, p, r, rPrev, saldo: s.q, fonte: s.fonte, negativo: !!s.negativo, dias, status, min, max, levar, ajuste,
+        loja: l, p, r, rPrev, saldo: s.q, fonte: s.fonte, negativo: !!s.negativo, dias, status, min, max, levar, pedido, novo, saldoCD: cdS.q, ajuste,
         quando: Number.isFinite(dias) && dias != null ? new Date(hoje.getTime() + dias * DIA) : null,
         preco: n(pl.preco), custo: custo(p.id), q90: n(v?.q90), ultima: v?.ultima || null,
         essencial: essencial.get(p.id) || null, abc: abc.get(p.id) || null, ciclo, visita: jl,
@@ -346,7 +365,7 @@ export function analisar(base, cad, cfgIn = {}) {
     abaixoCusto: abaixoCusto.length,
   };
 
-  return { margemLoja, abaixoCusto, abaixoProd, custoSubiu, saldoDe, cfg, hoje, lojas, cd, itensLoja, compra, compraSemVenda, parados, semVendaRede, margemBaixa, essencial, abc, resumo, infoLoja, ajustes, falta, acaba, sumiram, confianca };
+  return { margemLoja, abaixoCusto, abaixoProd, custoSubiu, saldoDe, cfg, hoje, lojas, cd, itensLoja, compra, compraSemVenda, parados, semVendaRede, margemBaixa, essencial, abc, resumo, infoLoja, ajustes, falta, acaba, sumiram, confianca, saldoCD: pid => (cd ? saldoBruto(cd.id, pid) : { q: null }) };
 }
 
 // ---- frases do "O que fazer hoje" e do cérebro (ordem = urgência)

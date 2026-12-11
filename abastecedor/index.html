@@ -529,7 +529,7 @@ async function enviarMarcas(){if(marcando||!navigator.onLine)return;const m=marc
  catch(e){}finally{marcando=false}}
 async function gerarMinha(){const b=$('#lGerar');if(!navigator.onLine){toast('Precisa de internet para gerar a lista');return}
  b.disabled=true;b.innerHTML='Calculando com a Inteligência…';
- try{const {gerarNoAparelho}=await import('../gestao/lista-abs.js?v=4');
+ try{const {gerarNoAparelho}=await import('../gestao/lista-abs.js?v=5');
   const g=await gerarNoAparelho(sb,D.emp.id);
   if(!g.lojas.length){toast('Nada para levar agora: as lojas estão abastecidas');b.disabled=false;b.innerHTML=I.lista.replace('<svg','<svg width="22" height="22"')+'Gerar minha lista';return}
   const r=await sb.from('listas_abastecimento').insert({empresa_id:D.emp.id,dia:g.dia,origem:'app',para_user:D.user.id,criado_por:D.user.id,criado_por_email:D.user.email||null,lojas:g.lojas}).select('id,dia,origem,para_user,criado_por,criado_por_email,lojas,feito,status,criado_em').single();
