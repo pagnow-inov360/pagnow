@@ -1,11 +1,11 @@
 // Lista do abastecedor: o que tirar do CD e levar a cada loja, na ordem da rota.
 // Usada pelo Painel (Abastecimento › Enviar para o abastecedor) e pelo app do abastecedor
 // ("Gerar minha lista", quando o dono libera). Os dois usam a mesma Inteligência (inteligencia-motor.js).
-import { analisar, CFG_PADRAO } from './inteligencia-motor.js?v=13';
+import { analisar, CFG_PADRAO } from './inteligencia-motor.js?v=14';
 import { lerAgenda, janelaLoja, dataDe } from './logistica-agenda.js?v=5';
 import { ordenarPeloCD } from './rota.js?v=1';
 
-const ORD = { sumiu: 0, falta: 0, acaba: 1, ok: 2, sem_saldo: 2, parado: 3 };
+const ORD = { sumiu: 0, falta: 0, acaba: 1, ok: 2, sem_saldo: 2, novo: 2, parado: 3 };
 
 // itens de uma loja: o mesmo critério da aba Abastecimento (levar > 0 e não parado), urgentes primeiro
 export function itensDaLoja(A, lojaId, qtd = x => x.levar) {
@@ -13,7 +13,7 @@ export function itensDaLoja(A, lojaId, qtd = x => x.levar) {
     .map(x => ({ x, q: Math.max(0, Math.round(+qtd(x) || 0)) }))
     .filter(o => o.q > 0)
     .sort((a, b) => (ORD[a.x.status] - ORD[b.x.status]) || (!!b.x.essencial - !!a.x.essencial) || (b.x.r - a.x.r))
-    .map(({ x, q }) => ({ produto_id: x.p.id, nome: x.p.nome, qtd: q, urgente: x.status === 'falta' || x.status === 'sumiu' }));
+    .map(({ x, q }) => ({ produto_id: x.p.id, nome: x.p.nome, qtd: q, urgente: x.status === 'falta' || x.status === 'sumiu', novo: x.status === 'novo' }));
 }
 
 // lojas em que o carro passa hoje (agenda da Logística), sem as que estão fora da logística

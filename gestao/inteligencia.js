@@ -1,12 +1,12 @@
 // Tela "Inteligência" do Painel: o cérebro do negócio.
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
-import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=13';
+import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=14';
 import { montarDiario, metas, vigilancia, plano, conversar, pedidoItens, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=13';
 import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor, fatorDaNota, raizCnpj } from './logistica-agenda.js?v=5';
 import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=2';
 import { pacoteDados } from './inteligencia-ia.js?v=2';
-import { montarLista, lojasDeHoje } from './lista-abs.js?v=4';
+import { montarLista, lojasDeHoje } from './lista-abs.js?v=5';
 
 // listas para executar moram em telas próprias do menu Mercadoria (abrem pela mesma análise)
 // a IA externa (ChatGPT ou Claude), quando conectada: análises prontas dentro de cada tela
@@ -163,6 +163,7 @@ html[data-tema=claro] .ig-halo,html[data-tema=claro] .ig-ring,html[data-tema=cla
 .ig-st.off{color:var(--mu3)}
 .ig-st button{display:inline-flex;color:inherit}
 .ig-why{font-size:12px;color:var(--mu)}
+.ig-novo{color:var(--okt,#16a34a);font-weight:700}
 .ig-sv{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--mu);white-space:nowrap}.ig-sv input{width:58px;text-align:right}.ig-orc{color:var(--warnt);font-weight:600}
 .ig-envl{display:grid;gap:6px;max-height:300px;overflow:auto}
 .ig-envi{display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
@@ -1055,16 +1056,23 @@ const vazio = (t) => `<tr><td colspan="9" class="vazio">${t}</td></tr>`;
 // Monta a lista de cada loja pelo que ela vende e pelo que tem, confere com o CD e já diz o que comprar.
 // "Registrar" tira do CD e põe na loja (duas linhas em estoque_mov com a mesma referência).
 function listaAbs(A, lojaId) {
-  const ord = { sumiu: 0, falta: 0, acaba: 1, ok: 2, sem_saldo: 2, parado: 3 };
+  const ord = { sumiu: 0, falta: 0, acaba: 1, ok: 2, sem_saldo: 2, novo: 2, parado: 3 };
   const L = A.itensLoja.filter(x => x.loja.id === lojaId && x.levar > 0 && x.status !== 'parado')
     .map(x => ({ ...x, q: G.absQ.get(lojaId + '|' + x.p.id) ?? x.levar }));
   L.sort((a, b) => (ord[a.status] - ord[b.status]) || (!!b.essencial - !!a.essencial) || (b.r - a.r));
   return L;
 }
+// saldo do CD no abastecimento: o que o PagNow registra (entra pelas notas). Negativo aparece como está.
 function cdDe(A, pid) {
   if (!A.cd) return { q: null };
-  const s = A.saldoDe(A.cd.id, pid);
+  const s = A.saldoCD ? A.saldoCD(pid) : A.saldoDe(A.cd.id, pid);
   return { q: s.q, incerto: s.fonte === 'incerto' };
+}
+const MODOS_ABS = [['ideal', 'Inteligência', 'Completa até o máximo ou até cobrir a venda até a próxima visita, o que for maior.'], ['max', 'Até o máximo', 'Leva o que falta para chegar ao máximo de cada produto.'], ['min', 'Só o mínimo', 'Leva só o que está abaixo do mínimo, até chegar nele.'], ['vendido', 'Pelo que vende', 'Repõe o que a loja vende até a próxima visita.']];
+async function salvarOpcaoAbs(C, mud) {
+  const cfg = { ...(G.intel?.cfg || {}), ...mud };
+  try { await salvarIntel(C, { cfg }); G.intel = { ...(G.intel || {}), cfg }; G.absQ = new Map(); await carregarJa(C); redesenhar(C); }
+  catch (e) { C.toast('Não foi possível salvar a opção: ' + e.message); }
 }
 function abaAbs(C) {
   const { $, esc, brl } = C, A = G.A;
@@ -1075,31 +1083,44 @@ function abaAbs(C) {
     <button class="btn sm" id="igAbsCop">Copiar lista</button><button class="btn sm" id="igAbsImp">Imprimir</button><button class="btn sm" id="igAbsReg">Registrar abastecimento</button><button class="btn sm pri" id="igAbsEnv">Enviar para o abastecedor</button>`;
   $('#igLojaA').onchange = e => { G.loja = e.target.value; aba(C); };
   const loja = A.lojas.find(l => l.id === G.loja), L = listaAbs(A, G.loja), conf = A.confianca.get(G.loja);
-  // o que o CD não cobre (desta lista) e o pedido sugerido para esses produtos
+  const modo = A.cfg.abs_modo || 'ideal', novos = A.cfg.abs_novos !== false, limita = A.cfg.abs_limitar_cd !== false;
+  // o que o CD não cobre (o que a loja precisa e o CD não tem) e o pedido sugerido para esses produtos
   const comp = new Map(A.compra.map(x => [x.p.id, x]));
-  const faltaCD = L.map(x => ({ x, cd: cdDe(A, x.p.id) })).filter(o => o.cd.q != null && o.cd.q < o.x.q);
-  const semCD = L.filter(x => cdDe(A, x.p.id).q == null).length;
+  const faltaCD = A.itensLoja.filter(x => x.loja.id === G.loja && x.status !== 'parado' && (x.pedido ?? x.levar) > 0)
+    .map(x => ({ x: { ...x, q: x.pedido ?? x.levar }, cd: cdDe(A, x.p.id) })).filter(o => o.cd.q != null && Math.max(0, o.cd.q) < o.x.q);
+  const semCD = L.filter(x => cdDe(A, x.p.id).q == null).length, nNovos = L.filter(x => x.status === 'novo').length;
   const incerta = conf?.ok === false;
-  $('#igAba').innerHTML = `${incerta ? `<div class="ig-aviso">${svg('bad', 18)}<div>O estoque da ${esc(loja.nome)} ainda não está organizado no PagNow, então esta lista repõe o que a loja vende até o próximo abastecimento. Quando o estoque da loja estiver certo, ela passa a completar cada produto até o ideal.</div></div>` : ''}
+  const opcoes = `<section class="card ig-absop" style="margin-bottom:14px"><div class="row" style="align-items:center;gap:12px;flex-wrap:wrap">
+      <span class="mu sm" style="font-weight:600">Como montar a lista</span>
+      <div class="fnseg fnseg-s" id="igAbsModo">${MODOS_ABS.map(([k, t, d]) => `<button data-m="${k}" class="${modo === k ? 'on' : ''}" title="${esc(d)}">${t}</button>`).join('')}</div>
+      <span class="sp"></span>
+      <label class="sm" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="igAbsNovos" ${novos ? 'checked' : ''}>Incluir novos do CD</label>
+      <label class="sm" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="igAbsLim" ${limita ? 'checked' : ''}>Só o que o CD tem</label>
+    </div><p class="mu sm" style="margin:8px 0 0">${esc((MODOS_ABS.find(m => m[0] === modo) || MODOS_ABS[0])[2])}${incerta && modo !== 'vendido' ? ' Nesta loja o estoque ainda não está controlado, então vale "Pelo que vende".' : ''} Vale para todas as lojas e para a lista gerada no celular do abastecedor.</p></section>`;
+  $('#igAba').innerHTML = `${opcoes}${incerta ? `<div class="ig-aviso">${svg('bad', 18)}<div>O estoque da ${esc(loja.nome)} ainda não está organizado no PagNow, então esta lista repõe o que a loja vende até o próximo abastecimento. Quando o estoque da loja estiver certo, ela passa a completar cada produto até o ideal.</div></div>` : ''}
     <div class="grid4 ig-kpi">
-      <div class="kpi"><span>Produtos para levar</span><b class="num">${nf(L.length)}</b><small>a quantidade de cada um está na lista</small></div>
+      <div class="kpi"><span>Produtos para levar</span><b class="num">${nf(L.length)}</b><small>${nNovos ? `${nf(nNovos)} ${nNovos === 1 ? 'novo' : 'novos'} na loja` : 'a quantidade de cada um está na lista'}</small></div>
       <div class="kpi"><span>Urgentes</span><b class="num" style="color:${L.some(x => x.status === 'falta' || x.status === 'sumiu') ? 'var(--badt)' : 'inherit'}">${nf(L.filter(x => x.status === 'falta' || x.status === 'sumiu').length)}</b><small>em falta ou pararam de vender</small></div>
       <div class="kpi"><span>O CD não cobre</span><b class="num" style="color:${faltaCD.length ? 'var(--warnt)' : 'inherit'}">${nf(faltaCD.length)}</b><small>${faltaCD.length ? 'veja a compra abaixo' : semCD ? `${nf(semCD)} sem saldo confiável no CD` : 'o CD tem tudo'}</small></div>
       ${(() => { const j = janelaLoja(G.ag, loja.id, hojeD()); return j ? `<div class="kpi"><span>Carro passa na loja</span><b class="num" style="font-size:20px">${diaTxt(j.v1, hojeD())}</b><small>lista dura até ${diaTxt(j.v2, hojeD())} (agenda da Logística)</small></div>` : `<div class="kpi"><span>Próximo abastecimento</span><b class="num" style="font-size:20px">em ${A.cfg.ciclo_abastecimento} dias</b><small>cadastre os dias na Logística</small></div>`; })()}
     </div>
     <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Vende</th><th class="n">Na loja</th><th class="n">No CD</th><th class="n">Levar</th><th class="ig-hm">Por quê</th></tr></thead><tbody>
     ${L.map(x => { const cd = cdDe(A, x.p.id), curto = cd.q != null && cd.q < x.q;
-      const why = x.status === 'sumiu' ? 'Parou de vender: provável falta' : x.status === 'falta' ? 'Em falta' : x.status === 'acaba' ? `Acaba ${quandoTxt(x.dias, A.hoje)}` : x.saldo == null ? `Venda até a próxima visita (${x.ciclo} dias)` : 'Completa até o ideal';
+      const why = x.status === 'novo' ? 'Novo na loja: chegou no CD' : x.status === 'sumiu' ? 'Parou de vender: provável falta' : x.status === 'falta' ? 'Em falta' : x.status === 'acaba' ? `Acaba ${quandoTxt(x.dias, A.hoje)}` : x.saldo == null || modo === 'vendido' ? `Venda até a próxima visita (${x.ciclo} dias)` : modo === 'max' ? `Completa até o máximo (${nf(x.max)})` : modo === 'min' ? `Abaixo do mínimo (${nf(x.min)})` : 'Completa até o ideal';
+      const corta = x.pedido != null && x.levar < x.pedido ? ` · o CD só tem ${nf(Math.max(0, cd.q ?? 0))}` : '';
       return `<tr class="${x.status === 'falta' || x.status === 'sumiu' ? 'ig-x' : x.status === 'acaba' ? 'ig-w' : ''}"><td>${nomeP(C, x.p, x.essencial)}</td><td class="n num">${ritmoTxt(x.status === 'sumiu' ? x.rPrev : x.r)}</td>
       <td class="n num">${x.saldo == null ? '<span class="mu">—</span>' : nf(x.saldo)}</td><td class="n num">${cd.q == null ? '<span class="mu">—</span>' : `<span style="color:${curto ? 'var(--warnt)' : 'inherit'}">${nf(cd.q)}</span>`}</td>
-      <td class="n"><input class="inp-s num" style="width:64px;text-align:right" inputmode="numeric" data-absq="${x.p.id}" value="${x.q}" aria-label="Levar"></td><td class="ig-hm ig-why">${why}</td></tr>`; }).join('') || vazio('Nada para levar a esta loja agora.')}
+      <td class="n"><input class="inp-s num" style="width:64px;text-align:right" inputmode="numeric" data-absq="${x.p.id}" value="${x.q}" aria-label="Levar"></td><td class="ig-hm ig-why">${x.status === 'novo' ? `<span class="ig-novo">${why}</span>` : why}${corta}</td></tr>`; }).join('') || vazio('Nada para levar a esta loja agora.')}
     </tbody></table></div>
-    ${faltaCD.length ? `<h2 style="font-size:17px;margin:22px 0 10px">Comprar para o CD</h2><p class="mu sm" style="margin:-4px 0 10px">O CD não tem o suficiente para esta lista. A quantidade já inclui o que a rede toda vai precisar até a próxima compra.</p>
+    ${faltaCD.length ? `<h2 style="font-size:17px;margin:22px 0 10px">Comprar para o CD</h2><p class="mu sm" style="margin:-4px 0 10px">O CD não tem o suficiente para esta loja${limita ? ' (a lista acima leva só o que o CD tem)' : ''}. A quantidade já inclui o que a rede toda vai precisar até a próxima compra.</p>
     <div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Precisa levar</th><th class="n">CD tem</th><th class="n">Comprar</th><th class="n ig-hm">Valor</th></tr></thead><tbody>
     ${faltaCD.map(({ x, cd }) => { const c = comp.get(x.p.id), q = c ? c.qtd : Math.ceil(x.q - Math.max(cd.q, 0));
       return `<tr><td>${nomeP(C, x.p, x.essencial)}${c?.fornecedor ? `<div class="ig-why">${esc(c.fornecedor)}</div>` : ''}</td><td class="n num">${nf(x.q)}</td><td class="n num">${nf(cd.q)}</td><td class="n num"><b>${nf(q)}</b>${c && c.fator > 1 ? ` <span class="mu">(${nf(c.caixas)} cx)</span>` : ''}</td><td class="n num ig-hm">${c ? brl(Math.round(c.valor)) : x.custo ? brl(Math.round(q * x.custo)) : '<span class="mu">sem custo</span>'}</td></tr>`; }).join('')}
     </tbody></table></div>` : ''}`;
   $('#igAba').querySelectorAll('[data-absq]').forEach(i => i.onchange = () => { const v = Math.max(0, Math.round(+String(i.value).replace(',', '.') || 0)); i.value = v; G.absQ.set(G.loja + '|' + i.dataset.absq, v); });
+  $('#igAbsModo').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { if (b.dataset.m !== modo) salvarOpcaoAbs(C, { abs_modo: b.dataset.m }); });
+  $('#igAbsNovos').onchange = e => salvarOpcaoAbs(C, { abs_novos: e.target.checked });
+  $('#igAbsLim').onchange = e => salvarOpcaoAbs(C, { abs_limitar_cd: e.target.checked });
   const texto = () => { const l = listaAbs(A, G.loja).filter(x => x.q > 0); return `Abastecimento ${loja.nome} (${new Date().toLocaleDateString('pt-BR')})\n` + l.map(x => `${C.bonito(x.p.nome)}: ${x.q}`).join('\n') + `\nTotal: ${l.length} ${l.length === 1 ? 'produto' : 'produtos'}`; };
   $('#igAbsCop').onclick = async () => { try { await navigator.clipboard.writeText(texto()); C.toast('Lista copiada'); } catch (e) { C.toast('Não foi possível copiar'); } };
   $('#igAbsImp').onclick = () => window.print();
@@ -1191,7 +1212,7 @@ function abaLoja(C) {
   let L = A.itensLoja.filter(x => x.loja.id === G.loja);
   if (G.filtro === 'atencao') L = L.filter(x => x.status === 'falta' || x.status === 'sumiu' || x.status === 'acaba');
   else if (G.filtro === 'vende') L = L.filter(x => x.r > 0);
-  const ord = { falta: 0, sumiu: 0, acaba: 1, ok: 2, sem_saldo: 3, parado: 4 };
+  const ord = { falta: 0, sumiu: 0, acaba: 1, ok: 2, novo: 2, sem_saldo: 3, parado: 4 };
   L.sort((a, b) => (ord[a.status] - ord[b.status]) || ((a.dias ?? 999) - (b.dias ?? 999)) || (b.r - a.r));
   const info = A.infoLoja.get(G.loja);
   $('#igAba').innerHTML = `<div class="tblwrap"><table class="tbl ig-tbl"><thead><tr><th>Produto</th><th class="n">Vende</th><th class="n">Tem</th><th class="n">Acaba</th><th class="n">Levar</th><th class="n ig-hm">Máx.</th></tr></thead><tbody>
