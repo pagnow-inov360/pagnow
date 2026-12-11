@@ -130,6 +130,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--y);box-shadow:0 0 0 3
 .btn:disabled{opacity:.4}
 .btn.sm{min-height:42px;font-size:14px;border-radius:12px;width:auto;padding:0 16px}
 .lnk{color:var(--y);font-weight:600;font-size:14px}
+.rasc{display:grid;gap:6px}.rasc .card{border-color:color-mix(in srgb,var(--c) 45%,var(--line))}.rasc .lnk{justify-self:end;margin-right:8px;color:var(--mu)}
 .lnk.bad{color:var(--bad)}
 .btn.dang{background:rgba(239,68,68,.12);color:var(--bad);border-color:rgba(239,68,68,.45)}
 .lfim{display:flex;justify-content:flex-end;margin:10px 2px 0}
@@ -409,10 +410,10 @@ async function iniciar(){
  try{const r=await sb.from('empresas').select('id,nome_exibicao,razao_social').eq('id',m.empresa_id).single();if(r.error)throw r.error;D.emp=r.data;ls(()=>localStorage.setItem('pn-abs-emp',JSON.stringify(r.data)))}
  catch(e){D.emp=ls(()=>JSON.parse(localStorage.getItem('pn-abs-emp')||'null'))||{id:m.empresa_id,nome_exibicao:''}}
  const cache=ls(()=>JSON.parse(localStorage.getItem(CACHE_K+':'+D.emp.id)||'null'));
- if(cache){montar(cache);ir('ini');carregar().then(()=>{if(tela==='ini')ir('ini')}).catch(()=>{})}
+ if(cache){montar(cache);ir('ini');retomar();carregar().then(()=>{if(tela==='ini')ir('ini')}).catch(()=>{})}
  else{$('#app').innerHTML='<div class="login"><p class="mu">Carregando produtos…</p></div>';
   try{await carregar()}catch(e){$('#app').innerHTML=`<div class="login"><div class="box"><h2>Sem conexão</h2><p class="mu">Na primeira vez o app precisa de internet para baixar os produtos.</p><button class="btn pri" onclick="location.reload()">Tentar de novo</button></div></div>`;return}
-  ir('ini')}
+  ir('ini');retomar()}
  enviarFila();enviarMarcas();carregarListas().then(()=>{if(tela==='abs')telaAbs()}).catch(()=>{});
 }
 
@@ -424,7 +425,8 @@ function ir(t,arg){tela=t;window.scrollTo(0,0);
 addEventListener('popstate',()=>{if(DH.aberto){fecharDet();return}
  if(camAberta){fecharCam();history.pushState({t:tela},'');return}
  if(DT.aberto){fecharDitado();history.pushState({t:tela},'');return}
- if(tela==='form'&&F?.itens.length&&!confirm('Sair sem registrar? Os produtos bipados se perdem.')){history.pushState({t:tela},'');return}
+ if(tela==='form'&&F){salvarRasc();if(F.itens.length)toast('Guardado neste aparelho. Continue quando quiser.')}
+ ls(()=>localStorage.removeItem(ABERTO_K()));
  const pai={form:F?.lista?'lista':F?.tipo==='abastecimento'?'abs':'mov',cons:'abs',lista:'abs',zerar:'mov',conf:'mov'}[tela]||'ini';F=null;tela=pai;window.scrollTo(0,0);({ini:telaIni,abs:telaAbs,mov:telaMov,lista:telaLista})[pai]()});
 const topo=(t,s,bv=true)=>`<div class="top">${bv?`<button class="voltar" data-voltar aria-label="Voltar">${I.voltar}</button>`:''}<div class="tit"><h1>${t}</h1>${s?`<p>${s}</p>`:''}</div>${pillSync()}</div>`;
 function pillSync(){const n=fila().length,off=!navigator.onLine;return `<span class="sync ${off?'off':n?'fila':''}" id="sync"><i></i>${off?'Sem internet':n?`${n} para enviar`:'Em dia'}</span>`}
@@ -438,13 +440,14 @@ function telaIni(){
  const n=fila().length;
  $('#app').innerHTML=`<div class="wrap"><div class="top"><img class="logo" src="../logo-claro.png" alt="PagNow"><span style="flex:1"></span>${pillSync()}</div>
   <div class="ola"><h2>${saud}</h2><p>${esc(D.emp.nome_exibicao||D.emp.razao_social||'')} · ${esc(nome)}</p></div>
+  ${blocoRasc()}
   <div class="cards">
    ${card('abs','Abastecer loja','Levar do CD para a loja e ver o padrão de cada produto na prateleira',I.caminhao,'var(--y)',true)}
    ${card('mov','Movimentação de produto','Retorno ao CD, vencido, avariado, consumo de colaborador e troca de loja',I.mov,'var(--blue)',true)}
    ${card('hist','Histórico'+(n?`<span class="ct">${n} para enviar</span>`:''),'O que foi registrado neste aparelho e na sua conta',I.hist,'var(--mu)',true)}
   </div>
   <p class="mu sm" style="text-align:center;margin-top:28px">${esc(D.user.email)} · <button class="lnk sm" id="sair">Sair</button></p></div>`;
- ligarCards();
+ ligarCards();ligarRasc();
  $('#sair').onclick=async()=>{if(fila().length&&!confirm('Há movimentações ainda não enviadas. Elas ficam guardadas neste aparelho. Sair mesmo assim?'))return;await sb.auth.signOut();location.reload()};
 }
 function card(alvo,t,s,ic,cor,grande){return `<button class="card${grande?' grande':''}" data-ir="${alvo}" style="--c:${cor}"><span class="ic">${ic}</span><span><b>${t}</b><small>${s}</small></span><span class="seta">${I.seta}</span></button>`}
@@ -500,6 +503,7 @@ function excluir(k,id){ls(()=>{const m=JSON.parse(localStorage.getItem(EXCL_K)||
 function abrirLista(x,localId){const l=x.lojas.find(y=>y.local_id===localId);if(!l)return;
  if(feitaLoja(x,localId)&&!confirm(`${l.nome} já foi feita nesta lista. Abrir de novo para levar mais?`))return;
  if(!D.locais.some(y=>y.id===localId)){toast('Esta loja não está liberada para você');return}
+ const kr='lista|'+x.id+'|'+localId;if(rascs()[kr]&&continuarRasc(kr))return;
  const T=TIPOS.abastecimento;F={tipo:'abastecimento',id:uuid(),origem:origemPadrao('abastecimento'),destino:localId,colab:'',itens:[],obs:'',busca:'',
   lista:{id:x.id,local_id:localId,nome:l.nome,itens:l.itens.filter(i=>!excluidos(x.id+'|'+localId).includes(i.produto_id)).map(i=>({...i,p:D.porId.get(i.produto_id)}))}};
  ir('form');
@@ -532,9 +536,9 @@ function desenharFalta(){const el=$('#fLista');if(!el||!F?.lista)return;
   c.querySelectorAll('[data-fm]').forEach(m=>m.onclick=()=>{F.abreQ=Math.max(1,F.abreQ+ +m.dataset.fm);vibra(15);pinta()});
   c.querySelector('[data-fq]').onchange=ev=>{F.abreQ=Math.max(1,Math.round(+String(ev.target.value).replace(',','.')||1));pinta()};
   c.querySelector('[data-fok]').onclick=()=>{const it=F.itens.find(y=>y.p.id===i.p.id),ja=it?.q||0;
-   i.qtd=ja+F.abreQ;if(it)it.q+=F.abreQ;else F.itens.unshift({p:i.p,q:F.abreQ});F.abre=null;F.ultimo=i.p.id;vibra(35);desenharItens()};
+   i.qtd=ja+F.abreQ;if(it)it.q+=F.abreQ;else F.itens.unshift({p:i.p,q:F.abreQ});F.abre=null;F.ultimo=i.p.id;F.listaMexida=true;vibra(35);desenharItens()};
   c.querySelector('[data-fx]').onclick=()=>{if(!confirm('Excluir '+bonito(i.p?.nome||i.nome)+' desta lista?'))return;
-   F.lista.itens=F.lista.itens.filter(y=>y!==i);excluir(F.lista.id+'|'+F.lista.local_id,i.produto_id);F.abre=null;vibra(25);toast('Produto excluído da lista');desenharFalta()};
+   F.lista.itens=F.lista.itens.filter(y=>y!==i);excluir(F.lista.id+'|'+F.lista.local_id,i.produto_id);F.abre=null;F.listaMexida=true;vibra(25);toast('Produto excluído da lista');desenharFalta();salvarRasc()};
  });
 }
 // loja feita: guarda no aparelho e manda para o sistema (tenta de novo com a fila)
@@ -603,6 +607,7 @@ function cfEstado(pid){const sm=D.saldo.get(CF.loc),s=sm?(sm.get(pid)||0):null,m
  const st=s===null?null:s<0?['bad','Negativo']:s===0?['bad','Zerado']:mm&&s<mm.min?['warn','Abaixo do mínimo']:mm&&mm.max&&s>mm.max?['warn','Acima do máximo']:['ok','OK'];
  return {s,mm,st}}
 function telaConf(){if(!(D.papel==='dono'||D.papel==='gerente')){ir('mov');return}
+ restaurarConf();ls(()=>localStorage.setItem(ABERTO_K(),'conf'));
  const ult=ls(()=>localStorage.getItem('pn-abs-loja'));
  if(!D.locais.some(l=>l.id===CF.loc))CF.loc=(lojas().find(l=>l.id===ult)||lojas()[0]||D.locais[0])?.id;
  const locs=[...lojas(),...cds()];
@@ -635,7 +640,8 @@ function desenharConf(novo){const el=$('#cfRes'),li=$('#cfLista');if(!el||!li)re
    ${s===null?'':`<div class="qbx"><label class="lin" for="cfCont"><span>Quantos tem na prateleira?</span><input type="number" inputmode="numeric" min="0" step="1" id="cfCont" placeholder="—" value="${CF.cont[p.id]??''}"></label><div id="cfQb"></div></div>`}</div>
    <p class="mu sm" style="margin:10px 4px 0;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>${hora?'Saldo de '+hora:''}</span><button class="lnk sm" id="cfAtu" style="padding:0">${CF.carregando?'Atualizando…':'Atualizar saldo'}</button></p>`;
   $('#cfAtu').onclick=()=>{if(!CF.carregando)carregarConf()};
-  const ci=$('#cfCont');if(ci){ci.oninput=()=>{const v=ci.value.trim();if(v===''){delete CF.cont[p.id]}else CF.cont[p.id]=Math.max(0,Math.round(parseFloat(v.replace(',','.'))*1000)/1000||0);desenharQb(p)};desenharQb(p)}}
+  const ci=$('#cfCont');if(ci){ci.oninput=()=>{const v=ci.value.trim();if(v===''){delete CF.cont[p.id]}else CF.cont[p.id]=Math.max(0,Math.round(parseFloat(v.replace(',','.'))*1000)/1000||0);desenharQb(p);salvarConf()};desenharQb(p)}}
+ salvarConf();
  if(!CF.itens.length){li.innerHTML='';return}
  const E=CF.itens.map(x=>({...x,p:D.porId.get(x.pid),...cfEstado(x.pid)})).filter(x=>x.p);
  const FL={todos:['Todos',()=>true],saldo:['Com saldo',x=>x.s>0],zero:['Zerados',x=>x.s===0],neg:['Negativos',x=>x.s<0],min:['Abaixo do mínimo',x=>x.st?.[1]==='Abaixo do mínimo']};
@@ -647,7 +653,7 @@ function desenharConf(novo){const el=$('#cfRes'),li=$('#cfLista');if(!el||!li)re
  $('#cfOrd').onchange=e=>{CF.ord=e.target.value;desenharConf()};
  li.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{CF.filtro=b.dataset.f;desenharConf()});
  li.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{CF.sel=b.dataset.c;desenharConf();window.scrollTo({top:0,behavior:'smooth'})});
- $('#cfLimpa').onclick=()=>{CF.itens=[];CF.sel=null;desenharConf()};
+ $('#cfLimpa').onclick=()=>{CF.itens=[];CF.sel=null;CF.cont={};CF.feito={};desenharConf()};
 }
 
 // quebra de estoque na conferência: informou quantos tem, a diferença para o sistema vira perda (só dono/gerente)
@@ -671,7 +677,7 @@ async function registrarQuebra(p,s,c,d){if(CF.env)return;
  if(r.error){toast(erroDeRede(r.error)?'Sem internet: tente de novo':r.error.message);desenharQb(p);return}
  vibra([40,40,40]);const sm=D.saldo.get(loc);if(sm)sm.set(p.id,c);
  CF.feito[p.id]={q:d,m:CF.mot,h:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};delete CF.cont[p.id];
- toast(`Quebra registrada: ${nf(d)} ${unid(d)} de ${bonito(p.nome)}`);if(tela==='conf'&&CF.loc===loc)desenharConf()}
+ salvarConf();toast(`Quebra registrada: ${nf(d)} ${unid(d)} de ${bonito(p.nome)}`);if(tela==='conf'&&CF.loc===loc)desenharConf()}
 
 // ---------- formulário único das movimentações ----------
 function origemPadrao(tipo){const T=TIPOS[tipo],ult=ls(()=>localStorage.getItem('pn-abs-loja'));
@@ -679,6 +685,7 @@ function origemPadrao(tipo){const T=TIPOS[tipo],ult=ls(()=>localStorage.getItem(
  if(T.de==='loja')return (lojas().find(l=>l.id===ult)||lojas()[0])?.id||'';
  return (D.locais.find(l=>l.id===ult)||lojas()[0]||D.locais[0])?.id||''}
 function abrirForm(tipo){
+ if(rascs()[tipo]&&continuarRasc(tipo))return;
  const T=TIPOS[tipo];F={tipo,id:uuid(),origem:origemPadrao(tipo),destino:'',colab:'',itens:[],obs:'',busca:''};
  if(T.para==='cd')F.destino=cds()[0]?.id||'';
 if(tipo==='entrada'&&!(D.papel==='dono'||D.papel==='gerente')){ir('mov');return}
@@ -718,7 +725,7 @@ function telaForm(){
  const fd=$('#fDes');if(fd)fd.onchange=()=>{F.destino=fd.value;if(F.tipo==='entrada'){telaForm();return}carregarSaldos();desenharItens()};
  const fo2=$('#fOri2');if(fo2)fo2.onchange=()=>{F.origem=fo2.value;telaForm()};
  const fc=$('#fCol');if(fc)fc.onchange=()=>{F.colab=fc.value;telaForm()};
- $('#fObs').oninput=e=>F.obs=e.target.value;
+ $('#fObs').oninput=e=>{F.obs=e.target.value;salvarRasc()};
  const bi=$('#fBusca');
  bi.oninput=()=>{F.busca=bi.value;sugerir()};
  bi.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=bi.value.trim();if(!v)return;
@@ -766,7 +773,7 @@ function desenharItens(){const el=$('#fItens');if(!el)return;
   inp.onchange=()=>{const n=Math.round(parseFloat(String(inp.value).replace(',','.'))*1000)/1000;if(!(n>0||(n===0&&F.tipo==='contagem'))){inp.value=nf(x.q);return}x.q=Math.min(n,100000);desenharItens()};
   inp.onfocus=()=>inp.select();
   r.querySelector('[data-tira]').onclick=()=>{F.itens=F.itens.filter(i=>i!==x);desenharItens()}});
- resumo()}
+ resumo();salvarRasc()}
 function valores(){let custo=0,venda=0;for(const x of F.itens){custo+=Math.round(x.q*custoDe(x.p));venda+=Math.round(x.q*precoDe(F.origem,x.p))}
  const col=D.colab.find(c=>c.id===F.colab),d=col?+col.desconto_pct||0:0;return {custo,venda,cobrar:Math.round(venda*(100-d)/100),d}}
 function resumo(){const r=$('#fRes'),b=$('#fOk');if(!r)return;const n=F.itens.length,T=TIPOS[F.tipo],v=valores();
@@ -784,7 +791,7 @@ function resumo(){const r=$('#fRes'),b=$('#fOk');if(!r)return;const n=F.itens.le
 const DT={aberto:false,itens:[],ouv:null,est:'parado',msg:'',disse:'',esc:null,mod:null,seq:0};
 async function abrirDitado(){if(DT.aberto)return;
  try{DT.mod=DT.mod||await import('./ditado.js?v=1')}catch(e){toast('Sem internet para abrir o ditado');return}
- DT.aberto=true;DT.itens=[];DT.disse='';DT.esc=null;
+ DT.aberto=true;DT.itens=(F.dit||[]).map(x=>{const p=D.porId.get(x.pid);return p?{id:++DT.seq,fala:'',qtd:x.q,p,alt:[],certo:true}:null}).filter(Boolean);F.dit=[];DT.disse='';DT.esc=null;
  const el=document.createElement('div');el.className='dit';el.id='dit';document.body.appendChild(el);document.body.style.overflow='hidden';
  DT.ouv=DT.ouv||DT.mod.criarOuvinte(sb,D.emp.id,{texto:ouviuDitado,estado:(e,m)=>{DT.est=e==='aviso'?(DT.ouv?.ativo?'ouvindo':DT.est):e;DT.msg=m||'';if(e==='aviso')toast(m);pintarOuv()},nivel:v=>{const b=document.querySelector('#dit .bola');if(b)b.style.boxShadow=`0 0 0 ${Math.round(v*14)}px rgba(255,214,10,.22)`}});
  DT.est='abrindo';desenharDitado();DT.ouv.iniciar()}
@@ -804,7 +811,7 @@ function pintarOuv(){const o=document.querySelector('#dit .ouv');if(!o)return;co
  o.querySelector('b').textContent=t;o.querySelector('small').textContent=sub;
  const d=document.querySelector('#dit .disse');if(d)d.textContent=DT.disse?'Ouvi: “'+DT.disse+'”':'';
  const pb=document.getElementById('dPausa');if(pb)pb.textContent=DT.ouv?.ativo?'Pausar':'Continuar'}
-function desenharDitado(){const el=document.getElementById('dit');if(!el)return;const n=DT.itens.length,B=DT.mod.BLOCO,ok=DT.itens.filter(x=>x.p).length,cf=DT.itens.filter(x=>x.p&&!x.certo).length;
+function desenharDitado(){const el=document.getElementById('dit');if(!el)return;salvarRasc();const n=DT.itens.length,B=DT.mod.BLOCO,ok=DT.itens.filter(x=>x.p).length,cf=DT.itens.filter(x=>x.p&&!x.certo).length;
  const cont=F.tipo==='contagem';
  el.innerHTML=`<div class="cab"><button class="voltar" id="dFecha" aria-label="Fechar">${I.voltar}</button><h2>Falar produtos</h2><span class="sync"><i style="background:var(--y)"></i>${Math.min(n,B)} de ${B}</span></div>
  <div class="corpo"><div class="ouv"><span class="bola">${I.mic}</span><div><b></b><small></small></div></div><div class="disse"></div>
@@ -851,6 +858,45 @@ function subirDitado(){const sobe=DT.itens.filter(x=>x.p);if(!sobe.length)return
  if(!DT.itens.length){DT.est='abrindo';DT.ouv.iniciar()}
  desenharDitado()}
 
+// ---------- rascunho: nada do que a pessoa faz se perde (app fechado, atualização, internet caída) ----------
+// Cada mudança no formulário é guardada na hora neste aparelho. Ao abrir de novo, continua de onde parou.
+// O id da movimentação é o mesmo do rascunho: se o registro já tinha ido, o servidor ignora o repetido.
+const RASC_DIAS=3,RASC_K=()=>'pn-abs-rasc:'+D.emp.id,ABERTO_K=()=>'pn-abs-aberto:'+(D.emp?.id||'');
+const chaveF=f=>f.lista?'lista|'+f.lista.id+'|'+f.lista.local_id:f.tipo;
+function rascs(){if(!D.emp)return {};const m=ls(()=>JSON.parse(localStorage.getItem(RASC_K())||'{}'),{})||{},lim=Date.now()-RASC_DIAS*864e5;for(const k in m)if(!(m[k]?.em>lim))delete m[k];return m}
+const gravarRascs=m=>ls(()=>localStorage.setItem(RASC_K(),JSON.stringify(m)));
+function salvarRasc(){if(!F||!D.emp)return;const k=chaveF(F),m=rascs();
+ const dit=DT.aberto?DT.itens.filter(x=>x.p).map(x=>({pid:x.p.id,q:x.qtd})):(F.dit||[]);
+ if(!(F.itens.length||dit.length||F.obs.trim()||F.listaMexida)){if(m[k]){delete m[k];gravarRascs(m)}}
+ else{m[k]={k,id:F.id,tipo:F.tipo,origem:F.origem,destino:F.destino,colab:F.colab,obs:F.obs,itens:F.itens.map(x=>({pid:x.p.id,q:x.q})),dit,listaMexida:!!F.listaMexida,
+  lista:F.lista?{id:F.lista.id,local_id:F.lista.local_id,nome:F.lista.nome,itens:F.lista.itens.map(({p,...i})=>i)}:null,em:Date.now()};gravarRascs(m)}
+ if(tela==='form')ls(()=>localStorage.setItem(ABERTO_K(),k))}
+function apagarRasc(k){const m=rascs();if(m[k]){delete m[k];gravarRascs(m)}ls(()=>localStorage.removeItem(ABERTO_K()))}
+function podeRasc(r){const T=TIPOS[r.tipo];return !!T&&(!(T.ger||r.tipo==='entrada')||D.papel==='dono'||D.papel==='gerente')}
+function continuarRasc(k,aviso=true){const r=rascs()[k];if(!r||!podeRasc(r))return false;
+ F={tipo:r.tipo,id:r.id,origem:r.origem,destino:r.destino||'',colab:r.colab||'',obs:r.obs||'',busca:'',itens:r.itens.map(x=>({p:D.porId.get(x.pid),q:x.q})).filter(x=>x.p),dit:r.dit||[],listaMexida:!!r.listaMexida,
+  ...(r.lista?{lista:{...r.lista,itens:r.lista.itens.map(i=>({...i,p:D.porId.get(i.produto_id)}))}}:{})};
+ ir('form');
+ if(aviso){const n=F.itens.length,d=F.dit.length;toast(`Continuando de onde você parou${n?` · ${n} ${n===1?'produto':'produtos'}`:''}${d?` · ${d} no microfone, toque nele para conferir`:''}`)}
+ return true}
+function blocoRasc(){const R=Object.values(rascs()).filter(podeRasc).sort((a,b)=>b.em-a.em);if(!R.length)return '';
+ return `<div class="secao">Em andamento neste aparelho</div><div class="cards">${R.map(r=>{const T=TIPOS[r.tipo],n=r.itens.length+(r.dit||[]).length,h=new Date(r.em);
+  const quando=h.toDateString()===new Date().toDateString()?'hoje, '+h.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):h.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  return `<div class="rasc"><button class="card" data-rasc="${esc(r.k)}" style="--c:${T.cor}"><span class="ic">${T.ic}</span><span><b>Continuar: ${esc(r.lista?'Lista do dia · '+r.lista.nome:T.nome)}</b><small>${n} ${n===1?'produto':'produtos'} · guardado ${quando}</small></span><span class="seta">${I.seta}</span></button><button class="lnk sm" data-rdesc="${esc(r.k)}">Descartar</button></div>`}).join('')}</div>`}
+function ligarRasc(){document.querySelectorAll('[data-rasc]').forEach(b=>b.onclick=()=>continuarRasc(b.dataset.rasc));
+ document.querySelectorAll('[data-rdesc]').forEach(b=>b.onclick=()=>{if(!confirm('Descartar o que estava guardado? Esses produtos ainda não foram registrados.'))return;apagarRasc(b.dataset.rdesc);telaIni()})}
+// conferência de estoque: produtos conferidos e quantidades digitadas também ficam guardados
+const CONF_K=()=>'pn-abs-conf:'+D.emp.id;
+function salvarConf(){if(!D.emp||!CF.rest)return;ls(()=>{if(!CF.itens.length&&!Object.keys(CF.cont).length)localStorage.removeItem(CONF_K());else localStorage.setItem(CONF_K(),JSON.stringify({loc:CF.loc,itens:CF.itens,cont:CF.cont,feito:CF.feito,sel:CF.sel,em:Date.now()}))})}
+function restaurarConf(){if(CF.rest)return;CF.rest=true;const c=ls(()=>JSON.parse(localStorage.getItem(CONF_K())||'null'));
+ if(c&&c.em>Date.now()-RASC_DIAS*864e5&&D.locais.some(l=>l.id===c.loc)){Object.assign(CF,{loc:c.loc,itens:(c.itens||[]).filter(x=>D.porId.has(x.pid)),cont:c.cont||{},feito:c.feito||{},sel:c.sel||null});if(CF.itens.length)toast('Conferência continuada de onde você parou')}}
+// abriu o app: volta para a tela em que a pessoa estava trabalhando
+function retomar(){const k=ls(()=>localStorage.getItem(ABERTO_K()));if(!k||tela!=='ini')return;
+ if(k==='conf'){if(D.papel==='dono'||D.papel==='gerente')ir('conf');return}
+ continuarRasc(k)}
+function salvarTudo(){try{salvarRasc();salvarConf()}catch(e){}}
+addEventListener('pagehide',salvarTudo);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')salvarTudo()});
+
 // ---------- registrar (direto ou pela fila do aparelho) ----------
 function montarP(){const T=TIPOS[F.tipo],o=F.obs.trim();return {id:F.id,tipo:T.envia||F.tipo,origem_id:F.origem,destino_id:F.destino||null,colaborador_id:F.colab||null,obs:F.tipo==='entrada'?('Entrada avulsa'+(o?' · '+o:'')):(o||null),feito_em:new Date().toISOString(),itens:F.itens.map(x=>({produto_id:x.p.id,qtd:x.q}))}}
 const erroDeRede=e=>!navigator.onLine||/fetch|network|Failed|Load failed|timeout|abort/i.test(String(e?.message||e));
@@ -866,10 +912,10 @@ async function confirmar(){const b=$('#fOk');if(b.disabled)return;
  b.disabled=true;b.textContent='Registrando…';
  const p=montarP(),v=valores(),info={p,v,tipoApp:F.tipo,origem:nomeLocal(F.origem),destino:F.destino?nomeLocal(F.destino):null,colab:D.colab.find(c=>c.id===F.colab)?.nome||null,n:F.itens.length,itens:F.itens.map(x=>({nome:x.p.nome,q:x.q}))};
  ls(()=>localStorage.setItem('pn-abs-loja',TIPOS[F.tipo].para==='loja'?F.destino:F.origem));
- const lst=F.lista;if(lst)info.lista=lst;
- try{const r=await enviar(p);info.r=r;F=null;if(lst)marcarLoja(lst,p.id);ir('feito',info)}
+ const lst=F.lista;if(lst)info.lista=lst;const kr=chaveF(F);
+ try{const r=await enviar(p);info.r=r;F=null;apagarRasc(kr);if(lst)marcarLoja(lst,p.id);ir('feito',info)}
  catch(e){if(erroDeRede(e)&&p.tipo==='contagem'){b.disabled=false;resumo();toast('Sem internet. A contagem precisa de internet para comparar com o sistema; tente de novo.');return}
-  if(erroDeRede(e)){const f=fila();f.push({...info,em:Date.now()});gravarFila(f);F=null;if(lst)marcarLoja(lst,p.id);info.fila=true;ir('feito',info)}
+  if(erroDeRede(e)){const f=fila();f.push({...info,em:Date.now()});gravarFila(f);F=null;apagarRasc(kr);if(lst)marcarLoja(lst,p.id);info.fila=true;ir('feito',info)}
   else{b.disabled=false;resumo();toast(e.message||'Não foi possível registrar')}}}
 async function enviar(p){const {data,error}=await sb.rpc(p.tipo==='contagem'?'contar_estoque':'registrar_movimentacao',{p});if(error)throw new Error(error.message);return data}
 let enviando=false;
