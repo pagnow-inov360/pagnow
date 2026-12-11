@@ -90,14 +90,20 @@ function abaMov(C) {
   const val = m => m.tipo === 'consumo' ? m.valor_cobrar : m.valor_custo;
   L.sort({ rec: (a, b) => b.criado_em.localeCompare(a.criado_em), ant: (a, b) => a.criado_em.localeCompare(b.criado_em), val: (a, b) => val(b) - val(a), prod: (a, b) => b.qtd_produtos - a.qtd_produtos }[G.ord]);
   const contaTipo = k => noPer.filter(m => m.tipo === k).length;
-  el.innerHTML = `<div class="grid4" style="margin-bottom:16px">
-    <div class="kpi"><span>Perdas</span><b class="num" style="color:${perdas.length ? 'var(--badt)' : 'inherit'}">${brl(soma(perdas, 'valor_custo'))}</b><small>vencido ${brl(soma(perdas.filter(m => m.tipo === 'vencido'), 'valor_custo'))} · avariado ${brl(soma(perdas.filter(m => m.tipo === 'avariado'), 'valor_custo'))} · quebra ${brl(soma(perdas.filter(m => m.tipo === 'quebra'), 'valor_custo'))}</small></div>
-    <div class="kpi"><span>Consumo de colaboradores</span><b class="num">${brl(soma(cons, 'valor_cobrar'))}</b><small>a descontar · custo ${brl(soma(cons, 'valor_custo'))}</small></div>
-    <div class="kpi"><span>Mudou de lugar</span><b class="num">${moveu.length}</b><small>${moveu.filter(m => m.tipo === 'retorno').length} retornos · ${moveu.filter(m => m.tipo === 'transferencia').length} trocas · ${moveu.filter(m => m.tipo === 'abastecimento').length} abastecimentos</small></div>
-    <div class="kpi"><span>Registros no período</span><b class="num">${noPer.length}</b><small>${noPer.filter(m => m.desfeita_em).length} desfeitos</small></div></div>
-   <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
-    <div class="fnseg">${[['7', '7 dias'], ['30', '30 dias'], ['90', '90 dias'], ['0', 'Tudo']].map(([k, n]) => `<button class="${G.per === k ? 'on' : ''}" data-per="${k}">${n}</button>`).join('')}</div>
-    <span class="sp"></span><input type="search" id="mvQ" placeholder="Buscar produto, colaborador ou observação" value="${esc(G.q)}" style="max-width:300px"></div>
+  el.innerHTML = `<style>.vc-al{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+    .vc-al button{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:14px 16px;border-radius:14px;background:var(--p1);border:1px solid var(--line);border-left:4px solid var(--line)}
+    .vc-al button.on.bad{border-left-color:var(--bad)}.vc-al button.on.warn{border-left-color:var(--warn)}.vc-al button:hover{border-color:var(--hl)}
+    .vc-al .ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--p2);color:var(--mu)}
+    .vc-al .on.bad .ic{color:var(--badt);background:color-mix(in srgb,var(--bad) 14%,transparent)}.vc-al .on.warn .ic{color:var(--warnt);background:color-mix(in srgb,var(--warn) 16%,transparent)}
+    .vc-al .on.bad .ic svg{animation:vcTre 1.6s ease-in-out infinite;transform-origin:50% 10%}
+    .vc-al small{display:block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mu)}
+    .vc-al b{display:block;font:700 22px Manrope,Inter,sans-serif;margin-top:2px}.vc-al p{font-size:12.5px;color:var(--mu);margin-top:2px}
+    .vc-sino{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
+    @keyframes vcTre{0%,60%,100%{transform:rotate(0)}10%,30%,50%{transform:rotate(-12deg)}20%,40%{transform:rotate(12deg)}}
+    @media(prefers-reduced-motion:reduce){.vc-al .on.bad .ic svg{animation:none}}
+    @media(max-width:760px){.vc-al{grid-template-columns:1fr}}</style>
+   <div class="vc-al" role="group" aria-label="Alarmes de vencimento">${alarmes.map(([k, l, cor, dica]) => `<button class="${cor}${l.length ? ' on' : ''}" data-val="${k}"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span><span><small>Alarme · ${ALARME_NOME[k]}</small><b class="num">${nf(l.length)} ${l.length === 1 ? 'lote' : 'lotes'}</b><p>${l.length ? `${dica} ${custoDe(l)} no custo.` : 'Nenhum alarme ligado.'}</p></span></button>`).join('')}</div>
+   <p class="mu sm" style="margin:-6px 0 16px">O alarme toca no sino do Painel e no celular (todo dia às 8h) até o lote ser marcado como <b>Vendido</b> ou <b>Retirado da loja</b>. ${nf(d30.length)} ${d30.length === 1 ? 'lote vence' : 'lotes vencem'} de 8 a 30 dias · ${nf(L0.filter(daLoja).length)} conferidos (${nf(L0.filter(x => daLoja(x) && x.fonte === 'foto').length)} pela foto).</p>
    <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap">
     <button class="prchip${!G.tipo ? ' on' : ''}" data-tp="">Todos<span class="num">${noPer.length}</span></button>
     ${Object.entries(TIPOS).map(([k, t]) => `<button class="prchip${G.tipo === k ? ' on' : ''}" data-tp="${k}">${t.n}<span class="num">${contaTipo(k)}</span></button>`).join('')}
@@ -236,12 +242,34 @@ function abaQuebra(C) {
 // O gestor liga a conferência por loja. Com ela ligada, o app do abastecedor pede o vencimento de cada produto que
 // entra na loja (foto da embalagem ou digitado). Cada entrada vira um lote em produto_validades. Aqui aparecem os
 // lotes por data, com o saldo atual da loja, e o gestor marca o que foi vendido ou retirado (nada é apagado).
-const RESOL = { vendido: 'Vendido', retirado: 'Retirado da prateleira', conferido: 'Conferido' };
+const RESOL = { vendido: 'Vendido', retirado: 'Retirado da loja', conferido: 'Conferido' };
+// Os 3 alarmes de cada lote, pela data de vencimento. O alarme só para quando o lote é marcado Vendido ou Retirado da loja.
+const ALARME = n => n <= 0 ? 'vencido' : n <= 2 ? '48h' : n <= 7 ? 'semana' : null;
+const ALARME_NOME = { vencido: 'Vencido', '48h': 'Vence em 48 horas', semana: 'Vence em 1 semana' };
 const hojeLocal = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Fortaleza' });
 const diasAte = v => Math.round((new Date(v + 'T12:00:00') - new Date(hojeLocal() + 'T12:00:00')) / 864e5);
 const dataC = v => { const [a, m, d] = String(v).split('-'); return `${d}/${m}/${a.slice(2)}`; };
 const quando = n => n < 0 ? `venceu há ${nf(-n)} ${n === -1 ? 'dia' : 'dias'}` : n === 0 ? 'vence hoje' : n === 1 ? 'vence amanhã' : `em ${nf(n)} dias`;
-const faixa = n => n < 0 ? 'vencidos' : n <= 7 ? 'd7' : n <= 30 ? 'd30' : 'depois';
+const faixa = n => n <= 0 ? 'vencidos' : n <= 7 ? 'd7' : n <= 30 ? 'd30' : 'depois';
+// alarmes abertos para o sino do Painel (avisos.js): lotes sem resolução que vencem em até 7 dias
+export async function alarmesValidade(C) {
+  const { sb, S, bonito } = C;
+  const r = await sb.from('produto_validades').select('id,produto_id,local_id,validade,movimentacoes(desfeita_em)').eq('empresa_id', S.emp.id)
+    .is('resolvido_em', null).lte('validade', new Date(Date.parse(hojeLocal() + 'T12:00:00') + 7 * 864e5).toLocaleDateString('sv-SE')).order('validade').limit(2000);
+  if (r.error) return [];
+  const pDe = new Map((S.produtos || []).map(p => [p.id, p])), lDe = new Map((S.locais || []).map(l => [l.id, l.nome]));
+  const lotes = r.data.filter(x => !x.movimentacoes?.desfeita_em).map(x => ({ ...x, n: diasAte(x.validade) }));
+  const out = [];
+  for (const k of ['vencido', '48h', 'semana']) {
+    const l = lotes.filter(x => ALARME(x.n) === k); if (!l.length) continue;
+    const itens = l.map(x => `${bonito(pDe.get(x.produto_id)?.nome || 'Produto')} (${lDe.get(x.local_id) || 'loja'})`);
+    const lista = itens.slice(0, 3).join(', ') + (itens.length > 3 ? ` e mais ${itens.length - 3}` : '') + '.';
+    const qt = `${l.length} ${l.length === 1 ? 'produto' : 'produtos'}`;
+    out.push({ k, lotes: l, titulo: k === 'vencido' ? `Vencido: ${qt} na loja` : `${ALARME_NOME[k]}: ${qt}`,
+      texto: lista + (k === 'vencido' ? ' Retire da loja e marque como Retirado.' : k === '48h' ? ' Venda ou retire antes de vencer.' : ' Vale promoção para girar.') });
+  }
+  return out;
+}
 async function abaVenc(C) {
   const { $, esc, sb, S } = C, el = $('#mvCorpo'), t0 = S.tela;
   let lojas, lotes;
@@ -279,9 +307,11 @@ function desenharVenc(C) {
     .filter(x => daLoja(x) && (!q || semAc(x.nome + ' ' + (pDe.get(x.produto_id)?.ean || '') + ' ' + x.loja + ' ' + (x.criado_por_email || '')).includes(q)));
   L.sort({ venc: (a, b) => a.validade.localeCompare(b.validade) || a.nome.localeCompare(b.nome, 'pt-BR'), rec: (a, b) => b.criado_em.localeCompare(a.criado_em), nome: (a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.validade.localeCompare(b.validade), loja: (a, b) => a.loja.localeCompare(b.loja, 'pt-BR') || a.validade.localeCompare(b.validade) }[G.vord]);
   const custo = x => Math.round(Math.min(+x.qtd || 0, Math.max(0, x.s ?? +x.qtd)) * (+pDe.get(x.produto_id)?.custo || 0));
-  const venc = abertos.filter(x => x.n < 0 && daLoja(x)), d7 = abertos.filter(x => x.n >= 0 && x.n <= 7 && daLoja(x)), d30 = abertos.filter(x => x.n > 7 && x.n <= 30 && daLoja(x));
+  const venc = abertos.filter(x => ALARME(x.n) === 'vencido' && daLoja(x)), d2 = abertos.filter(x => ALARME(x.n) === '48h' && daLoja(x)), d7 = abertos.filter(x => ALARME(x.n) === 'semana' && daLoja(x)), d30 = abertos.filter(x => x.n > 7 && x.n <= 30 && daLoja(x));
   const ligadas = lojas.filter(l => l.conferir_validade).length;
-  const pill = x => x.resolvido_em ? `<span class="pill">${esc(RESOL[x.resolucao] || 'Resolvido')}</span>` : `<span class="pill ${x.n < 0 ? 'bad' : x.n <= 7 ? 'warn' : x.n <= 30 ? 'new' : 'ok'}" style="white-space:nowrap">${quando(x.n)}</span>`;
+  const pill = x => x.resolvido_em ? `<span class="pill">${esc(RESOL[x.resolucao] || 'Resolvido')}</span>` : `<span class="pill ${x.n <= 2 ? 'bad' : x.n <= 7 ? 'warn' : x.n <= 30 ? 'new' : 'ok'}" style="white-space:nowrap">${ALARME(x.n) ? '<span class="vc-sino" aria-hidden="true"></span>' : ''}${quando(x.n)}</span>`;
+  const alarmes = [['vencido', venc, 'bad', 'Vence hoje ou já venceu. Retire da loja.'], ['48h', d2, 'bad', 'Faltam 1 ou 2 dias. Venda ou retire.'], ['semana', d7, 'warn', 'Faltam de 3 a 7 dias. Vale promoção.']];
+  const custoDe = l => brl(l.reduce((s, x) => s + custo(x), 0));
   const naLoja = x => x.s == null ? '<span class="mu">—</span>' : x.s <= 0 ? `<span class="mu">0</span><div class="mu sm">provavelmente vendido</div>` : `<b class="num">${nf(x.s)}</b>`;
   el.innerHTML = `<section class="card" style="margin-bottom:16px"><div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:17px;margin:0 0 4px">Conferência de vencimento no abastecimento</h2>
      <p class="mu sm" style="margin:0">Nas lojas ligadas, o app do abastecedor pede o vencimento de cada produto que entra: foto da embalagem (o app lê a data) ou digitado. ${ger ? '' : 'Só o dono ou o gerente muda esta opção.'}</p></div>
@@ -293,7 +323,7 @@ function desenharVenc(C) {
     <div class="kpi"><span>Vencem em 30 dias</span><b class="num">${nf(d30.length)}</b><small>de 8 a 30 dias</small></div>
     <div class="kpi"><span>Lotes conferidos</span><b class="num">${nf(L0.filter(daLoja).length)}</b><small>${nf(L0.filter(x => daLoja(x) && x.fonte === 'foto').length)} pela foto · ${(r => `${nf(r)} ${r === 1 ? 'resolvido' : 'resolvidos'}`)(L0.filter(x => daLoja(x) && x.resolvido_em).length)}</small></div></div>
    <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap">
-    ${[['abertos', 'Em aberto'], ['vencidos', 'Vencidos'], ['d7', 'Até 7 dias'], ['d30', '8 a 30 dias'], ['depois', 'Mais de 30 dias'], ['resolvidos', 'Resolvidos']].map(([k, n]) => `<button class="prchip${G.vst === k ? ' on' : ''}" data-vst="${k}">${n}<span class="num">${conta(k)}</span></button>`).join('')}
+    ${[['abertos', 'Em aberto'], ['vencidos', 'Vencidos'], ['d7', 'Alarme de 48 h ou 1 semana'], ['d30', '8 a 30 dias'], ['depois', 'Mais de 30 dias'], ['resolvidos', 'Resolvidos']].map(([k, n]) => `<button class="prchip${G.vst === k ? ' on' : ''}" data-vst="${k}">${n}<span class="num">${conta(k)}</span></button>`).join('')}
     <span class="sp"></span>
     <input type="search" id="vcQ" placeholder="Buscar produto, código ou pessoa" value="${esc(G.vq)}" style="width:280px;max-width:100%">
     <select id="vcLoc" style="width:180px"><option value="">Todas as lojas</option>${lojas.map(l => `<option value="${l.id}" ${G.vloc === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>
@@ -305,10 +335,10 @@ function desenharVenc(C) {
      <td class="n num">${nf(x.qtd)}<div class="mu sm" style="white-space:nowrap">${dataH(x.criado_em)}</div></td>
      <td class="n">${naLoja(x)}</td>
      <td>${esc((x.criado_por_email || '').split('@')[0] || '—')}<div class="mu sm">${x.fonte === 'foto' ? 'pela foto' : 'digitado'}</div>${x.resolvido_em ? `<div class="mu sm">${esc(RESOL[x.resolucao] || 'resolvido')} por ${esc((x.resolvido_por_email || '').split('@')[0] || '—')} em ${dataH(x.resolvido_em)}</div>` : ''}</td>
-     <td class="n" style="white-space:nowrap">${ger ? (x.resolvido_em ? `<button class="btn sm" data-vre="${x.id}">Reabrir</button>` : `<button class="btn sm" data-vok="${x.id}" data-r="vendido">Vendido</button> <button class="btn sm" data-vok="${x.id}" data-r="retirado">Retirado</button>`) : ''}</td></tr>`).join('')
+     <td class="n" style="white-space:nowrap">${ger ? (x.resolvido_em ? `<button class="btn sm" data-vre="${x.id}">Reabrir</button>` : `<button class="btn sm" data-vok="${x.id}" data-r="vendido">Vendido</button> <button class="btn sm" data-vok="${x.id}" data-r="retirado">Retirado da loja</button>`) : ''}</td></tr>`).join('')
      || `<tr><td colspan="7" class="vazio">${G.vLotes.length ? 'Nenhum lote com esses filtros.' : ligadas ? 'Nenhum vencimento registrado ainda. Eles aparecem aqui quando o abastecedor levar produtos para as lojas ligadas.' : 'Ligue a conferência nas lojas acima. Depois, cada abastecimento dessas lojas traz o vencimento de cada produto.'}</td></tr>`}
    </tbody></table></div>${L.length > 500 ? '<p class="mu sm" style="margin-top:8px">Mostrando os 500 primeiros. Use os filtros para ver os outros.</p>' : ''}
-   ${abertos.some(x => x.n < 0 && daLoja(x)) ? '<p class="mu sm" style="margin-top:10px">Produto vencido que saiu da prateleira: registre no app do abastecedor em Movimentação › Produto vencido (baixa o estoque como perda) e marque aqui como Retirado.</p>' : ''}`;
+   ${abertos.some(x => x.n <= 0 && daLoja(x)) ? '<p class="mu sm" style="margin-top:10px">Produto vencido que saiu da prateleira: registre no app do abastecedor em Movimentação › Produto vencido (baixa o estoque como perda) e marque aqui como Retirado.</p>' : ''}`;
   el.querySelectorAll('[data-vlj]').forEach(c => c.onchange = async () => {
     const r = await C.sb.rpc('definir_conferir_validade', { p_local: c.dataset.vlj, p_ligado: c.checked });
     if (r.error) { c.checked = !c.checked; C.toast('Não foi possível salvar: ' + r.error.message); return; }
@@ -316,6 +346,7 @@ function desenharVenc(C) {
     C.toast(`${l?.nome || 'Loja'}: conferência de vencimento ${c.checked ? 'ligada' : 'desligada'}`); desenharVenc(C);
   });
   el.querySelectorAll('[data-vst]').forEach(b => b.onclick = () => { G.vst = b.dataset.vst; desenharVenc(C); });
+  el.querySelectorAll('[data-val]').forEach(b => b.onclick = () => { G.vst = b.dataset.val === 'vencido' ? 'vencidos' : 'd7'; G.vord = 'venc'; desenharVenc(C); });
   $('#vcLoc').onchange = e => { G.vloc = e.target.value; desenharVenc(C); };
   $('#vcOrd').onchange = e => { G.vord = e.target.value; desenharVenc(C); };
   const qi = $('#vcQ'); qi.oninput = () => { G.vq = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { desenharVenc(C); const n = $('#vcQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };

@@ -3,6 +3,9 @@
 //   manda o resumo da inteligência (última análise salva pelo Painel), compras e contas que vencem.
 // - "teste": a própria pessoa logada pede um aviso de teste nos aparelhos dela.
 // - "diario" inclui a conferência dos caixas (quiosque, bateria, maquininha, sinal).
+// - "diario" inclui os 3 alarmes de vencimento dos produtos nas lojas (produto_validades): 1 semana antes,
+//   48 horas antes e no dia do vencimento (vencido). Cada alarme se repete todo dia até o lote ser marcado
+//   no Painel como "Vendido" ou "Retirado da loja".
 // - "caixa": chamado pelo banco (caixas_alerta, a cada minuto) quando um caixa da loja fica 3 min sem sinal e quando volta.
 // - "sem_foto": chamado pelo banco a cada 30 min (8h às 20h). Procura pelo código de barras a foto dos produtos ativos
 //   novos sem foto e grava se achar; depois avisa, num aviso só por empresa, quais continuam sem foto.
@@ -18,7 +21,7 @@ const PUBLICA = "BLzX5j5PkB1yyecilY6cujpbCFVzKLFvM2Cmqo96UZYwktpE8ZwpuImyMeLmdGS
 const URL_PAINEL = "https://app.pagnow.com.br/gestao/";
 // empresa dona da plataforma (Beep): só ela recebe a conferência de segurança do sistema
 const EMPRESA_PLATAFORMA = "2b4265fe-98e0-4725-9cbb-d612537f3e9d";
-const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true, caixa: true, fotos: true } };
+const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, validade: true, abastecimento: true, caixa: true, fotos: true } };
 
 function igual(a: string, b: string) {
   if (a.length !== b.length) return false;
@@ -30,7 +33,7 @@ const hojeFortaleza = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString()
 const somaDias = (d: string, n: number) => new Date(new Date(d + "T12:00:00Z").getTime() + n * 86400000).toISOString().slice(0, 10);
 const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
-type Aviso = { chave: string; tipo: "estrategico" | "vencimentos" | "abastecimento" | "caixa" | "fotos"; titulo: string; texto: string; tela: string };
+type Aviso = { chave: string; tipo: "estrategico" | "vencimentos" | "validade" | "abastecimento" | "caixa" | "fotos"; titulo: string; texto: string; tela: string };
 type Assin = { id: string; empresa_id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
 
 async function configurar() {
@@ -68,6 +71,8 @@ async function avisosDaEmpresa(emp: { id: string; inteligencia: Record<string, u
     if (venc.length) partes.push(`${venc.length} ${venc.length === 1 ? "vencida" : "vencidas"} (${brl(s(venc))})`);
     out.push({ chave: "vencimentos", tipo: "vencimentos", titulo: "Contas a pagar", texto: partes.join(" · "), tela: "cp" });
   }
+  // alarmes de vencimento dos produtos nas lojas
+  out.push(...await alarmesValidade(emp.id, hoje));
   // resumo da inteligência: a última análise que o Painel salvou (vale por 3 dias)
   const r = (emp.inteligencia?.resumo_avisos || null) as null | { em: string; falta: number; perdaDia: number; compraValor: number; compraItens: number; compraUrgente: number; abs: number; top: string[] };
   if (r && Date.now() - new Date(r.em).getTime() < 3 * 86400000) {
@@ -98,6 +103,36 @@ async function avisosDaEmpresa(emp: { id: string; inteligencia: Record<string, u
   }
   return out;
 }
+
+// Alarmes de vencimento: cada lote aberto (sem "Vendido" ou "Retirado da loja") entra num dos 3 alarmes pela data.
+// 1 semana: faltam de 3 a 7 dias · 48 horas: faltam 1 ou 2 dias · vencido: vence hoje ou já venceu.
+// O aviso diário repete o alarme todo dia até o lote ser resolvido no Painel (Estoque › Vencimentos).
+const ALARMES = [
+  { k: "vencido", min: -99999, max: 0 },
+  { k: "48h", min: 1, max: 2 },
+  { k: "semana", min: 3, max: 7 },
+] as const;
+async function alarmesValidade(empId: string, hoje: string): Promise<Aviso[]> {
+  const { data, error } = await db.from("produto_validades")
+    .select("produto_id,local_id,validade,qtd,produtos(nome),locais(nome),movimentacoes(desfeita_em)")
+    .eq("empresa_id", empId).is("resolvido_em", null).lte("validade", somaDias(hoje, 7)).order("validade").limit(2000);
+  if (error || !data?.length) return [];
+  const dias = (v: string) => Math.round((Date.parse(v + "T12:00:00Z") - Date.parse(hoje + "T12:00:00Z")) / 86400000);
+  const lotes = (data as any[]).filter((x) => !x.movimentacoes?.desfeita_em).map((x) => ({ ...x, n: dias(x.validade) }));
+  const out: Aviso[] = [];
+  for (const a of ALARMES) {
+    const l = lotes.filter((x) => x.n >= a.min && x.n <= a.max);
+    if (!l.length) continue;
+    const itens = l.map((x) => `${x.produtos?.nome || "Produto"} (${x.locais?.nome || "loja"}, ${x.n < 0 ? `venceu ${dataBR(x.validade)}` : x.n === 0 ? "vence hoje" : dataBR(x.validade)})`);
+    const lista = itens.slice(0, 4).join(", ") + (itens.length > 4 ? ` e mais ${itens.length - 4}` : "") + ".";
+    const qt = `${l.length} ${l.length === 1 ? "produto" : "produtos"}`;
+    if (a.k === "vencido") out.push({ chave: "validade-vencido", tipo: "validade", titulo: `VENCIDO: ${qt} na loja`, texto: `${lista} Retire da loja agora e marque como Retirado no Painel.`, tela: "venc" });
+    else if (a.k === "48h") out.push({ chave: "validade-48h", tipo: "validade", titulo: `Vence em 48 horas: ${qt}`, texto: `${lista} Venda ou retire antes de vencer.`, tela: "venc" });
+    else out.push({ chave: "validade-semana", tipo: "validade", titulo: `Vence em 1 semana: ${qt}`, texto: `${lista} Vale promoção para girar.`, tela: "venc" });
+  }
+  return out;
+}
+const dataBR = (v: string) => { const [, m, d] = v.split("-"); return `${d}/${m}`; };
 
 // versão mais nova do app Android (release android-teste) e do sistema do caixa (sw.js publicado)
 async function versoesAtuais(): Promise<{ app: string | null; sw: number | null }> {
