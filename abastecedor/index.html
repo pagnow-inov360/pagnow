@@ -55,7 +55,12 @@ svg{flex:none}
 .secao{margin:22px 2px 10px;font-size:12px;font-weight:700;color:var(--mu2);text-transform:uppercase;letter-spacing:.08em}
 
 .card.lj .ic{font:800 20px Manrope,Inter,sans-serif;color:var(--c)}.card.lj.ok{opacity:.62}.card small em{font-style:normal;color:var(--warn)}
-.it.fal{width:100%;text-align:left;border-style:dashed}.it.fal .qtl{min-width:44px;height:40px;padding:0 10px;border-radius:12px;background:var(--p3);display:grid;place-items:center;font:800 17px Manrope,Inter,sans-serif}
+.it.fal{width:100%;text-align:left;border-style:dashed;cursor:pointer}.it.fal.ab{border-style:solid;border-color:var(--y)}
+.fconf{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;padding-top:12px;margin-top:2px;border-top:1px solid var(--line)}
+.fconf .qt{grid-template-columns:52px 64px 52px}.fconf .qt button{height:48px;font-size:24px}.fconf .qt input{height:48px;font-size:18px}
+.fconf .fbt{display:contents}.fconf .fbt button{height:48px;border-radius:12px;font-weight:700;font-size:15px;padding:0 14px}
+.fconf .fx{justify-self:end;background:transparent;border:1px solid rgba(239,68,68,.45);color:var(--bad)}.fconf .fok{grid-column:1/-1;background:var(--y);color:#111;white-space:nowrap}
+.fconf p{grid-column:1/-1;margin:0;color:var(--mu);font-size:12.5px}.it.fal .qtl{min-width:44px;height:40px;padding:0 10px;border-radius:12px;background:var(--p3);display:grid;place-items:center;font:800 17px Manrope,Inter,sans-serif}
 /* formulário */
 .campo{display:grid;gap:6px;margin-bottom:14px}
 .campo>span{font-size:13px;font-weight:600;color:var(--mu)}
@@ -489,11 +494,14 @@ function desenharListas(){const el=$('#lCorpo');if(!el)return;const L=listasHoje
  el.querySelectorAll('[data-exc]').forEach(b=>b.onclick=()=>excluirLista(L.find(x=>x.id===b.dataset.exc)));
  el.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const [lid,loc]=b.dataset.l.split('|');abrirLista(L.find(x=>x.id===lid),loc)});
 }
+const EXCL_K='pn-abs-excl';
+const excluidos=k=>{try{return (JSON.parse(localStorage.getItem(EXCL_K)||'{}')[k])||[]}catch(e){return []}};
+function excluir(k,id){ls(()=>{const m=JSON.parse(localStorage.getItem(EXCL_K)||'{}');m[k]=[...new Set([...(m[k]||[]),id])];localStorage.setItem(EXCL_K,JSON.stringify(m))})}
 function abrirLista(x,localId){const l=x.lojas.find(y=>y.local_id===localId);if(!l)return;
  if(feitaLoja(x,localId)&&!confirm(`${l.nome} já foi feita nesta lista. Abrir de novo para levar mais?`))return;
  if(!D.locais.some(y=>y.id===localId)){toast('Esta loja não está liberada para você');return}
  const T=TIPOS.abastecimento;F={tipo:'abastecimento',id:uuid(),origem:origemPadrao('abastecimento'),destino:localId,colab:'',itens:[],obs:'',busca:'',
-  lista:{id:x.id,local_id:localId,nome:l.nome,itens:l.itens.map(i=>({...i,p:D.porId.get(i.produto_id)}))}};
+  lista:{id:x.id,local_id:localId,nome:l.nome,itens:l.itens.filter(i=>!excluidos(x.id+'|'+localId).includes(i.produto_id)).map(i=>({...i,p:D.porId.get(i.produto_id)}))}};
  ir('form');
 }
 // excluir lista: sai da tela de todos (status cancelada); o que já foi registrado no estoque continua
@@ -511,11 +519,23 @@ function desenharFalta(){const el=$('#fLista');if(!el||!F?.lista)return;
  const falta=F.lista.itens.map(i=>({...i,f:Math.max(0,i.qtd-(tem.get(i.produto_id)||0))})).filter(i=>i.f>0);
  const tot=F.lista.itens.length,ok=tot-falta.length;
  el.innerHTML=`<div class="secao" style="display:flex;justify-content:space-between;margin-top:6px"><span>Falta pegar${falta.length?` (${falta.length})`:''}</span><span>${ok} de ${tot} ${tot===1?'produto':'produtos'}</span></div>
-  ${falta.length?`<div class="itens">${falta.map(i=>`<button class="it fal" data-f="${i.produto_id}"><div><b>${esc(bonito(i.p?.nome||i.nome))}</b><small>${i.urgente?'<em>Urgente</em> · ':''}${i.novo?'<i class="nv">Novo na loja</i> · ':''}${i.f<i.qtd?`faltam ${nf(i.f)} de ${nf(i.qtd)}`:'bipe ou toque para pegar tudo'}</small></div><span class="qtl num">${nf(i.f)}</span></button>`).join('')}</div>`
+  ${falta.length?`<div class="itens">${falta.map(i=>{const ab=F.abre===i.produto_id;return `<div class="it fal${ab?' ab':''}" data-f="${i.produto_id}" role="button" tabindex="0"><div><b>${esc(bonito(i.p?.nome||i.nome))}</b><small>${i.urgente?'<em>Urgente</em> · ':''}${i.novo?'<i class="nv">Novo na loja</i> · ':''}${i.f<i.qtd?`faltam ${nf(i.f)} de ${nf(i.qtd)}`:ab?'confira a quantidade e confirme':'toque para conferir e pegar'}</small></div><span class="qtl num">${nf(i.f)}</span>${ab?`<div class="fconf"><div class="qt"><button data-fm="-1" aria-label="Menos">−</button><input inputmode="numeric" value="${nf(F.abreQ)}" aria-label="Quantidade" data-fq><button data-fm="1" aria-label="Mais">+</button></div><div class="fbt"><button class="fx" data-fx>Excluir</button><button class="fok" data-fok>Confirmar ${nf(F.abreQ)}</button></div></div>`:''}</div>`}).join('')}</div>`
    :'<div class="info" style="--c:var(--ok)">'+I.ok.replace(/width="44" height="44"/,'width="18" height="18"')+'<div><b>Tudo da lista pego.</b> Confira e toque em Registrar.</div></div>'}
   ${F.itens.length?'<div class="secao" style="margin-top:18px">Já pegou</div>':''}`;
- el.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const i=F.lista.itens.find(y=>y.produto_id===b.dataset.f);if(!i?.p){toast('Produto fora do cadastro deste aparelho');return}
-  const it=F.itens.find(y=>y.p.id===i.p.id),f=Math.max(0,i.qtd-(it?.q||0));if(it)it.q+=f;else F.itens.unshift({p:i.p,q:f});F.ultimo=i.p.id;vibra(35);desenharItens()});
+ // toque abre a conferência do item (quantidade com − e +, Excluir, Confirmar); só desce para "Já pegou" ao confirmar
+ el.querySelectorAll('[data-f]').forEach(b=>{const i=F.lista.itens.find(y=>y.produto_id===b.dataset.f);
+  b.onclick=e=>{if(e.target.closest('.fconf'))return;if(F.abre===i.produto_id){F.abre=null;desenharFalta();return}
+   if(!i?.p){toast('Produto fora do cadastro deste aparelho');return}
+   const it=F.itens.find(y=>y.p.id===i.p.id);F.abre=i.produto_id;F.abreQ=Math.max(1,i.qtd-(it?.q||0));desenharFalta()};
+  const c=b.querySelector('.fconf');if(!c)return;
+  const pinta=()=>{c.querySelector('[data-fq]').value=nf(F.abreQ);c.querySelector('[data-fok]').textContent='Confirmar '+nf(F.abreQ)};
+  c.querySelectorAll('[data-fm]').forEach(m=>m.onclick=()=>{F.abreQ=Math.max(1,F.abreQ+ +m.dataset.fm);vibra(15);pinta()});
+  c.querySelector('[data-fq]').onchange=ev=>{F.abreQ=Math.max(1,Math.round(+String(ev.target.value).replace(',','.')||1));pinta()};
+  c.querySelector('[data-fok]').onclick=()=>{const it=F.itens.find(y=>y.p.id===i.p.id),ja=it?.q||0;
+   i.qtd=ja+F.abreQ;if(it)it.q+=F.abreQ;else F.itens.unshift({p:i.p,q:F.abreQ});F.abre=null;F.ultimo=i.p.id;vibra(35);desenharItens()};
+  c.querySelector('[data-fx]').onclick=()=>{if(!confirm('Excluir '+bonito(i.p?.nome||i.nome)+' desta lista?'))return;
+   F.lista.itens=F.lista.itens.filter(y=>y!==i);excluir(F.lista.id+'|'+F.lista.local_id,i.produto_id);F.abre=null;vibra(25);toast('Produto excluído da lista');desenharFalta()};
+ });
 }
 // loja feita: guarda no aparelho e manda para o sistema (tenta de novo com a fila)
 function marcarLoja(lst,movId){const m=marcas();m[lst.id]={...(m[lst.id]||{}),[lst.local_id]:{em:new Date().toISOString(),por:(D.user.email||'').split('@')[0],mov:movId}};gravarMarcas(m);enviarMarcas()}
