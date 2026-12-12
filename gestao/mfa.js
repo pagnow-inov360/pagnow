@@ -48,10 +48,13 @@ async function pedirCodigo(fator, depois) {
   form.onsubmit = (e) => { e.preventDefault(); verificar(form, fator.id, depois); };
 }
 
-// o Supabase devolve o QR como SVG pronto (versões novas) ou como endereço data: (antigas)
-const qrHtml = (q) => String(q || '').trim().startsWith('<svg')
-  ? String(q).replace('<svg', '<svg width="184" height="184" role="img" aria-label="QR para o aplicativo autenticador"')
-  : `<img src="${C.esc(q)}" alt="QR para o aplicativo autenticador" width="184" height="184" style="width:184px;height:184px;max-width:none;display:block">`;
+// o Supabase devolve o QR como "data:image/svg+xml;utf-8,<svg ...>" com o SVG cru (aspas e # sem codificar):
+// dentro de um <img src> isso quebra. Por isso o SVG é colocado direto na página.
+const qrHtml = (q) => {
+  const t = String(q || ''), i = t.indexOf('<svg');
+  if (i >= 0) return t.slice(i).replace('<svg', '<svg width="184" height="184" style="display:block" role="img" aria-label="QR para o aplicativo autenticador"');
+  return `<img src="${C.esc(t)}" alt="QR para o aplicativo autenticador" width="184" height="184" style="width:184px;height:184px;max-width:none;display:block">`;
+};
 
 // liga a verificação (mostra o QR para o aplicativo do celular)
 export async function ligar(depois, obrigatoria = true) {
@@ -72,7 +75,7 @@ export async function ligar(depois, obrigatoria = true) {
       <li>No aplicativo, toque em <b>+</b> e leia este QR.</li>
       <li>Digite abaixo o código de 6 números que aparecer.</li>
     </ol>
-    <div class="mfaqr" style="justify-self:center;background:#fff;border-radius:12px;padding:12px;line-height:0;width:208px;height:208px;box-sizing:border-box">${qrHtml(data.totp.qr_code)}</div>
+    <div class="mfaqr" style="justify-self:center;display:grid;place-items:center;background:#fff;border-radius:12px;width:208px;height:208px;box-sizing:border-box;line-height:0;overflow:hidden">${qrHtml(data.totp.qr_code)}</div>
     <details class="mu sm"><summary style="cursor:pointer">Não consegue ler o QR? Digite a chave</summary>
       <p style="margin:8px 0 0;font-family:ui-monospace,monospace;letter-spacing:.08em;word-break:break-all;color:var(--ink)">${C.esc(data.totp.secret)}</p></details>
     <form id="fMfa" style="display:grid;gap:12px">${campoCodigo}<p class="erro"></p>
