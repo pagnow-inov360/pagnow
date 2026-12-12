@@ -10,6 +10,7 @@ import { aplicarCupom, codigoCupom } from "../_shared/desconto.ts";
 import { atendente, qrImagem } from "./atendente.ts";
 import { ABERTOS, FINAIS, assinaturaValida, cobrancaDaReferencia, dataOk, descricaoLoja, lerOrdem, lerPix, motivo, pagadorLoja, reais, referencia } from "../_shared/mp.ts";
 import { corpoStone, lerStone, msgStone, stone } from "../_shared/stone.ts";
+import { segredosPagamento } from "../_shared/segredos.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const MP = "https://api.mercadopago.com";
@@ -40,7 +41,7 @@ const credCache = new Map<string, { token: string; segredo: string; t: number }>
 async function credencial(empresaId: string) {
   const c = credCache.get(empresaId);
   if (c && Date.now() - c.t < 60_000) return c;
-  const { data } = await db.from("integracoes_pagamento").select("access_token, webhook_secret").eq("empresa_id", empresaId).eq("provedor", "mercadopago").maybeSingle();
+  const data = await segredosPagamento(db, empresaId, "mercadopago");
   const g = GLOBAL();
   const r = {
     token: (data?.access_token ?? (g ? Deno.env.get("MP_ACCESS_TOKEN") : "") ?? "").trim(),
@@ -56,7 +57,7 @@ const stoneCache = new Map<string, { sk: string; t: number }>();
 async function credStone(empresaId: string) {
   const c = stoneCache.get(empresaId);
   if (c && Date.now() - c.t < 60_000) return c.sk;
-  const { data } = await db.from("integracoes_pagamento").select("access_token").eq("empresa_id", empresaId).eq("provedor", "stone").maybeSingle();
+  const data = await segredosPagamento(db, empresaId, "stone");
   const sk = String(data?.access_token ?? "").trim();
   stoneCache.set(empresaId, { sk, t: Date.now() });
   return sk;

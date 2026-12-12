@@ -1,14 +1,18 @@
 // Painel de gestão: o dono cadastra a credencial do Mercado Pago (e a chave da Stone, se usar Stone Smart) da própria empresa.
 // - Só o dono (login do painel) cadastra, remove e estorna vendas; dono e gerente veem o status.
 // - O token é validado no Mercado Pago antes de salvar e nunca volta para o navegador (só os 4 últimos caracteres).
-// - Fica numa tabela trancada (sem acesso do navegador); só as funções do servidor leem.
+// - Fica no cofre criptografado do banco (Vault): a tabela integracoes_pagamento_dados guarda só o id da gaveta;
+//   o gatilho do banco move para o cofre o que for gravado em access_token/webhook_secret. Só o servidor abre.
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { segredosPagamento } from "../_shared/segredos.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const erro = (m: string, s = 400) => json({ erro: m }, s);
 const fim4 = (t?: string | null) => (t ? "…" + t.slice(-4) : null);
+// nível de segurança da sessão (aal1 = só senha; aal2 = senha + código do celular). O token já foi validado por auth.getUser.
+const aalDoToken = (t: string) => { try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal ?? null; } catch { return null; } };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -23,12 +27,16 @@ Deno.serve(async (req) => {
   const emp = m?.[0]?.empresa_id, papel = m?.[0]?.papel;
   if (!emp) return erro("Sem permissão", 403);
 
-  const atual = async () => (await db.from("integracoes_pagamento").select("access_token, webhook_secret, conta_nome, conta_id, atualizado_em").eq("empresa_id", emp).eq("provedor", "mercadopago").maybeSingle()).data;
+  const atual = async () => {
+    const d = (await db.from("integracoes_pagamento_dados").select("conta_nome, conta_id, atualizado_em").eq("empresa_id", emp).eq("provedor", "mercadopago").maybeSingle()).data;
+    return d ? { ...d, ...(await segredosPagamento(db, emp, "mercadopago")) } : null;
+  };
 
   if (b.acao === "status") {
     const c = await atual();
     const { count } = await db.from("dispositivos").select("id", { count: "exact", head: true }).eq("empresa_id", emp).eq("ativo", true).not("mp_terminal_id", "is", null);
-    const { data: st } = await db.from("integracoes_pagamento").select("access_token, conta_nome, atualizado_em").eq("empresa_id", emp).eq("provedor", "stone").maybeSingle();
+    const { data: stInfo } = await db.from("integracoes_pagamento_dados").select("conta_nome, atualizado_em").eq("empresa_id", emp).eq("provedor", "stone").maybeSingle();
+    const st = stInfo ? { ...stInfo, ...(await segredosPagamento(db, emp, "stone")) } : null;
     return json({
       stone: { configurado: !!st?.access_token, token_final: fim4(st?.access_token), conta: st?.conta_nome ?? null, atualizado_em: st?.atualizado_em ?? null },
       configurado: !!c?.access_token, token_final: fim4(c?.access_token), webhook: !!c?.webhook_secret,
@@ -39,6 +47,9 @@ Deno.serve(async (req) => {
   // dono faz tudo; gerente só vê o status (a tela esconde os botões dele, e aqui a recusa diz o motivo certo)
   if (papel !== "dono") return erro(b.acao === "estornar" ? "Só o dono da empresa pode estornar vendas. Peça para ele estornar no Painel, em Vendas." : "Só o dono pode mudar a credencial do Mercado Pago", 403);
 
+  // mexer em credencial de pagamento ou estornar exige a sessão confirmada com o código do celular (verificação em duas etapas)
+  if (aalDoToken(tok) !== "aal2") return erro("Por segurança, confirme a verificação em duas etapas: saia do Painel e entre de novo com o código do celular.", 403);
+
   // Stone Connect: chave secreta (sk_...) da conta Stone/Pagar.me da empresa. Validada na Stone antes de salvar.
   if (b.acao === "salvar_stone") {
     const sk = typeof b.secret_key === "string" ? b.secret_key.trim() : "";
@@ -48,12 +59,12 @@ Deno.serve(async (req) => {
       r = await fetch("https://api.pagar.me/core/v5/orders?size=1", { signal: AbortSignal.timeout(15_000), headers: { Authorization: "Basic " + btoa(sk + ":"), ServiceRefererName: (Deno.env.get("STONE_SERVICE_REFERER") ?? "").trim() } });
     } catch { return erro("Sem resposta da Stone. Tente de novo.", 504); }
     if (r.status === 401 || r.status === 403) return erro("A Stone não aceitou essa chave. Copie de novo a Secret Key de produção.");
-    const { error } = await db.from("integracoes_pagamento").upsert({ empresa_id: emp, provedor: "stone", access_token: sk, conta_nome: sk.startsWith("sk_test_") ? "Stone (teste)" : "Stone", atualizado_em: new Date().toISOString(), atualizado_por: u.user.id }, { onConflict: "empresa_id,provedor" });
+    const { error } = await db.from("integracoes_pagamento_dados").upsert({ empresa_id: emp, provedor: "stone", access_token: sk, conta_nome: sk.startsWith("sk_test_") ? "Stone (teste)" : "Stone", atualizado_em: new Date().toISOString(), atualizado_por: u.user.id }, { onConflict: "empresa_id,provedor" });
     if (error) return erro("Não foi possível salvar", 500);
     return json({ ok: true, stone: { configurado: true, token_final: fim4(sk) } });
   }
   if (b.acao === "remover_stone") {
-    await db.from("integracoes_pagamento").delete().eq("empresa_id", emp).eq("provedor", "stone");
+    await db.from("integracoes_pagamento_dados").delete().eq("empresa_id", emp).eq("provedor", "stone");
     return json({ ok: true });
   }
 
@@ -76,7 +87,7 @@ Deno.serve(async (req) => {
       upd.webhook_secret = segredo;
     }
     if (!token && !segredo) return erro("Cole o Access Token e/ou a assinatura secreta");
-    const { error } = await db.from("integracoes_pagamento").upsert(upd, { onConflict: "empresa_id,provedor" });
+    const { error } = await db.from("integracoes_pagamento_dados").upsert(upd, { onConflict: "empresa_id,provedor" });
     if (error) return erro("Não foi possível salvar", 500);
     const c = await atual();
     return json({ ok: true, configurado: !!c?.access_token, token_final: fim4(c?.access_token), webhook: !!c?.webhook_secret, conta: c?.conta_nome ?? null });
@@ -114,7 +125,7 @@ Deno.serve(async (req) => {
   }
 
   if (b.acao === "remover") {
-    await db.from("integracoes_pagamento").delete().eq("empresa_id", emp).eq("provedor", "mercadopago");
+    await db.from("integracoes_pagamento_dados").delete().eq("empresa_id", emp).eq("provedor", "mercadopago");
     return json({ ok: true });
   }
 
