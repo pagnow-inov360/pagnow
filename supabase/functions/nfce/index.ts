@@ -9,7 +9,7 @@ import forge from "npm:node-forge@1.3.1";
 import {
   AUTORIZADA, DENEGADA, TEMPORARIO, UF_CODIGO, WS, agoraBR, assinar, campo, codigoNumerico, consSitNFe, consStatServ,
   envEvento, infEventoCancelamento, loteAutorizacao, lerRetorno, montarInfNFe, montarNFe, qrCodeV2, so, soap,
-  type Item, type Pagamento,
+  type IbsCbsSimples, type Item, type Pagamento,
 } from "../_shared/nfce.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -145,6 +145,21 @@ function faltando(f: any) {
   return faltam;
 }
 
+// IBS/CBS (reforma tributária): obrigatório na NFC-e do Simples a partir de 01/03/2027 (Ato Conjunto RFB/CGIBS nº 7/2026).
+// Antes disso é opcional; a nota só leva os grupos quando o dono liga no painel e a data de início chegou.
+const IBSCBS_OBRIGATORIO = "2027-03-01";
+function ibsCbs(f: any, dhEmi: string): { t: IbsCbsSimples | null; erro?: string } {
+  if (f.ibscbs_modo !== "simples") return { t: null };
+  const hoje = dhEmi.slice(0, 10);
+  if (!f.ibscbs_inicio || hoje < String(f.ibscbs_inicio)) return { t: null };
+  if (Number(f.crt) !== 1) return { t: null, erro: "IBS/CBS: o modo Simples sem regime regular vale só para CRT 1" };
+  if (f.ibscbs_p_cbs == null || f.ibscbs_p_ibs == null) {
+    // antes da obrigatoriedade a nota pode sair sem os grupos; depois, sem alíquota não há como emitir certo
+    return hoje < IBSCBS_OBRIGATORIO ? { t: null } : { t: null, erro: "Falta no painel a alíquota efetiva do IBS e da CBS do Simples (informada pelo contador)" };
+  }
+  return { t: { cAtivSN: f.ibscbs_cativ || "01", pIBSSN: Number(f.ibscbs_p_ibs), pCBSSN: Number(f.ibscbs_p_cbs) } };
+}
+
 const tpAmb = (f: any) => (f.ambiente === "producao" ? 1 : 2) as 1 | 2;
 const ws = (f: any) => {
   const w = WS[f.uf]?.[f.ambiente];
@@ -193,7 +208,7 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
   const ids = [...new Set(itens.map((i: any) => i.produto_id))];
   const { data: prods } = await db.from("produtos").select("id, nome, ean, sku, ncm, cest, unidade, origem, grupo_fiscal_id, sem_nfce").in("id", ids);
   const gids = [...new Set((prods ?? []).map((p: any) => p.grupo_fiscal_id).filter(Boolean))];
-  const { data: grupos } = gids.length ? await db.from("grupos_fiscais").select("id, csosn, cfop_saida, cst_pis_cofins").in("id", gids) : { data: [] };
+  const { data: grupos } = gids.length ? await db.from("grupos_fiscais").select("*").in("id", gids) : { data: [] };
   const pm = new Map((prods ?? []).map((p: any) => [p.id, p])), gm = new Map((grupos ?? []).map((g: any) => [g.id, g]));
 
   const linhas: Item[] = [];
@@ -210,6 +225,7 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
       codigo: p.sku || p.ean || p.id.slice(0, 8), ean: p.ean, nome: p.nome, ncm: p.ncm, cest: p.cest, cfop: g.cfop_saida,
       unidade: p.unidade || "UN", quantidade: Number(i.quantidade), preco_unit: i.preco_unit, origem: p.origem ?? 0,
       csosn: g.csosn, cst_pis_cofins: g.cst_pis_cofins, desconto: Number(i.desconto) || 0,
+      cst_ibscbs: g.cst_ibscbs ?? null, cclasstrib: g.cclasstrib ?? null,
     });
   }
   // todos os itens da venda estão marcados "não emite nota": nenhuma nota é emitida e nenhum número da série é usado
@@ -246,11 +262,16 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
   let cred;
   try { cred = await credencial(emp); } catch (err) { return falhaTemporaria(String((err as Error).message)); }
   const w = ws(f), amb = tpAmb(f), dhEmi = agoraBR();
+  const rtc = ibsCbs(f, dhEmi);
+  if (rtc.erro) return falhaTemporaria(rtc.erro);
   const emit = {
     cnpj: e.cnpj, razao: e.razao_social, fantasia: e.nome_exibicao, ie: f.ie, crt: f.crt, logradouro: f.logradouro, numero: f.numero,
     complemento: f.complemento, bairro: f.bairro, cod_municipio: f.cod_municipio, municipio: f.municipio, uf: f.uf, cep: f.cep, fone: f.fone,
   };
-  const { xml: inf, chave } = montarInfNFe({ emit, itens: linhas, pagamentos, serie, numero, tpAmb: amb, dhEmi, cNF: codigoNumerico(numero) });
+  let inf: string, chave: string;
+  try {
+    ({ xml: inf, chave } = montarInfNFe({ emit, itens: linhas, pagamentos, serie, numero, tpAmb: amb, dhEmi, cNF: codigoNumerico(numero), ibscbs: rtc.t }));
+  } catch (err) { return rejeitar(String((err as Error).message)); }
   const signer = (s: string) => { const md = forge.md.sha1.create(); md.update(s, "utf8"); return forge.util.encode64(cred.cert.key.sign(md)); };
   const sig = await assinar(inf, "NFe" + chave, signer, cred.cert.certB64);
   const qr = await qrCodeV2(w.qrcode, chave, amb, f.csc_id, cred.csc);
@@ -345,6 +366,7 @@ async function processar(vendaId: string | null) {
 
 // ---------------- painel ----------------
 const CAMPOS = ["ie", "logradouro", "numero", "complemento", "bairro", "cod_municipio", "municipio", "uf", "cep", "fone", "csc_id"] as const;
+const CAMPOS_IBSCBS = ["ibscbs_modo", "ibscbs_inicio", "ibscbs_p_ibs", "ibscbs_p_cbs", "ibscbs_mes", "ibscbs_cativ"] as const;
 
 async function statusPainel(emp: string, papel: string) {
   const { f, e } = await configuracao(emp);
@@ -357,6 +379,9 @@ async function statusPainel(emp: string, papel: string) {
   const seg = Array.isArray(s) ? s[0] : s;
   const cfg: Record<string, unknown> = {};
   for (const k of CAMPOS) cfg[k] = f?.[k] ?? null;
+  for (const k of CAMPOS_IBSCBS) cfg[k] = f?.[k] ?? null;
+  cfg.ibscbs_obrigatorio = IBSCBS_OBRIGATORIO;
+  cfg.crt = f?.crt ?? 1;
   return {
     empresa: { razao_social: e.razao_social, cnpj: e.cnpj, uf: e.uf, regime: e.regime_tributario },
     configurado: !!f, ativo: !!f?.ativo, ambiente: f?.ambiente ?? "homologacao", serie: f?.serie ?? 2, proximo_numero: f?.proximo_numero ?? 1,
@@ -406,6 +431,34 @@ async function salvarPainel(emp: string, uid: string, b: any) {
     cache.delete(emp);
   }
   if (b.ativo !== undefined) upd.ativo = !!b.ativo;
+  // IBS/CBS do Simples (reforma tributária)
+  if (b.ibscbs_modo !== undefined) {
+    if (!["desligado", "simples"].includes(b.ibscbs_modo)) return "Modo do IBS/CBS inválido";
+    if (b.ibscbs_modo === "simples" && Number(f?.crt ?? 1) !== 1) return "O IBS/CBS do Simples sem regime regular vale só para empresa no CRT 1";
+    upd.ibscbs_modo = b.ibscbs_modo;
+  }
+  if (b.ibscbs_inicio !== undefined) {
+    const d = String(b.ibscbs_inicio ?? "").trim();
+    if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) return "Data de início do IBS/CBS inválida";
+    upd.ibscbs_inicio = d || null;
+  }
+  for (const k of ["ibscbs_p_ibs", "ibscbs_p_cbs"] as const) {
+    if (b[k] === undefined) continue;
+    const t = String(b[k] ?? "").trim().replace(",", ".");
+    if (!t) { upd[k] = null; continue; }
+    const v = Number(t);
+    if (!Number.isFinite(v) || v < 0 || v >= 100 || !/^\d{1,2}(\.\d{1,4})?$/.test(t)) return "Alíquota efetiva inválida: use um percentual com até 4 casas (ex.: 1,3529)";
+    upd[k] = v;
+  }
+  if (b.ibscbs_mes !== undefined) {
+    const m = String(b.ibscbs_mes ?? "").trim();
+    if (m && !/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) return "Mês das alíquotas inválido";
+    upd.ibscbs_mes = m || null;
+  }
+  if (b.ibscbs_cativ !== undefined) {
+    if (!["01", "02", "03", "04", "90"].includes(String(b.ibscbs_cativ))) return "Código de atividade do Simples inválido";
+    upd.ibscbs_cativ = String(b.ibscbs_cativ);
+  }
   if (b.ambiente !== undefined) {
     if (!["homologacao", "producao"].includes(b.ambiente)) return "Ambiente inválido";
     if (b.ambiente === "producao" && f?.ambiente !== "producao") {
