@@ -31,9 +31,19 @@ const IC_CAM = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
 export async function telaAlertas(c) {
   const { sb, S, $, esc, lista } = c, M = $('#main'), t0 = S.tela;
   M.innerHTML = `<div class="head"><div><h1>Alertas de desvio</h1><p>As câmeras da loja contam cada visita e o PagNow confere com as vendas. Quem saiu sem compra aprovada vira alerta, com o trecho do vídeo. Revise e marque o que foi.</p></div>
-   <div class="row"><select id="pvDias" aria-label="Período" style="width:170px">${[[1, 'Hoje'], [7, 'Últimos 7 dias'], [30, 'Últimos 30 dias']].map(([d, t]) => `<option value="${d}" ${P.dias === d ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+   <div class="row"><button class="btn" id="pvEnviar" title="Manda agora para o seu celular o resumo de hoje (o automático chega às 22h)">Enviar alertas agora</button><select id="pvDias" aria-label="Período" style="width:170px">${[[1, 'Hoje'], [7, 'Últimos 7 dias'], [30, 'Últimos 30 dias']].map(([d, t]) => `<option value="${d}" ${P.dias === d ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
    <div class="grid4" id="pvKpi" style="margin-bottom:18px"></div><div id="pvCorpo"><p class="vazio">Carregando…</p></div>`;
   $('#pvDias').onchange = e => { P.dias = Number(e.target.value); telaAlertas(c) };
+  $('#pvEnviar').onclick = async e => {
+    const b = e.currentTarget; b.disabled = true;
+    try {
+      const { data: r, error } = await sb.functions.invoke('cameras', { body: { acao: 'resumo_agora' } });
+      if (error) throw error;
+      if (!r.resumo) c.toast('Nenhuma loja com câmeras ligadas ainda');
+      else if (r.enviados) c.toast('Enviado para o seu celular: ' + r.resumo.titulo);
+      else c.toast(r.resumo.titulo + '. Para receber no celular, ligue os avisos em Configurações › Avisos.');
+    } catch (x) { c.toast('Não foi possível enviar: ' + (x.message || x)) } finally { b.disabled = false }
+  };
   const desde = new Date(); desde.setHours(0, 0, 0, 0); desde.setDate(desde.getDate() - (P.dias - 1));
   const [{ data, error }, { data: pontes }] = await Promise.all([
     sb.from('cameras_visitas').select('id,local_id,inicio,fim,cameras,zonas,passagens,situacao,alerta,gravidade,venda_ids,eventos_seg,revisao,obs,clipes,clipe_pedido,midia_expira').eq('empresa_id', S.emp.id).gte('inicio', desde.toISOString()).order('inicio', { ascending: false }).limit(3000),

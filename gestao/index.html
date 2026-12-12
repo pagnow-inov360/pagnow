@@ -475,7 +475,7 @@ const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,
  abrirAssistente:async e=>{const m=await import('./assistente.js?v=4');m.abrirAssistente(ctxBeep(),e)},resumoAssistente:async()=>{const m=await import('./assistente.js?v=3');return m.resumoAssistente(ctxBeep())}});
 // conta nova (sem produtos): abre os primeiros passos sozinho
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
-async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=30');m.iniciarAvisos(ctxBeep())}catch(e){}}
+async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=31');m.iniciarAvisos(ctxBeep())}catch(e){}}
 async function talvezAssistente(){if(S.papel!=='dono'||S.produtos.length)return;try{const c=ctxBeep(),r=await c.resumoAssistente();if(!r.concluido)c.abrirAssistente()}catch(e){}}
 async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=7');if(S.tela!==t0)return;await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
@@ -1897,7 +1897,7 @@ function telaCfg(){try{const a=sessionStorage.getItem('cfgAba');if(a){CFG_ABA=a;
    ${dono?'<div class="row"><span class="sp"></span><button class="btn pri" id="salvarPreco">Salvar</button></div>':'<p class="mu sm">Só o dono pode mudar o markup.</p>'}</div>
   <div id="cfgAvisos"></div><div id="cfgSuporte"></div>`;
  import('./suporte.js?v=2').then(m=>{const el=$('#cfgSuporte');if(el)return m.cfgSuporte({...ctxBeep(),mostrar:cfgMostrar},el)}).catch(()=>{});
- import('./avisos.js?v=30').then(m=>{const el=$('#cfgAvisos');if(el)return m.cfgAvisos(ctxBeep(),el)}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
+ import('./avisos.js?v=31').then(m=>{const el=$('#cfgAvisos');if(el)return m.cfgAvisos(ctxBeep(),el)}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
  M.querySelectorAll('[data-ca]').forEach(b=>b.onclick=()=>{CFG_ABA=b.dataset.ca;M.querySelectorAll('[data-ca]').forEach(x=>x.classList.toggle('on',x===b));cfgMostrar()});cfgMostrar();
  $('#cartazCam').onclick=async()=>{const dias=S.emp.dias_video||3,g=S.emp.gravacao||'intercorrencias';$('#modal').classList.add('wide');
   modal(`<div id="cartaz" style="display:grid;gap:16px;justify-items:center;text-align:center;padding:10px">${await logoCartaz(52)}<div style="width:110px;height:110px;border-radius:30px;background:var(--y);display:grid;place-items:center"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><rect x="2" y="7" width="14" height="10" rx="2"/><path d="M16 11l6-3v8l-6-3"/><circle cx="9" cy="12" r="2.2"/></svg></div>

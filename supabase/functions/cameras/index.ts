@@ -3,6 +3,7 @@
 // quando a visita vira alerta, e ficam 7 dias no bucket privado "seguranca".
 // Autenticação: código de ativação de uso único (Painel › Prevenção › Câmeras) troca por um token; o banco guarda só o hash.
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -10,6 +11,89 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 const erro = (m: string, s = 400) => json({ erro: m }, s);
 const uuidOk = (s: unknown) => typeof s === "string" && /^[0-9a-f-]{36}$/i.test(s);
 const fidOk = (s: unknown) => typeof s === "string" && /^[A-Za-z0-9._-]{1,80}$/.test(s);
+
+const PUBLICA = "BLzX5j5PkB1yyecilY6cujpbCFVzKLFvM2Cmqo96UZYwktpE8ZwpuImyMeLmdGS81hu8k6iBHDCJJ6p3Cd51vmg";
+const URL_PAINEL = "https://app.pagnow.com.br/gestao/";
+function igual(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+// ---------- resumo dos alertas (22h de Fortaleza, ou na hora pelo botão do Painel) ----------
+type Assin = { id: string; empresa_id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
+let vapidOk = false;
+async function configurar() {
+  if (vapidOk) return;
+  let priv = Deno.env.get("VAPID_PRIVATE") || "";
+  if (!priv) { const { data } = await db.rpc("avisos_vapid"); priv = String(data || ""); }
+  if (!priv) throw new Error("chave das notificações não cadastrada");
+  webpush.setVapidDetails("https://app.pagnow.com.br", PUBLICA, priv);
+  vapidOk = true;
+}
+async function enviarPush(a: Assin, av: { titulo: string; texto: string; tela: string; chave: string }) {
+  try {
+    await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } },
+      JSON.stringify({ title: av.titulo, body: av.texto, url: URL_PAINEL + "#" + av.tela, tag: av.chave }), { TTL: 6 * 3600 });
+    await db.from("push_assinaturas").update({ ultimo_envio: new Date().toISOString() }).eq("id", a.id);
+    return true;
+  } catch (e) {
+    const st = (e as { statusCode?: number }).statusCode;
+    if (st === 404 || st === 410) await db.from("push_assinaturas").delete().eq("id", a.id);
+    return false;
+  }
+}
+const hojeFortaleza = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+const NOME_ALERTA: Record<string, string> = { recusado: "pagamento recusado", cancelado: "cancelou a compra", abandonado: "deixou a compra no caixa", zona_sem_pagar: "pegou produto e não pagou", tempo_sem_compra: "ficou e saiu sem compra" };
+// texto do resumo do dia de uma empresa; null se ela não tem câmeras ligadas
+async function resumoEmpresa(empId: string, dia: string) {
+  const { data: ps } = await db.from("cameras_pontes").select("local_id").eq("empresa_id", empId).eq("ativo", true).not("token_hash", "is", null);
+  if (!ps?.length) return null;
+  await db.rpc("cameras_avaliar");
+  const ini = new Date(dia + "T03:00:00Z").toISOString(), fim = new Date(Date.parse(dia + "T03:00:00Z") + 86400000).toISOString();
+  const { data: vs } = await db.from("cameras_visitas").select("local_id,situacao,alerta,revisao").eq("empresa_id", empId).gte("inicio", ini).lt("inicio", fim).limit(5000);
+  const { data: ls } = await db.from("locais").select("id,nome").in("id", [...new Set(ps.map((p) => p.local_id))]);
+  const nome = new Map((ls || []).map((l) => [l.id, l.nome]));
+  const al = (vs || []).filter((v) => v.situacao === "alerta"), cl = (vs || []).filter((v) => ["com_compra", "sem_alerta", "alerta"].includes(v.situacao));
+  const comp = cl.filter((v) => v.situacao === "com_compra").length;
+  const visitas = `${cl.length} ${cl.length === 1 ? "visita" : "visitas"}, ${comp} com compra`;
+  if (!al.length) return { titulo: "Desvios de hoje: nenhum alerta", texto: `Câmeras sem alerta hoje (${visitas}).` };
+  const porLoja = new Map<string, typeof al>();
+  for (const v of al) porLoja.set(v.local_id, [...(porLoja.get(v.local_id) || []), v]);
+  const partes = [...porLoja].map(([l, a]) => {
+    const t = new Map<string, number>(); for (const v of a) t.set(v.alerta, (t.get(v.alerta) || 0) + 1);
+    return `${nome.get(l) || "Loja"}: ${[...t].map(([k, n]) => `${n} ${NOME_ALERTA[k] || k}`).join(", ")}`;
+  });
+  const pend = al.filter((v) => v.revisao === "pendente").length;
+  return { titulo: `Desvios de hoje: ${al.length} ${al.length === 1 ? "alerta" : "alertas"}`, texto: `${partes.join(". ")}. ${visitas}. ${pend ? `Toque para ver os vídeos e revisar ${pend === 1 ? "o alerta" : `os ${pend}`}.` : "Todos já revisados."}` };
+}
+function querAviso(intel: any, papel: string) {
+  const cfg = { ativo: true, papeis: { dono: true, gerente: true }, tipos: {}, ...(intel?.avisos || {}) };
+  return cfg.ativo !== false && (cfg.tipos as any)?.prevencao !== false && ["dono", "gerente"].includes(papel) && (cfg.papeis as any)?.[papel] !== false;
+}
+async function resumoDiario() {
+  await configurar();
+  const dia = hojeFortaleza();
+  const { data: ps } = await db.from("cameras_pontes").select("empresa_id").eq("ativo", true).not("token_hash", "is", null);
+  let enviados = 0;
+  for (const empId of [...new Set((ps || []).map((p) => p.empresa_id))]) {
+    const r = await resumoEmpresa(empId, dia);
+    if (!r) continue;
+    const { data: emp } = await db.from("empresas").select("inteligencia").eq("id", empId).maybeSingle();
+    const { data: assins } = await db.from("push_assinaturas").select("id,empresa_id,user_id,endpoint,p256dh,auth").eq("empresa_id", empId);
+    const { data: membros } = await db.from("membros").select("user_id,papel").eq("empresa_id", empId).eq("ativo", true);
+    const papel = new Map((membros || []).map((m) => [m.user_id, m.papel as string]));
+    for (const a of assins || []) {
+      if (!querAviso(emp?.inteligencia, papel.get(a.user_id) || "")) continue;
+      // um resumo por aparelho por dia, mesmo se o agendamento rodar duas vezes
+      const { error } = await db.from("avisos_enviados").insert({ empresa_id: empId, user_id: a.user_id, chave: "desvios:" + a.id, dia });
+      if (error) continue;
+      if (await enviarPush(a as Assin, { ...r, tela: "prev", chave: "desvios" })) enviados++;
+    }
+  }
+  return { enviados };
+}
 
 async function sha256(t: string) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
@@ -42,6 +126,36 @@ Deno.serve(async (req) => {
   let b: Record<string, any>;
   try { b = await req.json(); } catch { return erro("JSON inválido"); }
   const acao = b.acao;
+
+  // agendamento do banco (22h de Fortaleza): resumo do dia para dono e gerente
+  const interno = req.headers.get("x-beep-interno");
+  if (interno) {
+    const { data: chave } = await db.rpc("fiscal_chave_interna");
+    if (!chave || !igual(interno, String(chave))) return erro("Não autorizado", 401);
+    if (acao === "resumo") { try { return json(await resumoDiario()); } catch (e) { return erro((e as Error).message, 500); } }
+    return erro("ação desconhecida");
+  }
+
+  // Painel: "Enviar alertas agora" manda o resumo de hoje para os aparelhos da própria pessoa
+  if (acao === "resumo_agora") {
+    const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: u } = await db.auth.getUser(tok);
+    if (!u?.user) return erro("Entre no Painel de novo", 401);
+    const { data: m } = await db.from("membros").select("empresa_id,papel").eq("user_id", u.user.id).eq("ativo", true).in("papel", ["dono", "gerente"]);
+    if (!m?.length) return erro("Sem permissão", 403);
+    const { data: assins } = await db.from("push_assinaturas").select("id,empresa_id,user_id,endpoint,p256dh,auth").eq("user_id", u.user.id);
+    let enviados = 0, resumo = null;
+    try {
+      await configurar();
+      for (const x of m) {
+        const r = await resumoEmpresa(x.empresa_id, hojeFortaleza());
+        if (!r) continue;
+        resumo = r;
+        for (const a of (assins || []).filter((y) => y.empresa_id === x.empresa_id)) if (await enviarPush(a as Assin, { ...r, tela: "prev", chave: "desvios" })) enviados++;
+      }
+    } catch (e) { return erro((e as Error).message, 500); }
+    return json({ enviados, aparelhos: assins?.length ?? 0, resumo });
+  }
 
   // 1) instalação: código de 8 letras do Painel -> token do computador da loja
   if (acao === "ativar") {

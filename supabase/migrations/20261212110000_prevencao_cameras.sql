@@ -6,10 +6,10 @@
 -- guardados 7 dias no bucket privado "seguranca" (só dono/gerente veem).
 --
 -- Como desfazer (não apaga vendas nem nada do caixa):
---   select cron.unschedule('cameras_avaliar');
+--   select cron.unschedule('cameras_avaliar'); select cron.unschedule('cameras_resumo');
 --   drop table public.cameras_eventos, public.cameras_visitas, public.cameras_pontes cascade;
 --   drop function public.cameras_registrar_evento(uuid, jsonb), public.cameras_avaliar(), public.prevencao_ponte_codigo(uuid, text),
---     public.prevencao_revisar(uuid, text, text), public.prevencao_ponte_ativa(uuid, boolean), public.prevencao_regras(uuid, jsonb);
+--     public.prevencao_revisar(uuid, text, text), public.prevencao_ponte_ativa(uuid, boolean), public.prevencao_regras(uuid, jsonb), public.cameras_chamar(text);
 --   alter table public.locais drop column prevencao;
 
 alter table public.locais add column if not exists prevencao jsonb not null default '{"alertas": true, "tempo_min_s": 45, "zonas_produto": ["geladeira", "prateleira", "freezer"]}'::jsonb;
@@ -251,3 +251,17 @@ grant execute on function public.prevencao_regras(uuid, jsonb) to authenticated;
 -- avalia a cada minuto (também roda a cada sinal da ponte)
 select cron.unschedule('cameras_avaliar') where exists (select 1 from cron.job where jobname = 'cameras_avaliar');
 select cron.schedule('cameras_avaliar', '* * * * *', $$select public.cameras_avaliar()$$);
+
+-- resumo do dia dos alertas (push para dono/gerente) às 22h de Fortaleza = 01h UTC
+create or replace function public.cameras_chamar(p_acao text)
+returns void language plpgsql security definer set search_path to 'public' as $$
+begin
+  perform net.http_post(
+    url := 'https://gdnvjpmpfgautrmtkjmx.supabase.co/functions/v1/cameras',
+    body := jsonb_build_object('acao', p_acao),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-beep-interno', public.fiscal_chave_interna()),
+    timeout_milliseconds := 60000);
+end $$;
+revoke all on function public.cameras_chamar(text) from public, anon, authenticated;
+select cron.unschedule('cameras_resumo') where exists (select 1 from cron.job where jobname = 'cameras_resumo');
+select cron.schedule('cameras_resumo', '0 1 * * *', $$select public.cameras_chamar('resumo')$$);
