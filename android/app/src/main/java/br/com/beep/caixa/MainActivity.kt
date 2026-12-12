@@ -241,7 +241,7 @@ class MainActivity : AppCompatActivity() {
     // fora da tela (Início, outro app, app fechado): com o quiosque ligado, o caixa volta sozinho em 1 min
     override fun onStop() { Quiosque.saiuDaTela(); super.onStop() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); if (!webMorta) web.saveState(outState) }
-    override fun onDestroy() { Trava.aoMudar = null; tts?.shutdown(); reconhecedor?.destroy(); if (!webMorta) web.destroy(); super.onDestroy() }
+    override fun onDestroy() { Trava.aoMudar = null; try { telaThread.quitSafely() } catch (_: Throwable) {} tts?.shutdown(); reconhecedor?.destroy(); if (!webMorta) web.destroy(); super.onDestroy() }
 
     // voz mais natural em português do Brasil instalada no tablet: só vozes que funcionam sem internet
     // (a internet da loja é instável), maior qualidade e menor atraso; se nada servir, fica a voz padrão
@@ -328,11 +328,47 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
+
+    // ---------- tela do caixa no vídeo de segurança ----------
+    // O site pede um quadro da própria tela (window.beepTelaQuadro recebe um JPEG pequeno) e grava junto com a
+    // câmera frontal. É a janela do próprio app (PixelCopy): o Android não pede autorização, ao contrário de gravar
+    // a tela inteira do aparelho (MediaProjection), que exige um "Permitir" a cada gravação.
+    private val telaThread by lazy { android.os.HandlerThread("tela-caixa").apply { start() } }
+    private val telaMao by lazy { Handler(telaThread.looper) }
+    @Volatile private var telaOcupada = false
+    private var telaBmp: android.graphics.Bitmap? = null
+    private fun capturarTela(largura: Int) {
+        try {
+            val w = web.width; val h = web.height
+            if (Build.VERSION.SDK_INT < 26 || w <= 0 || h <= 0 || isFinishing || webMorta) { telaOcupada = false; return }
+            val bw = largura.coerceIn(160, 960); val bh = (h.toLong() * bw / w).toInt().coerceAtLeast(1)
+            val bmp = telaBmp?.takeIf { it.width == bw && it.height == bh }
+                ?: android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888).also { telaBmp = it }
+            val loc = IntArray(2); web.getLocationInWindow(loc)
+            val origem = android.graphics.Rect(loc[0], loc[1], loc[0] + w, loc[1] + h)
+            android.view.PixelCopy.request(window, origem, bmp, { r ->
+                if (r != android.view.PixelCopy.SUCCESS) { telaOcupada = false; return@request }
+                try {
+                    val out = java.io.ByteArrayOutputStream()
+                    bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 62, out)
+                    val b64 = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+                    js("window.beepTelaQuadro&&window.beepTelaQuadro('data:image/jpeg;base64,$b64')")
+                } catch (_: Throwable) {}
+                telaOcupada = false
+            }, telaMao)
+        } catch (_: Throwable) { telaOcupada = false }
+    }
     private fun q(s: String) = JSONObject.quote(s)
 
     inner class Ponte {
         @JavascriptInterface fun disponivel(): Boolean = true
         @JavascriptInterface fun versao(): String = BuildConfig.VERSION_NAME
+        /** Pede um quadro da tela do caixa (largura em px); chega em window.beepTelaQuadro(dataUrl). Ignora se o anterior ainda não saiu. */
+        @JavascriptInterface fun telaPedir(largura: Int) {
+            if (telaOcupada || Build.VERSION.SDK_INT < 26) return
+            telaOcupada = true
+            runOnUiThread { capturarTela(largura) }
+        }
         /** true = o Android não restringe a bateria do PagNow (não fecha o app de madrugada). */
         @JavascriptInterface fun bateriaLivre(): Boolean =
             (getSystemService(POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(packageName)
