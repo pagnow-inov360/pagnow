@@ -154,7 +154,10 @@ function ibsCbs(f: any, dhEmi: string): { t: IbsCbs | null; erro?: string } {
   if (f.ibscbs_modo !== "simples" && f.ibscbs_modo !== "regular") return { t: null };
   const hoje = dhEmi.slice(0, 10);
   if (!f.ibscbs_inicio || hoje < String(f.ibscbs_inicio)) return { t: null };
-  if (Number(f.crt) !== 1) return { t: null, erro: "IBS/CBS: os modos do Simples valem só para CRT 1" };
+  const crt = Number(f.crt || 1);
+  // Simples (CRT 1): "simples" ou "regular"; regime normal (CRT 3): só "regular" (alíquotas cheias, sem cAtivSN)
+  if (crt === 3 && f.ibscbs_modo !== "regular") return { t: null, erro: "IBS/CBS: empresa do regime normal usa o modo \"regime regular\"" };
+  if (crt !== 1 && crt !== 3) return { t: null, erro: `IBS/CBS ainda não é emitido para CRT ${crt}` };
   if (f.ibscbs_modo === "regular") {
     if (f.ibscbs_reg_p_ibs_uf == null || f.ibscbs_reg_p_ibs_mun == null || f.ibscbs_reg_p_cbs == null)
       return { t: null, erro: "Falta no painel a alíquota do IBS (estado e município) e da CBS do regime regular" };
@@ -220,6 +223,7 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
 
   const linhas: Item[] = [];
   let foraDaNota = 0;
+  const crtNormal = Number(f.crt || 1) === 3;
   for (const i of itens) {
     const p: any = pm.get(i.produto_id), g: any = p && gm.get(p.grupo_fiscal_id);
     if (!p) return rejeitar("Produto da venda não encontrado");
@@ -227,12 +231,19 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
     if (p.sem_nfce) { foraDaNota++; continue; }
     if (!/^\d{8}$/.test(p.ncm ?? "")) return rejeitar(`${p.nome}: falta o NCM no cadastro`);
     if (!g) return rejeitar(`${p.nome}: falta o grupo fiscal (CSOSN/CFOP) no cadastro`);
-    if (g.csosn === "201" && f.ambiente === "producao") return rejeitar(`${p.nome}: CSOSN 201 precisa de base e alíquota de ST, que o cadastro não tem. Confirmar com o contador.`);
+    if (crtNormal) {
+      if (!g.cst_icms) return rejeitar(`${p.nome}: o grupo fiscal "${g.nome}" não tem o CST do ICMS (empresa do regime normal)`);
+    } else if (g.csosn === "201" && f.ambiente === "producao") return rejeitar(`${p.nome}: CSOSN 201 precisa de base e alíquota de ST, que o cadastro não tem. Confirmar com o contador.`);
     linhas.push({
       codigo: p.sku || p.ean || p.id.slice(0, 8), ean: p.ean, nome: p.nome, ncm: p.ncm, cest: p.cest, cfop: g.cfop_saida,
       unidade: p.unidade || "UN", quantidade: Number(i.quantidade), preco_unit: i.preco_unit, origem: p.origem ?? 0,
       csosn: g.csosn, cst_pis_cofins: g.cst_pis_cofins, desconto: Number(i.desconto) || 0,
       cst_ibscbs: g.cst_ibscbs ?? null, cclasstrib: g.cclasstrib ?? null,
+      // regime normal: ICMS pelo CST do grupo e PIS/COFINS com as alíquotas da empresa (no Simples nada disso entra)
+      ...(crtNormal ? {
+        cst_icms: g.cst_icms, p_icms: g.p_icms == null ? null : Number(g.p_icms), p_red_bc: g.p_red_bc == null ? null : Number(g.p_red_bc),
+        p_fcp: g.p_fcp == null ? null : Number(g.p_fcp), p_pis: Number(f.p_pis ?? 0), p_cofins: Number(f.p_cofins ?? 0),
+      } : {}),
     });
   }
   // todos os itens da venda estão marcados "não emite nota": nenhuma nota é emitida e nenhum número da série é usado
@@ -373,6 +384,7 @@ async function processar(vendaId: string | null) {
 
 // ---------------- painel ----------------
 const CAMPOS = ["ie", "logradouro", "numero", "complemento", "bairro", "cod_municipio", "municipio", "uf", "cep", "fone", "csc_id"] as const;
+const CAMPOS_REGIME = ["p_pis", "p_cofins"] as const;
 const CAMPOS_IBSCBS = ["ibscbs_modo", "ibscbs_inicio", "ibscbs_p_ibs", "ibscbs_p_cbs", "ibscbs_mes", "ibscbs_cativ", "ibscbs_reg_p_ibs_uf", "ibscbs_reg_p_ibs_mun", "ibscbs_reg_p_cbs"] as const;
 
 async function statusPainel(emp: string, papel: string) {
@@ -387,6 +399,7 @@ async function statusPainel(emp: string, papel: string) {
   const cfg: Record<string, unknown> = {};
   for (const k of CAMPOS) cfg[k] = f?.[k] ?? null;
   for (const k of CAMPOS_IBSCBS) cfg[k] = f?.[k] ?? null;
+  for (const k of CAMPOS_REGIME) cfg[k] = f?.[k] ?? null;
   cfg.ibscbs_obrigatorio = IBSCBS_OBRIGATORIO;
   cfg.crt = f?.crt ?? 1;
   return {
@@ -404,6 +417,21 @@ async function salvarPainel(emp: string, uid: string, b: any) {
   for (const k of CAMPOS) if (b[k] !== undefined) upd[k] = String(b[k] ?? "").trim().slice(0, 120) || null;
   for (const k of ["ie", "cod_municipio", "cep", "fone", "csc_id"]) if (upd[k]) upd[k] = so(upd[k]) || null;
   if (upd.uf) upd.uf = String(upd.uf).toUpperCase().slice(0, 2);
+  if (upd.uf && !UF_CODIGO[String(upd.uf)]) return "UF inválida";
+  // regime: 1 = Simples Nacional (CSOSN), 3 = regime normal (Lucro Presumido ou Real, ICMS pelo CST)
+  let crt = Number(f?.crt ?? 1);
+  if (b.crt !== undefined && Number(b.crt) !== crt) {
+    if (![1, 3].includes(Number(b.crt))) return "Regime tributário inválido";
+    crt = Number(b.crt); upd.crt = crt;
+  }
+  for (const k of CAMPOS_REGIME) {
+    if (b[k] === undefined) continue;
+    const t = String(b[k] ?? "").trim().replace(",", ".");
+    if (!t) { upd[k] = null; continue; }
+    const v = Number(t);
+    if (!Number.isFinite(v) || v < 0 || v >= 100 || !/^\d{1,2}(\.\d{1,4})?$/.test(t)) return "Alíquota de PIS/COFINS inválida: use um percentual (ex.: 0,65)";
+    upd[k] = v;
+  }
   if (!f && !upd.uf) upd.uf = e.uf;
   if (upd.cod_municipio && !/^\d{7}$/.test(String(upd.cod_municipio))) return "O código do município (IBGE) tem 7 dígitos";
   if (upd.cep && !/^\d{8}$/.test(String(upd.cep))) return "O CEP tem 8 dígitos";
@@ -441,9 +469,10 @@ async function salvarPainel(emp: string, uid: string, b: any) {
   // IBS/CBS do Simples (reforma tributária)
   if (b.ibscbs_modo !== undefined) {
     if (!["desligado", "simples", "regular"].includes(b.ibscbs_modo)) return "Modo do IBS/CBS inválido";
-    if (b.ibscbs_modo !== "desligado" && Number(f?.crt ?? 1) !== 1) return "Os modos de IBS/CBS do Simples valem só para empresa no CRT 1";
+    if (b.ibscbs_modo === "simples" && crt !== 1) return "IBS/CBS dentro do DAS vale só para empresa do Simples Nacional";
     upd.ibscbs_modo = b.ibscbs_modo;
   }
+  if (crt !== 1 && (upd.ibscbs_modo ?? f?.ibscbs_modo) === "simples") return "IBS/CBS dentro do DAS vale só para empresa do Simples Nacional: troque o modo do IBS/CBS";
   if (b.ibscbs_inicio !== undefined) {
     const d = String(b.ibscbs_inicio ?? "").trim();
     if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) return "Data de início do IBS/CBS inválida";
