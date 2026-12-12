@@ -44,6 +44,9 @@ Sistema próprio de autoatendimento dos mercadinhos Beep. Roda primeiro nas loja
 - Padrão premium: visual profissional e vendável, nada genérico, nada com cara de IA; layout intuitivo; revisar alinhamento e padronização antes de entregar.
 - O dono não é programador: antes de mudança grande, explicar o que muda, o risco e como voltar atrás. Corrigir um problema de cada vez e dizer como testar.
 - Nunca apagar dados reais sem confirmação.
+- Fuso horário: nunca fixar America/Fortaleza. Usar o fuso da empresa (`empresas.fuso`, `locais.fuso`, função `fuso_de()` no banco, `gestao/fuso.js` no Painel).
+- Toda função publicada no Supabase tem o código em `supabase/functions/` (ver o README de lá).
+- Bibliotecas de fora ficam em `vendor/` (nada de CDN): Painel, abastecedor e app do cliente têm CSP que só aceita scripts do próprio endereço.
 
 ## O que revisar primeiro
 Segurança dos dados e do pagamento (incluindo regras de acesso no Supabase), falhas que travam o caixa e capacidade para várias lojas ao mesmo tempo.

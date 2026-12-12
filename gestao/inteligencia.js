@@ -1,3 +1,4 @@
+import { fuso, hojeNoFuso, inicioDoDia } from './fuso.js?v=1';
 // Tela "Inteligência" do Painel: o cérebro do negócio.
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
@@ -409,7 +410,7 @@ function pintarRede(C, st) {
 async function carregar(C) {
   const { sb, S } = C;
   const [b, e, p] = await Promise.all([
-    sb.rpc('inteligencia_base', { p_empresa: S.emp.id, p_teste: false, p_tz: 'America/Fortaleza' }),
+    sb.rpc('inteligencia_base', { p_empresa: S.emp.id, p_teste: false, p_tz: fuso() }),
     sb.from('empresas').select('inteligencia,financeiro').eq('id', S.emp.id).maybeSingle(),
     (async () => { const out = []; for (let de = 0; ; de += 1000) { const r = await sb.from('produtos').select('id,fator_embalagem,unidade_compra').eq('empresa_id', S.emp.id).range(de, de + 999); if (r.error) return r; out.push(...r.data); if (r.data.length < 1000) return { data: out }; } })(),
   ]);
@@ -457,7 +458,7 @@ async function carregarOperacao(C, hoje) {
     seguro(sb.from('contingencias').select('id,local_id,inicio,fim').eq('empresa_id', e).is('fim', null).then(r => r.data || [])),
     seguro(import('./contas.js?v=2').then(m => m.avisosContas(C))),
     seguro(sb.from('nfe_recebidas').select('id', { count: 'exact', head: true }).eq('empresa_id', e).eq('status', 'xml').then(r => r.count || 0)),
-    seguro(import('./movimentos.js?v=7').then(m => Promise.all([m.resumoMovimentos(C, 30), m.resumoMovimentos(C, 90)]))),
+    seguro(import('./movimentos.js?v=11').then(m => Promise.all([m.resumoMovimentos(C, 30), m.resumoMovimentos(C, 90)]))),
   ]);
   return { hoje, hist: hist || [], pdv: pdv || [], diario: montarDiario(hist, pdv), disp: disp || [], ev: ev || [], cont: cont || [], contas, notas: notas || 0, mov: mov?.[0] || null, mov90: mov?.[1] || null, taxasSalvas: G.taxasSalvas, base: G.base };
 }
@@ -506,7 +507,7 @@ export async function pacoteIA(C, opt = {}) {
   // para a análise de furto e erro: cada ocorrência dos últimos 7 dias (loja, tipo, dia e hora), sem dado de cliente
   if (opt.eventos) {
     const desde = Date.now() - 7 * 864e5, nome = id => G.A.lojas.find(l => l.id === id)?.nome || 'Loja';
-    const fmt = iso => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const fmt = iso => new Date(iso).toLocaleString('pt-BR', { timeZone: fuso(), day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     p.ocorrencias_7d = (G.X.ev || []).filter(e => new Date(e.ocorrido_em).getTime() >= desde).slice(-400).map(e => [nome(e.local_id), e.tipo, fmt(e.ocorrido_em)]);
     p.legenda_ocorrencias = '[loja, tipo (venda_cancelada = compra não finalizada; item_removido = item tirado do carrinho; pagamento_negado), dia e hora]';
   }
@@ -869,7 +870,7 @@ function perguntar(C, texto, porVoz) {
 async function buscarItensVenda(C, pi, ent) {
   const { sb, S } = C, FORMA = { pix: 'Pix', credito: 'Crédito', debito: 'Débito', dinheiro: 'Dinheiro' };
   const doDia = async dia => {
-    const ini = new Date(dia + 'T00:00:00-03:00'), fim = new Date(ini.getTime() + 864e5);
+    const ini = inicioDoDia(dia), fim = new Date(ini.getTime() + 864e5);
     let q = sb.from('vendas').select('id,local_id,total,status,teste,finalizada_em,pagamentos(forma,status),venda_itens(seq,produto_id,quantidade,preco_unit,desconto)').eq('empresa_id', S.emp.id).eq('teste', false).gte('finalizada_em', ini.toISOString()).lt('finalizada_em', fim.toISOString()).order('finalizada_em', { ascending: false }).limit(1000);
     if (pi.loja) q = q.eq('local_id', pi.loja.id);
     const { data, error } = await q; if (error) throw new Error(error.message);
