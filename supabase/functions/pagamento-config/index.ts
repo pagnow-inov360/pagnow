@@ -11,6 +11,8 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const erro = (m: string, s = 400) => json({ erro: m }, s);
 const fim4 = (t?: string | null) => (t ? "…" + t.slice(-4) : null);
+// nível de segurança da sessão (aal1 = só senha; aal2 = senha + código do celular). O token já foi validado por auth.getUser.
+const aalDoToken = (t: string) => { try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal ?? null; } catch { return null; } };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -44,6 +46,9 @@ Deno.serve(async (req) => {
 
   // dono faz tudo; gerente só vê o status (a tela esconde os botões dele, e aqui a recusa diz o motivo certo)
   if (papel !== "dono") return erro(b.acao === "estornar" ? "Só o dono da empresa pode estornar vendas. Peça para ele estornar no Painel, em Vendas." : "Só o dono pode mudar a credencial do Mercado Pago", 403);
+
+  // mexer em credencial de pagamento ou estornar exige a sessão confirmada com o código do celular (verificação em duas etapas)
+  if (aalDoToken(tok) !== "aal2") return erro("Por segurança, confirme a verificação em duas etapas: saia do Painel e entre de novo com o código do celular.", 403);
 
   // Stone Connect: chave secreta (sk_...) da conta Stone/Pagar.me da empresa. Validada na Stone antes de salvar.
   if (b.acao === "salvar_stone") {
