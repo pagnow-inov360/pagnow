@@ -7,6 +7,7 @@
 // Stone e outras adquirentes entram aqui com o mesmo formato de linha (etapa 5).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { conferir, inicioBusca, lerPagamentoMp, type Recebivel } from "../_shared/recebiveis.ts";
+import { segredosPagamento } from "../_shared/segredos.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -32,7 +33,7 @@ type Cob = { id: string; empresa_id: string; local_id: string | null; venda_id: 
 
 async function sincronizarMp(emp: string, dias: number | null) {
   const agora = Date.now();
-  const { data: cred } = await db.from("integracoes_pagamento").select("access_token").eq("empresa_id", emp).eq("provedor", "mercadopago").maybeSingle();
+  const cred = await segredosPagamento(db, emp, "mercadopago");
   if (!cred?.access_token) return { ok: false, erro: "Mercado Pago não cadastrado" };
   const { data: sync } = await db.from("recebiveis_sync").select("ultima_em").eq("empresa_id", emp).eq("provedor", "mercadopago").maybeSingle();
   await db.from("recebiveis_sync").upsert({ empresa_id: emp, provedor: "mercadopago", ultima_em: sync?.ultima_em ?? null, tentativa_em: new Date(agora).toISOString() }, { onConflict: "empresa_id,provedor" });
