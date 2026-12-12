@@ -138,7 +138,7 @@ export async function cartaoFabrica(ctx, el) {
       try {
         const r = await apiKit('gerar_serial', { rotulo: C.$('#fabRot').value }, true);
         const link = location.origin + location.pathname.replace(/gestao\/?.*$/, '') + '#fabrica=' + r.serial;
-        let svg = ''; try { const { default: Q } = await import('https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/+esm'); const q = Q(0, 'M'); q.addData(link); q.make(); svg = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch { }
+        let svg = ''; try { const { default: Q } = await import('../vendor/qr-esm.js'); const q = Q(0, 'M'); q.addData(link); q.make(); svg = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch { }
         C.modal(`<h2>Abra este link no tablet novo</h2><p class="mu sm">Leia o QR com a câmera do tablet (ou abra o link no navegador dele) <b>uma vez</b>. Ele guarda o número de série e passa a mostrar o QR de boas-vindas para o cliente. Este link não aparece de novo.</p>
           <div style="display:grid;place-items:center"><div style="width:220px;height:220px;background:#fff;border-radius:16px;padding:8px">${svg}</div></div><input readonly value="${C.esc(link)}" onclick="this.select()"><div class="row"><span class="sp"></span><button class="btn" id="fabCopia">Copiar link</button><button class="btn pri" data-close>Pronto</button></div>`);
         C.$('#fabCopia').onclick = () => navigator.clipboard?.writeText(link).then(() => C.toast('Link copiado'));

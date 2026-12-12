@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src * data: blob: 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0c0e">
 <meta name="robots" content="noindex">
@@ -305,7 +306,7 @@ button.h{width:100%;text-align:left;transition:border-color .15s,transform .1s}b
 <div id="app"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module">
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from '../vendor/supabase-2.120.0.js';
 const SB_URL='https://gdnvjpmpfgautrmtkjmx.supabase.co', SB_KEY='sb_publishable_z-GGao9BiSTEUgMi1xAHCQ_5Vh5e3FY';
 const ls=(f,d=null)=>{try{return f()}catch(e){return d}};
 const sb=createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
@@ -436,7 +437,7 @@ async function iniciar(){
  catch(e){m=ls(()=>JSON.parse(localStorage.getItem('pn-abs-membro')||'null'))}
  if(!m){await sb.auth.signOut();telaLogin('entrar','Este login não tem acesso ao app do abastecedor. Peça um convite ao gerente.');return}
  D.papel=m.papel;D.gera=m.papel==='dono'||m.papel==='gerente'||!!m.gera_lista;
- try{const r=await sb.from('empresas').select('id,nome_exibicao,razao_social').eq('id',m.empresa_id).single();if(r.error)throw r.error;D.emp=r.data;ls(()=>localStorage.setItem('pn-abs-emp',JSON.stringify(r.data)))}
+ try{const r=await sb.from('empresas').select('id,nome_exibicao,razao_social,fuso').eq('id',m.empresa_id).single();if(r.error)throw r.error;D.emp=r.data;ls(()=>localStorage.setItem('pn-abs-emp',JSON.stringify(r.data)))}
  catch(e){D.emp=ls(()=>JSON.parse(localStorage.getItem('pn-abs-emp')||'null'))||{id:m.empresa_id,nome_exibicao:''}}
  const cache=ls(()=>JSON.parse(localStorage.getItem(CACHE_K+':'+D.emp.id)||'null'));
  if(cache){montar(cache);ir('ini');retomar();carregar().then(()=>{if(tela==='ini')ir('ini')}).catch(()=>{})}
@@ -497,7 +498,7 @@ function telaAbs(){
 // Cada loja da lista abre o "Levar do CD para a loja" já com o destino e o que falta pegar;
 // o que é bipado sai do "Falta pegar". Ao registrar, a loja fica feita na lista (também sem internet).
 const LIST_K='pn-abs-listas',MARC_K='pn-abs-marcas';
-const hojeISO=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Fortaleza'});
+const hojeISO=()=>new Date().toLocaleDateString('sv-SE',{timeZone:D.emp?.fuso||'America/Fortaleza'}); // fuso da empresa (Painel › Configurações)
 const marcas=()=>ls(()=>JSON.parse(localStorage.getItem(MARC_K)||'{}'),{})||{};
 const gravarMarcas=m=>ls(()=>localStorage.setItem(MARC_K,JSON.stringify(m)));
 function listasHoje(){if(!D.listas){const c=ls(()=>JSON.parse(localStorage.getItem(LIST_K+':'+D.emp.id)||'null'));D.listas=c&&c.dia===hojeISO()?c.L:[]}return D.listas}

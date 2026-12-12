@@ -1,3 +1,4 @@
+import { fuso, hojeNoFuso, inicioDoDia } from './fuso.js?v=1';
 // Movimentações de produto (vindas do app do abastecedor), consumo a descontar dos colaboradores,
 // cadastro de colaboradores com desconto e convite de abastecedor.
 // Tudo é registrado pela função registrar_movimentacao do servidor; aqui o Painel só lê, desfaz
@@ -237,7 +238,7 @@ function abaQuebra(C) {
 // entra na loja (foto da embalagem ou digitado). Cada entrada vira um lote em produto_validades. Aqui aparecem os
 // lotes por data, com o saldo atual da loja, e o gestor marca o que foi vendido ou retirado (nada é apagado).
 const RESOL = { vendido: 'Vendido', retirado: 'Retirado da prateleira', conferido: 'Conferido' };
-const hojeLocal = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Fortaleza' });
+const hojeLocal = () => hojeNoFuso();
 const diasAte = v => Math.round((new Date(v + 'T12:00:00') - new Date(hojeLocal() + 'T12:00:00')) / 864e5);
 const dataC = v => { const [a, m, d] = String(v).split('-'); return `${d}/${m}/${a.slice(2)}`; };
 const quando = n => n < 0 ? `venceu há ${nf(-n)} ${n === -1 ? 'dia' : 'dias'}` : n === 0 ? 'vence hoje' : n === 1 ? 'vence amanhã' : `em ${nf(n)} dias`;
@@ -527,7 +528,7 @@ function sugerirColabs(C) {
 }
 
 // ---------- aba: abastecedores (link do app e convite) ----------
-async function qr(txt) { try { const { default: Q } = await import('https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/+esm'); const q = Q(0, 'M'); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { return ''; } }
+async function qr(txt) { try { const { default: Q } = await import('../vendor/qr-esm.js'); const q = Q(0, 'M'); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { return ''; } }
 async function abaAbs(C) {
   const { $, esc, toast, sb, S } = C, el = $('#mvCorpo'), link = LINK_APP();
   const pode = ['dono', 'gerente'].includes(S.papel);
