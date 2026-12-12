@@ -241,7 +241,7 @@ class MainActivity : AppCompatActivity() {
     // fora da tela (Início, outro app, app fechado): com o quiosque ligado, o caixa volta sozinho em 1 min
     override fun onStop() { Quiosque.saiuDaTela(); super.onStop() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); if (!webMorta) web.saveState(outState) }
-    override fun onDestroy() { Trava.aoMudar = null; try { telaThread.quitSafely() } catch (_: Throwable) {} tts?.shutdown(); reconhecedor?.destroy(); if (!webMorta) web.destroy(); super.onDestroy() }
+    override fun onDestroy() { Trava.aoMudar = null; try { telaThread.quitSafely() } catch (_: Throwable) {}; tts?.shutdown(); reconhecedor?.destroy(); if (!webMorta) web.destroy(); super.onDestroy() }
 
     // voz mais natural em português do Brasil instalada no tablet: só vozes que funcionam sem internet
     // (a internet da loja é instável), maior qualidade e menor atraso; se nada servir, fica a voz padrão
