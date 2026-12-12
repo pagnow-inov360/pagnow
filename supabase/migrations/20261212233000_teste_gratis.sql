@@ -119,7 +119,7 @@ begin
       into v_ids, v_pesos from _novos;
     select sum(x) into v_soma from unnest(v_pesos) x;
     create temp table _vend (produto_id uuid, q int) on commit drop;
-    for d in 1..21 loop
+    for d in 0..21 loop
       n := 10 + floor(random() * 16)::int;               -- 10 a 25 vendas por dia
       for i in 1..n loop
         v_id := gen_random_uuid();
@@ -127,6 +127,7 @@ begin
         v_quando := (((now() at time zone v_tz)::date - d)::timestamp
                     + make_interval(hours => (array[7,8,9,10,11,12,13,14,15,16,17,17,18,18,19,19,19,20,20,21,22])[1 + floor(random() * 21)::int],
                                     mins => floor(random() * 60)::int)) at time zone v_tz;
+        continue when v_quando > now();  -- hoje: só até a hora atual
         insert into vendas (id, empresa_id, local_id, iniciada_em, finalizada_em, status, total, origem, teste, observacao)
         values (v_id, p_empresa, p_loja, v_quando - interval '70 seconds', v_quando, 'paga', 0, 'tablet', false, 'Venda de demonstração');
         v_total := 0;

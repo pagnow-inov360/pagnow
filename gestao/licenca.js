@@ -20,14 +20,15 @@ function css() {
   if (document.getElementById('licCss')) return;
   const s = document.createElement('style'); s.id = 'licCss';
   s.textContent = `
-  #licbar{padding:20px 32px 0}@media(max-width:900px){#licbar{padding:16px 16px 0}}#licbar:empty{display:none}
+  #licbar{padding:64px 32px 0}@media(max-width:900px){#licbar{padding:16px 16px 0}}#licbar:empty{display:none}
   .licbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0;padding:12px 14px 12px 16px;border-radius:14px;
     background:linear-gradient(90deg,rgba(255,214,10,.14),rgba(255,214,10,.04));border:1px solid rgba(255,214,10,.35)}
   .licbar .dias{display:grid;place-items:center;min-width:52px;height:52px;border-radius:12px;background:var(--y);color:#0b0c0e;line-height:1}
   .licbar .dias b{font-size:22px;font-weight:800}.licbar .dias small{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
   .licbar .txt{flex:1 1 260px;min-width:0}.licbar .txt b{display:block;font-size:15px}.licbar .txt span{color:var(--mu);font-size:13px}
   .licbar .acs{display:flex;gap:8px;flex-wrap:wrap}
-  .licbar .demo{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:99px;background:var(--p3);color:var(--ink);font-size:11px;font-weight:700;vertical-align:2px}
+  .licbar .acs .btn{min-height:40px;padding:0 18px}
+  .licbar .demo{font-style:normal;display:inline-block;margin-left:8px;padding:2px 8px;border-radius:99px;background:var(--p3);color:var(--ink);font-size:11px;font-weight:700;vertical-align:2px}
   .licfim{max-width:520px}
   .licfim h1{font-size:26px;margin:0}.licfim ul{margin:0;padding-left:18px;color:var(--mu);display:grid;gap:6px}
   .licfim .preco{display:flex;align-items:baseline;gap:8px}.licfim .preco b{font-size:30px}.licfim .preco span{color:var(--mu)}`;
@@ -43,7 +44,7 @@ export function faixa(emp, alvo) {
   const d = document.createElement('div'); d.className = 'licbar';
   const ate = e.ate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
   d.innerHTML = `<div class="dias"><b>${e.dias}</b><small>${e.dias === 1 ? 'dia' : 'dias'}</small></div>
-    <div class="txt"><b>Teste grátis até ${ate}${e.simulado ? '<i class="demo">Demonstração</i>' : ''}</b>
+    <div class="txt"><b>Teste grátis até ${ate}${e.simulado ? '<span class="demo">Demonstração</span>' : ''}</b>
     <span>${e.simulado ? 'Produtos e vendas de exemplo para você explorar à vontade. ' : ''}Depois, ${PRECO}, sem taxa de implantação.</span></div>
     <div class="acs"><a class="btn pri sm" target="_blank" rel="noopener" href="${linkAssinar(emp)}">Assinar agora</a></div>`;
   alvo.appendChild(d);
