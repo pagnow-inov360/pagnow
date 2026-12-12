@@ -101,7 +101,7 @@ async function textosDe(files) {
   const out = [];
   for (const f of files) {
     if (/\.zip$/i.test(f.name)) {
-      const { default: JSZip } = await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm');
+      const { default: JSZip } = await import('../vendor/jszip-3.10.1.js');
       const zz = await JSZip.loadAsync(f);
       for (const e of Object.values(zz.files)) if (!e.dir && /\.xml$/i.test(e.name)) out.push({ nome: e.name.split('/').pop(), txt: await e.async('string') });
     } else if (/\.xml$/i.test(f.name) || /xml/.test(f.type)) out.push({ nome: f.name, txt: await f.text() });

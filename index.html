@@ -771,7 +771,7 @@ async function kitMostrar(){if(token||!ls.get('bp-kit',null))return;clearTimeout
  if(!navigator.onLine){$('#kitSvg').innerHTML='<span class="mu" style="color:#111">Sem internet</span>';$('#kitMsg').textContent='Ligue o tablet ao Wi-Fi da loja. O QR aparece assim que a internet voltar.';kitT=setTimeout(kitMostrar,5000);return}
  try{const r=await apiKit('iniciar',{serial:ls.get('bp-kit','')});kitSeg=r.segredo;kitAte=new Date(r.expira_em).getTime();$('#kitCod').textContent=r.codigo.slice(0,4)+'-'+r.codigo.slice(4);
   const url=location.origin+location.pathname.replace(/[^/]*$/,'')+'gestao/#kit='+r.codigo;
-  try{const {default:Q}=await import('https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/+esm');const q=Q(0,'M');q.addData(url);q.make();$('#kitSvg').innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){$('#kitSvg').innerHTML='<span style="color:#111;text-align:center">Abra no celular:<br><b>'+url.replace(/^https?:\/\//,'')+'</b></span>'}
+  try{const {default:Q}=await import('./vendor/qr-esm.js');const q=Q(0,'M');q.addData(url);q.make();$('#kitSvg').innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){$('#kitSvg').innerHTML='<span style="color:#111;text-align:center">Abra no celular:<br><b>'+url.replace(/^https?:\/\//,'')+'</b></span>'}
   kitT=setTimeout(kitEsperar,3000)}
  catch(e){if(e.status===409||e.status===403){kitManual(e.message);return}$('#kitMsg').textContent=e.message||'Sem conexão. Tentando de novo…';kitT=setTimeout(kitMostrar,8000)}}
 async function kitEsperar(){if(!kitSeg||token)return;if(Date.now()>kitAte){kitMostrar();return}

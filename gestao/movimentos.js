@@ -527,7 +527,7 @@ function sugerirColabs(C) {
 }
 
 // ---------- aba: abastecedores (link do app e convite) ----------
-async function qr(txt) { try { const { default: Q } = await import('https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/+esm'); const q = Q(0, 'M'); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { return ''; } }
+async function qr(txt) { try { const { default: Q } = await import('../vendor/qr-esm.js'); const q = Q(0, 'M'); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { return ''; } }
 async function abaAbs(C) {
   const { $, esc, toast, sb, S } = C, el = $('#mvCorpo'), link = LINK_APP();
   const pode = ['dono', 'gerente'].includes(S.papel);

@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src * data: blob: 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PagNow · Gestão</title>
 <meta name="robots" content="noindex">
@@ -323,7 +324,7 @@ button.navsec .nsc{flex:none;transition:transform .2s ease}
 <div class="modal" id="modal"><div class="card" id="mbox"></div></div>
 <div class="toast" id="toast"></div>
 <script type="module">
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from '../vendor/supabase-2.120.0.js';
 const SB_URL='https://gdnvjpmpfgautrmtkjmx.supabase.co', SB_KEY='sb_publishable_z-GGao9BiSTEUgMi1xAHCQ_5Vh5e3FY';
 // endereço do sistema (raiz do site), seja qual for o domínio: github.io/beep-caixa/ hoje, app.pagnow.com.br/ depois
 const BASE=location.origin+location.pathname.replace(/gestao\/?.*$/,'');
@@ -445,7 +446,7 @@ async function carregar(){const e=S.emp.id;
  const [lc,pr,cd,cf,pc,pf,pi,gf]=await Promise.all([q('locais','id,nome,tipo,ativo,portfolio_id,app_consulta,app_compra,app_pendente,app_selecionados,contingencia_auto,ultimas_unidades'),q('produtos','id,ean,nome,ncm,cest,unidade,custo,ativo,grupo_fiscal_id,fator_embalagem,unidade_compra,nao_controla_estoque','nome'),q('produto_codigos','produto_id,ean,quantidade'),q('produto_codigos_fornecedor','produto_id,fornecedor_cnpj,codigo,fator'),q('precos_local','produto_id,local_id,preco,ativo_no_mix,estoque_min,estoque_max,minmax_ajustado'),q('portfolios','id,nome,descricao,cor','criado_em'),q('portfolio_itens','portfolio_id,produto_id,estoque_min,estoque_max'),q('grupos_fiscais','id,nome,csosn,cfop_saida,cst_pis_cofins','nome')]);
  for(const r of [lc,pr,cd,cf,pc,pf,pi,gf])if(r.error)throw r.error;
  S.locais=lc.data;S.produtos=pr.data;S.codigos=cd.data;S.codForn=cf.data;S.precos=pc.data;S.portfolios=pf.data;S.pitens=pi.data;S.grupos=gf.data}
-async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)||[])[1];if(kit){try{const m=await import('./kit.js?v=4');return m.telaKit({sb,$,esc,bonito,SB_URL,iniciar},kit)}catch(e){}}
+async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)||[])[1];if(kit){try{const m=await import('./kit.js?v=5');return m.telaKit({sb,$,esc,bonito,SB_URL,iniciar},kit)}catch(e){}}
  const {data:{session}}=await sb.auth.getSession();if(!session){telaLogin('entrar',RECUPERAR?'O link expirou ou já foi usado. Peça outro em "Esqueci minha senha".':'');RECUPERAR=false;return}if(RECUPERAR){telaNovaSenha();return}S.user=session.user;
  const {data:m}=await sb.from('membros').select('empresa_id,papel').eq('user_id',S.user.id).eq('ativo',true).in('papel',['dono','gerente']).limit(1);
  if(!m?.length){await sb.auth.signOut();telaLogin('entrar','Este login não tem acesso de dono ou gerente.');return}
@@ -1377,8 +1378,8 @@ async function telaAbsLista(){const loja=ABS_LOJA;ABS_LOJA=null;const t0=S.tela;
 async function telaPrev(){const t0=S.tela;try{const m=await import('./prevencao.js?v=3');if(S.tela!==t0)return;await (t0==='cam'?m.telaCameras:t0==='pvid'?m.telaEnviar:m.telaAlertas)(ctxBeep())}catch(e){telaErro(e)}}
 async function telaSeg(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaSeguranca(ctxBeep())}catch(e){telaErro(e)}}
 async function telaCup(){const t0=S.tela;try{const m=await import('./cupons.js?v=1');if(S.tela!==t0)return;await m.telaCupons(ctxBeep())}catch(e){telaErro(e)}}
-async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=10');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}
-async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=18');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}
+async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=11');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}
+async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=19');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}
 async function telaComp(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'compra')}catch(e){telaErro(e)}}
 
 // ---------- tela: estoque ----------
@@ -1509,7 +1510,7 @@ function abLote(L){const F=AB.ctl?AB.ctl.aplicar():L;if(!F.length)return toast('
 // ---------- tela: caixas ----------
 async function telaCx(){const M=$('#main');
  M.innerHTML=`<div class="head"><div><h1>Caixas</h1><p>Aparelhos ativados em cada loja. Gere um código para ativar um caixa novo.</p></div><button class="btn pri" id="novoCx">+ Ativar caixa novo</button></div><div id="cCorpo"><p class="vazio">Carregando…</p></div><div id="cxFab"></div>`;
- $('#novoCx').onclick=gerarCodigo;import('./kit.js?v=4').then(m=>m.cartaoFabrica({sb,$,esc,toast,modal,fechar,SB_URL},$('#cxFab'))).catch(()=>{});
+ $('#novoCx').onclick=gerarCodigo;import('./kit.js?v=5').then(m=>m.cartaoFabrica({sb,$,esc,toast,modal,fechar,SB_URL},$('#cxFab'))).catch(()=>{});
  const lerCx=c=>sb.from('dispositivos').select(c).eq('empresa_id',S.emp.id).order('ativo',{ascending:false}).order('ultimo_sinal',{ascending:false,nullsFirst:false});
  // se o banco ainda não tem a coluna do quiosque, a lista de caixas continua abrindo
  let {data,error}=await lerCx('id,nome,local_id,ultimo_sinal,ativo,ativado_em,tipo,qlig:quiosque->ligado,qpin:quiosque->tem_pin,qpag:quiosque->>pagina,qem:quiosque->>atualizado,qtrava:trava->ligada,mp_terminal_id,stone_serial,maquininha_principal');
@@ -1637,7 +1638,7 @@ async function listaContingencias(){const C=$('#cCont');if(!C)return;const {data
  C.innerHTML=`<table class="tbl"><thead><tr><th>Loja</th><th>Caiu</th><th>Voltou</th><th class="n">Duração</th><th class="n">Vendas no app</th></tr></thead><tbody>${data.map(c=>{const vs=vendas.filter(v=>v.local_id===c.local_id&&v.finalizada_em>=c.inicio&&(!c.fim||v.finalizada_em<=c.fim)),t=vs.reduce((a,v)=>a+v.total,0);
   return `<tr><td><b>${esc(nome(c.local_id))}</b><span class="mu" style="display:block;font-size:12px">${c.dispositivo_id?'Caixa '+esc(c.dispositivos?.nome||''):'Todos os caixas'}</span></td><td class="num">${hm(c.inicio)}</td><td>${c.fim?`<span class="num">${hm(c.fim)}</span>`:'<span class="pill warn">Ainda sem internet</span>'}</td><td class="n num">${duracao(c.inicio,c.fim)}</td><td class="n num">${vs.length?`${vs.length} · <b>${brl(t)}</b>`:'<span class="mu">0</span>'}</td></tr>`}).join('')||'<tr><td colspan="5" class="vazio">Nenhuma queda registrada.</td></tr>'}</tbody></table>`}
 async function gerarCodigo(){const {data:{session}}=await sb.auth.getSession();const r=await fetch(SB_URL+'/functions/v1/gestao',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+session.access_token},body:JSON.stringify({acao:'gerar_ativacao'})});const j=await r.json();if(!r.ok)return toast(j.erro||'Não foi possível gerar');
- const link=`${BASE}#c=${j.codigo}`;let qr='';try{const {default:Q}=await import('https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/+esm');const q=Q(0,'M');q.addData(link);q.make();qr=q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){}
+ const link=`${BASE}#c=${j.codigo}`;let qr='';try{const {default:Q}=await import('../vendor/qr-esm.js');const q=Q(0,'M');q.addData(link);q.make();qr=q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){}
  modal(`<h2>Código para ativar um caixa</h2><p class="mu">Leia o QR com a câmera do tablet ou do celular: ele abre o caixa com o código preenchido. Vale uma vez, até ${new Date(j.expira_em).toLocaleString('pt-BR')}.</p>
   ${qr?`<div style="background:#fff;border-radius:16px;padding:12px;width:240px;margin:0 auto">${qr}</div>`:''}
   <div style="text-align:center;font:800 34px Manrope,Inter,sans-serif;letter-spacing:.12em" class="num">${esc(j.codigo)}</div>
@@ -1667,7 +1668,7 @@ async function telaVid(){const M=$('#main');
 // ---------- tela: app do cliente ----------
 const LINK_CLI=id=>`${BASE}cliente/#l=${id}`;
 let APP={loja:''};
-async function qrSvg(txt,cell=6){try{const {default:Q}=await import('https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/+esm');const q=Q(0,'M');q.addData(txt);q.make();return q.createSvgTag({cellSize:cell,margin:2,scalable:true})}catch(e){return ''}}
+async function qrSvg(txt,cell=6){try{const {default:Q}=await import('../vendor/qr-esm.js');const q=Q(0,'M');q.addData(txt);q.make();return q.createSvgTag({cellSize:cell,margin:2,scalable:true})}catch(e){return ''}}
 const modoPag=l=>l.app_compra?'todos':l.app_selecionados===false?'consulta':'selecionados';
 const hm=d=>new Date(d).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
 function duracao(a,b){const m=Math.max(1,Math.round((new Date(b||Date.now())-new Date(a))/6e4));return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'}

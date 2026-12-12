@@ -318,8 +318,8 @@ function leaflet() {
   if (window.L?.map) return Promise.resolve(window.L);
   if (leafletP) return leafletP;
   leafletP = new Promise((ok, erro) => {
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
-    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('../vendor/leaflet-1.9.4/leaflet.css', import.meta.url).href; document.head.appendChild(css);
+    const s = document.createElement('script'); s.src = new URL('../vendor/leaflet-1.9.4/leaflet.js', import.meta.url).href;
     s.onload = () => ok(window.L); s.onerror = () => { leafletP = null; erro(new Error('mapa indisponível')); }; document.head.appendChild(s);
   });
   return leafletP;
