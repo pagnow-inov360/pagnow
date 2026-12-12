@@ -4,11 +4,12 @@
 
 // o Chrome às vezes preenche o e-mail no campo Modelo (acha que é o usuário da senha): só aceita nome de modelo
 const PUBLICA = 'BLzX5j5PkB1yyecilY6cujpbCFVzKLFvM2Cmqo96UZYwktpE8ZwpuImyMeLmdGS81hu8k6iBHDCJJ6p3Cd51vmg';
-export const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true, caixa: true, fotos: true } };
+export const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true, caixa: true, fotos: true, prevencao: true } };
 const TIPOS = [['estrategico', 'Estratégicos', 'Produtos em falta ou que pararam de vender, margem, parados e portfólio.'],
   ['vencimentos', 'Vencimentos', 'Contas a pagar vencidas, de hoje e dos próximos dias.'],
   ['abastecimento', 'Abastecimento e compras', 'O que levar às lojas e o que comprar para o CD.'],
   ['fotos', 'Produto sem foto', 'Quando um produto ativo fica sem foto. Antes de avisar, o sistema procura a foto pelo código de barras e, se achar, já coloca.'],
+  ['prevencao', 'Alertas de desvio', 'Às 22h, o resumo do dia das câmeras: quem saiu da loja sem compra aprovada, por loja. Só para lojas com câmeras ligadas em Prevenção.'],
   ['caixa', 'Loja sem internet e sistema fora do ar', 'Na hora, quando o caixa da loja fica 3 minutos sem sinal, quando o PagNow sai da tela do tablet e quando cada um volta.']];
 const V = { lista: [], timer: null, aberto: false };
 const IC = {

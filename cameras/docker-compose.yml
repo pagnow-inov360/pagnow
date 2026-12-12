@@ -1,0 +1,33 @@
+# PagNow · Prevenção (câmeras da loja). Instalado em /opt/pagnow-cameras pelo instalar.sh.
+# Senhas das câmeras e código de ativação ficam só no arquivo .env deste computador.
+services:
+  frigate:
+    container_name: frigate
+    image: ghcr.io/blakeblackshear/frigate:stable
+    restart: unless-stopped
+    shm_size: "256mb"
+    env_file: .env
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./config:/config
+      - ./gravacoes:/media/frigate
+      - type: tmpfs
+        target: /tmp/cache
+        tmpfs:
+          size: 1000000000
+    ports:
+      # tela do Frigate só neste computador (http://localhost:5000), para desenhar as zonas
+      - "127.0.0.1:5000:5000"
+  ponte:
+    container_name: pagnow-ponte
+    image: python:3.12-alpine
+    restart: unless-stopped
+    depends_on: [frigate]
+    env_file: .env
+    environment:
+      FRIGATE_URL: http://frigate:5000
+      DADOS: /dados
+    volumes:
+      - ./ponte.py:/app/ponte.py:ro
+      - ./dados:/dados
+    command: ["python", "-u", "/app/ponte.py"]
