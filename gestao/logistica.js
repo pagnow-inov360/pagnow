@@ -318,8 +318,8 @@ function leaflet() {
   if (window.L?.map) return Promise.resolve(window.L);
   if (leafletP) return leafletP;
   leafletP = new Promise((ok, erro) => {
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
-    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('../vendor/leaflet-1.9.4/leaflet.css', import.meta.url).href; document.head.appendChild(css);
+    const s = document.createElement('script'); s.src = new URL('../vendor/leaflet-1.9.4/leaflet.js', import.meta.url).href;
     s.onload = () => ok(window.L); s.onerror = () => { leafletP = null; erro(new Error('mapa indisponível')); }; document.head.appendChild(s);
   });
   return leafletP;
@@ -438,7 +438,7 @@ const temDias = () => Object.keys(L.ag.lojas).length > 0;
 // quantos produtos levar para cada loja (mesma conta do Abastecimento)
 async function itensAbastecimento(C) {
   try {
-    const m = await import('./inteligencia.js?v=38'), { A } = await m.analiseParaAvisos(C), out = new Map();
+    const m = await import('./inteligencia.js?v=39'), { A } = await m.analiseParaAvisos(C), out = new Map();
     for (const x of A.itensLoja) if (x.levar > 0 && x.status !== 'parado') { const o = out.get(x.loja.id) || { n: 0 }; o.n++; out.set(x.loja.id, o); }
     return out;
   } catch (e) { return new Map(); }

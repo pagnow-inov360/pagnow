@@ -1,3 +1,4 @@
+import { fuso, hojeNoFuso, inicioDoDia } from './fuso.js?v=1';
 // Cupons de desconto (Painel › Vendas › Cupons).
 // O cliente digita o código no caixa ou no app; o servidor confere e calcula o desconto (rpc cupom_calcular).
 // Cada cupom pode ter um beneficiário (síndico, subsíndico, unidade/casa, colaborador, parceiro) e uma
@@ -209,7 +210,7 @@ function editar(C, c, comInt) {
     const ate = $m('cuAte').value;
     const row = {
       nome: $m('cuNome').value.trim() || null, tipo, valor, minimo: Math.round(num($m('cuMin').value) * 100) || null,
-      locais: locais.length ? locais : null, valido_ate: ate ? new Date(ate + 'T23:59:59-03:00').toISOString() : null,
+      locais: locais.length ? locais : null, valido_ate: ate ? new Date(inicioDoDia(ate).getTime() + 864e5 - 1000).toISOString() : null,
       limite_total: lim > 0 ? lim : null, beneficiario_tipo: bt, beneficiario: bt === 'colaborador' ? (colab()?.nome || null) : (bt ? $m('cuBen').value.trim() || null : null),
       colaborador_id: bt === 'colaborador' ? $m('cuCol').value : null, bonus_pct: bonus || null, obs: $m('cuObs').value.trim() || null,
       atualizado_em: new Date().toISOString(),

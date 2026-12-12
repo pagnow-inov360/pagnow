@@ -1,3 +1,4 @@
+import { fuso, hojeNoFuso, inicioDoDia } from './fuso.js?v=1';
 // Prevenção › Alertas de desvio e Câmeras (12/12/2026).
 // As câmeras da loja passam pelo Frigate num computador da própria loja; o PagNow recebe só o evento
 // "pessoa na loja", junta em visitas e cruza com as vendas. Nada de reconhecimento facial (LGPD).
@@ -358,7 +359,7 @@ export async function telaEnviar(c) {
           if (base == null) { tot.erro++; st(j, 'Pulado'); continue }
         }
         const dia = a.hora.data && a.hora.data <= hoje ? a.hora.data : diaForm;
-        const t0d = new Date(dia + 'T00:00:00-03:00').getTime();
+        const t0d = inicioDoDia(dia).getTime();
         const ini = new Date(t0d + (base + a.tIni) * 1000), fim = new Date(t0d + (base + a.tFim) * 1000);
         document.getElementById('evH' + j).textContent = `${dia.slice(8, 10)}/${dia.slice(5, 7)} ${hora(ini)}`;
         let ia = null;
