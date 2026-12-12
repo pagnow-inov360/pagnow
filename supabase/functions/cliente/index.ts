@@ -34,7 +34,9 @@ function cpfValido(c: string) {
 const cpfHash = (cpf: string) => sha256("beep-cpf:" + cpf);
 const mascara = (cpf: string) => `***.***.${cpf.slice(6, 9)}-${cpf.slice(9)}`;
 const MAX_TENT = 5, BLOQ_MIN = 15;
-const TERMOS_V = "2026-11-21";
+// versão dos termos: ao mudar, o app pede o aceite de novo (12/12: termos do PagNow por empresa, voz, câmeras, LGPD)
+const TERMOS_V = "2026-12-12";
+const soDig = (s: unknown) => String(s ?? "").replace(/\D/g, "");
 
 async function novaSessao(clienteId: string) {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -104,6 +106,23 @@ Deno.serve(async (req) => {
     if (!l || !(l.app_consulta || cont)) return erro("Esta loja ainda não liberou o app", 404);
     const { data: e } = await db.from("empresas").select("nome_exibicao, logo_path, cores").eq("id", l.empresa_id).single();
     return json({ loja: { id: l.id, nome: l.nome }, empresa: e?.nome_exibicao ?? "", logo: await logoAssinado(e?.logo_path), cor: e?.cores?.principal ?? null, tema: e?.cores?.tema ?? null, contingencia: cont });
+  }
+
+  // página /termos/ com os dados da empresa que opera a loja (white label): quem é a controladora, contato do
+  // encarregado e como a câmera do caixa está configurada. Só dados públicos da empresa; nada do cliente.
+  if (acao === "termos") {
+    let empId: string | null = null, lojaNome: string | null = null;
+    if (uuidOk(b.loja)) { const l = await lojaInfo(b.loja); if (l) { empId = l.empresa_id; lojaNome = l.nome; } }
+    if (!empId && uuidOk(b.empresa)) empId = b.empresa;
+    if (!empId) return erro("Empresa não encontrada", 404);
+    const { data: e } = await db.from("empresas").select("razao_social, cnpj, nome_exibicao, logo_path, cores, uf, gravacao, dias_video, privacidade").eq("id", empId).maybeSingle();
+    if (!e) return erro("Empresa não encontrada", 404);
+    const pv = (e.privacidade ?? {}) as Record<string, unknown>;
+    const txt = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n) || null;
+    return json({ versao: TERMOS_V, empresa: e.nome_exibicao, razao_social: e.razao_social, cnpj: soDig(e.cnpj).length === 14 ? soDig(e.cnpj) : null, uf: e.uf, loja: lojaNome,
+      logo: await logoAssinado(e.logo_path), cor: e.cores?.principal ?? null, tema: e.cores?.tema ?? null,
+      gravacao: e.gravacao ?? "intercorrencias", dias_video: e.dias_video ?? 3,
+      contato: { encarregado: txt(pv.encarregado, 80), email: txt(pv.email, 120), whatsapp: soDig(pv.whatsapp).slice(0, 15) || null } });
   }
 
   // ficha pública do produto (QR da etiqueta, ex.: artesanato): nome, foto, preço e disponibilidade na loja,
@@ -227,6 +246,50 @@ Deno.serve(async (req) => {
   if (acao === "me") {
     const { data: e } = await db.from("empresas").select("nome_exibicao, logo_path, cores").eq("id", s.c.empresa_id).single();
     return json({ cliente: { nome: s.c.nome, unidade: s.c.unidade, cpf: s.c.cpf_mascara }, loja: { id: s.l.id, nome: s.l.nome, empresa: e?.nome_exibicao ?? "", logo: await logoAssinado(e?.logo_path), cor: e?.cores?.principal ?? null, tema: e?.cores?.tema ?? null }, perm: s.perm, pagamento_teste: false, termos_ok: s.c.termos_versao === TERMOS_V });
+  }
+
+  // LGPD art. 18: o próprio cliente baixa uma cópia dos dados dele (cadastro, compras, avisos, anúncios vistos)
+  if (acao === "meus_dados") {
+    const [{ data: cad }, { data: vs }, { data: avs }, { count: anv }, { data: e }] = await Promise.all([
+      db.from("clientes_app").select("nome, unidade, cpf_mascara, criado_em, ultimo_acesso, termos_versao, termos_aceitos_em, compra_liberada").eq("id", s.c.id).single(),
+      db.from("vendas").select("id, status, origem, total, iniciada_em, finalizada_em, locais(nome), venda_itens(quantidade, preco_unit, produtos(nome))").eq("cliente_app_id", s.c.id).order("iniciada_em", { ascending: false }).limit(5000),
+      db.from("avisos_estoque").select("criado_em, avisado_em, produtos(nome), locais(nome)").eq("cliente_app_id", s.c.id),
+      db.from("midia_exibicoes").select("id", { count: "exact", head: true }).eq("cliente_app_id", s.c.id),
+      db.from("empresas").select("razao_social, cnpj, nome_exibicao").eq("id", s.c.empresa_id).single(),
+    ]);
+    await db.from("lgpd_pedidos").insert({ empresa_id: s.c.empresa_id, cliente_app_id: s.c.id, tipo: "exportar", cpf_mascara: s.c.cpf_mascara });
+    return json({
+      gerado_em: new Date().toISOString(),
+      controladora: { nome: e?.nome_exibicao, razao_social: e?.razao_social, cnpj: e?.cnpj },
+      observacao: "O CPF não é guardado de forma legível (só um código irreversível e os últimos dígitos). A senha é guardada cifrada e ninguém consegue ver.",
+      cadastro: cad,
+      compras: (vs ?? []).map((v: any) => ({ id: v.id, situacao: v.status, origem: v.origem, total: v.total, iniciada_em: v.iniciada_em, finalizada_em: v.finalizada_em, loja: v.locais?.nome ?? null,
+        itens: (v.venda_itens ?? []).map((i: any) => ({ produto: i.produtos?.nome, quantidade: Number(i.quantidade), preco: i.preco_unit })) })),
+      avise_me: (avs ?? []).map((a: any) => ({ produto: a.produtos?.nome, loja: a.locais?.nome, pedido_em: a.criado_em, avisado_em: a.avisado_em })),
+      anuncios: { visualizacoes_e_toques: anv ?? 0 },
+    });
+  }
+
+  // LGPD art. 18: o cliente exclui o próprio cadastro. Pede a senha de novo (celular emprestado ou esquecido aberto).
+  // Vendas e notas ficam pelo prazo fiscal, ligadas a um cadastro anônimo: nome, casa, CPF e senha somem.
+  if (acao === "excluir_conta") {
+    if (b.confirmar !== true) return erro("Confirme a exclusão");
+    const pin = String(b.pin ?? "");
+    const { data: c } = await db.from("clientes_app").select("id, pin_hash, pin_salt, cpf_mascara").eq("id", s.c.id).single();
+    if (!/^\d{4}$/.test(pin) || !c || await pinHash(pin, c.pin_salt) !== c.pin_hash) return erro("Senha incorreta", 401);
+    const { count: abertas } = await db.from("vendas").select("id", { count: "exact", head: true }).eq("cliente_app_id", s.c.id).eq("status", "aberta").eq("origem", "pendente_app");
+    if ((abertas ?? 0) > 0) return erro("Você tem compras a pagar. Pague pelo app ou fale com a loja antes de excluir o cadastro.", 409);
+    const sal = crypto.randomUUID();
+    const { error } = await db.from("clientes_app").update({ nome: "Cliente excluído", unidade: "-", cpf_hash: "excluido:" + s.c.id, cpf_mascara: "***", pin_hash: await sha256(crypto.randomUUID()), pin_salt: sal,
+      ativo: false, compra_liberada: false, tentativas: 0, bloqueado_ate: null }).eq("id", s.c.id);
+    if (error) return erro("Não foi possível excluir agora. Tente de novo.", 500);
+    await Promise.all([
+      db.from("avisos_estoque").delete().eq("cliente_app_id", s.c.id),
+      db.from("midia_exibicoes").update({ cliente_app_id: null }).eq("cliente_app_id", s.c.id),
+      db.from("sessoes_cliente").delete().eq("cliente_id", s.c.id),
+      db.from("lgpd_pedidos").insert({ empresa_id: s.c.empresa_id, cliente_app_id: s.c.id, tipo: "excluir", cpf_mascara: c.cpf_mascara }),
+    ]);
+    return json({ ok: true });
   }
 
   // o app pergunta de tempos em tempos: a contingência começou ou acabou?
