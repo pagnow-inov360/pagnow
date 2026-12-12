@@ -452,7 +452,7 @@ async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)|
  if(!m?.length){await sb.auth.signOut();telaLogin('entrar','Este login não tem acesso de dono ou gerente.');return}
  S.papel=m[0].papel;
  // verificação em duas etapas (obrigatória para o dono): gestao/mfa.js
- {const mf=await import('./mfa.js?v=2');if(!(await mf.portao({sb,$,esc,logoPN},S.papel,iniciar)))return}
+ {const mf=await import('./mfa.js?v=3');if(!(await mf.portao({sb,$,esc,logoPN},S.papel,iniciar)))return}
  const {data:emp}=await sb.from('empresas').select('id,nome_exibicao,razao_social,cnpj,regra_preco,gravacao,dias_video,logo_path,mascote,mascote_nome,mascote_path,fuso,privacidade').eq('id',m[0].empresa_id).single();S.emp=emp;window.fusoEmpresa=emp?.fuso||'America/Fortaleza';
  try{await carregar()}catch(e){$('#raiz').innerHTML=`<div class="login"><div class="card"><h2>Não foi possível carregar</h2><p class="mu">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Tentar de novo</button></div></div>`;return}
  shell()}
@@ -1952,7 +1952,7 @@ function telaCfg(){try{const a=sessionStorage.getItem('cfgAba');if(a){CFG_ABA=a;
    ${dono?'<div class="row"><span class="sp"></span><button class="btn pri" id="salvarPreco">Salvar</button></div>':'<p class="mu sm">Só o dono pode mudar o markup.</p>'}</div>
   <div class="card" id="mfaCard" style="max-width:760px;margin-top:16px;display:grid;gap:12px"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:18px">Verificação em duas etapas</h2><p class="mu sm" style="margin-top:4px">Para entrar no Painel, além da senha, um código de 6 números do aplicativo autenticador do celular. Obrigatória para o dono; o gerente pode ligar aqui.</p></div><span class="pill" id="mfaEstado">Verificando…</span></div><div id="mfaCorpo"></div></div>
   <div id="cfgAvisos"></div><div id="cfgSuporte"></div>`;
- import('./mfa.js?v=2').then(async mf=>{const st=await mf.estado({sb,$,esc,logoPN}),pe=$('#mfaEstado'),co=$('#mfaCorpo');if(!pe||!co)return;
+ import('./mfa.js?v=3').then(async mf=>{const st=await mf.estado({sb,$,esc,logoPN}),pe=$('#mfaEstado'),co=$('#mfaCorpo');if(!pe||!co)return;
   pe.textContent=st.ligada?'Ligada':'Desligada';pe.className='pill '+(st.ligada?'ok':'warn');
   co.innerHTML=st.ligada?`<p class="mu sm">${st.nesteAparelho?'Este aparelho já confirmou o código.':'Este aparelho ainda não confirmou o código.'} Trocou de celular ou perdeu o aplicativo? Fale com o suporte PagNow para liberar um novo.</p>`:`<div class="row"><span class="sp"></span><button class="btn pri" id="mfaLigar">Ligar verificação em duas etapas</button></div>`;
   if($('#mfaLigar'))$('#mfaLigar').onclick=()=>mf.ligar(()=>location.reload(),false)}).catch(()=>{const pe=$('#mfaEstado');if(pe)pe.textContent='Indisponível'});
