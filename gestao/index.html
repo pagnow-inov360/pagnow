@@ -1374,7 +1374,7 @@ async function telaFin(){const t0=S.tela;try{const m=await import('./financeiro.
 let ABS_LOJA=null;
 const telaErro=e=>{$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`};
 async function telaAbsLista(){const loja=ABS_LOJA;ABS_LOJA=null;const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'abs',{loja})}catch(e){telaErro(e)}}
-async function telaPrev(){const t0=S.tela;try{const m=await import('./prevencao.js?v=2');if(S.tela!==t0)return;await (t0==='cam'?m.telaCameras:t0==='pvid'?m.telaEnviar:m.telaAlertas)(ctxBeep())}catch(e){telaErro(e)}}
+async function telaPrev(){const t0=S.tela;try{const m=await import('./prevencao.js?v=3');if(S.tela!==t0)return;await (t0==='cam'?m.telaCameras:t0==='pvid'?m.telaEnviar:m.telaAlertas)(ctxBeep())}catch(e){telaErro(e)}}
 async function telaSeg(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaSeguranca(ctxBeep())}catch(e){telaErro(e)}}
 async function telaCup(){const t0=S.tela;try{const m=await import('./cupons.js?v=1');if(S.tela!==t0)return;await m.telaCupons(ctxBeep())}catch(e){telaErro(e)}}
 async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=10');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}

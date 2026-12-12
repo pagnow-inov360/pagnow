@@ -176,7 +176,8 @@ export async function telaCameras(c) {
       : '<p class="mu sm">Nenhuma câmera cadastrada. Cadastre cada câmera e marque na imagem o que é fora da loja e onde ficam os produtos.</p>'}
      ${dono ? `<div class="row"><button class="btn sm ${cs.length ? '' : 'pri'}" data-ed="${l.id}" data-i="-1">Adicionar câmera</button><span class="sp"></span>${cs.length ? `<button class="btn sm" data-env="${l.id}">Enviar vídeos</button>` : ''}</div>` : ''}`;
   };
-  C.innerHTML = `<div class="pgrid">${lojas().map(l => {
+  const ordem = lojas().filter(l => !/lira\s*holanda/i.test(l.nome)).sort((a, b) => (regras(b.id).cameras || []).length - (regras(a.id).cameras || []).length);
+  C.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:16px;align-items:start">${ordem.map(l => {
     const pl = (ps || []).filter(p => p.local_id === l.id && p.ativo), r = regras(l.id);
     return `<div class="card" style="display:grid;gap:12px;align-content:start"><div class="row"><h3 style="font-size:18px">${esc(l.nome)}</h3></div>
      ${camMibo(l, r)}
@@ -309,7 +310,7 @@ export async function telaEnviar(c) {
   M.innerHTML = `<div class="head"><div><h1>Enviar vídeos</h1><p>No fim do dia, baixe pelo app Mibo os vídeos das câmeras e envie aqui. O PagNow lê a hora gravada na imagem, vê se alguém entrou e foi aos produtos e confere com as vendas. Só os vídeos de alerta ficam guardados (7 dias).</p></div></div><div id="pvCorpo"><p class="vazio">Carregando…</p></div>`;
   const { data: ls } = await sb.from('locais').select('id,prevencao').eq('empresa_id', S.emp.id);
   if (S.tela !== t0) return;
-  const comCam = lojas().filter(l => (ls?.find(x => x.id === l.id)?.prevencao?.cameras || []).length);
+  const comCam = lojas().filter(l => !/lira\s*holanda/i.test(l.nome)).filter(l => (ls?.find(x => x.id === l.id)?.prevencao?.cameras || []).length);
   const C = $('#pvCorpo');
   if (!comCam.length) {
     C.innerHTML = `<div class="card" style="display:grid;gap:10px;justify-items:start;padding:22px"><h3 style="font-size:18px">Cadastre as câmeras primeiro</h3><p class="mu">Em Câmeras, adicione cada câmera da loja e marque na imagem o que é fora da loja e onde ficam os produtos.</p><button class="btn pri" id="pvIrCam">Ir para Câmeras</button></div>`;
