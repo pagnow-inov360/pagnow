@@ -4,105 +4,267 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0b">
-<title>Beep · Termos de uso e Privacidade</title>
+<title>Termos de uso e Privacidade</title>
+<meta name="description" content="Termos de uso e Política de privacidade das lojas de autoatendimento que usam o PagNow.">
 <link rel="icon" href="../icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#0b0b0b;--k1:#141414;--line:#2a2a2a;--ink:#f5f5f5;--mu:#a1a1aa;--y:#ffd60a}
+:root{--bg:#0b0b0b;--k1:#141414;--k2:#1b1b1b;--line:#2a2a2a;--ink:#f5f5f5;--tx:#d4d4d8;--mu:#a1a1aa;--y:#ffd60a}
 html,body{background:var(--bg);color:var(--ink);font:16px/1.65 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-.wrap{max-width:760px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 20px 60px}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0 24px;border-bottom:1px solid var(--line);margin-bottom:24px}
-header img{height:34px}
-.voltar{color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--k1)}
-h1{font:800 30px/1.15 Manrope,Inter,sans-serif;letter-spacing:-.01em}
+.wrap{max-width:780px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 20px 64px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;padding:8px 0 22px;border-bottom:1px solid var(--line);margin-bottom:26px}
+.marca{display:flex;align-items:center;min-height:38px}
+.marca img{height:38px;width:auto;max-width:200px;object-fit:contain}
+.marca b{font:800 20px/1 Manrope,Inter,sans-serif;letter-spacing:-.01em}
+.voltar{color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--k1);flex:none}
+h1{font:800 31px/1.15 Manrope,Inter,sans-serif;letter-spacing:-.015em}
 .sub{color:var(--mu);margin-top:8px;font-size:14px}
-nav{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 8px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 4px}
 nav a{color:var(--ink);text-decoration:none;font-size:13px;font-weight:600;padding:8px 12px;border-radius:999px;background:var(--k1);border:1px solid var(--line)}
-section{margin-top:34px}
-h2{font:800 21px/1.25 Manrope,Inter,sans-serif;margin-bottom:10px;scroll-margin-top:20px}
-h3{font-size:16px;font-weight:700;margin:18px 0 6px}
-p,li{color:#d4d4d8;font-size:15.5px}
+section{margin-top:38px}
+h2{font:800 21px/1.25 Manrope,Inter,sans-serif;margin-bottom:10px;scroll-margin-top:20px;display:flex;gap:10px;align-items:baseline}
+h2 i{font-style:normal;color:var(--y);font-size:15px;min-width:22px}
+h3{font-size:16px;font-weight:700;margin:20px 0 6px}
+p,li,td{color:var(--tx);font-size:15.5px}
 p+p{margin-top:10px}
 ul{padding-left:20px;display:grid;gap:6px;margin-top:6px}
-.box{background:var(--k1);border:1px solid var(--line);border-left:4px solid var(--y);border-radius:14px;padding:16px 18px;margin-top:14px}
-.box p{color:var(--ink)}
 b{color:var(--ink)}
-footer{margin-top:44px;padding-top:20px;border-top:1px solid var(--line);color:var(--mu);font-size:13px}
-@media print{html,body{background:#fff;color:#111}p,li{color:#222}.voltar,nav{display:none}.box{background:#f6f6f6;border-color:#ddd}h1,h2,b{color:#111}}
+a{color:var(--ink)}
+.box{background:var(--k1);border:1px solid var(--line);border-left:4px solid var(--y);border-radius:14px;padding:16px 18px;margin-top:16px}
+.box p{color:var(--ink)}
+.resumo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:22px}
+.resumo div{background:var(--k1);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.resumo b{display:block;font-size:15px}
+.resumo span{color:var(--mu);font-size:14px;line-height:1.5;display:block;margin-top:2px}
+.tab{width:100%;border-collapse:separate;border-spacing:0;margin-top:12px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tab th{text-align:left;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mu);font-weight:600;background:var(--k2);padding:10px 14px}
+.tab td{padding:12px 14px;border-top:1px solid var(--line);vertical-align:top;font-size:14.5px;line-height:1.55}
+.tab td:first-child{color:var(--ink);font-weight:600;width:30%}
+.tab td:last-child{width:26%}
+.contato{display:grid;gap:8px;margin-top:12px;background:var(--k1);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.contato div{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.contato span{color:var(--mu);font-size:14px}
+.contato b{font-weight:600;text-align:right;overflow-wrap:anywhere}
+footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:var(--mu);font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media (max-width:620px){h1{font-size:26px}.resumo{grid-template-columns:1fr}
+ .tab,.tab tbody,.tab tr,.tab td{display:block;width:100%!important}.tab thead{display:none}.tab tr{border-top:1px solid var(--line);padding:6px 0}.tab tr:first-child{border-top:0}.tab td{border:0;padding:4px 14px}
+ .tab td:nth-child(2)::before{content:"Para quê: ";color:var(--mu)}.tab td:nth-child(3)::before{content:"Base legal: ";color:var(--mu)}}
+@media print{html,body{background:#fff;color:#111}p,li,td{color:#222}.voltar,nav{display:none}.box,.resumo div,.contato{background:#f6f6f6;border-color:#ddd}h1,h2,b,a{color:#111}.tab th{background:#eee}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header><img src="../logo.png" alt="Beep"><a class="voltar" href="javascript:history.length>1?history.back():location.href='../cliente/'">Voltar</a></header>
+<header><div class="marca" id="marca"><b>PagNow</b></div><a class="voltar" id="voltar" href="../cliente/">Voltar</a></header>
 <h1>Termos de uso e Política de privacidade</h1>
-<p class="sub">Beep Smart Mercadinhos · versão de 21 de novembro de 2026</p>
-<nav><a href="#termos">Termos de uso</a><a href="#privacidade">Privacidade</a><a href="#camera">Câmera</a><a href="#direitos">Seus direitos</a><a href="#contato">Contato</a></nav>
+<p class="sub"><span data-k="empresa">Lojas de autoatendimento com PagNow</span> · versão de 12 de dezembro de 2026</p>
+<nav><a href="#termos">Termos de uso</a><a href="#dados">Dados e bases legais</a><a href="#camera">Câmeras</a><a href="#voz">Voz</a><a href="#compartilhamento">Compartilhamento</a><a href="#direitos">Seus direitos</a><a href="#contato">Contato</a><a href="#empresas">Para empresas</a></nav>
 
-<div class="box"><p><b>Em poucas palavras:</b> pedimos só o necessário para você comprar na loja do seu condomínio. Seu CPF não fica guardado de forma legível, sua senha é protegida, não vendemos seus dados e a câmera do caixa grava apenas para segurança das compras.</p></div>
+<div class="resumo">
+ <div><b>Só o necessário</b><span>Nome, casa ou apartamento e CPF protegido. O CPF não fica guardado de forma legível.</span></div>
+ <div><b>Não vendemos seus dados</b><span>Anunciantes só recebem números somados, nunca quem você é.</span></div>
+ <div><b>Câmeras para segurança</b><span>Sem reconhecimento facial. Vídeos apagados sozinhos em poucos dias.</span></div>
+ <div><b>Você no controle</b><span>Baixe ou exclua seus dados no app, em Minha conta, a qualquer hora.</span></div>
+</div>
+
+<section id="quem">
+<h2><i>1</i>Quem é quem</h2>
+<p>A loja onde você compra é operada por <b data-k="controladora">a empresa identificada no app, no caixa e no cupom fiscal</b>. Ela é a <b>controladora</b> dos seus dados: decide para que eles são usados e responde por isso.</p>
+<p>O <b>PagNow</b> é a plataforma de tecnologia (caixa de autoatendimento, app do cliente e painel de gestão) que a loja contrata. O PagNow atua como <b>operador</b>: trata os dados só para fazer o sistema funcionar e conforme as instruções da loja, nunca para fins próprios.</p>
+</section>
 
 <section id="termos">
-<h2>1. Termos de uso</h2>
-<p>Estes termos valem para o app do cliente e para o caixa de autoatendimento das lojas Beep Smart Mercadinhos, operadas por <b>BEEP MERCADINHOS LTDA</b>, CNPJ 55.008.427/0001-28, com sede no Ceará.</p>
+<h2><i>2</i>Termos de uso</h2>
+<p>Estes termos valem para o app do cliente e para o caixa de autoatendimento <span data-k="dasLojas">das lojas que usam o PagNow</span>. Ao criar seu acesso ou comprar no caixa, você concorda com eles.</p>
 <h3>Quem pode usar</h3>
-<p>Moradores, funcionários e visitantes do condomínio onde a loja funciona. Produtos para maiores de 18 anos (como bebidas alcoólicas) só podem ser comprados por maiores de idade; ao confirmar a idade, você declara que é verdade.</p>
+<p>Moradores, hóspedes, funcionários e visitantes do local onde a loja funciona. O cadastro no app é pessoal e para maiores de 18 anos; adolescentes só com autorização dos responsáveis, e crianças não devem se cadastrar. Produtos para maiores de 18 anos, como bebidas alcoólicas, só podem ser comprados por maiores de idade. Ao confirmar a idade, você declara que é verdade.</p>
 <h3>Seu acesso</h3>
 <ul><li>O acesso é pessoal. Não compartilhe sua senha de 4 números.</li><li>Depois de 5 tentativas erradas, o acesso fica bloqueado por 15 minutos.</li><li>Você é responsável pelas compras feitas com o seu acesso.</li></ul>
 <h3>Compras e pagamento</h3>
-<ul><li>Os preços valem no momento da compra e podem variar entre lojas.</li><li>O pagamento é feito por Pix ou cartão, processado por instituição de pagamento autorizada. Não guardamos o número do seu cartão.</li><li>Compras registradas pela loja em seu nome ("A pagar") devem ser pagas pelo app.</li><li>A loja pode liberar ou retirar a compra pelo celular a qualquer momento.</li></ul>
+<ul>
+<li>Os preços valem no momento da compra e aparecem na tela antes de você pagar.</li>
+<li>O pagamento é feito por Pix ou cartão, processado por instituições de pagamento autorizadas pelo Banco Central, como Mercado Pago, PagBank ou Stone, conforme a loja. <b>Nem a loja nem o PagNow recebem ou guardam o número do seu cartão.</b></li>
+<li>A compra só é concluída quando a tela fica verde. Tela vermelha significa compra não finalizada.</li>
+<li>Compras registradas pela loja em seu nome ("A pagar") devem ser pagas pelo app.</li>
+<li>Se o caixa ficar sem internet, a loja pode liberar a compra pelo app com Pix. Tudo volta ao normal sozinho quando o caixa volta.</li>
+<li>Estornos e devoluções são resolvidos com a loja, pelo contato no fim desta página.</li>
+</ul>
 <h3>Uso correto da loja</h3>
-<p>A loja funciona por confiança. Retirar produtos sem pagar, danificar equipamentos ou usar o acesso de outra pessoa pode levar ao bloqueio do cadastro, à cobrança dos valores e às medidas legais cabíveis.</p>
+<p>A loja funciona por confiança. Retirar produtos sem pagar, danificar ou retirar equipamentos ou usar o acesso de outra pessoa pode levar ao bloqueio do cadastro, à cobrança dos valores e às medidas legais cabíveis.</p>
 <h3>Anúncios de parceiros</h3>
-<p>O app pode mostrar anúncios de empresas parceiras, sempre marcados como "Patrocinado". Ao tocar num anúncio, você é levado ao site ou WhatsApp do parceiro, que é responsável pela oferta. Nós só contamos visualizações e toques de forma agregada; não passamos seus dados ao anunciante.</p>
+<p>O app e o caixa podem mostrar anúncios, sempre marcados como "Patrocinado". Ao tocar num anúncio, você vai para o site ou WhatsApp do parceiro, que responde pela oferta. A loja só conta visualizações e toques; o anunciante recebe apenas números somados, nunca seus dados.</p>
 </section>
 
-<section id="privacidade">
-<h2>2. Política de privacidade</h2>
-<p>Tratamos seus dados conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018). A BEEP MERCADINHOS LTDA é a controladora dos dados.</p>
-<h3>Que dados usamos e por quê</h3>
-<ul>
-<li><b>Nome e casa/apartamento:</b> para identificar você e as compras registradas em seu nome.</li>
-<li><b>CPF:</b> só para evitar cadastro duplicado e permitir o login. Guardamos uma versão cifrada (hash) que não permite recuperar o número, e os 5 últimos dígitos para você reconhecer seu cadastro.</li>
-<li><b>Senha de 4 números:</b> guardada de forma cifrada e irreversível. Nem a loja consegue ver.</li>
-<li><b>Compras e pagamentos:</b> para emitir comprovantes, cumprir obrigações fiscais e mostrar seu histórico.</li>
-<li><b>Pedidos de "avise-me quando chegar":</b> para avisar você e para a loja saber o que repor.</li>
-<li><b>Uso do app:</b> data do último acesso e contagem de anúncios vistos e tocados, para segurança e relatórios.</li>
-</ul>
-<h3>Base legal</h3>
-<p>Execução do serviço que você contratou (comprar na loja), cumprimento de obrigações legais e fiscais, legítimo interesse em prevenir fraudes e proteger o patrimônio, e o seu consentimento quando for o caso.</p>
-<h3>Com quem compartilhamos</h3>
-<p>Somente com fornecedores necessários para o serviço funcionar: hospedagem e banco de dados (Supabase), instituição de pagamento (PagBank) e órgãos públicos quando a lei exigir (como a Secretaria da Fazenda, na nota fiscal). <b>Não vendemos nem alugamos seus dados.</b></p>
-<h3>Por quanto tempo guardamos</h3>
-<ul><li>Cadastro: enquanto você usar o app. Pode pedir a exclusão a qualquer momento.</li><li>Compras e pagamentos: pelo prazo exigido pela legislação fiscal (em regra, 5 anos).</li><li>Vídeos da câmera do caixa: de 1 a 30 dias, conforme configurado pela loja; depois são apagados automaticamente.</li></ul>
-<h3>Segurança</h3>
-<p>Conexão sempre cifrada (HTTPS), dados cifrados, acesso restrito por perfil, bloqueio contra tentativas de senha e registros de acesso.</p>
+<section id="dados">
+<h2><i>3</i>Que dados usamos, para quê e com qual base legal</h2>
+<p>Tratamos dados pessoais conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018, a LGPD). Cada uso tem uma finalidade e uma base legal do art. 7º da lei.</p>
+<table class="tab">
+<thead><tr><th>Dado</th><th>Para quê</th><th>Base legal</th></tr></thead>
+<tbody>
+<tr><td>Nome e casa ou apartamento</td><td>Identificar você e as compras registradas em seu nome.</td><td>Execução do contrato (art. 7º, V)</td></tr>
+<tr><td>CPF</td><td>Evitar cadastro duplicado e permitir o login. Guardamos só um código irreversível (hash) e os últimos dígitos, para você reconhecer seu cadastro.</td><td>Execução do contrato (art. 7º, V)</td></tr>
+<tr><td>Senha de 4 números</td><td>Proteger seu acesso. Guardada cifrada de forma irreversível: ninguém consegue ver.</td><td>Execução do contrato (art. 7º, V)</td></tr>
+<tr><td>Compras e pagamentos</td><td>Registrar a venda, emitir a nota fiscal, mostrar seu histórico e conferir pagamentos. No Pix, o banco informa à loja o nome de quem pagou e o final do documento.</td><td>Execução do contrato e obrigação legal fiscal (art. 7º, V e II)</td></tr>
+<tr><td>Confirmação de 18 anos</td><td>Cumprir a proibição de vender bebida alcoólica a menores. No celular vale só a sua declaração, sem câmera.</td><td>Obrigação legal (art. 7º, II)</td></tr>
+<tr><td>Vídeo da câmera do caixa e da tela do caixa</td><td>Segurança das compras, prevenção de perdas e esclarecimento de divergências (detalhes na seção 4).</td><td>Legítimo interesse e defesa em processo (art. 7º, IX e VI)</td></tr>
+<tr><td>Imagens das câmeras da loja</td><td>Alertas de possível retirada sem pagamento, sem identificar pessoas (seção 4).</td><td>Legítimo interesse (art. 7º, IX)</td></tr>
+<tr><td>Sua voz no caixa</td><td>Entender o pedido falado, quando você escolhe falar em vez de tocar na tela (seção 5).</td><td>Execução do contrato, a seu pedido (art. 7º, V)</td></tr>
+<tr><td>Pedidos de "avise-me quando chegar"</td><td>Avisar você e ajudar a loja a saber o que repor.</td><td>Execução do contrato (art. 7º, V)</td></tr>
+<tr><td>Uso do app e segurança</td><td>Data do último acesso, tentativas de senha e registros técnicos, para proteger sua conta e o sistema.</td><td>Legítimo interesse e obrigação legal (art. 7º, IX e II)</td></tr>
+<tr><td>Contagem de anúncios vistos e tocados</td><td>Relatório somado para o anunciante e para a loja.</td><td>Legítimo interesse (art. 7º, IX)</td></tr>
+</tbody>
+</table>
+<p style="margin-top:12px">Quando usamos o legítimo interesse, limitamos o uso ao necessário e você pode se opor pelo contato da seção 9. Não usamos dados sensíveis, não fazemos reconhecimento facial nem biometria e não montamos perfil seu para publicidade.</p>
 </section>
 
 <section id="camera">
-<h2>3. Câmera do caixa de autoatendimento</h2>
-<div class="box"><p><b>Ambiente monitorado.</b> O caixa de autoatendimento tem uma câmera frontal que pode gravar vídeo durante a compra.</p></div>
+<h2><i>4</i>Câmeras</h2>
+<div class="box"><p><b>Ambiente monitorado.</b> O caixa de autoatendimento tem uma câmera frontal e a loja pode ter câmeras de segurança no ambiente.</p></div>
+<h3>Câmera frontal e tela do caixa</h3>
 <ul>
-<li><b>Para que:</b> segurança das compras, prevenção de perdas e esclarecimento de divergências.</li>
-<li><b>O que é gravado:</b> conforme a configuração da loja, todas as compras ou apenas ocorrências (compra cancelada, abandonada ou pagamento recusado).</li>
-<li><b>Quem vê:</b> somente o dono e o gerente da loja, por link temporário. Os vídeos não são públicos nem usados para publicidade.</li>
-<li><b>Por quanto tempo:</b> de 1 a 30 dias; depois são apagados automaticamente.</li>
-<li>Os vídeos podem ser entregues a autoridades quando houver ordem legal ou para defesa em processo.</li>
+<li><b>O que é gravado:</b> <span data-k="gravacao">conforme a configuração da loja, todas as compras ou só as ocorrências (compra cancelada, abandonada ou pagamento recusado)</span>. A gravação pode incluir o que aparece na tela do caixa naquele momento.</li>
+<li><b>Por quanto tempo:</b> <span data-k="dias">de 1 a 30 dias, conforme a loja</span>. Depois o vídeo é apagado sozinho.</li>
+<li><b>Proteção contra furto do aparelho:</b> se o tablet do caixa for retirado do lugar, ele pode tocar um alarme e gravar vídeo e áudio de quem estiver com ele.</li>
+</ul>
+<h3>Câmeras do ambiente com alertas automáticos</h3>
+<ul>
+<li>Quando a loja usa este recurso, um computador na própria loja detecta apenas a presença de pessoas. Não há gravação contínua enviada para a internet.</li>
+<li>Só quando uma visita parece terminar sem compra, o trecho de vídeo sobe para análise. Um sistema de inteligência artificial verifica se algum produto foi pego, sem reconhecer rostos nem identificar ninguém.</li>
+<li>Os vídeos desses alertas ficam guardados por 7 dias e depois são apagados.</li>
+<li><b>Nenhuma medida é tomada só pela máquina:</b> o alerta é sempre conferido por uma pessoa da loja. Você pode pedir a revisão de qualquer decisão (art. 20 da LGPD).</li>
+</ul>
+<h3>Quem vê</h3>
+<p>Somente o dono e os gerentes da loja, por link temporário. Os vídeos não são públicos nem usados em publicidade. Podem ser entregues a autoridades quando houver ordem legal ou usados para defesa em processo.</p>
+</section>
+
+<section id="voz">
+<h2><i>5</i>Atendimento por voz</h2>
+<p>O caixa pode atender por voz: você fala o que quer e ele coloca no carrinho. Funciona assim:</p>
+<ul>
+<li>O caixa só escuta durante o atendimento. Você sempre pode usar a tela ou o leitor de código de barras no lugar da voz.</li>
+<li>O trecho da sua fala é enviado a um serviço de inteligência artificial (OpenAI) para virar texto e, quando a loja liga essa opção, a outro (OpenAI ou Anthropic) para entender o pedido com a lista de produtos da loja.</li>
+<li><b>O áudio não é guardado pelo PagNow nem pela loja.</b> Pelas regras desses fornecedores para uso profissional, o conteúdo não é usado para treinar os modelos deles.</li>
+<li>A voz que fala com você é gerada por computador e não usa nenhum dado seu.</li>
 </ul>
 </section>
 
+<section id="compartilhamento">
+<h2><i>6</i>Com quem compartilhamos</h2>
+<p>Somente com quem é necessário para o serviço funcionar, sempre com o mínimo de dados:</p>
+<ul>
+<li><b>PagNow</b>, a plataforma contratada pela loja (operador).</li>
+<li><b>Supabase</b>, banco de dados e arquivos, com servidores em São Paulo.</li>
+<li><b>Instituições de pagamento</b> (Mercado Pago, PagBank ou Stone, conforme a loja), para processar Pix e cartão.</li>
+<li><b>Secretaria da Fazenda</b> do estado, na emissão da nota fiscal.</li>
+<li><b>OpenAI e Anthropic</b>, só para a voz e para a análise automática de alertas das câmeras.</li>
+<li><b>Hospedagem das páginas e fontes da web</b>, que recebem dados técnicos de conexão, como o endereço IP.</li>
+<li><b>Autoridades</b>, quando a lei ou uma ordem judicial exigir.</li>
+</ul>
+<p><b>Não vendemos nem alugamos seus dados.</b></p>
+<h3>Transferência para outros países</h3>
+<p>Os serviços de inteligência artificial (OpenAI e Anthropic) ficam nos Estados Unidos. Enviamos a eles só o necessário para cada função (um trecho de fala ou de vídeo, sem nome nem CPF), com fornecedores que se comprometem contratualmente a proteger os dados, conforme o art. 33 da LGPD.</p>
+</section>
+
+<section id="retencao">
+<h2><i>7</i>Por quanto tempo guardamos</h2>
+<ul>
+<li><b>Cadastro:</b> enquanto você usar o app. Você pode excluir quando quiser, em Minha conta.</li>
+<li><b>Compras, pagamentos e notas fiscais:</b> pelo prazo da legislação fiscal (em regra, 5 anos). Se você excluir o cadastro, elas ficam sem o seu nome.</li>
+<li><b>Vídeo do caixa:</b> <span data-k="dias2">de 1 a 30 dias, conforme a loja</span>. <b>Vídeo de alerta das câmeras:</b> 7 dias.</li>
+<li><b>Áudio da voz:</b> não é guardado.</li>
+<li><b>Registros de acesso ao app:</b> pelo prazo que a lei exige (Marco Civil da Internet).</li>
+</ul>
+</section>
+
+<section id="seguranca">
+<h2><i>8</i>Segurança</h2>
+<p>Conexão sempre cifrada (HTTPS), CPF e senha guardados de forma irreversível, dados de cada empresa separados por regras de acesso no banco, acesso da equipe por perfil, bloqueio contra tentativas de senha e chaves de pagamento guardadas só no servidor, nunca no tablet ou no celular. Se houver um incidente de segurança que possa trazer risco a você, avisamos você e a Autoridade Nacional de Proteção de Dados (ANPD), como manda o art. 48 da LGPD.</p>
+</section>
+
 <section id="direitos">
-<h2>4. Seus direitos</h2>
-<p>Você pode, a qualquer momento: confirmar se tratamos seus dados, acessar e corrigir seus dados, pedir a exclusão do cadastro, saber com quem compartilhamos, revogar consentimentos e pedir informações sobre seus vídeos. Alguns dados (como os fiscais) precisam ser mantidos pelo prazo legal mesmo após a exclusão do cadastro.</p>
+<h2><i>9</i>Seus direitos</h2>
+<p>Pela LGPD (art. 18), você pode, a qualquer momento:</p>
+<ul>
+<li>confirmar se tratamos seus dados e acessá-los;</li>
+<li>corrigir dados incompletos ou errados;</li>
+<li>receber uma cópia dos seus dados (portabilidade);</li>
+<li>pedir a anonimização, o bloqueio ou a exclusão de dados desnecessários;</li>
+<li>excluir seu cadastro;</li>
+<li>saber com quem compartilhamos seus dados;</li>
+<li>se opor a um uso baseado em legítimo interesse;</li>
+<li>pedir a revisão de decisões tomadas por sistema automático;</li>
+<li>pedir informações sobre vídeos em que você aparece.</li>
+</ul>
+<div class="box"><p><b>Direto no app:</b> em <b>Minha conta › Privacidade e meus dados</b> você baixa uma cópia dos seus dados ou exclui o seu cadastro na hora, sem precisar falar com ninguém.</p></div>
+<p style="margin-top:12px">Para os demais pedidos, use o contato abaixo. Respondemos em até 15 dias. Dados que a lei manda guardar, como os fiscais, ficam pelo prazo legal mesmo após a exclusão, sem o seu nome. Se não ficar satisfeito, você pode reclamar à <a href="https://www.gov.br/anpd" target="_blank" rel="noopener">ANPD</a>.</p>
 </section>
 
 <section id="contato">
-<h2>5. Contato</h2>
-<p>Para dúvidas, pedidos sobre seus dados ou exclusão do cadastro, fale com a BEEP MERCADINHOS LTDA pelo WhatsApp <b>(85) 99901-7203</b>. Respondemos em até 15 dias.</p>
-<p>Podemos atualizar estes termos. Quando a mudança for importante, o app pede seu aceite de novo.</p>
+<h2><i>10</i>Contato</h2>
+<p>Para dúvidas e pedidos sobre seus dados, fale com o encarregado pelo tratamento de dados <span data-k="daLoja">da loja</span>:</p>
+<div class="contato" id="contatoLoja"><div><span>Contato</span><b>Pelos canais informados na loja</b></div></div>
+<p style="margin-top:12px">Dúvidas sobre a plataforma PagNow: <a href="mailto:suporte@inov360.com.br">suporte@inov360.com.br</a>.</p>
+<p>Podemos atualizar estes termos. Quando a mudança for importante, o app pede seu aceite de novo e a data da versão muda no alto desta página.</p>
 </section>
 
-<footer>BEEP MERCADINHOS LTDA · CNPJ 55.008.427/0001-28 · Beep Smart Mercadinhos</footer>
+<section id="empresas">
+<h2><i>11</i>Para empresas que usam o PagNow</h2>
+<p>Esta seção vale entre o PagNow e a empresa que contrata o sistema (a controladora).</p>
+<h3>O PagNow, como operador, se compromete a</h3>
+<ul>
+<li>tratar os dados dos clientes da empresa só para prestar o serviço e conforme as instruções dela;</li>
+<li>manter os dados de cada empresa separados e acessíveis só às pessoas que ela autorizar;</li>
+<li>usar apenas os fornecedores listados na seção 6 e avisar antes de incluir outro que receba dados pessoais;</li>
+<li>avisar a empresa sem demora sobre qualquer incidente de segurança que envolva os dados dela;</li>
+<li>ajudar a empresa a atender os pedidos dos titulares, inclusive com a exportação e a exclusão pelo app;</li>
+<li>ao fim do contrato, devolver ou apagar os dados, guardando só o que a lei exigir.</li>
+</ul>
+<h3>A empresa, como controladora, se compromete a</h3>
+<ul>
+<li>informar no Painel (Configurações › Câmera e LGPD) o contato do encarregado pelos dados;</li>
+<li>colar perto do caixa o aviso de câmera gerado pelo Painel;</li>
+<li>escolher a guarda dos vídeos pelo menor prazo que atenda à sua segurança;</li>
+<li>usar os dados e vídeos só para as finalidades descritas aqui;</li>
+<li>responder aos pedidos dos clientes que chegarem pelo seu contato.</li>
+</ul>
+</section>
+
+<footer><span data-k="rodape">Termos e Privacidade · versão de 12/12/2026</span><span>Tecnologia PagNow</span></footer>
 </div>
+<script>
+// Termos da empresa que opera a loja (white label): ?l=<loja> ou ?e=<empresa>; sem nada, usa a loja salva pelo app do cliente.
+(function(){
+ const API='https://gdnvjpmpfgautrmtkjmx.supabase.co/functions/v1/cliente';
+ const q=new URLSearchParams(location.search),uuid=/^[0-9a-f-]{36}$/i;
+ let loja=q.get('l'),emp=q.get('e');
+ if(!uuid.test(loja||'')&&!uuid.test(emp||'')){try{const s=JSON.parse(localStorage.getItem('bc-loja')||'null');if(s&&uuid.test(s.id||''))loja=s.id}catch(e){}}
+ if(!uuid.test(loja||''))loja=null;if(!uuid.test(emp||''))emp=null;
+ const v=document.getElementById('voltar');
+ v.onclick=e=>{if(history.length>1){e.preventDefault();history.back()}};
+ if(!loja&&!emp)return;
+ const set=(k,t)=>document.querySelectorAll('[data-k="'+k+'"]').forEach(el=>el.textContent=t);
+ const cnpjFmt=c=>c?c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):'';
+ const telFmt=t=>{const d=t.replace(/^55(?=\d{10,11}$)/,'');return d.length===11?`(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`:d.length===10?`(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`:t};
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({acao:'termos',loja,empresa:emp})}).then(r=>r.ok?r.json():null).then(d=>{if(!d||!d.razao_social)return;
+  const nome=d.empresa||d.razao_social;document.title=nome+' · Termos de uso e Privacidade';
+  if(d.cor&&/^#[0-9a-f]{6}$/i.test(d.cor))document.documentElement.style.setProperty('--y',d.cor);
+  const m=document.getElementById('marca');m.innerHTML=d.logo?`<img alt="${esc(nome)}" src="${esc(d.logo)}">`:`<b>${esc(nome)}</b>`;
+  const img=m.querySelector('img');if(img)img.onerror=()=>{m.innerHTML=`<b>${esc(nome)}</b>`};
+  set('empresa',nome);set('dasLojas','da '+nome);set('daLoja','da '+nome);
+  set('controladora',d.razao_social+(d.cnpj?', CNPJ '+cnpjFmt(d.cnpj):''));
+  const g={tudo:'todas as compras, inclusive as pagas',intercorrencias:'só as ocorrências (compra cancelada, abandonada ou pagamento recusado)',desligado:'nada: nesta loja a câmera do caixa aparece na tela, mas não grava'}[d.gravacao];if(g)set('gravacao','nesta loja, '+g);
+  const n=+d.dias_video;if(n>0){const t=n+(n===1?' dia':' dias');set('dias',t+' nesta loja');set('dias2',t+' nesta loja')}
+  set('rodape',d.razao_social+(d.cnpj?' · CNPJ '+cnpjFmt(d.cnpj):''));
+  const c=d.contato||{},linhas=[];
+  if(c.encarregado)linhas.push(['Encarregado',esc(c.encarregado)]);
+  if(c.email)linhas.push(['E-mail',`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`]);
+  if(c.whatsapp)linhas.push(['WhatsApp',`<a href="https://wa.me/${esc(c.whatsapp.length<=11?'55'+c.whatsapp:c.whatsapp)}" target="_blank" rel="noopener">${esc(telFmt(c.whatsapp))}</a>`]);
+  linhas.unshift(['Empresa',esc(d.razao_social)]);
+  document.getElementById('contatoLoja').innerHTML=linhas.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('');
+ }).catch(()=>{});
+})();
+</script>
 </body>
 </html>
