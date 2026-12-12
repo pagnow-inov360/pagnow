@@ -48,6 +48,11 @@ async function pedirCodigo(fator, depois) {
   form.onsubmit = (e) => { e.preventDefault(); verificar(form, fator.id, depois); };
 }
 
+// o Supabase devolve o QR como SVG pronto (versões novas) ou como endereço data: (antigas)
+const qrHtml = (q) => String(q || '').trim().startsWith('<svg')
+  ? String(q).replace('<svg', '<svg width="184" height="184" role="img" aria-label="QR para o aplicativo autenticador"')
+  : `<img src="${C.esc(q)}" alt="QR para o aplicativo autenticador" width="184" height="184" style="width:184px;height:184px;max-width:none;display:block">`;
+
 // liga a verificação (mostra o QR para o aplicativo do celular)
 export async function ligar(depois, obrigatoria = true) {
   const { data: lista } = await C.sb.auth.mfa.listFactors();
@@ -67,7 +72,7 @@ export async function ligar(depois, obrigatoria = true) {
       <li>No aplicativo, toque em <b>+</b> e leia este QR.</li>
       <li>Digite abaixo o código de 6 números que aparecer.</li>
     </ol>
-    <div style="justify-self:center;background:#fff;border-radius:12px;padding:12px;line-height:0"><img src="${data.totp.qr_code}" alt="QR para o aplicativo autenticador" width="184" height="184" style="width:184px;height:184px;max-width:none;display:block"></div>
+    <div class="mfaqr" style="justify-self:center;background:#fff;border-radius:12px;padding:12px;line-height:0;width:208px;height:208px;box-sizing:border-box">${qrHtml(data.totp.qr_code)}</div>
     <details class="mu sm"><summary style="cursor:pointer">Não consegue ler o QR? Digite a chave</summary>
       <p style="margin:8px 0 0;font-family:ui-monospace,monospace;letter-spacing:.08em;word-break:break-all;color:var(--ink)">${C.esc(data.totp.secret)}</p></details>
     <form id="fMfa" style="display:grid;gap:12px">${campoCodigo}<p class="erro"></p>
