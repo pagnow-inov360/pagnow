@@ -85,7 +85,8 @@ export async function ligar(depois, obrigatoria = true) {
 }
 
 // Portão do Painel: true = pode seguir; false = mostrou a tela do código (chama "depois" ao confirmar)
-export async function portao(ctx, papel, depois) {
+// opcional=true (ambiente de demonstração do teste grátis): o dono pode ligar depois, em Configurações › Segurança
+export async function portao(ctx, papel, depois, opcional = false) {
   C = ctx;
   const { data: nivel, error } = await C.sb.auth.mfa.getAuthenticatorAssuranceLevel();
   if (error) return true; // sem resposta do servidor de login: não trava o Painel (o servidor confere nas ações sensíveis)
@@ -95,7 +96,7 @@ export async function portao(ctx, papel, depois) {
     const fator = (lista?.totp || []).find((f) => f.status === 'verified');
     if (fator) { await pedirCodigo(fator, depois); return false; }
   }
-  if (papel === 'dono') { await ligar(depois, true); return false; }
+  if (papel === 'dono' && !opcional) { await ligar(depois, true); return false; }
   return true;
 }
 

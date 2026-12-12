@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src * data: blob: 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Teste grátis por 15 dias · PagNow</title>
+<meta name="description" content="Teste o PagNow grátis por 15 dias: caixa de autoatendimento, painel, estoque e financeiro. Na sua loja ou num ambiente de demonstração pronto, com cadastro preenchido pela Inteligência.">
+<meta name="theme-color" content="#090a0d">
+<link rel="icon" href="../site/marca/simbolo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--k:#090a0d;--k2:#12141a;--kline:#232630;--kt:#a4a9b6;--y:#FFD60A;--ink:#0b0c0f;--ink2:#454a54;--ink3:#6c717d;--line:#dcdfe6;--paper:#f4f5f7;--ok:#0fa958;--bad:#e5262d;
+ --disp:Sora,Inter,system-ui,sans-serif;--r:14px}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button,input,select{font:inherit}
+.pag{display:grid;grid-template-columns:minmax(380px,5fr) 7fr;min-height:100vh;align-items:start}
+
+/* lado escuro */
+.lado{background:var(--k);color:#fff;padding:48px 56px;display:flex;flex-direction:column;gap:36px;position:sticky;top:0;height:100vh;overflow:auto}
+.lado .logo{height:30px;width:auto;align-self:flex-start}
+.selo{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;padding:6px 12px 6px 8px;border-radius:99px;background:rgba(255,214,10,.12);border:1px solid rgba(255,214,10,.35);color:var(--y);font-weight:600;font-size:13px}
+.selo i{width:8px;height:8px;border-radius:50%;background:var(--y);box-shadow:0 0 0 4px rgba(255,214,10,.18)}
+.lado h1{font:800 clamp(30px,3.2vw,42px)/1.08 var(--disp);letter-spacing:-.02em;margin:14px 0 0}
+.lado h1 em{font-style:normal;color:var(--y)}
+.lado .sub{color:var(--kt);font-size:16px;margin:16px 0 0;max-width:460px}
+.lista{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+.lista li{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start}
+.lista svg{width:28px;height:28px}
+.lista b{display:block;font-weight:600}
+.lista span{color:var(--kt);font-size:14px}
+.preco{margin-top:auto;border-top:1px solid var(--kline);padding-top:20px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;color:var(--kt);font-size:14px}
+.preco b{font:700 22px var(--disp);color:#fff}
+
+/* formulário */
+.form{padding:48px 56px;display:flex;justify-content:center}
+.caixa{width:100%;max-width:600px}
+.passos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 28px;padding:0;list-style:none}
+.passos li{display:grid;gap:8px;font-size:13px;font-weight:600;color:var(--ink3)}
+.passos li::before{content:"";height:4px;border-radius:4px;background:var(--line)}
+.passos li.on{color:var(--ink)}.passos li.on::before{background:var(--ink)}
+.passos li.ok{color:var(--ink2)}.passos li.ok::before{background:var(--y)}
+h2{font:700 26px/1.2 var(--disp);letter-spacing:-.01em;margin:0}
+.dica{color:var(--ink3);margin:6px 0 24px}
+.ops{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.op{position:relative;display:grid;gap:10px;align-content:start;text-align:left;padding:20px;border-radius:var(--r);border:1.5px solid var(--line);background:#fff;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.op:hover{border-color:#b9bec9}
+.op[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 3px rgba(11,12,15,.08)}
+.op .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--paper)}
+.op[aria-pressed=true] .ic{background:var(--y)}
+.op b{font:700 17px var(--disp)}
+.op p{margin:0;color:var(--ink2);font-size:14px}
+.op ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13px;color:var(--ink2)}
+.op ul li{display:flex;gap:8px;align-items:flex-start}
+.op ul li::before{content:"";flex:none;width:6px;height:6px;margin-top:7px;border-radius:50%;background:var(--ink3)}
+.op .marca{position:absolute;top:16px;right:16px;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center}
+.op[aria-pressed=true] .marca{background:var(--ink);border-color:var(--ink)}
+.op[aria-pressed=true] .marca::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--y)}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
+.grade .full{grid-column:1/-1}
+label.f{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--ink2)}
+label.f small{font-weight:400;color:var(--ink3)}
+input[type=text],input[type=email],input[type=tel],input[type=password],select{width:100%;height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(11,12,15,.08)}
+.comia{display:grid;grid-template-columns:1fr auto;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;border-radius:12px;border:1.5px solid var(--ink);background:#fff;color:var(--ink);font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.pri{background:var(--y);border-color:var(--y);color:var(--ink)}
+.btn.pri:hover{filter:brightness(.96)}
+.btn.esc{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.ia svg{width:18px;height:18px}
+.ianota{display:none;grid-column:1/-1;gap:6px;padding:14px 16px;border-radius:12px;background:#fffbe5;border:1px solid #f1df7a;font-size:14px;color:var(--ink2)}
+.ianota.on{display:grid}
+.ianota b{color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:#fff;cursor:pointer;font-weight:500;color:var(--ink2)}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+.mix{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mix .op{padding:14px 16px;gap:4px}
+.mix .op b{font-size:15px}
+.mix .op p{font-size:13px}
+.aceite{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--ink2)}
+.aceite input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--ink)}
+.isca{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.rodape{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
+.rodape .btn.pri{min-width:220px}
+.lnk{background:none;border:0;padding:0;color:var(--ink2);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.erro{min-height:20px;margin:14px 0 0;color:var(--bad);font-size:14px;font-weight:500}
+.ja{margin-top:18px;text-align:center;color:var(--ink3);font-size:14px}
+.oculto{display:none!important}
+
+/* montando */
+.montando{display:grid;gap:18px;padding:8px 0}
+.etapas{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.etapas li{display:grid;grid-template-columns:26px 1fr;gap:12px;align-items:center;color:var(--ink3);font-weight:500}
+.etapas li .b{width:26px;height:26px;border-radius:50%;border:2px solid var(--line)}
+.etapas li.on{color:var(--ink)}.etapas li.on .b{border-color:var(--ink);border-top-color:transparent;animation:gira .8s linear infinite}
+.etapas li.ok{color:var(--ink2)}.etapas li.ok .b{border-color:var(--ok);background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/14px no-repeat}
+@keyframes gira{to{transform:rotate(360deg)}}
+
+/* pronto */
+.pronto{display:grid;gap:22px}
+.pronto .topo{display:grid;gap:6px}
+.pronto .ok{width:52px;height:52px;border-radius:50%;background:var(--ok);display:grid;place-items:center}
+.cartoes{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cartao{display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:var(--r);background:#fff;border:1.5px solid var(--line)}
+.cartao>.btn{margin-top:auto}
+.cartao b{font:700 16px var(--disp)}
+.cartao p{margin:0;color:var(--ink2);font-size:14px}
+.cod{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}
+.cod code{white-space:nowrap;font:700 20px/1 "JetBrains Mono",ui-monospace,Menlo,monospace;letter-spacing:.08em}
+.qr{flex:none;width:116px;height:116px;padding:8px;border-radius:12px;background:#fff;border:1px solid var(--line)}
+.qr svg,.qr canvas,.qr img{width:100%;height:100%;display:block}
+
+@media (max-width:980px){
+ .pag{grid-template-columns:1fr}
+ .lado{position:static;height:auto;padding:28px 20px 32px;gap:22px}
+ .lado .lista,.lado .preco{display:none}
+ .lado h1{font-size:28px}
+ .lado .sub{font-size:15px;margin-top:10px}
+ .form{padding:28px 20px 48px}
+}
+@media (max-width:620px){
+ .ops,.grade,.mix,.cartoes{grid-template-columns:1fr}
+ .comia{grid-template-columns:1fr}
+ .rodape{flex-direction:column-reverse;align-items:stretch}
+ .rodape .btn.pri{width:100%}
+ .rodape .lnk{align-self:center}
+}
+</style>
+</head>
+<body>
+<div class="pag">
+ <aside class="lado">
+  <img class="logo" src="../site/marca/logo-fundo-escuro.svg" alt="PagNow">
+  <div>
+   <span class="selo"><i></i>Teste grátis · 15 dias</span>
+   <h1>Sua loja vendendo sozinha. <em>Pague só se gostar.</em></h1>
+   <p class="sub">Caixa de autoatendimento, painel, estoque e financeiro. A Inteligência do PagNow preenche o cadastro e monta o mix com fotos para você.</p>
+  </div>
+  <ul class="lista">
+   <li><svg viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="8" fill="#FFD60A"/><path d="M8.5 14.5l3.5 3.5 7.5-8" stroke="#090a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>Sem cartão de crédito</b><span>Você só decide no fim dos 15 dias.</span></div></li>
+   <li><svg viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="8" fill="#FFD60A"/><path d="M8.5 14.5l3.5 3.5 7.5-8" stroke="#090a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>Pronto em 2 minutos</b><span>Pelo CNPJ, a Inteligência busca nome, endereço e tipo de negócio.</span></div></li>
+   <li><svg viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="8" fill="#FFD60A"/><path d="M8.5 14.5l3.5 3.5 7.5-8" stroke="#090a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>Mix com fotos padronizadas</b><span>Os produtos que mais vendem em mercadinhos de verdade, com NCM e preço sugerido.</span></div></li>
+   <li><svg viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="8" fill="#FFD60A"/><path d="M8.5 14.5l3.5 3.5 7.5-8" stroke="#090a0d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>Na sua loja ou em demonstração</b><span>Venda de verdade com Pix e maquininha, ou explore uma loja pronta com vendas.</span></div></li>
+  </ul>
+  <div class="preco">Depois do teste <b>R$ 149</b> por loja/mês, sem taxa de implantação.</div>
+ </aside>
+
+ <main class="form"><div class="caixa">
+  <ol class="passos" id="passos"><li class="on">Como testar</li><li>Seu negócio</li><li>Seu acesso</li></ol>
+
+  <!-- 1: como testar -->
+  <section id="p1">
+   <h2>Como você quer testar?</h2>
+   <p class="dica">Dá para começar na demonstração e usar na loja depois.</p>
+   <div class="ops">
+    <button type="button" class="op" data-modo="simulado" aria-pressed="true"><span class="marca"></span>
+     <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0b0c0f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 13l3-3 2.5 2.5L17 8"/></svg></span>
+     <b>Ambiente de demonstração</b>
+     <p>Uma loja pronta para você explorar sem risco.</p>
+     <ul><li>Produtos com fotos e preços</li><li>3 semanas de vendas de exemplo</li><li>Caixa com pagamento simulado</li><li>Não precisa de CNPJ</li></ul>
+    </button>
+    <button type="button" class="op" data-modo="loja" aria-pressed="false"><span class="marca"></span>
+     <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0b0c0f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9M3 9h18M3 9v11h18V9M9 20v-6h6v6"/></svg></span>
+     <b>Na minha loja</b>
+     <p>Venda de verdade desde o primeiro dia.</p>
+     <ul><li>Pix e maquininha Mercado Pago</li><li>Seu estoque e suas vendas reais</li><li>Tudo continua se você assinar</li><li>Precisa do CNPJ da empresa</li></ul>
+    </button>
+   </div>
+   <div class="rodape"><a class="lnk" href="../gestao/">Já tenho conta</a><button class="btn pri" id="ir2" type="button">Continuar</button></div>
+  </section>
+
+  <!-- 2: seu negócio -->
+  <section id="p2" class="oculto">
+   <h2>Seu negócio</h2>
+   <p class="dica" id="dica2">Digite o CNPJ e toque em <b>Preencher com a Inteligência</b>. Ou preencha à mão.</p>
+   <div class="grade">
+    <label class="f full"><span class="lt">CNPJ <small id="cnpjOpc">(opcional na demonstração)</small></span>
+     <div class="comia"><input type="text" id="cnpj" inputmode="numeric" autocomplete="off" placeholder="00.000.000/0000-00" maxlength="18">
+      <button class="btn esc ia" type="button" id="btIa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Preencher com a Inteligência</button></div></label>
+    <div class="ianota" id="iaNota"></div>
+    <label class="f full">Nome do negócio<input type="text" id="empresa" autocomplete="organization" maxlength="60" placeholder="Ex.: Mercadinho Jardins"></label>
+    <label class="f"><span class="lt">Nome da loja <small>(como aparece no caixa)</small></span><input type="text" id="loja" maxlength="60" placeholder="Ex.: Condomínio Jardins"></label>
+    <label class="f">Estado<select id="uf"><option value="">Escolha</option></select></label>
+    <div class="f full" style="display:grid;gap:8px"><span style="font-size:13px;font-weight:600;color:var(--ink2)">Tipo de negócio</span>
+     <div class="chips" id="seg">
+      <button type="button" class="chip" data-v="condominio" aria-pressed="true">Mercadinho de condomínio</button>
+      <button type="button" class="chip" data-v="conveniencia" aria-pressed="false">Loja de conveniência</button>
+      <button type="button" class="chip" data-v="hotel" aria-pressed="false">Hotel ou pousada</button>
+      <button type="button" class="chip" data-v="empresa" aria-pressed="false">Empresa (copa e lanches)</button>
+     </div></div>
+    <div class="f full" id="mixBox" style="display:grid;gap:8px"><span style="font-size:13px;font-weight:600;color:var(--ink2)">Produtos</span>
+     <div class="mix">
+      <button type="button" class="op" data-mix="inteligencia" aria-pressed="true"><span class="marca"></span><b>A Inteligência monta o mix</b><p id="mixTxt">Os mais vendidos, com foto, NCM e preço sugerido.</p></button>
+      <button type="button" class="op" data-mix="vazio" aria-pressed="false"><span class="marca"></span><b>Começo do zero</b><p>Cadastro meus produtos ou importo a planilha.</p></button>
+     </div></div>
+   </div>
+   <p class="erro" id="erro2"></p>
+   <div class="rodape"><button class="lnk" type="button" id="volta1">Voltar</button><button class="btn pri" id="ir3" type="button">Continuar</button></div>
+  </section>
+
+  <!-- 3: seu acesso -->
+  <section id="p3" class="oculto">
+   <h2>Seu acesso</h2>
+   <p class="dica">É o seu login de dono no Painel. Use um e-mail que você acessa.</p>
+   <form id="f3" class="grade" autocomplete="on" novalidate>
+    <label class="f full">Seu nome<input type="text" name="nome" autocomplete="name" maxlength="80" required></label>
+    <label class="f">WhatsApp<input type="tel" name="telefone" autocomplete="tel" inputmode="tel" placeholder="(85) 99999-9999" maxlength="16" required></label>
+    <label class="f">E-mail<input type="email" name="email" autocomplete="email" maxlength="120" required></label>
+    <label class="f full"><span class="lt">Senha <small>(mínimo 8 caracteres)</small></span><input type="password" name="senha" autocomplete="new-password" minlength="8" required></label>
+    <label class="isca" aria-hidden="true">Site<input type="text" name="site" tabindex="-1" autocomplete="off"></label>
+    <label class="aceite full"><input type="checkbox" name="aceite"> <span>Li e aceito os <a href="../termos/#empresas" target="_blank" rel="noopener">termos de uso e a política de privacidade</a>.</span></label>
+   </form>
+   <p class="erro" id="erro3"></p>
+   <div class="rodape"><button class="lnk" type="button" id="volta2">Voltar</button><button class="btn pri" id="criar" type="button">Criar meu teste grátis</button></div>
+  </section>
+
+  <!-- montando -->
+  <section id="p4" class="oculto">
+   <div class="montando">
+    <h2>Montando sua loja</h2>
+    <p class="dica" style="margin:0">Leva menos de um minuto. Não feche esta página.</p>
+    <ol class="etapas" id="etapas"></ol>
+   </div>
+  </section>
+
+  <!-- pronto -->
+  <section id="p5" class="oculto">
+   <div class="pronto">
+    <div class="topo"><span class="ok"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+     <h2 id="okTit">Pronto. Seu teste vai até</h2><p class="dica" style="margin:0" id="okSub"></p></div>
+    <div class="cartoes">
+     <div class="cartao"><b>Painel de gestão</b><p>Produtos, estoque, vendas, financeiro e a Inteligência.</p><a class="btn pri" id="abrirPainel" href="../gestao/">Abrir o Painel</a></div>
+     <div class="cartao"><b>Caixa no tablet ou celular</b><p>Leia o QR no aparelho da loja ou digite o código em <b>app.pagnow.com.br</b>.</p>
+      <div class="cod"><div class="qr" id="qr"></div><div style="display:grid;gap:6px;justify-items:end"><small style="color:var(--ink3)">Código do caixa</small><code id="codCx">----</code><small style="color:var(--ink3)">vale 72 horas</small></div></div>
+      <a class="btn" id="abrirCaixa" href="../">Abrir o caixa neste aparelho</a></div>
+    </div>
+   </div>
+  </section>
+
+  <p class="ja" id="ajuda">Dúvidas? <a href="https://wa.me/5585999017203?text=Ol%C3%A1!%20Estou%20criando%20meu%20teste%20gr%C3%A1tis%20do%20PagNow." target="_blank" rel="noopener">Fale com a gente no WhatsApp</a></p>
+ </div></main>
+</div>
+
+<script type="module">
+import { createClient } from '../vendor/supabase-2.120.0.js';
+const SB_URL = 'https://gdnvjpmpfgautrmtkjmx.supabase.co', SB_KEY = 'sb_publishable_z-GGao9BiSTEUgMi1xAHCQ_5Vh5e3FY';
+const $ = (s) => document.querySelector(s);
+const soDig = (v) => String(v ?? '').replace(/\D/g, '');
+const UFS = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' ');
+$('#uf').insertAdjacentHTML('beforeend', UFS.map((u) => `<option>${u}</option>`).join(''));
+const S = { modo: 'simulado', segmento: 'condominio', mix: 'inteligencia', ia: null, origem: new URLSearchParams(location.search).get('utm_campaign') || new URLSearchParams(location.search).get('origem') || document.referrer.replace(/^https?:\/\//, '').split('/')[0] || 'direto' };
+const MIX = { condominio: 120, conveniencia: 144, hotel: 60, empresa: 50 };
+
+function cnpjValido(c) {
+  const d = soDig(c); if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
+  const calc = (n) => { let s = 0, p = n - 7; for (let i = 0; i < n; i++) { s += +d[i] * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
+  return calc(12) === +d[12] && calc(13) === +d[13];
+}
+const fmtCnpj = (v) => soDig(v).slice(0, 14).replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
+const fmtTel = (v) => { const d = soDig(v).slice(0, 11); return d.length > 10 ? d.replace(/^(\d{2})(\d{5})(\d{0,4}).*/, '($1) $2-$3') : d.replace(/^(\d{2})(\d{4})(\d{0,4}).*/, '($1) $2-$3').replace(/^\((\d{0,2})\) ?-?$/, '$1'); };
+
+async function api(acao, corpo) {
+  let r; try { r = await fetch(SB_URL + '/functions/v1/teste', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SB_KEY }, body: JSON.stringify({ acao, ...corpo }) }); }
+  catch { throw new Error('Sem internet. Confira a conexão e tente de novo.'); }
+  const j = await r.json().catch(() => ({ erro: 'Resposta inválida do servidor' }));
+  if (!r.ok) throw new Error(j.erro || 'Não foi possível continuar'); return j;
+}
+
+// passos
+function passo(n) {
+  ['p1', 'p2', 'p3', 'p4', 'p5'].forEach((id, i) => $('#' + id).classList.toggle('oculto', i !== n - 1));
+  document.querySelectorAll('#passos li').forEach((li, i) => { li.className = i + 1 < n ? 'ok' : i + 1 === n ? 'on' : ''; });
+  $('#passos').classList.toggle('oculto', n > 3);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function grupo(sel, attr, cb) {
+  document.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll(sel).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); cb(b.dataset[attr]);
+  }));
+}
+const marcar = (sel, attr, v) => document.querySelectorAll(sel).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset[attr] === v)));
+function ajustaModo() {
+  const loja = S.modo === 'loja';
+  $('#cnpjOpc').textContent = loja ? '(obrigatório para vender de verdade)' : '(opcional na demonstração)';
+  $('#mixBox').classList.toggle('oculto', !loja);
+  if (!loja) S.mix = 'inteligencia';
+  $('#loja').placeholder = loja ? 'Ex.: Condomínio Jardins' : 'Loja de demonstração';
+}
+function ajustaMix() { $('#mixTxt').textContent = `${MIX[S.segmento]} produtos que mais vendem, com foto, NCM e preço sugerido.`; }
+grupo('.ops .op', 'modo', (v) => { S.modo = v; ajustaModo(); });
+grupo('#seg .chip', 'v', (v) => { S.segmento = v; ajustaMix(); });
+grupo('.mix .op', 'mix', (v) => { S.mix = v; });
+ajustaModo(); ajustaMix();
+
+$('#ir2').onclick = () => passo(2);
+$('#volta1').onclick = () => passo(1);
+$('#volta2').onclick = () => passo(2);
+$('#cnpj').addEventListener('input', (e) => { e.target.value = fmtCnpj(e.target.value); });
+$('#f3 [name=telefone]').addEventListener('input', (e) => { e.target.value = fmtTel(e.target.value); });
+
+// Inteligência: lê o CNPJ na Receita e preenche
+$('#btIa').onclick = async () => {
+  const c = soDig($('#cnpj').value), bt = $('#btIa'), nota = $('#iaNota');
+  $('#erro2').textContent = '';
+  if (!cnpjValido(c)) { $('#erro2').textContent = 'Digite um CNPJ válido para a Inteligência buscar os dados.'; $('#cnpj').focus(); return; }
+  bt.disabled = true; const txt = bt.lastChild.textContent; bt.lastChild.textContent = 'Consultando a Receita…';
+  try {
+    const r = await api('cnpj', { cnpj: c });
+    S.ia = r;
+    if (r.ja_cliente) { nota.innerHTML = '<b>Este CNPJ já tem conta no PagNow.</b> <a href="../gestao/">Entre no Painel</a> com o login do dono.'; nota.classList.add('on'); return; }
+    $('#empresa').value = r.fantasia || r.razao || $('#empresa').value;
+    if (!$('#loja').value && S.modo === 'loja') $('#loja').value = r.fantasia || '';
+    if (r.uf) $('#uf').value = r.uf;
+    S.segmento = r.segmento; marcar('#seg .chip', 'v', r.segmento); ajustaMix();
+    const ativa = /ativa/i.test(r.situacao || '');
+    nota.innerHTML = `<b>${r.razao}</b><span>${r.endereco || ''}</span><span>Tipo de negócio: <b>${r.segmento_nome}</b>${r.cnae_nome ? ' · ' + r.cnae_nome : ''}</span><span>Mix sugerido: <b>${r.mix} produtos</b> com foto padronizada.${ativa ? '' : ' Situação na Receita: ' + (r.situacao || 'não informada') + '.'}</span>`;
+    nota.classList.add('on');
+  } catch (e) { $('#erro2').textContent = e.message; }
+  finally { bt.disabled = false; bt.lastChild.textContent = txt; }
+};
+
+$('#ir3').onclick = () => {
+  const c = soDig($('#cnpj').value);
+  $('#erro2').textContent = '';
+  if (S.modo === 'loja' && !cnpjValido(c)) { $('#erro2').textContent = 'Para usar na sua loja de verdade, informe o CNPJ.'; $('#cnpj').focus(); return; }
+  if (c && !cnpjValido(c)) { $('#erro2').textContent = 'CNPJ inválido. Confira os números ou deixe em branco.'; $('#cnpj').focus(); return; }
+  if (S.ia?.ja_cliente) { $('#erro2').textContent = 'Este CNPJ já tem conta. Entre pelo Painel.'; return; }
+  if ($('#empresa').value.trim().length < 2) { $('#erro2').textContent = 'Informe o nome do seu negócio.'; $('#empresa').focus(); return; }
+  if (!$('#uf').value) { $('#erro2').textContent = 'Escolha o estado da loja.'; $('#uf').focus(); return; }
+  passo(3); setTimeout(() => $('#f3 [name=nome]').focus(), 300);
+};
+
+// cria o teste
+const ETAPAS = () => [
+  'Criando seu acesso de dono',
+  'Abrindo a empresa e a loja',
+  S.mix === 'vazio' && S.modo === 'loja' ? 'Preparando o cadastro de produtos' : `A Inteligência monta o mix de ${MIX[S.segmento]} produtos`,
+  'Copiando as fotos padronizadas',
+  S.modo === 'simulado' ? 'Gerando 3 semanas de vendas de exemplo' : 'Preparando o caixa da loja',
+];
+$('#criar').onclick = async () => {
+  const f = new FormData($('#f3')), er = $('#erro3');
+  const corpo = {
+    modo: S.modo, segmento: S.segmento, produtos: S.mix, cnpj: soDig($('#cnpj').value), empresa: $('#empresa').value.trim(), loja: $('#loja').value.trim(),
+    uf: $('#uf').value, nome: String(f.get('nome') || '').trim(), telefone: soDig(f.get('telefone')), email: String(f.get('email') || '').trim(),
+    senha: String(f.get('senha') || ''), aceite: !!f.get('aceite'), site: String(f.get('site') || ''), origem: S.origem,
+  };
+  er.textContent = '';
+  if (corpo.nome.length < 3) { er.textContent = 'Informe seu nome.'; return; }
+  if (corpo.telefone.length < 10) { er.textContent = 'Informe um WhatsApp com DDD.'; return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(corpo.email)) { er.textContent = 'Confira o e-mail.'; return; }
+  if (corpo.senha.length < 8) { er.textContent = 'A senha precisa ter pelo menos 8 caracteres.'; return; }
+  if (!corpo.aceite) { er.textContent = 'Para continuar, aceite os termos de uso.'; return; }
+  // etapas na tela enquanto o servidor monta tudo
+  const lista = ETAPAS(); $('#etapas').innerHTML = lista.map((t) => `<li><span class="b"></span>${t}</li>`).join('');
+  const lis = [...document.querySelectorAll('#etapas li')]; let i = 0;
+  const anda = () => { lis.forEach((li, k) => { li.className = k < i ? 'ok' : k === i ? 'on' : ''; }); };
+  passo(4); anda();
+  const t = setInterval(() => { if (i < lis.length - 1) { i++; anda(); } }, S.modo === 'simulado' ? 2600 : 1600);
+  try {
+    const r = await api('criar', corpo);
+    clearInterval(t); i = lis.length; anda();
+    await pronto(r, corpo);
+  } catch (e) { clearInterval(t); passo(3); er.textContent = e.message; }
+};
+
+async function pronto(r, corpo) {
+  if (!r.codigo_caixa) { passo(3); $('#erro3').textContent = 'Não foi possível criar agora. Tente de novo em instantes.'; return; }
+  const ate = new Date(r.ate).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' });
+  $('#okTit').textContent = `Pronto. Seu teste vai até ${ate}.`;
+  $('#okSub').textContent = r.modo === 'simulado'
+    ? `A loja de demonstração tem ${r.produtos} produtos com foto e 3 semanas de vendas para você explorar.`
+    : r.produtos ? `${r.produtos} produtos com foto já estão no cadastro. Ajuste preços e estoque no Painel.` : 'Cadastre seus produtos no Painel e ligue o caixa.';
+  const link = location.origin + location.pathname.replace(/teste\/?.*$/, '') + '#c=' + r.codigo_caixa;
+  $('#codCx').textContent = r.codigo_caixa; $('#abrirCaixa').href = link;
+  try { const { default: QR } = await import('../vendor/qr-esm.js'); desenhaQR(QR, link); } catch { $('#qr').classList.add('oculto'); }
+  // já entra no Painel com o login criado
+  try {
+    localStorage.setItem('pn-lembrar', '1'); localStorage.setItem('pn-email', corpo.email);
+    const sb = createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: false } });
+    await sb.auth.signInWithPassword({ email: corpo.email, password: corpo.senha });
+  } catch { /* abre o Painel e a pessoa entra com e-mail e senha */ }
+  passo(5);
+}
+function desenhaQR(QR, texto) {
+  const el = $('#qr');
+  if (typeof QR === 'function' && QR.length >= 2) { const q = QR(0, 'M'); q.addData(texto); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); return; }
+  if (QR?.toString) { QR.toString(texto, { type: 'svg', margin: 0 }).then((s) => { el.innerHTML = s; }); return; }
+  el.classList.add('oculto');
+}
+</script>
+</body>
+</html>
