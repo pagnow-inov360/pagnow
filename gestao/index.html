@@ -135,6 +135,21 @@ input[type=file]{font-size:13px;color:var(--mu)}input[type=file]::file-selector-
 /* início */
 .nav .navct{margin-left:auto;font-style:normal;font-size:11.5px;font-weight:700;line-height:1;padding:4px 7px;border-radius:99px;background:var(--y);color:#111}
 .navsec{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu2);padding:14px 12px 4px}
+/* menu em acordeão: cada categoria fechada, abre com um clique (só uma aberta por vez) */
+.navgrp{display:flex;flex-direction:column;margin-top:8px}
+button.navsec{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0 12px;border-radius:10px;color:var(--mu);text-align:left;cursor:pointer;transition:color .15s,background .15s}
+button.navsec:hover,button.navsec:focus-visible{color:var(--ink);background:var(--p2);outline:none}
+button.navsec .nsl{flex:1 1 auto;min-width:0}
+button.navsec .nsd{flex:none;width:6px;height:6px;border-radius:50%;background:var(--y);opacity:0;transition:opacity .15s}
+button.navsec .nsc{flex:none;transition:transform .2s ease}
+.navgrp.ab>button.navsec{color:var(--ink)}.navgrp.ab>button.navsec .nsc{transform:rotate(180deg)}
+.navgrp.tem:not(.ab)>button.navsec .nsd{opacity:1}
+.navitens{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease}
+.navgrp.ab>.navitens{grid-template-rows:1fr}
+.navitens>div{min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:6px}
+.navgrp.ab>.navitens>div{padding-top:4px}
+.navgrp:not(.ab) .nav{visibility:hidden;transition:visibility 0s .22s}
+@media(prefers-reduced-motion:reduce){.navitens,button.navsec .nsc{transition:none}}
 .ini{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
 .ini h2{font-size:17px;margin-bottom:4px}
 .kpi small{display:block;font-size:12.5px;color:var(--mu);margin-top:2px;font-weight:500}.kpi small.up{color:var(--okt)}.kpi small.dn{color:var(--warnt)}
@@ -148,7 +163,7 @@ input[type=file]{font-size:13px;color:var(--mu)}input[type=file]::file-selector-
 .ljrow{cursor:pointer}.ljrow:hover td{background:var(--p2)}
 .sk{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--p2),var(--p3),var(--p2));background-size:200% 100%;animation:sk 1.2s infinite}@keyframes sk{to{background-position:-200% 0}}
 @media(max-width:1100px){.ini{grid-template-columns:1fr}}
-@media(max-width:900px){.navsec{display:none}.side .nav{white-space:nowrap;flex:none}}
+@media(max-width:900px){.navsec{display:none!important}.side .nav{white-space:nowrap;flex:none;visibility:visible!important}.navgrp,.navitens,.navitens>div{display:contents}}
 @media(max-width:560px){.at{flex-wrap:wrap}.at .tx{flex-basis:calc(100% - 48px)}.at .btn{margin-left:48px}#iLj .tbl td,#iLj .tbl th{padding-left:10px;padding-right:10px}}
 /* abastecimento: mínimo e máximo */
 .mmtbl td{vertical-align:middle}.mmtbl tr.alt{background:rgba(255,214,10,.04)}.mmtbl tr.alt td:first-child{box-shadow:inset 3px 0 0 var(--y)}
@@ -461,12 +476,24 @@ function shell(){$('#raiz').innerHTML=`<div class="app"><aside class="side"><img
   <div class="navsec">Ajustes</div>
   <button class="nav" data-t="cfg">${ICON.cfg}Configurações</button>
   <div class="quem"><b style="color:var(--ink)">${esc(S.emp.nome_exibicao||S.emp.razao_social)}</b><br>${esc(S.user.email)} · ${S.papel==='dono'?'Dono':'Gerente'}<br>${seletorTema()}<button class="btn sm" id="sair" style="margin-top:10px">Sair</button></div></aside><div class="mainw"><nav class="gnav" id="gnav" aria-label="Abas" hidden></nav><main id="main"></main></div></div>`;
- document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>navegar(b.dataset.t));$('#navCmd').onclick=()=>abrirCmd();talvezAssistente();avisosPainel();$('#sair').onclick=async()=>{await sb.auth.signOut();location.reload()};render()}
+ montarAcordeao(); document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>navegar(b.dataset.t));$('#navCmd').onclick=()=>abrirCmd();talvezAssistente();avisosPainel();$('#sair').onclick=async()=>{await sb.auth.signOut();location.reload()};render()}
+// Acordeão do menu: agrupa cada .navsec com os itens abaixo dele (até a próxima categoria). Categoria nova no markup entra sozinha.
+const CHEV='<svg class="nsc" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+function montarAcordeao(){const side=document.querySelector('.side');if(!side)return;side.querySelectorAll('div.navsec').forEach((sec,i)=>{
+ const g=document.createElement('div');g.className='navgrp';const id='navg'+i;
+ const b=document.createElement('button');b.type='button';b.className='navsec';b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls',id);
+ b.innerHTML=`<span class="nsl">${esc(sec.textContent.trim())}</span><i class="nsd" aria-hidden="true"></i>${CHEV}`;
+ const box=document.createElement('div');box.className='navitens';box.id=id;const inn=document.createElement('div');box.appendChild(inn);
+ let n=sec.nextElementSibling;while(n&&n.classList.contains('nav')){const x=n.nextElementSibling;inn.appendChild(n);n=x}
+ sec.replaceWith(g);g.append(b,box);b.onclick=()=>abrirGrupo(g.classList.contains('ab')?null:g)})}
+function abrirGrupo(g){document.querySelectorAll('.side .navgrp').forEach(x=>{const ab=x===g;x.classList.toggle('ab',ab);x.querySelector('button.navsec').setAttribute('aria-expanded',ab)})}
+function acordeaoDaTela(m){let alvo=null;document.querySelectorAll('.side .navgrp').forEach(g=>{const tem=!!g.querySelector(`.nav[data-t="${m}"]`);g.classList.toggle('tem',tem);if(tem)alvo=g});
+ if(alvo&&alvo!==S.navGrp){abrirGrupo(alvo)}S.navGrp=alvo}
 function navegar(t){if(S.tela==='mm'&&t!=='mm'&&AB.ed.size){if(!confirmar('Há alterações de mínimo e máximo não salvas. Descartar?'))return;AB.ed.clear()}ir(t)}
 function abasGrupo(){const el=$('#gnav');if(!el)return;const g=MENU_DE[S.tela],ts=g&&GRUPOS[g];el.hidden=!ts;if(!ts){el.innerHTML='';return}
  el.innerHTML=ts.map(([t,n])=>`<button type="button" data-g="${t}" class="${t===S.tela?'on':''}" ${t===S.tela?'aria-current="page"':''}>${n}</button>`).join('');
  el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{if(b.dataset.g!==S.tela)navegar(b.dataset.g)})}
-function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,iac:telaIAC,iat:telaIAT,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,vconf:telaVend,cup:telaCup,fin:telaFin,rec:telaRec,cp:telaCp,prod:telaProd,etq:telaEtq,est:telaEst,mov:telaMov,qb:telaMov,venc:telaMov,eq:telaMov,eqab:telaMov,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
+function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));acordeaoDaTela(m);abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,iac:telaIAC,iat:telaIAT,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,vconf:telaVend,cup:telaCup,fin:telaFin,rec:telaRec,cp:telaCp,prod:telaProd,etq:telaEtq,est:telaEst,mov:telaMov,qb:telaMov,venc:telaMov,eq:telaMov,eqab:telaMov,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
 
 // ---------- agente "Configurar minha loja" (arquivo próprio, carregado só quando abre a tela) ----------
 const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,precoSugerido,regra,lojas,carregar,render,
