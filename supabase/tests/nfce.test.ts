@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { assinar, ibsCbsItem, qrCodeV2, montarInfNFe, montarNFe, tributoCentavos, type Item, type Nota } from "../functions/_shared/nfce.ts";
+import { assinar, ibsCbsItem, ibsCbsItemRegular, qrCodeV2, montarInfNFe, montarNFe, tributoCentavos, type Item, type Nota } from "../functions/_shared/nfce.ts";
 
 const emit = {
   cnpj: "12345678000195", razao: "EMPRESA TESTE LTDA", fantasia: "Loja Teste", ie: "071893202", crt: 1,
@@ -91,4 +91,28 @@ test("recusa código de atividade e alíquota inválidos", () => {
   assert.throws(() => montarInfNFe(nota({ ibscbs: { ...SN, cAtivSN: "05" } })), /atividade/);
   assert.throws(() => montarInfNFe(nota({ ibscbs: { ...SN, pCBSSN: 150 } })), /Alíquota/);
   assert.throws(() => montarInfNFe(nota({ ibscbs: SN, itens: [item({ cst_ibscbs: "00" })] })), /CST/);
+});
+
+const REG = { regime: "regular" as const, cAtivSN: "01", pIBSUF: 0.05, pIBSMun: 0.05, pCBS: 8.7 };
+
+test("Simples com regime regular: tpRegimeIBSCBS 1, gIBSCBS com alíquotas cheias e sem gTribSN", async () => {
+  const nfe = await nfeAssinada(nota({ ibscbs: REG }));
+  assert.match(nfe, /<CRT>1<\/CRT><tpRegimeIBSCBS>1<\/tpRegimeIBSCBS><\/emit>/);
+  assert.ok(!nfe.includes("gTribSN"), "regime regular não leva gTribSN");
+  // item 1: base 9,00 -> IBS UF 0,05% = 0,00 ; IBS mun 0,00 ; CBS 8,7% = 0,78
+  assert.match(nfe, /<IBSCBS><CST>000<\/CST><cClassTrib>000001<\/cClassTrib><gIBSCBS><vBC>9.00<\/vBC><gIBSUF><pIBSUF>0.0500<\/pIBSUF><vIBSUF>0.00<\/vIBSUF><\/gIBSUF><gIBSMun><pIBSMun>0.0500<\/pIBSMun><vIBSMun>0.00<\/vIBSMun><\/gIBSMun><vIBS>0.00<\/vIBS><gCBS><pCBS>8.7000<\/pCBS><vCBS>0.78<\/vCBS><\/gCBS><\/gIBSCBS><\/IBSCBS>/);
+  assert.match(nfe, /<IBSCBSTot><vBCIBSCBS>18.00<\/vBCIBSCBS><gIBS><gIBSUF><vDif>0.00<\/vDif><vDevTrib>0.00<\/vDevTrib><vIBSUF>0.00<\/vIBSUF><\/gIBSUF>/);
+  assert.match(nfe, /<gCBS><vDif>0.00<\/vDif><vDevTrib>0.00<\/vDevTrib><vCBS>1.56<\/vCBS>/);
+  assert.match(nfe, /<vNF>18.00<\/vNF>/);
+  validarXsd(nfe);
+});
+
+test("regime regular: CST sem grupo pronto é recusado; isento sai sem gIBSCBS", async () => {
+  assert.throws(() => ibsCbsItemRegular(item({ cst_ibscbs: "200" }), 900, REG), /ainda não é emitido/);
+  const n = nota({ ibscbs: REG });
+  n.itens = n.itens.map((i) => ({ ...i, cst_ibscbs: "410", cclasstrib: "410999" }));
+  const nfe = await nfeAssinada(n);
+  assert.ok(!nfe.includes("<gIBSCBS>"));
+  assert.match(nfe, /<vBCIBSCBS>0.00<\/vBCIBSCBS>/);
+  validarXsd(nfe);
 });

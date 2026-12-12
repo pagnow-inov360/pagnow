@@ -121,13 +121,17 @@ export type Item = {
 // Reforma tributária (LC 214/2025): IBS e CBS do Simples Nacional sem opção pelo regime regular (NT 2026.005).
 // A empresa recolhe IBS e CBS dentro do DAS; a nota só informa a alíquota efetiva do mês e o valor de cada item (gTribSN).
 // pIBSSN e pCBSSN são percentuais (ex.: 1.3529 = 1,3529%), calculados pelo contador a partir da faixa do Simples.
-export type IbsCbsSimples = { cAtivSN: string; pIBSSN: number; pCBSSN: number };
+export type IbsCbsSimples = { regime?: "sn"; cAtivSN: string; pIBSSN: number; pCBSSN: number };
+// Simples Nacional COM opção pelo regime regular do IBS/CBS (tpRegimeIBSCBS = 1): o IBS e a CBS saem destacados
+// em gIBSCBS com as alíquotas cheias do ano (UF, município e CBS), como nas empresas do regime normal, e geram crédito a quem compra.
+export type IbsCbsRegular = { regime: "regular"; cAtivSN: string; pIBSUF: number; pIBSMun: number; pCBS: number };
+export type IbsCbs = IbsCbsSimples | IbsCbsRegular;
 export type Pagamento = { forma: string; valor: number; bandeira?: string | null; autorizacao?: string | null; nsu?: string | null; provedor?: string | null };
 export type Nota = {
   emit: Emitente; itens: Item[]; pagamentos: Pagamento[];
   serie: number; numero: number; tpAmb: 1 | 2; dhEmi: string; cNF: string; tpEmis?: number;
   infCpl?: string | null;
-  ibscbs?: IbsCbsSimples | null; // sem isso a nota sai como antes (sem os grupos do IBS/CBS)
+  ibscbs?: IbsCbs | null; // sem isso a nota sai como antes (sem os grupos do IBS/CBS)
 };
 
 function icms(i: Item) {
@@ -174,6 +178,23 @@ export function ibsCbsItem(i: Item, base: number, t: IbsCbsSimples) {
   return { xml, vIBS: t.pIBSSN > 0 ? vIBS : 0, vCBS, sn: true };
 }
 
+// grupo IBSCBS do item no regime regular: gIBSCBS com base, alíquotas e valores (sem gTribSN)
+export function ibsCbsItemRegular(i: Item, base: number, t: IbsCbsRegular) {
+  const cst = so(i.cst_ibscbs) || "000", cct = so(i.cclasstrib) || "000001";
+  if (!/^\d{3}$/.test(cst)) throw new Error(`${i.nome}: CST do IBS/CBS inválido (${i.cst_ibscbs})`);
+  if (!/^\d{6}$/.test(cct)) throw new Error(`${i.nome}: classificação tributária do IBS/CBS inválida (${i.cclasstrib})`);
+  const zero = { vBC: 0, vUF: 0, vMun: 0, vCBS: 0 };
+  if (CST_SEM_TRIBUTO.test(cst)) return { xml: `<IBSCBS><CST>${cst}</CST><cClassTrib>${cct}</cClassTrib></IBSCBS>`, ...zero };
+  // redução de alíquota, diferimento etc. pedem grupos que este emissor ainda não monta: melhor recusar do que errar
+  if (cst !== "000") throw new Error(`${i.nome}: CST ${cst} do IBS/CBS ainda não é emitido pelo PagNow no regime regular. Fale com o suporte.`);
+  const vUF = tributoCentavos(base, t.pIBSUF), vMun = tributoCentavos(base, t.pIBSMun), vCBS = tributoCentavos(base, t.pCBS);
+  const xml = `<IBSCBS><CST>${cst}</CST><cClassTrib>${cct}</cClassTrib><gIBSCBS><vBC>${dec(base)}</vBC>`
+    + `<gIBSUF><pIBSUF>${pct4(t.pIBSUF)}</pIBSUF><vIBSUF>${dec(vUF)}</vIBSUF></gIBSUF>`
+    + `<gIBSMun><pIBSMun>${pct4(t.pIBSMun)}</pIBSMun><vIBSMun>${dec(vMun)}</vIBSMun></gIBSMun>`
+    + `<vIBS>${dec(vUF + vMun)}</vIBS><gCBS><pCBS>${pct4(t.pCBS)}</pCBS><vCBS>${dec(vCBS)}</vCBS></gCBS></gIBSCBS></IBSCBS>`;
+  return { xml, vBC: base, vUF, vMun, vCBS };
+}
+
 const HOMOLOG = "NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL";
 
 // <infNFe> já canônico, com o xmlns herdado do <NFe> (é assim que a C14N enxerga o elemento assinado)
@@ -183,11 +204,14 @@ export function montarInfNFe(n: Nota) {
   const tpEmis = n.tpEmis ?? 1;
   const chave = montarChave({ cUF, dhEmi: n.dhEmi, cnpj: e.cnpj, serie: n.serie, numero: n.numero, tpEmis, cNF: n.cNF });
   const t = n.ibscbs ?? null;
+  const reg = t?.regime === "regular" ? t : null, sn = t && t.regime !== "regular" ? t as IbsCbsSimples : null;
   if (t) {
     if (!/^(01|02|03|04|90)$/.test(t.cAtivSN)) throw new Error(`Código de atividade do Simples inválido (${t.cAtivSN})`);
-    for (const p of [t.pIBSSN, t.pCBSSN]) if (!(p >= 0 && p < 100)) throw new Error("Alíquota efetiva do IBS/CBS do Simples inválida");
+    const ps = reg ? [reg.pIBSUF, reg.pIBSMun, reg.pCBS] : [sn!.pIBSSN, sn!.pCBSSN];
+    for (const p of ps) if (!(p >= 0 && p < 100)) throw new Error("Alíquota do IBS/CBS inválida");
   }
   let vProdTot = 0, vDescTot = 0, vIBSSNTot = 0, vCBSSNTot = 0, temSN = false;
+  let vBCRegTot = 0, vUFTot = 0, vMunTot = 0, vCBSTot = 0;
   const dets = n.itens.map((i, k) => {
     const vProd = i.quantidade * i.preco_unit;
     const vDesc = Math.max(0, Math.min(vProd, Math.round(Number(i.desconto) || 0)));
@@ -195,9 +219,12 @@ export function montarInfNFe(n: Nota) {
     vDescTot += vDesc;
     // IBS/CBS: base = valor do item menos o desconto (o tributo do Simples está dentro do preço, não soma na nota)
     let rtc = "";
-    if (t) {
-      const r = ibsCbsItem(i, vProd - vDesc, t);
+    if (sn) {
+      const r = ibsCbsItem(i, vProd - vDesc, sn);
       rtc = r.xml; vIBSSNTot += r.vIBS; vCBSSNTot += r.vCBS; temSN ||= r.sn;
+    } else if (reg) {
+      const r = ibsCbsItemRegular(i, vProd - vDesc, reg);
+      rtc = r.xml; vBCRegTot += r.vBC; vUFTot += r.vUF; vMunTot += r.vMun; vCBSTot += r.vCBS;
     }
     const g = gtin(i.ean), q = i.quantidade.toFixed(4), vu = (i.preco_unit / 100).toFixed(10), un = esc(i.unidade || "UN", 6);
     const nome = n.tpAmb === 2 && k === 0 ? HOMOLOG : i.nome;
@@ -221,16 +248,21 @@ export function montarInfNFe(n: Nota) {
   const ender = `<enderEmit>${tag("xLgr", e.logradouro, 60)}${tag("nro", e.numero || "S/N", 60)}${opt("xCpl", e.complemento, 60)}${tag("xBairro", e.bairro, 60)}<cMun>${so(e.cod_municipio)}</cMun>${tag("xMun", e.municipio, 60)}<UF>${e.uf}</UF><CEP>${so(e.cep)}</CEP><cPais>1058</cPais><xPais>BRASIL</xPais>${opt("fone", so(e.fone))}</enderEmit>`;
   const xml = `<infNFe xmlns="${NS}" Id="NFe${chave}" versao="4.00">`
     + `<ide><cUF>${cUF}</cUF><cNF>${n.cNF}</cNF><natOp>VENDA</natOp><mod>65</mod><serie>${n.serie}</serie><nNF>${n.numero}</nNF><dhEmi>${n.dhEmi}</dhEmi><tpNF>1</tpNF><idDest>1</idDest><cMunFG>${so(e.cod_municipio)}</cMunFG><tpImp>4</tpImp><tpEmis>${tpEmis}</tpEmis><cDV>${chave.slice(-1)}</cDV><tpAmb>${n.tpAmb}</tpAmb><finNFe>1</finNFe><indFinal>1</indFinal><indPres>1</indPres><procEmi>0</procEmi><verProc>Beep 1.0</verProc></ide>`
-    + `<emit><CNPJ>${so(e.cnpj)}</CNPJ>${tag("xNome", e.razao, 60)}${opt("xFant", e.fantasia, 60)}${ender}<IE>${so(e.ie)}</IE><CRT>${e.crt || 1}</CRT></emit>`
+    + `<emit><CNPJ>${so(e.cnpj)}</CNPJ>${tag("xNome", e.razao, 60)}${opt("xFant", e.fantasia, 60)}${ender}<IE>${so(e.ie)}</IE><CRT>${e.crt || 1}</CRT>${reg ? "<tpRegimeIBSCBS>1</tpRegimeIBSCBS>" : ""}</emit>`
     + dets
     + `<total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>${dec(vProdTot)}</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>${dec(vDescTot)}</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>${vNF}</vNF></ICMSTot>`
-    + (t ? `<IBSCBSTot><vBCIBSCBS>0.00</vBCIBSCBS>${temSN ? `<gTribSN><vIBSSN>${dec(vIBSSNTot)}</vIBSSN><vCBSSN>${dec(vCBSSNTot)}</vCBSSN></gTribSN>` : ""}</IBSCBSTot>` : "")
+    + (sn ? `<IBSCBSTot><vBCIBSCBS>0.00</vBCIBSCBS>${temSN ? `<gTribSN><vIBSSN>${dec(vIBSSNTot)}</vIBSSN><vCBSSN>${dec(vCBSSNTot)}</vCBSSN></gTribSN>` : ""}</IBSCBSTot>` : "")
+    + (reg ? `<IBSCBSTot><vBCIBSCBS>${dec(vBCRegTot)}</vBCIBSCBS>`
+      + `<gIBS><gIBSUF><vDif>0.00</vDif><vDevTrib>0.00</vDevTrib><vIBSUF>${dec(vUFTot)}</vIBSUF></gIBSUF>`
+      + `<gIBSMun><vDif>0.00</vDif><vDevTrib>0.00</vDevTrib><vIBSMun>${dec(vMunTot)}</vIBSMun></gIBSMun>`
+      + `<vIBS>${dec(vUFTot + vMunTot)}</vIBS><vCredPres>0.00</vCredPres><vCredPresCondSus>0.00</vCredPresCondSus></gIBS>`
+      + `<gCBS><vDif>0.00</vDif><vDevTrib>0.00</vDevTrib><vCBS>${dec(vCBSTot)}</vCBS><vCredPres>0.00</vCredPres><vCredPresCondSus>0.00</vCredPresCondSus></gCBS></IBSCBSTot>` : "")
     + `</total>`
     + `<transp><modFrete>9</modFrete></transp>`
     + `<pag>${pags}${troco}</pag>`
     + (n.infCpl ? `<infAdic>${tag("infCpl", n.infCpl, 2000)}</infAdic>` : "")
     + `</infNFe>`;
-  return { xml, chave, vNF, vIBSSN: vIBSSNTot, vCBSSN: vCBSSNTot };
+  return { xml, chave, vNF, vIBSSN: vIBSSNTot, vCBSSN: vCBSSNTot, vIBS: vUFTot + vMunTot, vCBS: vCBSTot };
 }
 
 // QR Code versão 2 (emissão normal): hash SHA-1 de "chave|2|tpAmb|idCSC" + CSC
