@@ -283,9 +283,9 @@ function desenharVenc(C) {
   const ligadas = lojas.filter(l => l.conferir_validade).length;
   const pill = x => x.resolvido_em ? `<span class="pill">${esc(RESOL[x.resolucao] || 'Resolvido')}</span>` : `<span class="pill ${x.n < 0 ? 'bad' : x.n <= 7 ? 'warn' : x.n <= 30 ? 'new' : 'ok'}" style="white-space:nowrap">${quando(x.n)}</span>`;
   const naLoja = x => x.s == null ? '<span class="mu">—</span>' : x.s <= 0 ? `<span class="mu">0</span><div class="mu sm">provavelmente vendido</div>` : `<b class="num">${nf(x.s)}</b>`;
-  el.innerHTML = `<section class="card" style="margin-bottom:16px"><div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:17px;margin:0 0 4px">Conferência de vencimento no abastecimento</h2>
-     <p class="mu sm" style="margin:0">Nas lojas ligadas, o app do abastecedor pede o vencimento de cada produto que entra: foto da embalagem (o app lê a data) ou digitado. ${ger ? '' : 'Só o dono ou o gerente muda esta opção.'}</p></div>
-     <span class="pill ${ligadas ? 'ok' : ''}" style="white-space:nowrap">${ligadas} de ${lojas.length} ${lojas.length === 1 ? 'loja' : 'lojas'}</span></div>
+  el.innerHTML = `<section class="card" style="margin-bottom:16px"><div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:17px;margin:0 0 4px">Vencimento obrigatório no abastecimento</h2>
+     <p class="mu sm" style="margin:0">O app do abastecedor tem o campo de vencimento em todo abastecimento: foto da embalagem (o app lê a data) ou digitado. Nas lojas marcadas, ele só registra quando todo produto tiver a data ou estiver marcado como sem vencimento. ${ger ? '' : 'Só o dono ou o gerente muda esta opção.'}</p></div>
+     <span class="pill ${ligadas ? 'ok' : ''}" style="white-space:nowrap">obrigatório em ${ligadas} de ${lojas.length}</span></div>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px">${lojas.map(l => `<label class="chk" style="padding:8px 12px"><input type="checkbox" data-vlj="${l.id}" ${l.conferir_validade ? 'checked' : ''} ${ger ? '' : 'disabled'}>${esc(l.nome)}</label>`).join('') || '<span class="mu sm">Nenhuma loja ativa.</span>'}</div></section>
    <div class="grid4" style="margin-bottom:16px">
     <div class="kpi"><span>Vencidos</span><b class="num" style="color:${venc.length ? 'var(--badt)' : 'inherit'}">${nf(venc.length)}</b><small>${venc.length ? `${brl(venc.reduce((s, x) => s + custo(x), 0))} no custo, se ainda estão na loja` : 'nenhum lote vencido em aberto'}</small></div>
@@ -306,14 +306,14 @@ function desenharVenc(C) {
      <td class="n">${naLoja(x)}</td>
      <td>${esc((x.criado_por_email || '').split('@')[0] || '—')}<div class="mu sm">${x.fonte === 'foto' ? 'pela foto' : 'digitado'}</div>${x.resolvido_em ? `<div class="mu sm">${esc(RESOL[x.resolucao] || 'resolvido')} por ${esc((x.resolvido_por_email || '').split('@')[0] || '—')} em ${dataH(x.resolvido_em)}</div>` : ''}</td>
      <td class="n" style="white-space:nowrap">${ger ? (x.resolvido_em ? `<button class="btn sm" data-vre="${x.id}">Reabrir</button>` : `<button class="btn sm" data-vok="${x.id}" data-r="vendido">Vendido</button> <button class="btn sm" data-vok="${x.id}" data-r="retirado">Retirado</button>`) : ''}</td></tr>`).join('')
-     || `<tr><td colspan="7" class="vazio">${G.vLotes.length ? 'Nenhum lote com esses filtros.' : ligadas ? 'Nenhum vencimento registrado ainda. Eles aparecem aqui quando o abastecedor levar produtos para as lojas ligadas.' : 'Ligue a conferência nas lojas acima. Depois, cada abastecimento dessas lojas traz o vencimento de cada produto.'}</td></tr>`}
+     || `<tr><td colspan="7" class="vazio">${G.vLotes.length ? 'Nenhum lote com esses filtros.' : 'Nenhum vencimento registrado ainda. Eles aparecem aqui quando o abastecedor informar a data no abastecimento.'}</td></tr>`}
    </tbody></table></div>${L.length > 500 ? '<p class="mu sm" style="margin-top:8px">Mostrando os 500 primeiros. Use os filtros para ver os outros.</p>' : ''}
    ${abertos.some(x => x.n < 0 && daLoja(x)) ? '<p class="mu sm" style="margin-top:10px">Produto vencido que saiu da prateleira: registre no app do abastecedor em Movimentação › Produto vencido (baixa o estoque como perda) e marque aqui como Retirado.</p>' : ''}`;
   el.querySelectorAll('[data-vlj]').forEach(c => c.onchange = async () => {
     const r = await C.sb.rpc('definir_conferir_validade', { p_local: c.dataset.vlj, p_ligado: c.checked });
     if (r.error) { c.checked = !c.checked; C.toast('Não foi possível salvar: ' + r.error.message); return; }
     const l = G.vLojas.find(y => y.id === c.dataset.vlj); if (l) l.conferir_validade = c.checked;
-    C.toast(`${l?.nome || 'Loja'}: conferência de vencimento ${c.checked ? 'ligada' : 'desligada'}`); desenharVenc(C);
+    C.toast(`${l?.nome || 'Loja'}: vencimento ${c.checked ? 'obrigatório' : 'opcional'}`); desenharVenc(C);
   });
   el.querySelectorAll('[data-vst]').forEach(b => b.onclick = () => { G.vst = b.dataset.vst; desenharVenc(C); });
   $('#vcLoc').onchange = e => { G.vloc = e.target.value; desenharVenc(C); };

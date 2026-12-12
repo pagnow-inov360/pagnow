@@ -356,7 +356,7 @@ const VISTAS={log:{abas:['agenda','rota','enderecos'],h1:'Agenda e rota',p:'Dias
  ped:{abas:['pedidos'],h1:'Pedidos feitos',p:'Pedidos aos fornecedores que estão a caminho, com a data prevista de chegada. Ao lançar a nota, o pedido sai daqui.'},
  forn:{abas:['fornecedores'],h1:'Fornecedores',p:'Quem vende para você: contato, dias de pedido e de entrega, prazo e pedido mínimo.'},
  mov:{abas:['mov','cons']},
- venc:{abas:['venc'],h1:'Vencimentos',p:'Data de vencimento de cada produto que entrou nas lojas, conferida pelo abastecedor (foto da embalagem ou digitada). Ligue a conferência por loja e acompanhe o que está perto de vencer.'},
+ venc:{abas:['venc'],h1:'Vencimentos',p:'Data de vencimento de cada produto que entrou nas lojas, informada pelo abastecedor (foto da embalagem ou digitada). Escolha em que lojas ela é obrigatória e acompanhe o que está perto de vencer.'},
  qb:{abas:['qb'],h1:'Quebras de estoque',p:'Produto que sumiu da loja sem passar no caixa: furto, consumo sem registro ou erro de contagem. Cada quebra baixa o saldo, entra como perda pelo custo e pode ser desfeita.'},
  eq:{abas:['col'],h1:'Equipe',p:'Quem trabalha com você e o desconto de cada um no consumo.'},
  eqab:{abas:['abs'],h1:'Equipe',p:'Quem abastece as lojas: link do app, convites e quem pode montar a lista no celular.'}};
@@ -1348,7 +1348,7 @@ const telaErro=e=>{$('#main').innerHTML=`<p class="vazio">Não foi possível abr
 async function telaAbsLista(){const loja=ABS_LOJA;ABS_LOJA=null;const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'abs',{loja})}catch(e){telaErro(e)}}
 async function telaSeg(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaSeguranca(ctxBeep())}catch(e){telaErro(e)}}
 async function telaCup(){const t0=S.tela;try{const m=await import('./cupons.js?v=1');if(S.tela!==t0)return;await m.telaCupons(ctxBeep())}catch(e){telaErro(e)}}
-async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=9');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}
+async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=10');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}
 async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=18');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}
 async function telaComp(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'compra')}catch(e){telaErro(e)}}
 
