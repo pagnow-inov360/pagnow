@@ -102,7 +102,7 @@ Avisos da Inteligência e do sistema (contas a vencer, abastecimento, compras), 
 Mapa do menu (dez/2026). As seções abaixo detalham cada tela; o caminho certo é sempre este:
 - **Início** · **Inteligência** (botão **IA externa** dentro dela) · **Financeiro** (abas **Resultado** e **Contas a pagar**)
 - **Comprar e abastecer:** **Compras** (abas Lista de compras e Pedidos feitos) · **Entrada de notas** · **Abastecimento** · **Estoque** (abas Saldos, Mínimo e máximo, Movimentações) · **Agenda e rota**
-- **Vender:** **Vendas** (abas Resumo do dia, Conferir com vídeo, Vídeos de segurança) · **Caixas e segurança** (abas Aparelhos e Segurança) · **App do cliente** (abas Lojas e clientes, Anúncios)
+- **Vender:** **Vendas** (abas Resumo do dia, Conferir com vídeo, Vídeos de segurança) · **Caixas e segurança** (abas Aparelhos e Segurança) · **Prevenção** (abas Alertas de desvio e Câmeras: câmeras da loja pelo Frigate num computador da loja; cada visita é cruzada com as vendas e quem sai sem compra aprovada vira alerta com vídeo de 7 dias; sem reconhecimento facial) · **App do cliente** (abas Lojas e clientes, Anúncios)
 - **Cadastros:** **Produtos** (abas Produtos e Importar e organizar) · **Portfólios** · **Fornecedores** · **Equipe** (abas Colaboradores e Abastecedores)
 - **Ajustes:** **Configurações** (abas Empresa e marca, Pagamento, Nota fiscal, Câmera e LGPD, Preço, Avisos e IA)
 - O tema do Painel (claro, médio, escuro) fica no pé do menu, junto do nome da empresa e do botão Sair.
