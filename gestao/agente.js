@@ -163,10 +163,10 @@ function csv(txt) {
 }
 async function dePlanilha(f) {
   let rows;
-  if (/\.(xlsx|xls|ods)$/i.test(f.name)) {
-    const X = await import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm');
-    const wb = X.read(await f.arrayBuffer()), ws = wb.Sheets[wb.SheetNames[0]];
-    rows = X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+  if (/\.(xls|ods)$/i.test(f.name)) throw new Error('Esse formato antigo não é aceito. No Excel, use "Salvar como" .xlsx ou .csv.');
+  if (/\.xlsx$/i.test(f.name)) {
+    const { lerXlsx } = await import('./planilha.js?v=1');
+    rows = await lerXlsx(await f.arrayBuffer());
   } else rows = csv((await f.text()).replace(/^﻿/, ''));
   rows = rows.filter(r => r.some(c => String(c ?? '').trim()));
   const ini = rows.findIndex(r => { const m = mapaCab(r); return m.nome != null; });
@@ -239,7 +239,7 @@ function inicio() {
     <div class="drop agdrop" id="agDropX"><b>Solte os XMLs aqui</b><span class="mu sm">ou</span><label class="btn sm">Escolher arquivos<input type="file" id="agFx" accept=".xml,.zip,text/xml,application/zip" multiple hidden></label></div>
     <button class="btn sm" id="agSefaz" style="justify-self:start">Usar as notas recebidas da SEFAZ</button></div>
    <div class="card agopt"><div class="agic">${IC.plan}</div><h3>Planilha</h3><p class="mu sm">Preencha a planilha modelo (Excel ou CSV). Só o nome é obrigatório; o resto o PagNow completa ou aponta.</p>
-    <div class="drop agdrop" id="agDropP"><b>Solte a planilha aqui</b><span class="mu sm">ou</span><label class="btn sm">Escolher planilha<input type="file" id="agFp" accept=".csv,.xlsx,.xls,.ods,.txt" hidden></label></div>
+    <div class="drop agdrop" id="agDropP"><b>Solte a planilha aqui</b><span class="mu sm">ou</span><label class="btn sm">Escolher planilha<input type="file" id="agFp" accept=".csv,.xlsx,.txt" hidden></label></div>
     <button class="btn sm" id="agModelo" style="justify-self:start">Baixar planilha modelo</button></div>
    <div class="card agopt"><div class="agic">${IC.org}</div><h3>Organizar o que já tenho</h3><p class="mu sm">Coloca categoria e subcategoria nos ${semCat} produtos ativos usando o dicionário. Você revisa antes.</p>
     <div class="agnum"><b class="num">${semCat}</b><span class="mu sm">produtos ativos</span></div>
