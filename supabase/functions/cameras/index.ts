@@ -4,6 +4,7 @@
 // Autenticação: código de ativação de uso único (Painel › Prevenção › Câmeras) troca por um token; o banco guarda só o hash.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import Anthropic from "npm:@anthropic-ai/sdk";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -45,15 +46,19 @@ async function enviarPush(a: Assin, av: { titulo: string; texto: string; tela: s
   }
 }
 const hojeFortaleza = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
-const NOME_ALERTA: Record<string, string> = { recusado: "pagamento recusado", cancelado: "cancelou a compra", abandonado: "deixou a compra no caixa", zona_sem_pagar: "pegou produto e não pagou", tempo_sem_compra: "ficou e saiu sem compra" };
+const NOME_ALERTA: Record<string, string> = { recusado: "pagamento recusado", cancelado: "cancelou a compra", abandonado: "deixou a compra no caixa", zona_sem_pagar: "foi aos produtos e não pagou", pegou_sem_pagar: "pegou produto e saiu sem pagar", levou_mais: "levou mais do que pagou", tempo_sem_compra: "ficou e saiu sem compra" };
 // texto do resumo do dia de uma empresa; null se ela não tem câmeras ligadas
 async function resumoEmpresa(empId: string, dia: string) {
-  const { data: ps } = await db.from("cameras_pontes").select("local_id").eq("empresa_id", empId).eq("ativo", true).not("token_hash", "is", null);
-  if (!ps?.length) return null;
+  // lojas com câmeras: computador ligado (Frigate) ou vídeos do Mibo enviados nos últimos 7 dias
+  const [{ data: ps }, { data: vv }] = await Promise.all([
+    db.from("cameras_pontes").select("local_id").eq("empresa_id", empId).eq("ativo", true).not("token_hash", "is", null),
+    db.from("cameras_visitas").select("local_id").eq("empresa_id", empId).eq("origem", "video").gte("criado_em", new Date(Date.now() - 7 * 86400000).toISOString()).limit(500)]);
+  const lojas = [...new Set([...(ps || []), ...(vv || [])].map((p) => p.local_id))];
+  if (!lojas.length) return null;
   await db.rpc("cameras_avaliar");
   const ini = new Date(dia + "T03:00:00Z").toISOString(), fim = new Date(Date.parse(dia + "T03:00:00Z") + 86400000).toISOString();
   const { data: vs } = await db.from("cameras_visitas").select("local_id,situacao,alerta,revisao").eq("empresa_id", empId).gte("inicio", ini).lt("inicio", fim).limit(5000);
-  const { data: ls } = await db.from("locais").select("id,nome").in("id", [...new Set(ps.map((p) => p.local_id))]);
+  const { data: ls } = await db.from("locais").select("id,nome").in("id", lojas);
   const nome = new Map((ls || []).map((l) => [l.id, l.nome]));
   const al = (vs || []).filter((v) => v.situacao === "alerta"), cl = (vs || []).filter((v) => ["com_compra", "sem_alerta", "alerta"].includes(v.situacao));
   const comp = cl.filter((v) => v.situacao === "com_compra").length;
@@ -75,9 +80,14 @@ function querAviso(intel: any, papel: string) {
 async function resumoDiario() {
   await configurar();
   const dia = hojeFortaleza();
-  const { data: ps } = await db.from("cameras_pontes").select("empresa_id").eq("ativo", true).not("token_hash", "is", null);
+  const [{ data: ps }, { data: vv }, { data: vencidos }] = await Promise.all([
+    db.from("cameras_pontes").select("empresa_id").eq("ativo", true).not("token_hash", "is", null),
+    db.from("cameras_visitas").select("empresa_id").eq("origem", "video").gte("criado_em", new Date(Date.now() - 7 * 86400000).toISOString()).limit(2000),
+    db.from("cameras_visitas").select("empresa_id").lt("midia_expira", new Date().toISOString()).limit(500)]);
+  // apaga os vídeos de alerta com mais de 7 dias (também os enviados pelo Painel)
+  for (const e of new Set((vencidos || []).map((x) => x.empresa_id))) { try { await limparMidia(e); } catch (x) { console.error("limpeza", (x as Error).message); } }
   let enviados = 0;
-  for (const empId of [...new Set((ps || []).map((p) => p.empresa_id))]) {
+  for (const empId of [...new Set([...(ps || []), ...(vv || [])].map((p) => p.empresa_id))]) {
     const r = await resumoEmpresa(empId, dia);
     if (!r) continue;
     const { data: emp } = await db.from("empresas").select("inteligencia").eq("id", empId).maybeSingle();
@@ -93,6 +103,62 @@ async function resumoDiario() {
     }
   }
   return { enviados };
+}
+
+// ---------- IA: a pessoa pegou produto? (vídeos enviados pelo Painel) ----------
+// Usa a IA externa da empresa (Painel › Inteligência › IA externa) ou, sem ela, a chave OPENAI_API_KEY do servidor.
+// As imagens não são guardadas aqui; cada análise entra em ia_uso (acao "prevencao_pegou").
+const DOLAR = 5.6;
+const ANT = ["claude-haiku-5-5", "claude-haiku-4-5", "claude-sonnet-5-5"];
+const OAI = "gpt-4o-mini";
+const INSTR_PEGOU = `Estas imagens são de uma câmera de segurança de um mercadinho de autoatendimento, em ordem de tempo.
+Os retângulos amarelos (se houver) marcam a área de produtos (prateleiras e geladeiras).
+Pergunta: alguma pessoa PEGOU um produto (tirou da prateleira ou abriu a geladeira e tirou algo, ou aparece segurando um produto da loja)?
+Não identifique nem descreva a pessoa (sem rosto, roupa, idade ou gênero). Descreva só a ação.
+Se pegou, conte QUANTOS itens levou e o TIPO de cada um (garrafa, lata, pacote, caixa, pote, outro). Não tente dizer a marca.
+Responda SÓ com JSON: {"pegou": true|false|null, "certeza": "alta"|"media"|"baixa", "itens": número ou null, "tipos": ["lata", ...], "resumo": "uma frase curta em português, ex.: abriu a geladeira e tirou 2 latas"}.
+Use null quando as imagens não permitirem dizer.`;
+const ESQ_PEGOU = { type: "object", additionalProperties: false, required: ["pegou", "certeza", "itens", "tipos", "resumo"], properties: {
+  pegou: { type: ["boolean", "null"] }, certeza: { type: "string", enum: ["alta", "media", "baixa"] }, itens: { type: ["integer", "null"] },
+  tipos: { type: "array", items: { type: "string" } }, resumo: { type: "string" } } };
+function precoIA(prov: string, modelo: string): [number, number] {
+  const m = modelo.toLowerCase();
+  if (prov === "anthropic") return /haiku-5/.test(m) ? [0.1, 0.5] : m.includes("haiku") ? [1, 5] : m.includes("sonnet") ? [2, 10] : [4, 20];
+  return m.includes("mini") ? [0.4, 2] : [2.5, 10];
+}
+async function iaPegou(prov: string, chave: string, fotos: string[]) {
+  if (prov === "anthropic") {
+    const client = new Anthropic({ apiKey: chave, timeout: 25000, maxRetries: 0 });
+    let ultimo: unknown = null;
+    for (const modelo of ANT) {
+      try {
+        // deno-lint-ignore no-explicit-any
+        const r: any = await client.messages.create({
+          model: modelo, max_tokens: 300,
+          messages: [{ role: "user", content: [...fotos.map((f) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: f } })), { type: "text", text: INSTR_PEGOU }] }],
+          ...(modelo.includes("haiku-5") ? { thinking: { type: "disabled" }, output_config: { effort: "low", format: { type: "json_schema", schema: ESQ_PEGOU } } } : {}),
+        // deno-lint-ignore no-explicit-any
+        } as any);
+        const texto = r.content.flatMap((b: { type: string; text?: string }) => (b.type === "text" ? [b.text] : [])).join("").trim();
+        const u = r.usage || {};
+        return { texto, modelo: String(r.model || modelo), tin: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0), tout: u.output_tokens || 0 };
+      } catch (e) {
+        ultimo = e;
+        if (e instanceof Anthropic.NotFoundError || e instanceof Anthropic.BadRequestError) continue;
+        throw e;
+      }
+    }
+    throw ultimo;
+  }
+  const r = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST", signal: AbortSignal.timeout(25000), headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: OAI, max_completion_tokens: 300, response_format: { type: "json_object" },
+      messages: [{ role: "user", content: [{ type: "text", text: INSTR_PEGOU }, ...fotos.map((f) => ({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${f}`, detail: "low" } }))] }] }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("openai " + r.status);
+  const u = j.usage || {};
+  return { texto: String(j.choices?.[0]?.message?.content || ""), modelo: String(j.model || OAI), tin: u.prompt_tokens || 0, tout: u.completion_tokens || 0 };
 }
 
 async function sha256(t: string) {
@@ -155,6 +221,45 @@ Deno.serve(async (req) => {
       }
     } catch (e) { return erro((e as Error).message, 500); }
     return json({ enviados, aparelhos: assins?.length ?? 0, resumo });
+  }
+
+  // Painel (vídeos do Mibo): a IA olha até 6 imagens do momento em que a pessoa esteve na área de produtos
+  if (acao === "ia_pegou") {
+    const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: u } = await db.auth.getUser(tok);
+    if (!u?.user) return erro("Entre no Painel de novo", 401);
+    const emp = String(b.empresa_id ?? "");
+    const { data: m } = await db.from("membros").select("papel").eq("user_id", u.user.id).eq("empresa_id", emp).eq("ativo", true).in("papel", ["dono", "gerente"]).limit(1);
+    if (!m?.length) return erro("Sem permissão", 403);
+    const fotos = (Array.isArray(b.fotos) ? b.fotos.slice(0, 6) : []).map((f: unknown) => String(f ?? "").replace(/^data:[^,]+,/, "")).filter((f: string) => f.length > 1000 && f.length < 600_000);
+    if (!fotos.length) return erro("Sem imagens");
+    const { data: e } = await db.from("empresas").select("inteligencia").eq("id", emp).maybeSingle();
+    // deno-lint-ignore no-explicit-any
+    const intel = (e?.inteligencia || {}) as Record<string, any>;
+    const ia = intel.ia || {}, cfg = intel.ia_cfg || {};
+    let prov: string | null = ia.ativo && (ia.provedor === "anthropic" || ia.provedor === "openai") ? ia.provedor : null;
+    let chave = "";
+    if (prov) {
+      const limite = Math.round(Number(cfg.limite_mes ?? 0) * 100);
+      const [{ data: k }, gasto] = await Promise.all([
+        db.rpc("ia_conexao_chave", { p_empresa: emp }),
+        limite > 0 ? db.rpc("ia_gasto_mes", { p_empresa: emp }).then((r) => Number(r.data || 0)) : Promise.resolve(0),
+      ]);
+      if (k && !(limite > 0 && gasto >= limite)) chave = String(k); else prov = null;
+    }
+    if (!prov) { const k = Deno.env.get("OPENAI_API_KEY"); if (k) { prov = "openai"; chave = k; } }
+    if (!prov) return json({ pegou: null, sem_ia: true });
+    let r;
+    try { r = await iaPegou(prov, chave, fotos); }
+    catch (err) { console.error("ia_pegou", prov, err instanceof Error ? err.message : String(err)); return json({ pegou: null, erro_ia: true }); }
+    const [pi, po] = precoIA(prov, r.modelo);
+    db.from("ia_uso").insert({ empresa_id: emp, user_id: u.user.id, acao: "prevencao_pegou", provedor: prov, modelo: r.modelo, tokens_in: r.tin, tokens_out: r.tout, custo_centavos: Math.round(((r.tin * pi + r.tout * po) / 1e6) * DOLAR * 100) }).then(({ error }) => { if (error) console.error("ia_uso", error.message); });
+    // deno-lint-ignore no-explicit-any
+    let o: any = {};
+    try { o = JSON.parse((r.texto.match(/\{[\s\S]*\}/) || ["{}"])[0]); } catch { o = {}; }
+    const pegou = typeof o.pegou === "boolean" && o.certeza !== "baixa" ? o.pegou : null;
+    const itens = pegou && Number.isInteger(o.itens) && o.itens >= 0 && o.itens <= 50 ? o.itens : null;
+    return json({ pegou, certeza: o.certeza ?? null, itens, tipos: (Array.isArray(o.tipos) ? o.tipos : []).slice(0, 20).map((t: unknown) => String(t).slice(0, 20)), resumo: String(o.resumo ?? "").slice(0, 200) });
   }
 
   // 1) instalação: código de 8 letras do Painel -> token do computador da loja
