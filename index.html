@@ -902,7 +902,7 @@ $('#gLimpa').onclick=()=>{$('#qBusca').value='';$('#gBusca').classList.remove('t
 // categorias com produto à venda nesta loja (sem os escondidos da lista, que só vendem pelo bip ou pela busca digitada); "Outros" junta o que está sem categoria e "18+" junta as bebidas alcoólicas
 // estoque (Painel › Caixas › Produtos sem estoque): na loja que lança estoque, o produto zerado some da tela ("esconder") ou fica apagado ("apagado"); o bipe vende sempre
 // saldo negativo = vendeu mais do que entrou (entrada não lançada, como o pão que chega todo dia): o produto está na loja, então continua na tela
-const semEst=p=>p.estoque!=null&&p.estoque===0;const escondeSem=()=>cat?.sem_estoque==='esconder';const naTela=p=>!(escondeSem()&&semEst(p));
+const semEst=p=>p.estoque!=null&&p.estoque<=0;const escondeSem=()=>cat?.sem_estoque==='esconder';const naTela=p=>!(escondeSem()&&semEst(p));
 // loja com poucos itens (Painel › Caixas › Tela de produtos): sem categorias, só a lista na ordem dos mais vendidos
 const semCats=()=>!!cat?.sem_categorias||toque();
 // loja só no toque (Painel › Caixas): sem leitor de código de barras, a tela inicial já abre todos os produtos na ordem dos mais vendidos
