@@ -9,7 +9,7 @@ import forge from "npm:node-forge@1.3.1";
 import {
   AUTORIZADA, DENEGADA, TEMPORARIO, UF_CODIGO, WS, agoraBR, assinar, campo, codigoNumerico, consSitNFe, consStatServ,
   envEvento, infEventoCancelamento, loteAutorizacao, lerRetorno, montarInfNFe, montarNFe, qrCodeV2, so, soap,
-  type IbsCbsSimples, type Item, type Pagamento,
+  type IbsCbs, type Item, type Pagamento,
 } from "../_shared/nfce.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -148,11 +148,18 @@ function faltando(f: any) {
 // IBS/CBS (reforma tributária): obrigatório na NFC-e do Simples a partir de 01/03/2027 (Ato Conjunto RFB/CGIBS nº 7/2026).
 // Antes disso é opcional; a nota só leva os grupos quando o dono liga no painel e a data de início chegou.
 const IBSCBS_OBRIGATORIO = "2027-03-01";
-function ibsCbs(f: any, dhEmi: string): { t: IbsCbsSimples | null; erro?: string } {
-  if (f.ibscbs_modo !== "simples") return { t: null };
+// Modos: "simples" = Simples sem regime regular (IBS/CBS no DAS, gTribSN); "regular" = Simples com opção pelo
+// regime regular (tpRegimeIBSCBS 1, IBS/CBS destacados com as alíquotas cheias do ano).
+function ibsCbs(f: any, dhEmi: string): { t: IbsCbs | null; erro?: string } {
+  if (f.ibscbs_modo !== "simples" && f.ibscbs_modo !== "regular") return { t: null };
   const hoje = dhEmi.slice(0, 10);
   if (!f.ibscbs_inicio || hoje < String(f.ibscbs_inicio)) return { t: null };
-  if (Number(f.crt) !== 1) return { t: null, erro: "IBS/CBS: o modo Simples sem regime regular vale só para CRT 1" };
+  if (Number(f.crt) !== 1) return { t: null, erro: "IBS/CBS: os modos do Simples valem só para CRT 1" };
+  if (f.ibscbs_modo === "regular") {
+    if (f.ibscbs_reg_p_ibs_uf == null || f.ibscbs_reg_p_ibs_mun == null || f.ibscbs_reg_p_cbs == null)
+      return { t: null, erro: "Falta no painel a alíquota do IBS (estado e município) e da CBS do regime regular" };
+    return { t: { regime: "regular", cAtivSN: f.ibscbs_cativ || "01", pIBSUF: Number(f.ibscbs_reg_p_ibs_uf), pIBSMun: Number(f.ibscbs_reg_p_ibs_mun), pCBS: Number(f.ibscbs_reg_p_cbs) } };
+  }
   if (f.ibscbs_p_cbs == null || f.ibscbs_p_ibs == null) {
     // antes da obrigatoriedade a nota pode sair sem os grupos; depois, sem alíquota não há como emitir certo
     return hoje < IBSCBS_OBRIGATORIO ? { t: null } : { t: null, erro: "Falta no painel a alíquota efetiva do IBS e da CBS do Simples (informada pelo contador)" };
@@ -366,7 +373,7 @@ async function processar(vendaId: string | null) {
 
 // ---------------- painel ----------------
 const CAMPOS = ["ie", "logradouro", "numero", "complemento", "bairro", "cod_municipio", "municipio", "uf", "cep", "fone", "csc_id"] as const;
-const CAMPOS_IBSCBS = ["ibscbs_modo", "ibscbs_inicio", "ibscbs_p_ibs", "ibscbs_p_cbs", "ibscbs_mes", "ibscbs_cativ"] as const;
+const CAMPOS_IBSCBS = ["ibscbs_modo", "ibscbs_inicio", "ibscbs_p_ibs", "ibscbs_p_cbs", "ibscbs_mes", "ibscbs_cativ", "ibscbs_reg_p_ibs_uf", "ibscbs_reg_p_ibs_mun", "ibscbs_reg_p_cbs"] as const;
 
 async function statusPainel(emp: string, papel: string) {
   const { f, e } = await configuracao(emp);
@@ -433,8 +440,8 @@ async function salvarPainel(emp: string, uid: string, b: any) {
   if (b.ativo !== undefined) upd.ativo = !!b.ativo;
   // IBS/CBS do Simples (reforma tributária)
   if (b.ibscbs_modo !== undefined) {
-    if (!["desligado", "simples"].includes(b.ibscbs_modo)) return "Modo do IBS/CBS inválido";
-    if (b.ibscbs_modo === "simples" && Number(f?.crt ?? 1) !== 1) return "O IBS/CBS do Simples sem regime regular vale só para empresa no CRT 1";
+    if (!["desligado", "simples", "regular"].includes(b.ibscbs_modo)) return "Modo do IBS/CBS inválido";
+    if (b.ibscbs_modo !== "desligado" && Number(f?.crt ?? 1) !== 1) return "Os modos de IBS/CBS do Simples valem só para empresa no CRT 1";
     upd.ibscbs_modo = b.ibscbs_modo;
   }
   if (b.ibscbs_inicio !== undefined) {
@@ -442,12 +449,12 @@ async function salvarPainel(emp: string, uid: string, b: any) {
     if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) return "Data de início do IBS/CBS inválida";
     upd.ibscbs_inicio = d || null;
   }
-  for (const k of ["ibscbs_p_ibs", "ibscbs_p_cbs"] as const) {
+  for (const k of ["ibscbs_p_ibs", "ibscbs_p_cbs", "ibscbs_reg_p_ibs_uf", "ibscbs_reg_p_ibs_mun", "ibscbs_reg_p_cbs"] as const) {
     if (b[k] === undefined) continue;
     const t = String(b[k] ?? "").trim().replace(",", ".");
     if (!t) { upd[k] = null; continue; }
     const v = Number(t);
-    if (!Number.isFinite(v) || v < 0 || v >= 100 || !/^\d{1,2}(\.\d{1,4})?$/.test(t)) return "Alíquota efetiva inválida: use um percentual com até 4 casas (ex.: 1,3529)";
+    if (!Number.isFinite(v) || v < 0 || v >= 100 || !/^\d{1,2}(\.\d{1,4})?$/.test(t)) return "Alíquota inválida: use um percentual com até 4 casas (ex.: 1,3529)";
     upd[k] = v;
   }
   if (b.ibscbs_mes !== undefined) {
