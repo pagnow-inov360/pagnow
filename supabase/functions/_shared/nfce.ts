@@ -115,12 +115,19 @@ export type Item = {
   codigo: string; ean?: string | null; nome: string; ncm: string; cest?: string | null; cfop: string;
   unidade: string; quantidade: number; preco_unit: number; origem: number; csosn: string; cst_pis_cofins: string;
   desconto?: number; // centavos de desconto do cupom nesta linha (vDesc)
+  cst_ibscbs?: string | null; // CST do IBS/CBS (padrão 000 = tributação integral)
+  cclasstrib?: string | null; // classificação tributária do IBS/CBS (padrão 000001)
 };
+// Reforma tributária (LC 214/2025): IBS e CBS do Simples Nacional sem opção pelo regime regular (NT 2026.005).
+// A empresa recolhe IBS e CBS dentro do DAS; a nota só informa a alíquota efetiva do mês e o valor de cada item (gTribSN).
+// pIBSSN e pCBSSN são percentuais (ex.: 1.3529 = 1,3529%), calculados pelo contador a partir da faixa do Simples.
+export type IbsCbsSimples = { cAtivSN: string; pIBSSN: number; pCBSSN: number };
 export type Pagamento = { forma: string; valor: number; bandeira?: string | null; autorizacao?: string | null; nsu?: string | null; provedor?: string | null };
 export type Nota = {
   emit: Emitente; itens: Item[]; pagamentos: Pagamento[];
   serie: number; numero: number; tpAmb: 1 | 2; dhEmi: string; cNF: string; tpEmis?: number;
   infCpl?: string | null;
+  ibscbs?: IbsCbsSimples | null; // sem isso a nota sai como antes (sem os grupos do IBS/CBS)
 };
 
 function icms(i: Item) {
@@ -149,6 +156,24 @@ function pisCofins(cst: string, vProd: string) {
   return `<PIS><PISOutr><CST>${c}</CST><vBC>0.00</vBC><pPIS>0.0000</pPIS><vPIS>0.00</vPIS></PISOutr></PIS><COFINS><COFINSOutr><CST>${c}</CST><vBC>0.00</vBC><pCOFINS>0.0000</pCOFINS><vCOFINS>0.00</vCOFINS></COFINSOutr></COFINS>`;
 }
 
+// CST do IBS/CBS sem tributo a destacar (isenção, imunidade, não incidência, suspensão): o item não leva gTribSN
+const CST_SEM_TRIBUTO = /^(4|5)/;
+const pct4 = (p: number) => (Math.round(p * 10000) / 10000).toFixed(4);
+// valor do tributo em centavos, arredondado por item (o total da nota é a soma dos itens, regras W59i-10 e W59j-10)
+export const tributoCentavos = (baseCentavos: number, pct: number) => Math.round((baseCentavos * Math.round(pct * 10000)) / 1000000);
+
+// grupo IBSCBS do item para o Simples sem regime regular: CST + cClassTrib + gTribSN (sem gIBSCBS, conforme item 2.3 da NT 2026.005)
+export function ibsCbsItem(i: Item, base: number, t: IbsCbsSimples) {
+  const cst = so(i.cst_ibscbs) || "000", cct = so(i.cclasstrib) || "000001";
+  if (!/^\d{3}$/.test(cst)) throw new Error(`${i.nome}: CST do IBS/CBS inválido (${i.cst_ibscbs})`);
+  if (!/^\d{6}$/.test(cct)) throw new Error(`${i.nome}: classificação tributária do IBS/CBS inválida (${i.cclasstrib})`);
+  if (CST_SEM_TRIBUTO.test(cst)) return { xml: `<IBSCBS><CST>${cst}</CST><cClassTrib>${cct}</cClassTrib></IBSCBS>`, vIBS: 0, vCBS: 0, sn: false };
+  const vIBS = tributoCentavos(base, t.pIBSSN), vCBS = tributoCentavos(base, t.pCBSSN);
+  const gIBS = t.pIBSSN > 0 ? `<gIBSSN><pIBSSN>${pct4(t.pIBSSN)}</pIBSSN><vIBSSN>${dec(vIBS)}</vIBSSN></gIBSSN>` : "";
+  const xml = `<IBSCBS><CST>${cst}</CST><cClassTrib>${cct}</cClassTrib><gTribSN>${gIBS}<gCBSSN><pCBSSN>${pct4(t.pCBSSN)}</pCBSSN><vCBSSN>${dec(vCBS)}</vCBSSN></gCBSSN></gTribSN></IBSCBS>`;
+  return { xml, vIBS: t.pIBSSN > 0 ? vIBS : 0, vCBS, sn: true };
+}
+
 const HOMOLOG = "NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL";
 
 // <infNFe> já canônico, com o xmlns herdado do <NFe> (é assim que a C14N enxerga o elemento assinado)
@@ -157,16 +182,27 @@ export function montarInfNFe(n: Nota) {
   if (!cUF) throw new Error(`UF ${e.uf} ainda não configurada para NFC-e`);
   const tpEmis = n.tpEmis ?? 1;
   const chave = montarChave({ cUF, dhEmi: n.dhEmi, cnpj: e.cnpj, serie: n.serie, numero: n.numero, tpEmis, cNF: n.cNF });
-  let vProdTot = 0, vDescTot = 0;
+  const t = n.ibscbs ?? null;
+  if (t) {
+    if (!/^(01|02|03|04|90)$/.test(t.cAtivSN)) throw new Error(`Código de atividade do Simples inválido (${t.cAtivSN})`);
+    for (const p of [t.pIBSSN, t.pCBSSN]) if (!(p >= 0 && p < 100)) throw new Error("Alíquota efetiva do IBS/CBS do Simples inválida");
+  }
+  let vProdTot = 0, vDescTot = 0, vIBSSNTot = 0, vCBSSNTot = 0, temSN = false;
   const dets = n.itens.map((i, k) => {
     const vProd = i.quantidade * i.preco_unit;
     const vDesc = Math.max(0, Math.min(vProd, Math.round(Number(i.desconto) || 0)));
     vProdTot += vProd;
     vDescTot += vDesc;
+    // IBS/CBS: base = valor do item menos o desconto (o tributo do Simples está dentro do preço, não soma na nota)
+    let rtc = "";
+    if (t) {
+      const r = ibsCbsItem(i, vProd - vDesc, t);
+      rtc = r.xml; vIBSSNTot += r.vIBS; vCBSSNTot += r.vCBS; temSN ||= r.sn;
+    }
     const g = gtin(i.ean), q = i.quantidade.toFixed(4), vu = (i.preco_unit / 100).toFixed(10), un = esc(i.unidade || "UN", 6);
     const nome = n.tpAmb === 2 && k === 0 ? HOMOLOG : i.nome;
-    return `<det nItem="${k + 1}"><prod>${tag("cProd", i.codigo, 60)}<cEAN>${g}</cEAN>${tag("xProd", nome, 120)}<NCM>${so(i.ncm)}</NCM>${opt("CEST", so(i.cest))}<CFOP>${so(i.cfop)}</CFOP><uCom>${un}</uCom><qCom>${q}</qCom><vUnCom>${vu}</vUnCom><vProd>${dec(vProd)}</vProd><cEANTrib>${g}</cEANTrib><uTrib>${un}</uTrib><qTrib>${q}</qTrib><vUnTrib>${vu}</vUnTrib>${vDesc > 0 ? `<vDesc>${dec(vDesc)}</vDesc>` : ""}<indTot>1</indTot></prod>`
-      + `<imposto><ICMS>${icms(i)}</ICMS>${pisCofins(i.cst_pis_cofins, dec(vProd))}</imposto></det>`;
+    return `<det nItem="${k + 1}"><prod>${tag("cProd", i.codigo, 60)}<cEAN>${g}</cEAN>${tag("xProd", nome, 120)}<NCM>${so(i.ncm)}</NCM>${opt("CEST", so(i.cest))}<CFOP>${so(i.cfop)}</CFOP><uCom>${un}</uCom><qCom>${q}</qCom><vUnCom>${vu}</vUnCom><vProd>${dec(vProd)}</vProd><cEANTrib>${g}</cEANTrib><uTrib>${un}</uTrib><qTrib>${q}</qTrib><vUnTrib>${vu}</vUnTrib>${vDesc > 0 ? `<vDesc>${dec(vDesc)}</vDesc>` : ""}<indTot>1</indTot>${t ? `<cAtivSN>${t.cAtivSN}</cAtivSN>` : ""}</prod>`
+      + `<imposto><ICMS>${icms(i)}</ICMS>${pisCofins(i.cst_pis_cofins, dec(vProd))}${rtc}</imposto></det>`;
   }).join("");
   // valor da nota = produtos menos o desconto do cupom
   const vNFc = vProdTot - vDescTot;
@@ -187,12 +223,14 @@ export function montarInfNFe(n: Nota) {
     + `<ide><cUF>${cUF}</cUF><cNF>${n.cNF}</cNF><natOp>VENDA</natOp><mod>65</mod><serie>${n.serie}</serie><nNF>${n.numero}</nNF><dhEmi>${n.dhEmi}</dhEmi><tpNF>1</tpNF><idDest>1</idDest><cMunFG>${so(e.cod_municipio)}</cMunFG><tpImp>4</tpImp><tpEmis>${tpEmis}</tpEmis><cDV>${chave.slice(-1)}</cDV><tpAmb>${n.tpAmb}</tpAmb><finNFe>1</finNFe><indFinal>1</indFinal><indPres>1</indPres><procEmi>0</procEmi><verProc>Beep 1.0</verProc></ide>`
     + `<emit><CNPJ>${so(e.cnpj)}</CNPJ>${tag("xNome", e.razao, 60)}${opt("xFant", e.fantasia, 60)}${ender}<IE>${so(e.ie)}</IE><CRT>${e.crt || 1}</CRT></emit>`
     + dets
-    + `<total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>${dec(vProdTot)}</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>${dec(vDescTot)}</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>${vNF}</vNF></ICMSTot></total>`
+    + `<total><ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vICMSDeson>0.00</vICMSDeson><vFCP>0.00</vFCP><vBCST>0.00</vBCST><vST>0.00</vST><vFCPST>0.00</vFCPST><vFCPSTRet>0.00</vFCPSTRet><vProd>${dec(vProdTot)}</vProd><vFrete>0.00</vFrete><vSeg>0.00</vSeg><vDesc>${dec(vDescTot)}</vDesc><vII>0.00</vII><vIPI>0.00</vIPI><vIPIDevol>0.00</vIPIDevol><vPIS>0.00</vPIS><vCOFINS>0.00</vCOFINS><vOutro>0.00</vOutro><vNF>${vNF}</vNF></ICMSTot>`
+    + (t ? `<IBSCBSTot><vBCIBSCBS>0.00</vBCIBSCBS>${temSN ? `<gTribSN><vIBSSN>${dec(vIBSSNTot)}</vIBSSN><vCBSSN>${dec(vCBSSNTot)}</vCBSSN></gTribSN>` : ""}</IBSCBSTot>` : "")
+    + `</total>`
     + `<transp><modFrete>9</modFrete></transp>`
     + `<pag>${pags}${troco}</pag>`
     + (n.infCpl ? `<infAdic>${tag("infCpl", n.infCpl, 2000)}</infAdic>` : "")
     + `</infNFe>`;
-  return { xml, chave, vNF };
+  return { xml, chave, vNF, vIBSSN: vIBSSNTot, vCBSSN: vCBSSNTot };
 }
 
 // QR Code versão 2 (emissão normal): hash SHA-1 de "chave|2|tpAmb|idCSC" + CSC
