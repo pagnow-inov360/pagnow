@@ -541,7 +541,7 @@ Deno.serve(async (req) => {
   // configuração: liga esta maquininha a este caixa e coloca no modo PDV
   if (acao === "vincular") {
     const id = String(b.terminal_id ?? "").trim();
-    if (!/^[A-Z0-9_]{6,80}$/i.test(id)) return erro("Maquininha inválida");
+    if (!/^[A-Z0-9_-]{6,80}$/i.test(id)) return erro("Maquininha inválida");
     if (id === TERMINAL_VIRTUAL && !TESTE()) return erro("A maquininha virtual só existe no modo teste");
     let aviso: string | null = null;
     if (id !== TERMINAL_VIRTUAL) {
