@@ -209,7 +209,7 @@ button.navsec .nsc{flex:none;transition:transform .2s ease}
 @media(max-width:900px){.fnkpi{grid-template-columns:repeat(2,minmax(0,1fr))}.fn2{grid-template-columns:minmax(0,1fr)}.fnseg{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}.fnseg button{flex:none}.fnbar .fnseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;overflow:visible}.fnbar .fnseg button{padding:0 6px;text-align:center}.fnbar .fndatas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:100%;gap:8px 10px}.fnbar .fndatas[hidden]{display:none}.fnbar .fndatas label{display:grid;gap:5px;font-size:12px;text-transform:uppercase;letter-spacing:.04em}.fnbar .fndatas input{width:100%!important}.fnbar .fncomp{grid-column:1/-1;white-space:normal}.fnch .fnleg{width:100%}.hc{display:none}.fn2 .tbl td,.fn2 .tbl th,.fntab td,.fntab th{padding-left:8px;padding-right:8px;font-size:14px}.fn2 .tbl th,.fntab th{font-size:11px}.fnbar .sp{display:none}.fnbar select{width:auto!important;flex:1}.fnres{grid-template-columns:1fr 1fr}.fnres>div{border-left:0!important;border-top:1px solid var(--line)}.fnres>div:nth-child(-n+2){border-top:0}.fnres>div:nth-child(even){border-left:1px solid var(--line)!important}.fnres>div:last-child{grid-column:1/-1;border-left:0!important}.fntx{grid-template-columns:1fr}}
 /* financeiro v2: dashboard e gráficos */
 .fndash{margin-bottom:6px}.fnhead2{display:grid;gap:10px;margin-bottom:2px}.fnhead2 h2{font-size:17px}.fnhead2>*{min-width:0}
-.fnquando{white-space:nowrap}.fnquando:empty{display:none}
+.fnquando{white-space:nowrap}.fnpace-b{display:block;margin-top:6px;color:var(--mu);font-size:12px;line-height:1.45}.fnquando:empty{display:none}
 .fnk{display:flex;flex-direction:column;min-height:132px}.fnk .fnsub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fnk>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fncmps{margin-top:auto;padding-top:10px;display:grid;gap:3px;border-top:1px dashed var(--line)}.fncmps:empty{display:none}.kpi .fncmp{display:block;font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--mu)}.kpi .fncmp b{display:inline;font:700 12px Inter,sans-serif;margin:0 3px 0 0}
 .fncmp{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fncmp b{font-weight:700;font-variant-numeric:tabular-nums;margin-right:2px}.fncmp em{font-style:normal;color:var(--mu2)}
@@ -1248,7 +1248,7 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
   <div id="iDash" class="fndash" style="margin-top:22px"></div>
   <div id="iPassos"></div>`;
  $('#iAtualizar').onclick=()=>telaIni();
- import('./financeiro.js?v=6').then(m=>m.dashInicio(ctxBeep(),$('#iDash'))).catch(e=>{const d=$('#iDash');if(d)d.innerHTML=`<p class="vazio">Não foi possível abrir o resultado: ${esc(e.message)}</p>`});
+ import('./financeiro.js?v=7').then(m=>m.dashInicio(ctxBeep(),$('#iDash'))).catch(e=>{const d=$('#iDash');if(d)d.innerHTML=`<p class="vazio">Não foi possível abrir o resultado: ${esc(e.message)}</p>`});
  const e=S.emp.id,agora=new Date(),hoje0=inicioDia(agora),semAnt0=new Date(hoje0.getTime()-7*864e5),semAntFim=new Date(semAnt0.getTime()+864e5),mesmaHoraSemAnt=new Date(agora.getTime()-7*864e5);
  // saldos passam de 1.000 linhas (limite do servidor por consulta): busca em páginas
  const saldosTodos=async()=>{const out=[];for(let de=0;;de+=1000){const r=await sb.from('saldos_estoque').select('produto_id,local_id,saldo').eq('empresa_id',e).range(de,de+999);if(r.error)return r;out.push(...r.data);if(r.data.length<1000)return {data:out}}};
@@ -1376,7 +1376,7 @@ async function telaIAC(){const t0=S.tela;try{const m=await import('./ia-externa.
 async function telaIAT(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=5');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'ate')}catch(e){telaErro(e)}}
 async function telaIAE(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=5');if(S.tela!==t0)return;await m.telaIAExterna(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaInt(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaInteligencia(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
-async function telaFin(){const t0=S.tela;try{const m=await import('./financeiro.js?v=6');if(S.tela!==t0)return;await m.telaFinanceiro(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaFin(){const t0=S.tela;try{const m=await import('./financeiro.js?v=7');if(S.tela!==t0)return;await m.telaFinanceiro(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 
 // ---------- telas de mercadoria que usam as contas da inteligência ----------
 let ABS_LOJA=null;

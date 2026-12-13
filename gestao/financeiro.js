@@ -5,6 +5,7 @@
 const TAXA_PADRAO = { debito: 1.99, credito: 4.98, pix: 0.99 };
 const FORMAS = [['pix', 'Pix', '#00a888'], ['debito', 'Débito', '#338ced'], ['credito', 'Crédito', '#e76624']];
 const PERIODOS = [['dia', 'Dia'], ['semana', 'Semana'], ['15d', '15 dias'], ['mes', 'Mês'], ['ano', 'Ano'], ['outro', 'Personalizado']];
+const HIST_DIAS = 56; // 8 semanas
 const COR = { atual: '#338ced', ant: '#e76624', ano: '#00a888' };
 const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -85,7 +86,10 @@ async function buscar(C, P) {
     rpc(P.ini, P.fim, true), P.rotAnt ? rpc(P.antIni, P.antFim) : Promise.resolve({ data: null }), rpc(P.anoIni, P.anoFim),
     P.cheioAnt ? rpc(...P.cheioAnt) : Promise.resolve({ data: null }), P.cheioAno ? rpc(...P.cheioAno) : Promise.resolve({ data: null })]);
   if (atual.error) throw atual.error;
-  return { atual: atual.data, ant: ant.error ? null : ant.data, ano: ano.error ? null : ano.data, cAnt: cAnt.error ? null : cAnt.data, cAno: cAno.error ? null : cAno.data };
+  // histórico das últimas semanas (até ontem) para a média de cada dia da semana na projeção
+  let hist = null;
+  if (P.unidade && F.per !== 'dia') { const h = meia(iso(P.agora)); const r = await rpc(mais(h, -HIST_DIAS), h); hist = r.error ? null : r.data; }
+  return { hist, atual: atual.data, ant: ant.error ? null : ant.data, ano: ano.error ? null : ano.data, cAnt: cAnt.error ? null : cAnt.data, cAno: cAno.error ? null : cAno.data };
 }
 
 async function lerTaxas(C) {
@@ -271,6 +275,33 @@ function acumulado(r, ini, n, lojaId, porHora) {
   return v;
 }
 
+// projeção pela média de cada dia da semana: realizado até ontem + hoje (o que já vendeu ou a média do dia, o maior)
+// + a média do dia da semana de cada dia que ainda falta. Média = últimas 8 semanas, a partir da 1ª venda.
+function projecao(D, P) {
+  if (!P.unidade || F.per === 'dia' || !D.hist) return null;
+  const ok = x => !F.loja || x.local_id === F.loja;
+  const hoje = meia(iso(P.agora)), porDia = {};
+  for (const x of (D.hist.dias || []).filter(ok)) porDia[x.dia] = (porDia[x.dia] || 0) + +x.bruto;
+  const comVenda = Object.keys(porDia).filter(k => porDia[k] > 0).sort();
+  if (!comVenda.length) return null;
+  const soma = new Array(7).fill(0), qtd = new Array(7).fill(0);
+  for (let d = meia(comVenda[0]); d < hoje; d = mais(d, 1)) { const w = d.getDay(); soma[w] += porDia[iso(d)] || 0; qtd[w]++; }
+  const dias = qtd.reduce((a, b) => a + b, 0); if (dias < 7) return null; // menos de uma semana de histórico: usa o ritmo simples
+  const geral = soma.reduce((a, b) => a + b, 0) / dias;
+  const media = soma.map((v, w) => qtd[w] ? v / qtd[w] : geral);
+  const atual = {}; for (const x of (D.atual?.dias || []).filter(ok)) atual[x.dia] = (atual[x.dia] || 0) + +x.bruto;
+  const n = Math.round((meia(iso(mais(P.unidade, -0.0001))) - meia(iso(P.ini))) / 864e5) + 1;
+  const curva = []; let acc = 0, faltam = 0;
+  for (let i = 0; i < n; i++) {
+    const d = mais(meia(iso(P.ini)), i), k = iso(d);
+    if (d < hoje) acc += atual[k] || 0;
+    else if (+d === +hoje) acc += Math.max(atual[k] || 0, media[d.getDay()]);
+    else { acc += media[d.getDay()]; faltam++; }
+    curva.push(acc);
+  }
+  return { total: acc, curva, faltam, dias, media };
+}
+
 function ritmo(C, el, leg, D, P, W) {
   const porHora = F.per === 'dia', $c = C.brl;
   const fimUn = P.unidade || P.fim;
@@ -282,8 +313,9 @@ function ritmo(C, el, leg, D, P, W) {
   const rotA = P.cheioAnt ? (F.per === 'ano' ? 'Ano anterior' : F.per === 'mes' ? 'Mês anterior' : F.per === 'semana' ? 'Semana passada' : 'Ontem') : 'Período anterior';
   const series = [['atual', 'Atual', atual], ...(F.per === 'ano' ? [] : [['ant', rotA, ant]]), ['ano', F.per === 'ano' ? 'Ano anterior' : 'Ano passado', F.per === 'ano' ? ant : ano]].filter(s => s[2]);
   // projeção: segue o ritmo médio até o fim da unidade
-  let proj = null;
-  if (P.unidade && atual && atual.length && atual.length < n) { const frac = (P.agora - P.ini) / (P.unidade - P.ini), tot = atual[atual.length - 1]; if (frac > .05 && tot > 0) proj = tot / frac; }
+  let proj = null; const PJ = projecao(D, P);
+  if (PJ && atual && atual.length && atual.length < n && PJ.curva.length === n) proj = PJ.total;
+  else if (P.unidade && atual && atual.length && atual.length < n) { const frac = (P.agora - P.ini) / (P.unidade - P.ini), tot = atual[atual.length - 1]; if (frac > .05 && tot > 0) proj = tot / frac; }
   const max = Math.max(1, ...series.flatMap(s => s[2]), proj || 0);
   if (!series.some(s => s[2].some(v => v > 0))) { el.innerHTML = '<p class="vazio">Sem vendas para comparar neste período.</p>'; leg.innerHTML = ''; return; }
   const H = W < 560 ? 210 : 250, pe = 66, pb = 28, pt = 10, ax = eixoY(W, H, pe, pb, pt, max);
@@ -296,18 +328,26 @@ function ritmo(C, el, leg, D, P, W) {
   for (const [k, , arr] of series.slice().reverse()) s += linha(arr, COR[k], k === 'atual' ? 'fnln fnln-a' : 'fnln');
   if (atual && atual.length) {
     const i = atual.length - 1;
-    if (proj) s += `<path d="M${X(i)} ${Y(atual[i])}L${X(n - 1)} ${Y(proj)}" fill="none" stroke="${COR.atual}" class="fnln fnproj"/><circle cx="${X(n - 1)}" cy="${Y(proj)}" r="4" fill="var(--p1)" stroke="${COR.atual}" stroke-width="2"/>`;
+    if (proj && PJ && PJ.curva.length === n) s += `<path d="M${X(i)} ${Y(atual[i])}${PJ.curva.slice(i + 1).map((v, j) => 'L' + X(i + 1 + j).toFixed(1) + ' ' + Y(v).toFixed(1)).join('')}" fill="none" stroke="${COR.atual}" class="fnln fnproj"/><circle cx="${X(n - 1)}" cy="${Y(proj)}" r="4" fill="var(--p1)" stroke="${COR.atual}" stroke-width="2"/>`;
+    else if (proj) s += `<path d="M${X(i)} ${Y(atual[i])}L${X(n - 1)} ${Y(proj)}" fill="none" stroke="${COR.atual}" class="fnln fnproj"/><circle cx="${X(n - 1)}" cy="${Y(proj)}" r="4" fill="var(--p1)" stroke="${COR.atual}" stroke-width="2"/>`;
     s += `<circle cx="${X(i)}" cy="${Y(atual[i])}" r="4.5" fill="${COR.atual}" stroke="var(--p1)" stroke-width="2"/>`;
   }
   // colunas invisíveis com a dica de cada posição
   const cw = n === 1 ? W - pe : (W - pe - 12) / (n - 1);
   for (let i = 0; i < n; i++) {
     const quando = porHora ? `até ${i}h59` : F.per === 'ano' ? `até ${dataBR(iso(mais(P.ini, i)))}` : `até o dia ${rotX(i) || dataBR(iso(mais(P.ini, i)))}`;
-    const tip = `<b>${quando}</b>` + series.map(([k, nm, arr]) => arr[i] != null ? `<span><i style="background:${COR[k]}"></i>${nm}<em>${$c(arr[i])}</em></span>` : '').join('') + (proj && i === n - 1 ? `<span><i class="fnpi"></i>Projeção<em>${$c(Math.round(proj))}</em></span>` : '');
+    const tip = `<b>${quando}</b>` + series.map(([k, nm, arr]) => arr[i] != null ? `<span><i style="background:${COR[k]}"></i>${nm}<em>${$c(arr[i])}</em></span>` : '').join('') + (proj && (PJ && PJ.curva.length === n ? i >= (atual?.length || n) : i === n - 1) ? `<span><i class="fnpi"></i>Projeção<em>${$c(Math.round(PJ && PJ.curva.length === n ? PJ.curva[i] : proj))}</em></span>` : '');
     s += `<rect x="${X(i) - cw / 2}" y="${pt}" width="${cw}" height="${H - pb - pt}" class="fnhit" data-tip='${tip.replace(/'/g, '&#39;')}'/>`;
   }
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="fnsvg" role="img" aria-label="Faturamento acumulado">${s}</svg>`;
   leg.innerHTML = series.map(([k, nm, arr]) => `<span><i style="background:${COR[k]}"></i>${nm}</span>`).join('') + (proj ? '<span><i class="fnpi"></i>Projeção</span>' : '');
+}
+
+// "(3 sáb, 3 dom, 2 seg...)" dos dias que faltam, a partir de amanhã
+function faltamTxt(P) {
+  const c = new Array(7).fill(0); for (let d = mais(meia(iso(P.agora)), 1); d < P.unidade; d = mais(d, 1)) c[d.getDay()]++;
+  const ord = [1, 2, 3, 4, 5, 6, 0].filter(w => c[w]);
+  return ord.length && ord.length <= 7 && F.per !== 'ano' ? ' (' + ord.map(w => `${c[w]} ${SEM[w]}`).join(', ') + ')' : '';
 }
 
 function pace(C, el, R, D, P) {
@@ -321,12 +361,13 @@ function pace(C, el, R, D, P) {
   let corpo;
   if (P.unidade) {
     const frac = (P.agora - P.ini) / (P.unidade - P.ini), ref = D.cAnt ? somar(D.cAnt, F.loja).tot.bruto : 0;
-    const proj = frac > .05 && T.bruto > 0 ? T.bruto / frac : null;
+    const PJ = projecao(D, P);
+    const proj = PJ ? PJ.total : frac > .05 && T.bruto > 0 ? T.bruto / frac : null;
     const rotRef = F.per === 'ano' ? 'ano anterior inteiro' : F.per === 'mes' ? 'mês anterior inteiro' : F.per === 'semana' ? 'semana passada inteira' : 'ontem inteiro';
     const esc = Math.max(proj || 0, ref, T.bruto) * 1.08 || 1, pc = v => Math.min(100, v / esc * 100).toFixed(2) + '%';
     const dif = proj && ref ? proj / ref - 1 : null;
     corpo = `<div class="fnpace-n"><span>Projeção de fechamento ${nomeUn}</span><b class="num">${proj ? $c(Math.round(proj)) : '—'}</b>
-       <small>${proj ? (dif != null ? `<span class="fncmp ${dif >= 0 ? 'up' : 'dn'}"><b>${dif >= 0 ? '+' : ''}${porc(dif)}</b> vs ${rotRef}</span>` : 'Sem base no período anterior') : 'Cedo demais para projetar com segurança.'}</small></div>
+       <small>${proj ? (dif != null ? `<span class="fncmp ${dif >= 0 ? 'up' : 'dn'}"><b>${dif >= 0 ? '+' : ''}${porc(dif)}</b> vs ${rotRef}</span>` : 'Sem base no período anterior') : 'Cedo demais para projetar com segurança.'}</small>${PJ ? `<small class="fnpace-b">Média de cada dia da semana ${PJ.dias >= HIST_DIAS ? 'nas últimas 8 semanas' : `desde a primeira venda (${PJ.dias} dias)`} · ${PJ.faltam ? `${PJ.faltam === 1 ? 'falta 1 dia' : `faltam ${PJ.faltam} dias`}${faltamTxt(P)}` : 'último dia'}</small>` : ''}</div>
       <div class="fnmeter" aria-hidden="true"><i class="fnm-p" style="width:${pc(proj || 0)}"></i><i class="fnm-r" style="width:${pc(T.bruto)}"></i>${ref ? `<em class="fnm-ref" style="left:${pc(ref)}"></em>` : ''}</div>
       <div class="fnmeter-l"><span><i class="fnm-r"></i>Realizado ${$c(T.bruto)}</span>${proj ? `<span><i class="fnm-p"></i>Projeção</span>` : ''}${ref ? `<span><i class="fnm-ref"></i>${rotRef[0].toUpperCase() + rotRef.slice(1)} ${$c(ref)}</span>` : ''}</div>
       <div class="fnpace-g"><div><span>Decorrido</span><b class="num">${porc(Math.min(1, frac))}</b></div><div><span>${F.per === 'dia' ? 'Média por hora' : 'Média por dia'}</span><b class="num">${$c(Math.round(F.per === 'dia' ? T.bruto / Math.max(1, P.agora.getHours() + P.agora.getMinutes() / 60) : T.bruto / diasPassados))}</b></div>
@@ -336,7 +377,7 @@ function pace(C, el, R, D, P) {
       <div class="fnpace-g"><div><span>Vendas por dia</span><b class="num">${txt((T.vendas / diasPassados).toFixed(1))}</b></div><div><span>Resultado por dia</span><b class="num">${$c(Math.round(T.resultado / diasPassados))}</b></div>
       <div><span>Aceleração</span><b class="num ${acel == null ? '' : acel >= 0 ? 'fnup' : 'fndn'}">${acel == null ? '—' : (acel >= 0 ? '+' : '') + porc(acel)}</b><small>ritmo vs ${P.rotAnt}</small></div></div>`;
   }
-  el.innerHTML = `<div class="fnch"><div><h2>Ritmo ${nomeUn || 'do período'}</h2><p class="mu sm">${P.unidade ? 'Se continuar no ritmo de agora, onde fecha.' : 'Média diária e aceleração em relação ao período anterior.'}</p></div></div>${corpo}`;
+  el.innerHTML = `<div class="fnch"><div><h2>Ritmo ${nomeUn || 'do período'}</h2><p class="mu sm">${P.unidade ? 'Onde fecha, pela venda de cada dia da semana.' : 'Média diária e aceleração em relação ao período anterior.'}</p></div></div>${corpo}`;
 }
 
 function colunas(C, el, R, P, W) {
