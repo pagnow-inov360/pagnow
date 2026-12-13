@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { assinar, ibsCbsItem, ibsCbsItemRegular, qrCodeV2, montarInfNFe, montarNFe, tributoCentavos, type Item, type Nota } from "../functions/_shared/nfce.ts";
+import { UF_CODIGO, WS, assinar, ibsCbsItem, ibsCbsItemRegular, qrCodeV2, montarInfNFe, montarNFe, tributoCentavos, type Item, type Nota } from "../functions/_shared/nfce.ts";
 
 const emit = {
   cnpj: "12345678000195", razao: "EMPRESA TESTE LTDA", fantasia: "Loja Teste", ie: "071893202", crt: 1,
@@ -115,4 +115,72 @@ test("regime regular: CST sem grupo pronto é recusado; isento sai sem gIBSCBS",
   assert.ok(!nfe.includes("<gIBSCBS>"));
   assert.match(nfe, /<vBCIBSCBS>0.00<\/vBCIBSCBS>/);
   validarXsd(nfe);
+});
+
+// ---------------- etapa 2: outros estados e regime normal ----------------
+test("os 27 estados têm código e endereços (autorização, status, consulta, evento, QR e consulta por chave)", () => {
+  assert.equal(Object.keys(UF_CODIGO).length, 27);
+  for (const uf of Object.keys(UF_CODIGO)) for (const amb of ["homologacao", "producao"]) {
+    const w = WS[uf]?.[amb];
+    assert.ok(w, `${uf} ${amb}`);
+    for (const k of ["autorizacao", "status", "consulta", "evento"]) assert.match(w[k], /^https:\/\//, `${uf} ${amb} ${k}`);
+    assert.match(w.qrcode, /^https?:\/\//, `${uf} ${amb} qrcode`);
+    assert.ok(w.urlChave.length >= 21 && /^https?:\/\//.test(w.urlChave), `${uf} ${amb} urlChave`);
+  }
+  // o Ceará continua exatamente como em produção
+  assert.equal(WS.CE.producao.autorizacao, "https://nfce.svrs.rs.gov.br/ws/NfeAutorizacao/NFeAutorizacao4.asmx");
+  assert.equal(WS.CE.producao.qrcode, "http://nfce.sefaz.ce.gov.br/pages/ShowNFCe.html");
+  assert.equal(WS.CE.producao.urlChave, "http://www.sefaz.ce.gov.br/nfce/consulta");
+  assert.match(WS.SP.producao.autorizacao, /fazenda\.sp\.gov\.br/);
+});
+
+test("nota de outro estado leva o código da UF na chave e no ide", async () => {
+  const n = nota({ emit: { ...emit, uf: "SP", cod_municipio: "3550308", municipio: "Sao Paulo", cep: "01310100" } });
+  const { xml, chave } = montarInfNFe(n);
+  assert.ok(chave.startsWith("35"));
+  assert.ok(xml.includes("<cUF>35</cUF>") && xml.includes("<UF>SP</UF>"));
+  validarXsd(await nfeAssinada(n));
+});
+
+const emitNormal = { ...emit, crt: 3, uf: "RJ", cod_municipio: "3304557", municipio: "Rio de Janeiro", cep: "20040002" };
+const normal = (x: Partial<Item> = {}) => item({ csosn: "", cst_pis_cofins: "01", p_pis: 0.65, p_cofins: 3, ...x });
+
+test("regime normal (CRT 3): ICMS pelo CST, FCP, redução de base e PIS/COFINS com alíquota", async () => {
+  const n = nota({
+    emit: emitNormal,
+    itens: [
+      normal({ cst_icms: "00", p_icms: 20, p_fcp: 2, quantidade: 1, preco_unit: 1000 }), // base 10,00 → ICMS 2,00, FCP 0,20
+      normal({ codigo: "2", cst_icms: "20", p_icms: 20, p_red_bc: 50, quantidade: 1, preco_unit: 1000, desconto: 200 }), // base 8,00 → 4,00 → ICMS 0,80
+      normal({ codigo: "3", cst_icms: "60", cst_pis_cofins: "04", quantidade: 1, preco_unit: 500 }),
+      normal({ codigo: "4", cst_icms: "40", cst_pis_cofins: "06", quantidade: 1, preco_unit: 300 }),
+    ],
+    pagamentos: [{ forma: "pix", valor: 2600 }],
+  });
+  const { xml } = montarInfNFe(n);
+  assert.ok(xml.includes("<CRT>3</CRT></emit>") && !xml.includes("CSOSN") && !xml.includes("cAtivSN"));
+  assert.ok(xml.includes("<ICMS00><orig>0</orig><CST>00</CST><modBC>3</modBC><vBC>10.00</vBC><pICMS>20.0000</pICMS><vICMS>2.00</vICMS><pFCP>2.0000</pFCP><vFCP>0.20</vFCP></ICMS00>"));
+  assert.ok(xml.includes("<pRedBC>50.0000</pRedBC><vBC>4.00</vBC><pICMS>20.0000</pICMS><vICMS>0.80</vICMS>"));
+  assert.ok(xml.includes("<ICMS60><orig>0</orig><CST>60</CST></ICMS60>") && xml.includes("<ICMS40><orig>0</orig><CST>40</CST></ICMS40>"));
+  // PIS 0,65% e COFINS 3% sobre 10,00 e 8,00
+  assert.ok(xml.includes("<PISAliq><CST>01</CST><vBC>10.00</vBC><pPIS>0.6500</pPIS><vPIS>0.07</vPIS></PISAliq>"));
+  assert.ok(xml.includes("<ICMSTot><vBC>14.00</vBC><vICMS>2.80</vICMS><vICMSDeson>0.00</vICMSDeson><vFCP>0.20</vFCP>"));
+  assert.ok(xml.includes("<vPIS>0.12</vPIS><vCOFINS>0.54</vCOFINS>") && xml.includes("<vNF>26.00</vNF>"));
+  validarXsd(await nfeAssinada(n));
+});
+
+test("regime normal com IBS/CBS: gIBSCBS sem cAtivSN e sem tpRegimeIBSCBS", async () => {
+  const n = nota({ emit: emitNormal, itens: [normal({ cst_icms: "00", p_icms: 18 })], pagamentos: [{ forma: "pix", valor: 900 }],
+    ibscbs: { regime: "regular", pIBSUF: 0.1, pIBSMun: 0, pCBS: 0.9 } });
+  const { xml } = montarInfNFe(n);
+  assert.ok(xml.includes("<gIBSCBS>") && !xml.includes("cAtivSN") && !xml.includes("tpRegimeIBSCBS"));
+  validarXsd(await nfeAssinada(n));
+});
+
+test("regime normal recusa o que ainda não emite certo", () => {
+  const base = { emit: emitNormal, pagamentos: [{ forma: "pix", valor: 900 }] };
+  assert.throws(() => montarInfNFe(nota({ ...base, itens: [normal({ cst_icms: null })] })), /falta o CST do ICMS/);
+  assert.throws(() => montarInfNFe(nota({ ...base, itens: [normal({ cst_icms: "10" })] })), /CST 10 do ICMS ainda não/);
+  assert.throws(() => montarInfNFe(nota({ ...base, itens: [normal({ cst_icms: "00" })] })), /falta a alíquota do ICMS/);
+  assert.throws(() => montarInfNFe(nota({ ...base, itens: [normal({ cst_icms: "00", p_icms: 18 })], ibscbs: SN })), /só para o Simples/);
+  assert.throws(() => montarInfNFe(nota({ emit: { ...emit, crt: 4 } })), /CRT 4/);
 });
