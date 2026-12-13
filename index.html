@@ -1062,7 +1062,7 @@ function mpTratar(c){const p=pagReal;if(!p)return true;const st=c.status;
   falar(tit+(soPixDireto()?'. Toque em gerar outro Pix.':'. Tente de novo ou escolha outra forma.'));navigator.vibrate?.([200,80,200]);return true}
  const m=$('#pagMsg'),sb=$('#pagSub');
  if(st==='verificar'){if(m)m.textContent='Confira a tela da maquininha'}
- else if(st==='na_maquininha'){if(p.q92){$('#pagGuia')?.remove();if(m){m.style.fontSize='';m.style.fontWeight=''}if(sb)sb.style.fontSize=''}if(m&&!p.cancelando)m.textContent='Siga as instruções na maquininha';if(sb)sb.textContent=(p.forma==='debito'?'Débito':'Crédito à vista')+' · '+brl(p.total)}
+ else if(st==='na_maquininha'){if(p.q92)$('#pagGuia')?.remove();if(m&&!p.cancelando){m.textContent='Siga as instruções na maquininha';m.style.fontSize='30px';m.style.fontWeight='800';m.style.lineHeight='1.2'}if(sb)sb.style.fontSize='18px';if(sb)sb.textContent=(p.forma==='debito'?'Débito':'Crédito à vista')+' · '+brl(p.total)}
  return false}
 
 // ---------- cupom de desconto: o caixa guarda só o código; o desconto é conferido e calculado no servidor ----------
