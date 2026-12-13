@@ -108,7 +108,7 @@ function cmp(a, b, rot, { tipo = 'rs', inverso = false } = {}) {
 function barraPeriodo(esc, ls) {
   return `<div class="fnbar">
     <div class="fnseg" role="tablist">${PERIODOS.map(([k, n]) => `<button class="${F.per === k ? 'on' : ''}" data-per="${k}">${n}</button>`).join('')}</div>
-    <div class="fndatas" ${F.per === 'outro' ? '' : 'hidden'}><input type="date" id="fDe" value="${F.de}"><span class="mu">até</span><input type="date" id="fAte" value="${F.ate}"></div>
+    <div class="fndatas" ${F.per === 'outro' ? '' : 'hidden'}><label><span>De</span><input type="date" id="fDe" value="${F.de}" max="${iso(new Date())}"></label><label><span>Até</span><input type="date" id="fAte" value="${F.ate}" max="${iso(new Date())}"></label><span class="fncomp mu sm" id="fComp"></span></div>
     <span class="fnquando mu sm" id="fQuando"></span><span class="sp"></span>
     ${ls.length > 1 ? `<select id="fLoja" style="width:200px"><option value="">Todas as lojas</option>${ls.map(l => `<option value="${l.id}" ${F.loja === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>` : ''}
     <label class="chk"><input type="checkbox" id="fTeste" ${F.teste ? 'checked' : ''}> Incluir testes</label></div>`;
@@ -120,6 +120,14 @@ function ligarBarra(C, el, refazer) {
   if ($('#fDe')) { $('#fDe').onchange = datas; $('#fAte').onchange = datas; }
   if ($('#fLoja')) $('#fLoja').onchange = e => { F.loja = e.target.value; refazer(); };
   $('#fTeste').onchange = e => { F.teste = e.target.checked; refazer(); };
+}
+// texto "comparando com" do período personalizado: mesmo número de dias, logo antes
+function mostrarComp(el, P) {
+  const c = el.querySelector('#fComp'); if (!c) return;
+  if (F.per !== 'outro') { c.textContent = ''; return; }
+  const q = el.querySelector('#fQuando'); if (q) q.textContent = ''; // as datas já estão nos campos
+  const n = Math.round((P.fim - P.ini) / 864e5);
+  c.textContent = `${n} ${n === 1 ? 'dia' : 'dias'} · comparado com ${descrPeriodo({ ini: P.antIni, fim: P.antFim })}`;
 }
 const descrPeriodo = P => {
   const f = mais(P.fim, P.fim.getHours() || P.fim.getMinutes() ? 0 : -1), a = iso(P.ini), b = iso(f);
@@ -152,7 +160,7 @@ export async function dashInicio(C, el) {
   const refazer = () => dashInicio(C, el);
   el.innerHTML = `<div class="fnhead2"><h2>Resultado</h2>${barraPeriodo(esc, ls)}</div><div id="fCorpo">${skeleton()}</div>`;
   ligarBarra(C, el, refazer);
-  const P = periodo(); el.querySelector('#fQuando').textContent = descrPeriodo(P);
+  const P = periodo(); el.querySelector('#fQuando').textContent = descrPeriodo(P); mostrarComp(el, P);
   let D; try { D = await buscar(C, P); } catch (e) { el.querySelector('#fCorpo').innerHTML = `<p class="vazio">Não foi possível carregar o resultado: ${esc(e.message)}</p>`; return; }
   const Cp = el.querySelector('#fCorpo'); if (!Cp || !Cp.isConnected) return;
   const R = somar(D.atual, F.loja), A = D.ant ? somar(D.ant, F.loja) : null, Y = D.ano ? somar(D.ano, F.loja) : null;
@@ -183,7 +191,7 @@ export async function telaFinanceiro(C) {
     ${barraPeriodo(esc, ls)}<div id="fCorpo">${skeleton()}</div>`;
   ligarBarra(C, M, refazer);
   if (dono) $('#fTaxas').onclick = () => editarTaxas(C, refazer);
-  const P = periodo(); $('#fQuando').textContent = descrPeriodo(P);
+  const P = periodo(); $('#fQuando').textContent = descrPeriodo(P); mostrarComp(M, P);
   let D; try { D = await buscar(C, P); } catch (e) { $('#fCorpo').innerHTML = `<p class="vazio">Não foi possível carregar: ${esc(e.message)}</p>`; return; }
   const Cp = $('#fCorpo'); if (!Cp || S.tela !== 'fin') return;
   const R = somar(D.atual, F.loja), A = D.ant ? somar(D.ant, F.loja) : null, Y = D.ano ? somar(D.ano, F.loja) : null, T = R.tot;
