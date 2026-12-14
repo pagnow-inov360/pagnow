@@ -3,7 +3,8 @@
 //   manda o resumo da inteligência (última análise salva pelo Painel), compras e contas que vencem.
 // - "teste": a própria pessoa logada pede um aviso de teste nos aparelhos dela.
 // - "diario" inclui a conferência dos caixas (quiosque, bateria, maquininha, sinal).
-// - "caixa": chamado pelo banco (caixas_alerta, a cada minuto) quando um caixa da loja fica 3 min sem sinal e quando volta.
+// - "caixa": chamado pelo banco (caixas_alerta, a cada minuto) quando um caixa da loja fica 3 min sem sinal e quando volta;
+//   também o alarme antifurto e o bloqueio facial (evento "rosto"), chamados pela função pdv.
 // - "sem_foto": chamado pelo banco a cada 30 min (8h às 20h). Procura pelo código de barras a foto dos produtos ativos
 //   novos sem foto e grava se achar; depois avisa, num aviso só por empresa, quais continuam sem foto.
 // O dono decide em Configurações › Avisos se a empresa recebe, quem recebe (dono, gerente) e quais tipos.
@@ -166,7 +167,7 @@ function duracao(ms: number) {
 async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: string, reaberto: boolean) {
   const evento = eventoIn === "fora" ? "internet" : eventoIn;
   const tipo = tipoIn === "sistema" ? "sistema" : "internet";
-  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou", "maquininha", "alarme"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
+  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou", "maquininha", "alarme", "rosto"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
   const { data: d } = await db.from("dispositivos").select("id,nome,empresa_id,local_id").eq("id", dispId).maybeSingle();
   if (!d) return { enviados: 0 };
   const { data: emp } = await db.from("empresas").select("id,inteligencia").eq("id", d.empresa_id).maybeSingle();
@@ -190,6 +191,8 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
     else if (motivo === "religou") av = { titulo: `ALARME: tablet religado sem PIN em ${nome}`, texto: `O tablet do caixa foi desligado sem o PIN e ligou de novo às ${quando}. A sirene está tocando e a câmera grava vídeo e áudio. Veja em Vídeos de segurança.${atraso}`, tela: "vid", chave: ch };
     else av = { titulo: `ALARME: tablet retirado em ${nome}`, texto: `O tablet do caixa saiu do carregador e foi mexido às ${quando}. A sirene está tocando e a câmera grava vídeo e áudio. Veja em Vídeos de segurança e confira a câmera da loja.${atraso}`, tela: "vid", chave: ch };
   }
+  // bloqueio facial: o caixa reconheceu alguém da lista e não deixou comprar (o nome não vai no aviso: aparece na tela bloqueada do celular)
+  else if (evento === "rosto") av = { titulo: `Bloqueio facial: ${nome}`, texto: `O caixa reconheceu uma pessoa da lista de bloqueio às ${quando} e não liberou a compra. Confira a foto em Prevenção › Bloqueio facial e marque se era a pessoa.`, tela: "rbl", chave: "rosto-" + d.id };
   else if (evento === "sistema") av = { titulo: `Sistema fora do ar: ${nome}`, texto: `O PagNow saiu da tela às ${quando} e o tablet está liberado. Confira a câmera da loja e volte o PagNow para a tela.`, tela: "cx", chave };
   else av = {
     titulo: `${tipo === "sistema" ? "Sistema de volta" : reaberto ? "Sistema de volta" : "Internet de volta"}: ${nome}`,

@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
     const [{ data: precos }, { data: emp }, { data: loja }, { data: saldos }] = await Promise.all([
       db.from("precos_local").select("preco, ativo_no_mix, produtos!inner(id, nome, ean, unidade, ativo, idade_minima, categoria_id, esconder_lista, nao_controla_estoque, produto_codigos(ean, quantidade))").eq("local_id", d.local_id).eq("ativo_no_mix", true),
       db.from("empresas").select("nome_exibicao, cores, gravacao, dias_video, logo_path").eq("id", d.empresa_id).single(),
-      db.from("locais").select("nome, teste, sem_estoque, caixa_sem_categorias, caixa_toque, caixa_so_pix").eq("id", d.local_id).single(),
+      db.from("locais").select("nome, teste, sem_estoque, caixa_sem_categorias, caixa_toque, caixa_so_pix, rosto_bloqueio").eq("id", d.local_id).single(),
       db.from("saldos_estoque").select("produto_id, saldo").eq("local_id", d.local_id),
     ]);
     await db.from("dispositivos").update({ ultimo_sinal: new Date().toISOString() }).eq("id", d.id);
@@ -188,7 +188,7 @@ Deno.serve(async (req) => {
     const trava = (tv as any)?.trava?.ligada !== false;
     // maquininha do caixa escolhida no Painel: "pagbank" = Moderninha Pro 2 pelo app Android (Bluetooth); as outras vão pela função cartao
     const maquininha = (d as any).maquininha_principal ?? "mercadopago";
-    return json({ trava, maquininha, empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, sem_estoque: loja?.sem_estoque === "esconder" || estrito ? "esconder" : "apagado", controla_estoque: controla, sem_categorias: semCats, toque: !!loja?.caixa_toque, so_pix: !!loja?.caixa_so_pix, aparelho: d.nome, gravacao, produtos, categorias, mais_vendidos, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), atualizado: new Date().toISOString() });
+    return json({ trava, maquininha, empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, sem_estoque: loja?.sem_estoque === "esconder" || estrito ? "esconder" : "apagado", controla_estoque: controla, sem_categorias: semCats, toque: !!loja?.caixa_toque, so_pix: !!loja?.caixa_so_pix, aparelho: d.nome, gravacao, produtos, categorias, mais_vendidos, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), rosto: !!(loja as any)?.rosto_bloqueio, atualizado: new Date().toISOString() });
   }
 
   // preços sempre daqui: o aparelho nunca define o valor
@@ -363,6 +363,48 @@ Deno.serve(async (req) => {
     const { error } = await db.rpc("avisos_caixa2", { p_disp: d.id, p_evento: "alarme", p_desde: em, p_tipo: chave, p_reaberto: b.atrasado === true });
     if (error) console.error("alarme: aviso", error.message);
     return json({ ok: true });
+  }
+
+  // ---------- bloqueio facial (Painel › Prevenção › Bloqueio facial) ----------
+  // A lista vai só para caixa de loja com a opção ligada e fica na memória do tablet (não entra no catálogo guardado).
+  // O tablet compara ali mesmo; o rosto de quem não está na lista nunca chega aqui.
+  if (acao === "rosto_lista") {
+    const { data: loja } = await db.from("locais").select("rosto_bloqueio").eq("id", d.local_id).maybeSingle();
+    if (!loja?.rosto_bloqueio) return json({ ligado: false, lista: [] });
+    // limpeza (LGPD): bloqueio vencido sai com fotos e vídeo; foto de ocorrência com mais de 90 dias some
+    const hoje = new Date().toISOString().slice(0, 10);
+    const { data: venc } = await db.from("rosto_bloqueados").select("id, nome, valor_devido, fotos, video_path").eq("empresa_id", d.empresa_id).lt("valido_ate", hoje).limit(50);
+    if (venc?.length) {
+      await db.storage.from("seguranca").remove(venc.flatMap((v: any) => [...(v.fotos ?? []), v.video_path]).filter(Boolean));
+      await db.from("rosto_liberacoes").insert(venc.map((v: any) => ({ empresa_id: d.empresa_id, nome: v.nome, motivo: "vencido", valor_devido: v.valor_devido, liberado_por: null })));
+      await db.from("rosto_bloqueados").delete().in("id", venc.map((v: any) => v.id));
+    }
+    const { data: velhas } = await db.from("rosto_ocorrencias").select("id, foto_path").eq("empresa_id", d.empresa_id).not("foto_path", "is", null).lt("ocorrido_em", new Date(Date.now() - 90 * 86400000).toISOString()).limit(100);
+    if (velhas?.length) { await db.storage.from("seguranca").remove(velhas.map((v: any) => v.foto_path)); await db.from("rosto_ocorrencias").update({ foto_path: null }).in("id", velhas.map((v: any) => v.id)); }
+    const { data: bl, error } = await db.from("rosto_bloqueados").select("id, nome, descritores, lojas").eq("empresa_id", d.empresa_id).eq("ativo", true).gte("valido_ate", hoje);
+    if (error) return erro("Não foi possível ler a lista", 500);
+    const lista = (bl ?? []).filter((x: any) => !x.lojas?.length || x.lojas.includes(d.local_id)).map((x: any) => ({ id: x.id, d: x.descritores }));
+    return json({ ligado: true, limiar: 0.42, lista });
+  }
+
+  // o caixa reconheceu alguém da lista e bloqueou a compra: registra, devolve link para a foto do momento e avisa dono e gerente
+  if (acao === "rosto_alerta") {
+    if (!uuidOk(b.bloqueado_id)) return erro("Cadastro inválido");
+    const { data: p } = await db.from("rosto_bloqueados").select("id, nome").eq("id", b.bloqueado_id).eq("empresa_id", d.empresa_id).maybeSingle();
+    if (!p) return erro("Cadastro não encontrado", 404);
+    const em = typeof b.em === "string" && !isNaN(Date.parse(b.em)) && Math.abs(Date.now() - Date.parse(b.em)) < 86400000 ? new Date(b.em).toISOString() : new Date().toISOString();
+    // a mesma pessoa no mesmo caixa: um registro a cada 3 minutos
+    const { data: rec } = await db.from("rosto_ocorrencias").select("id").eq("dispositivo_id", d.id).eq("bloqueado_id", p.id).gt("ocorrido_em", new Date(Date.parse(em) - 3 * 60000).toISOString()).limit(1);
+    if (rec?.length) return json({ ok: true, repetido: true });
+    const id = crypto.randomUUID();
+    const path = `${d.empresa_id}/rosto/oc/${em.slice(0, 10)}/${id}.jpg`;
+    const dist = Number(b.distancia);
+    const { error } = await db.from("rosto_ocorrencias").insert({ id, empresa_id: d.empresa_id, local_id: d.local_id, dispositivo_id: d.id, bloqueado_id: p.id, nome: p.nome, distancia: Number.isFinite(dist) ? Math.round(dist * 1000) / 1000 : null, foto_path: path, ocorrido_em: em });
+    if (error) return erro("Não foi possível registrar", 500);
+    const { data: up } = await db.storage.from("seguranca").createSignedUploadUrl(path);
+    const { error: eAv } = await db.rpc("avisos_caixa2", { p_disp: d.id, p_evento: "rosto", p_desde: em, p_tipo: p.nome, p_reaberto: false });
+    if (eAv) console.error("rosto: aviso", eAv.message);
+    return json({ ok: true, id, url: up?.signedUrl ?? null });
   }
 
   if (acao === "evento") {
