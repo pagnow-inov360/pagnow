@@ -452,7 +452,7 @@ async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)|
  if(!m?.length){await sb.auth.signOut();telaLogin('entrar','Este login não tem acesso de dono ou gerente.');return}
  S.papel=m[0].papel;
  // teste grátis (gestao/licenca.js): fim do prazo fecha o Painel; no ambiente de demonstração a verificação em duas etapas é opcional
- const LIC=await import('./licenca.js?v=2');
+ const LIC=await import('./licenca.js?v=3');
  const {data:lic}=await sb.from('empresas').select('nome_exibicao,razao_social,licenca,teste_ate,teste_modo').eq('id',m[0].empresa_id).single();
  if(lic&&LIC.estado(lic).tipo==='fim'){LIC.telaFim({$,esc,sb,logoPN},lic);return}
  // verificação em duas etapas (obrigatória para o dono): gestao/mfa.js

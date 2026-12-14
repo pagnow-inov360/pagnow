@@ -1,8 +1,8 @@
-// Teste grátis de 15 dias: faixa com os dias que faltam e tela de fim do teste.
+// Teste grátis de 30 dias: faixa com os dias que faltam e tela de fim do teste.
 // A licença fica em empresas.licenca / teste_ate / teste_modo e só o servidor muda (gatilho no banco).
 // No fim do prazo o banco pausa os caixas da empresa (licencas_vencer, a cada 10 min); aqui o Painel fecha junto.
 const WHATS = '5585999017203';
-const PRECO = 'R$ 149 por loja/mês';
+const PRECO = 'R$ 169 por loja/mês na Campanha 2027 (preço normal R$ 234)';
 
 export function estado(emp) {
   const lic = emp?.licenca || 'ativa';
@@ -31,7 +31,7 @@ function css() {
   .licbar .demo{font-style:normal;display:inline-block;margin-left:8px;padding:2px 8px;border-radius:99px;background:var(--p3);color:var(--ink);font-size:11px;font-weight:700;vertical-align:2px}
   .licfim{max-width:520px}
   .licfim h1{font-size:26px;margin:0}.licfim ul{margin:0;padding-left:18px;color:var(--mu);display:grid;gap:6px}
-  .licfim .preco{display:flex;align-items:baseline;gap:8px}.licfim .preco b{font-size:30px}.licfim .preco span{color:var(--mu)}`;
+  .licfim .preco{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.licfim .preco s{color:var(--mu);font-size:17px;font-weight:600;text-decoration-thickness:2px}.licfim .preco b{font-size:30px}.licfim .preco span{color:var(--mu)}`;
   document.head.appendChild(s);
 }
 
@@ -58,7 +58,7 @@ export function telaFim({ $, esc, sb, logoPN }, emp) {
     <img class="pnlogo" src="${logoPN()}" alt="PagNow">
     <div><h1>Seu teste grátis terminou</h1>
     <p class="mu">${esc(emp.nome_exibicao || '')}: ${e.simulado ? 'o ambiente de demonstração' : 'seus produtos, vendas e configurações'} ficam guardados. Assine para continuar de onde parou.</p></div>
-    <div class="preco"><b>R$ 149</b><span>por loja/mês · sem implantação</span></div>
+    <div class="preco"><s>R$ 234</s><b>R$ 169</b><span>por loja/mês · Campanha 2027 · sem implantação</span></div>
     <ul><li>Caixa de autoatendimento com Pix e maquininha</li><li>Painel, estoque, abastecimento e financeiro</li><li>Suporte pelo WhatsApp</li></ul>
     <a class="btn pri" target="_blank" rel="noopener" href="${linkAssinar(emp)}">Assinar pelo WhatsApp</a>
     <button class="lnk" type="button" id="licSair" style="justify-self:center">Sair</button>
