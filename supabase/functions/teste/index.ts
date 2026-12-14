@@ -1,6 +1,6 @@
-// Teste grátis de 15 dias do PagNow (página pública /teste/).
+// Teste grátis de 30 dias do PagNow (página pública /teste/).
 // - "cnpj": a Inteligência lê o CNPJ na Receita (BrasilAPI) e sugere nome, endereço, fuso e o tipo de negócio.
-// - "criar": cria o login do dono, a empresa (licença 'teste' por 15 dias), a loja, o estoque central,
+// - "criar": cria o login do dono, a empresa (licença 'teste' por 30 dias), a loja, o estoque central,
 //   os grupos fiscais do Simples, o mix inicial com fotos padronizadas e, no ambiente simulado,
 //   21 dias de vendas de demonstração. Devolve o código para ligar o caixa no tablet/celular.
 // Sem login (verify_jwt desligado): limita 3 cadastros por IP a cada 24 h e usa campo-isca contra robôs.
@@ -16,7 +16,7 @@ let C: Record<string, string> = {};
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...C, "Content-Type": "application/json" } });
 const erro = (m: string, s = 400) => json({ erro: m }, s);
 
-const DIAS = 15;
+const DIAS = 30;
 const soDig = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 const texto = (v: unknown, n: number) => String(v ?? "").trim().replace(/\s+/g, " ").slice(0, n);
 async function sha256(t: string) {

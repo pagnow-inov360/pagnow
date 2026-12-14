@@ -1,4 +1,4 @@
-// Teste grátis de 15 dias: faixa com os dias que faltam e tela de fim do teste.
+// Teste grátis de 30 dias: faixa com os dias que faltam e tela de fim do teste.
 // A licença fica em empresas.licenca / teste_ate / teste_modo e só o servidor muda (gatilho no banco).
 // No fim do prazo o banco pausa os caixas da empresa (licencas_vencer, a cada 10 min); aqui o Painel fecha junto.
 const WHATS = '5585999017203';
