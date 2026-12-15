@@ -22,6 +22,11 @@ const TERMINAL_VIRTUAL = "NEWLAND_N950__SBX0000001";
 // sinal que mantém a Point acordada (ação "acordar")
 const PASSO_SINAL = 15; // minutos (Tom pediu 15 em 03/12, depois de a Point amanhecer fora do ar com 20)
 const PASSO_SINAL_NOITE = 5; // minutos: todo dia das 22h às 6h (Brasília); para na primeira venda aprovada após as 5h (Tom, 04/12)
+// teste de recusa: a Point do Benvinda (N950), depois de horas sem venda, cancela sozinha a cobrança em ~3 s (cancel_by_terminal)
+// e só volta a aceitar quando alguém toca em Atualizar nela. O sinal deixa a cobrança de teste na tela por até este tempo
+// antes de cancelar; se a própria maquininha cancelar nesse meio tempo, o sinal fica marcado como "recusou" e o dono é avisado.
+const ESPERA_RECUSA = 6000; // ms
+const AVISO_RECUSA_MIN = 180; // no máximo 1 aviso de recusa por caixa a cada 3 h
 const EXPIRA = "PT3M"; // a maquininha desiste sozinha depois de 3 minutos
 // marca da cobrança que não chegou na maquininha em 20 s (o caixa avisa); também aparece na conferência das 8h
 const SEM_RESPOSTA = "Maquininha não respondeu em 20 s";
@@ -599,6 +604,17 @@ Deno.serve(async (req) => {
       if (q.ok) st = String(q.corpo?.status ?? st);
     }
     if (st !== "created") { chegou = true; ms = Date.now() - ini; }
+    // espera alguns segundos sem cancelar: a maquininha que vai recusar a próxima compra cancela o teste sozinha
+    let recusou = false;
+    if (st === "at_terminal") {
+      const ate = Date.now() + ESPERA_RECUSA;
+      while (st === "at_terminal" && Date.now() < ate) {
+        await new Promise((z) => setTimeout(z, 1500));
+        const q = await mp(tk, `/v1/orders/${encodeURIComponent(oid)}`);
+        if (q.ok) st = String(q.corpo?.status ?? st);
+      }
+      recusou = st === "canceled"; // ninguém pediu o cancelamento: foi a maquininha
+    }
     const cancelar = (n: number) => mp(tk, `/v1/orders/${encodeURIComponent(oid)}/cancel`, { method: "POST", headers: { "x-allow-cancelable-status": "at_terminal" } }, `beep-sinal-cancelar-${oid}-${n}`);
     if (st === "created" || st === "at_terminal") {
       const c1 = await cancelar(1);
@@ -614,8 +630,26 @@ Deno.serve(async (req) => {
       estornado = e.ok;
       if (e.ok) st = String(e.corpo?.status ?? "refunded");
     }
-    await reg({ chegou, ms, mp_order_id: oid, status_final: st, estornado });
-    return json({ ok: true, chegou, ms, status: st, estornado });
+    // recusou: avisa o dono/gerente no celular para tocarem em Atualizar na maquininha antes de a loja abrir.
+    // De madrugada (antes das 5h) só registra; o primeiro sinal depois das 5h avisa. No máximo 1 aviso a cada 3 h.
+    let avisou = false;
+    if (recusou && hBrt >= 5 && hBrt < 22) {
+      const { count } = await db.from("point_sinais").select("id", { count: "exact", head: true }).eq("dispositivo_id", d.id)
+        .eq("avisou", true).gte("criado_em", new Date(Date.now() - AVISO_RECUSA_MIN * 60_000).toISOString());
+      if (!count) {
+        try {
+          const { data: chave } = await db.rpc("fiscal_chave_interna");
+          const r = await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/avisos", {
+            method: "POST", signal: AbortSignal.timeout(15_000),
+            headers: { "Content-Type": "application/json", "x-beep-interno": String(chave ?? "") },
+            body: JSON.stringify({ acao: "caixa", dispositivo: d.id, evento: "maquininha", tipo: "recusa", desde: new Date(ini).toISOString() }),
+          });
+          avisou = r.ok;
+        } catch { /* aviso é extra: nunca atrapalha o sinal */ }
+      }
+    }
+    await reg({ chegou, ms, mp_order_id: oid, status_final: st, estornado, recusou, avisou });
+    return json({ ok: true, chegou, ms, status: st, estornado, recusou });
   }
 
   // 1) inicia a cobrança: calcula o total e manda para a maquininha
