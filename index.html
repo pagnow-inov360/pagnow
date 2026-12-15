@@ -819,15 +819,17 @@ setInterval(()=>{if(rostoLigando||document.visibilityState!=='visible'||!telaCom
 // A lista (só os descritores, 128 números por foto) fica na memória do tablet, nunca no catálogo guardado.
 // A leitura roda aqui mesmo na câmera frontal; o rosto de quem não está na lista não é guardado nem enviado.
 // Bloqueia com 2 leituras parecidas seguidas (em até 8 s), para não confundir com uma leitura ruim.
-var rostoCfg={ligado:false,lista:[],limiar:.42,em:0},rostoLendo=false,rostoHits={},rostoLivres=0,rostoTick=0,rostoBloqAte=0,rostoVolta=null,rostoCarregando=null;
+var rostoCfg={ligado:false,lista:[],limiar:.42,em:0},rostoLendo=false,rostoHits={},rostoLivres=0,rostoTick=0,rostoBloqAte=0,rostoVolta=null,rostoCarregando=null,rostoMelhor=null,rostoDiag=0;
 function scriptRosto(){if(window.PagNowRosto)return Promise.resolve();return rostoCarregando||(rostoCarregando=new Promise((ok,falha)=>{const s=document.createElement('script');s.src='rosto.js?v=1';s.onload=ok;s.onerror=()=>{rostoCarregando=null;falha(new Error('rosto.js'))};document.head.appendChild(s)}))}
-function aplicarRosto(){const on=!!(cat&&cat.rosto);const a=$('#avisoRosto');if(a)a.hidden=!on;if(!on){rostoCfg={ligado:false,lista:[],limiar:.42,em:0};return}if(Date.now()-rostoCfg.em>4*60000)carregarListaRosto()}
+function aplicarRosto(){const on=!!(cat&&cat.rosto);const a=$('#avisoRosto');if(a)a.hidden=!on;if(!on){rostoCfg={ligado:false,lista:[],limiar:.42,em:0};return}if(Date.now()-rostoCfg.em>50000)carregarListaRosto()}
+// a lista de bloqueio se atualiza sozinha a cada minuto: quem acabou de ser cadastrado já é reconhecido
+setInterval(()=>{if(cat&&cat.rosto&&document.visibilityState==='visible')carregarListaRosto()},60000);
 async function carregarListaRosto(){try{const r=await api('rosto_lista');rostoCfg={ligado:!!r.ligado,lista:Array.isArray(r.lista)?r.lista:[],limiar:Number(r.limiar)||.42,em:Date.now()};if(rostoCfg.ligado&&rostoCfg.lista.length){await scriptRosto();window.PagNowRosto.carregar().catch(()=>{})}}catch(e){}}
 setInterval(async()=>{if(!rostoCfg.ligado||!rostoCfg.lista.length||!window.PagNowRosto||rostoLendo||document.visibilityState!=='visible'||!telaComRosto()||!rostoVivo())return;
  // depois de 8 leituras sem ninguém da lista, confere a cada 3 s em vez de 1,5 s (poupa o tablet)
  if(rostoLivres>=8&&(++rostoTick%2))return;
  const v=$('#vRosto');if(!v||v.readyState<2)return;rostoLendo=true;
- try{const r=await window.PagNowRosto.ler(v,{tamanho:224,minimo:60});if(!r||r.pequeno)return;const m=window.PagNowRosto.comparar(r.d,rostoCfg.lista);
+ try{const r=await window.PagNowRosto.ler(v,{tamanho:224,minimo:60});if(!r||r.pequeno)return;const m=window.PagNowRosto.comparar(r.d,rostoCfg.lista);if(m)rostoMelhor=Math.min(rostoMelhor==null?9:rostoMelhor,Math.round(m.dist*1000)/1000);
   if(m&&m.dist<rostoCfg.limiar){const h=rostoHits[m.id];rostoHits[m.id]=h&&Date.now()-h.t<8000?{n:h.n+1,t:Date.now()}:{n:1,t:Date.now()};if(rostoHits[m.id].n>=2)bloquearRosto(m)}else rostoLivres++}
  catch(e){}finally{rostoLendo=false}},1500);
 function fotoDoRosto(){return new Promise(res=>{try{const v=$('#vRosto'),c=document.createElement('canvas');c.width=v.videoWidth||320;c.height=v.videoHeight||240;c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(b=>res(b),'image/jpeg',.82)}catch(e){res(null)}})}
@@ -1167,7 +1169,7 @@ async function registrarCartao(p,r){const tot=p.total;
 function cancelar(motivo){if(pagReal){armarInatividade('pagamento');return}if(carrinho.length)pararGravacao(/Tempo/.test(motivo)?'abandonada':'cancelada');else pararGravacao(null);if(carrinho.length)api('evento',{tipo:'venda_cancelada',venda_id:vendaId,itens:carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}))}).catch(()=>{});const tinha=carrinho.length;limpar();if(!tinha){mostrar('espera');return}$('#ruimTxt').textContent=motivo+'. Devolva os produtos à prateleira.';mostrar('ruim');falar('Compra não finalizada. Devolva os produtos à prateleira.');navigator.vibrate?.([200,80,200]);setTimeout(()=>mostrar('espera'),6000)}
 // baixa o estoque guardado no tablet na hora da venda: o produto que zerou sai da tela sem esperar a próxima atualização (10 min)
 function baixaLocal(){try{if(!cat?.produtos)return;for(const i of carrinho){const p=cat.produtos.find(x=>x.id===i.id);if(p&&p.estoque!=null)p.estoque-=i.q}ls.set('bp-cat',cat)}catch(e){}}
-function limpar(){rostoHits={};rostoLivres=0;clearTimeout(vozT);vozPend.clear();fecharIdade(false);fecharCupom();cupom=null;maior18Em=null;carrinho=[];vendaId=null;iniciada=null;forma=null;desenhar()}
+function limpar(){rostoHits={};rostoLivres=0;if(cat&&cat.rosto&&rostoMelhor!=null&&Date.now()-rostoDiag>120000){rostoDiag=Date.now();setTimeout(()=>{telaEstado('na_tela');rostoMelhor=null},300)}clearTimeout(vozT);vozPend.clear();fecharIdade(false);fecharCupom();cupom=null;maior18Em=null;carrinho=[];vendaId=null;iniciada=null;forma=null;desenhar()}
 
 // ---------- admin escondido: 5 toques no logo + PIN ----------
 const hashPin=async p=>{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('beep:'+p));return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')};
@@ -1540,7 +1542,7 @@ function rtLigar(lojaId){if(!lojaId||!('WebSocket' in window))return;const tp='r
  ws.onerror=()=>{try{ws.close()}catch(e){}}}
 window.addEventListener('online',()=>{if(rtTopico)rtLigar(rtTopico.slice(17))});
 // "Sistema fora do ar": o caixa avisa na hora em que o PagNow abre, sai da tela ou volta (o servidor manda o aviso se ficar fora mais de 1 min)
-async function infoCaixa(){const i={web:1};try{const N=window.BeepNativo;if(N&&N.disponivel){i.v=N.versao();i.q=JSON.parse(N.quiosqueEstado());if(N.bateriaLivre)i.bat=!!N.bateriaLivre()}}catch(e){}try{const ks=await caches.keys();const n=ks.map(k=>+((/^beep-caixa-v(\d+)$/.exec(k)||[])[1]||0));if(n.length)i.sw=Math.max(...n)}catch(e){}return i}
+async function infoCaixa(){const i={web:1};try{if(cat&&cat.rosto)i.rosto={n:rostoCfg.lista.length,lig:rostoCfg.ligado,ha:rostoCfg.em?Math.round((Date.now()-rostoCfg.em)/1000):null,mod:!!window.PagNowRosto,cam:rostoVivo(),melhor:rostoMelhor}}catch(e){}try{const N=window.BeepNativo;if(N&&N.disponivel){i.v=N.versao();i.q=JSON.parse(N.quiosqueEstado());if(N.bateriaLivre)i.bat=!!N.bateriaLivre()}}catch(e){}try{const ks=await caches.keys();const n=ks.map(k=>+((/^beep-caixa-v(\d+)$/.exec(k)||[])[1]||0));if(n.length)i.sw=Math.max(...n)}catch(e){}return i}
 async function telaEstado(e){if(!token)return;const info=e==='fora'?null:await infoCaixa();try{fetch(SB_URL+'/rest/v1/rpc/caixa_tela',{method:'POST',keepalive:true,headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token,p_estado:e,p_info:info})}).catch(()=>{})}catch(x){}}
 window.beepSaiuTela=()=>telaEstado('fora');
 // ---------- trava antifurto (app Android): alarme, gravação de vídeo e áudio e aviso ao dono ----------
