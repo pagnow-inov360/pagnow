@@ -60,7 +60,7 @@ export async function telaBloqueio(c) {
     if (error) { i.checked = !i.checked; c.toast('Não foi possível salvar: ' + error.message); return }
     const r = ls.data?.find(l => l.id === i.dataset.lj); if (r) r.rosto_bloqueio = i.checked;
     i.closest('label').querySelector('small').textContent = i.checked ? 'Bloqueando pelo rosto' : 'Desligado';
-    c.toast(i.checked ? 'Ligado. O caixa da loja passa a bloquear em até 5 minutos.' : 'Desligado nesta loja.');
+    c.toast(i.checked ? 'Ligado. O caixa da loja passa a bloquear em até 10 minutos (ou na hora, ao reabrir o caixa).' : 'Desligado nesta loja.');
   });
 
   const abas = [['lista', `Lista de bloqueio · ${L.length}`], ['oc', `Bloqueios no caixa${pend ? ' · ' + pend + ' para conferir' : ''}`], ['lib', `Liberados · ${LB.length}`]];
@@ -152,7 +152,7 @@ export async function telaBloqueio(c) {
       if (error) { b.disabled = false; return c.toast('Não foi possível liberar: ' + error.message) }
       const arqs = (data?.arquivos || []).filter(Boolean);
       if (arqs.length) await sb.storage.from('seguranca').remove(arqs);
-      c.fechar(); c.toast(reg ? `${x.nome} liberado. Os caixas param de bloquear em até 5 minutos.` : 'Cadastro removido.');
+      c.fechar(); c.toast(reg ? `${x.nome} liberado. Os caixas param de bloquear em até 1 minuto.` : 'Cadastro removido.');
       telaBloqueio(c);
     };
   }
@@ -287,7 +287,7 @@ async function cadastrar(c, lista, loja, videoInicial) {
         descritores: F.fotos.map(f => f.d), fotos,
       });
       if (error) throw error;
-      c.fechar(); c.toast(`${nome} cadastrado. Os caixas das lojas com bloqueio ligado passam a reconhecer em até 5 minutos.`);
+      c.fechar(); c.toast(`${nome} cadastrado. Os caixas das lojas com bloqueio ligado passam a reconhecer em até 1 minuto.`);
       telaBloqueio(c);
     } catch (x) {
       if (enviados.length) await sb.storage.from('seguranca').remove(enviados);
