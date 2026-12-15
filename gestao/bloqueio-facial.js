@@ -15,7 +15,7 @@ let carregando = null;
 function rosto() {
   if (window.PagNowRosto) return Promise.resolve(window.PagNowRosto);
   return carregando || (carregando = new Promise((ok, falha) => {
-    const s = document.createElement('script'); s.src = new URL('../rosto.js?v=1', import.meta.url).href;
+    const s = document.createElement('script'); s.src = new URL('../rosto.js?v=3', import.meta.url).href;
     s.onload = () => ok(window.PagNowRosto); s.onerror = () => { carregando = null; falha(new Error('Não carregou o leitor de rosto')) };
     document.head.appendChild(s);
   }));
@@ -27,6 +27,9 @@ async function links(sb, paths) {
   return new Map((data || []).filter(u => u.signedUrl).map(u => [u.path, u.signedUrl]));
 }
 
+// estilo do quadro da busca no vídeo (só desta tela)
+if (!document.getElementById('rc-css')) { const st = document.createElement('style'); st.id = 'rc-css'; st.textContent = '.rc-varre{padding:12px 14px;border-radius:12px;background:var(--p2);border:1px solid var(--line);margin:2px 0 10px;display:grid;gap:4px}.rc-varre.ok{border-color:rgba(34,197,94,.45)}.rc-varre.warn{border-color:rgba(245,158,11,.5)}.rc-varre.bad{border-color:rgba(239,68,68,.5)}'; document.head.appendChild(st) }
+
 export async function telaBloqueio(c) {
   const { sb, S, $, esc, lojas } = c, M = $('#main'), t0 = S.tela, pode = S.papel === 'dono' || S.papel === 'gerente';
   M.innerHTML = `<div class="head"><div><h1>Bloqueio facial</h1><p>Quem tem um delito comprovado em vídeo pode ser cadastrado aqui. O caixa reconhece o rosto na hora da compra, não libera e avisa você no celular. A comparação é feita no próprio tablet: o rosto dos outros clientes não é guardado. Cada cadastro vale 12 meses e sai na hora quando o débito é regularizado.</p></div>
@@ -36,7 +39,7 @@ export async function telaBloqueio(c) {
    <div class="row" id="rbAbas" style="gap:8px;margin-bottom:12px"></div><div id="rbCorpo"><p class="vazio">Carregando…</p></div>`;
   const desde30 = new Date(Date.now() - 30 * 86400000).toISOString();
   const [bl, oc, lb, ls] = await Promise.all([
-    sb.from('rosto_bloqueados').select('id,nome,motivo,ocorrido_em,local_id,video_path,valor_devido,lojas,fotos,descritores,valido_ate,ativo,criado_em').eq('empresa_id', S.emp.id).order('criado_em', { ascending: false }),
+    sb.from('rosto_bloqueados').select('id,nome,motivo,ocorrido_em,local_id,video_path,valor_devido,lojas,fotos,descritores,aprendidos,valido_ate,ativo,criado_em').eq('empresa_id', S.emp.id).order('criado_em', { ascending: false }),
     sb.from('rosto_ocorrencias').select('id,local_id,bloqueado_id,nome,distancia,foto_path,ocorrido_em,revisao').eq('empresa_id', S.emp.id).order('ocorrido_em', { ascending: false }).limit(500),
     sb.from('rosto_liberacoes').select('id,nome,motivo,valor_devido,obs,liberado_em').eq('empresa_id', S.emp.id).order('liberado_em', { ascending: false }).limit(300),
     sb.from('locais').select('id,rosto_bloqueio').eq('empresa_id', S.emp.id)]);
@@ -60,7 +63,7 @@ export async function telaBloqueio(c) {
     if (error) { i.checked = !i.checked; c.toast('Não foi possível salvar: ' + error.message); return }
     const r = ls.data?.find(l => l.id === i.dataset.lj); if (r) r.rosto_bloqueio = i.checked;
     i.closest('label').querySelector('small').textContent = i.checked ? 'Bloqueando pelo rosto' : 'Desligado';
-    c.toast(i.checked ? 'Ligado. O caixa da loja passa a bloquear em até 10 minutos (ou na hora, ao reabrir o caixa).' : 'Desligado nesta loja.');
+    c.toast(i.checked ? 'Ligado. O caixa da loja recebe a lista na hora.' : 'Desligado nesta loja.');
   });
 
   const abas = [['lista', `Lista de bloqueio · ${L.length}`], ['oc', `Bloqueios no caixa${pend ? ' · ' + pend + ' para conferir' : ''}`], ['lib', `Liberados · ${LB.length}`]];
@@ -82,7 +85,7 @@ export async function telaBloqueio(c) {
         desenhar: (Ls, box) => {
           box.innerHTML = `<div class="tblwrap"><table class="tbl mid"><thead><tr><th></th><th>Pessoa</th><th>Delito</th><th class="n" style="white-space:nowrap">Valor devido</th><th style="white-space:nowrap">Vale até</th><th class="n">Bloqueios</th><th></th></tr></thead><tbody>${Ls.map(x => `<tr>
             <td style="width:72px">${thumb(fotos.get(x.fotos?.[0]))}</td>
-            <td><b>${esc(x.nome)}</b><div class="mu sm">${x.lojas?.length ? 'Só em ' + esc(x.lojas.map(loja).join(', ')) : 'Todas as lojas'}</div></td>
+            <td><b>${esc(x.nome)}</b><div class="mu sm">${x.lojas?.length ? 'Só em ' + esc(x.lojas.map(loja).join(', ')) : 'Todas as lojas'} · ${(x.descritores?.length || 0) + (x.aprendidos?.length || 0)} rostos</div></td>
             <td><span style="white-space:nowrap">${esc(loja(x.local_id))}</span> <span class="mu sm num" style="white-space:nowrap">· ${quando(x.ocorrido_em)}</span><div class="mu sm" style="max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.motivo)}</div></td>
             <td class="n num">${brl(x.valor_devido)}</td><td class="num">${dia(x.valido_ate)}</td><td class="n num">${vezes(x.id)}</td>
             <td class="n" style="white-space:nowrap"><div class="row" style="gap:6px;justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm" data-ver="${x.id}">Ver</button>${pode ? `<button class="btn sm pri" data-lib="${x.id}">Débito regularizado</button>` : ''}</div></td></tr>`).join('') || `<tr><td colspan="7" class="vazio">${L.length ? 'Ninguém neste filtro.' : 'Ninguém na lista. Para cadastrar, tenha em mãos o vídeo do delito.'}</td></tr>`}</tbody></table></div>`;
@@ -106,7 +109,13 @@ export async function telaBloqueio(c) {
             const { error } = await sb.from('rosto_ocorrencias').update({ revisao: b.dataset.rev, revisado_por: S.user.id, revisado_em: new Date().toISOString() }).eq('id', b.dataset.id);
             if (error) return c.toast('Não foi possível salvar: ' + error.message);
             const o = O.find(x => x.id === b.dataset.id); if (o) o.revisao = b.dataset.rev;
-            c.toast(b.dataset.rev === 'engano' ? 'Marcado como engano. Se acontecer de novo, troque as fotos do cadastro por outras mais nítidas.' : 'Confirmado.');
+            // engano: o caixa tinha guardado aquela leitura no cadastro; tira para não repetir
+            if (b.dataset.rev === 'engano' && o?.bloqueado_id) {
+              const { data: cad } = await sb.from('rosto_bloqueados').select('aprendidos').eq('id', o.bloqueado_id).maybeSingle();
+              const ap = Array.isArray(cad?.aprendidos) ? cad.aprendidos : [];
+              if (ap.some(a => a.oc === o.id)) await sb.from('rosto_bloqueados').update({ aprendidos: ap.filter(a => a.oc !== o.id) }).eq('id', o.bloqueado_id);
+            }
+            c.toast(b.dataset.rev === 'engano' ? 'Marcado como engano. A leitura desse dia saiu do cadastro. Se acontecer de novo, troque o vídeo ou as fotos do cadastro.' : 'Confirmado.');
             corpo();
           });
         },
@@ -152,7 +161,7 @@ export async function telaBloqueio(c) {
       if (error) { b.disabled = false; return c.toast('Não foi possível liberar: ' + error.message) }
       const arqs = (data?.arquivos || []).filter(Boolean);
       if (arqs.length) await sb.storage.from('seguranca').remove(arqs);
-      c.fechar(); c.toast(reg ? `${x.nome} liberado. Os caixas param de bloquear em até 1 minuto.` : 'Cadastro removido.');
+      c.fechar(); c.toast(reg ? `${x.nome} liberado. Os caixas param de bloquear na hora.` : 'Cadastro removido.');
       telaBloqueio(c);
     };
   }
@@ -166,9 +175,13 @@ export async function telaBloqueio(c) {
 export function bloquearComVideo(c, video) { P.videoInicial = video; P.aba = 'lista'; c.ir('rbl') }
 
 // ---------- cadastro ----------
+// O rosto entra de 2 jeitos, sempre no MESMO formato que o caixa lê (ver rosto.js):
+//  - do vídeo: o Painel percorre o vídeo inteiro e guarda até 24 rostos bons da pessoa (ângulos e luz diferentes);
+//  - fotos: até 6 (de frente, nítidas).
+// Juntos, até 30 rostos por cadastro. Depois, a cada bloqueio, o caixa guarda mais 1 leitura da câmera da loja.
 async function cadastrar(c, lista, loja, videoInicial) {
   const { sb, S, $, esc, lojas } = c;
-  const F = { fotos: [], video: null };   // fotos: [{blob, d, url}]; video: {tipo:'caixa', v} | {tipo:'arquivo', file}
+  const F = { fotos: [], vid: [], ancora: null, video: null, url: null, rodada: 0 };   // fotos: [{blob, d, url}]; vid: [{d, quadro}]
   const lj = lojas().filter(l => !/lira\s*holanda/i.test(l.nome));
   const agora = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   $('#modal').classList.add('wide');
@@ -183,47 +196,77 @@ async function cadastrar(c, lista, loja, videoInicial) {
    <p class="opt-tit">Vídeo que comprova</p>
    <div class="row" style="gap:8px"><button class="btn sm" id="rcVidCaixa">Escolher vídeo do caixa</button><label class="btn sm" style="cursor:pointer">Enviar arquivo de vídeo<input id="rcVidArq" type="file" accept="video/*" hidden></label><span class="mu sm" id="rcVidNome">Nenhum vídeo escolhido</span></div>
    <div id="rcVidBox"></div>
-   <p class="opt-tit">Rosto</p>
-   <p class="mu sm">Pause o vídeo onde o rosto aparece de frente e toque em "Usar o rosto deste momento", ou envie fotos. Quanto mais fotos boas (até 5), melhor o caixa reconhece.</p>
+   <p class="opt-tit">Rostos</p>
+   <p class="mu sm">Ao escolher o vídeo, o PagNow passa por ele inteiro e guarda os rostos bons da pessoa, de vários ângulos e com luz diferente. Se aparecer mais de uma pessoa, pause no rosto certo e toque em "Esta é a pessoa". Fotos nítidas de frente também ajudam (até 6).</p>
+   <div id="rcVarre"></div>
    <div class="row" style="gap:8px"><label class="btn sm" style="cursor:pointer">Enviar fotos<input id="rcFotos" type="file" accept="image/*" multiple hidden></label><span class="mu sm" id="rcRostoMsg"></span></div>
    <div class="row" id="rcThumbs" style="gap:10px;flex-wrap:wrap"></div>
    <div class="row"><span class="sp"></span><button class="btn" data-close>Cancelar</button><button class="btn pri" id="rcSalvar">Cadastrar</button></div>`);
   const msg = t => { $('#rcRostoMsg').textContent = t };
+  const urlDe = q => q.url || (q.url = q.quadro.toDataURL('image/jpeg', 0.85));
   const thumbs = () => {
-    $('#rcThumbs').innerHTML = F.fotos.map((f, i) => `<div style="position:relative"><img src="${f.url}" alt="" style="width:88px;height:88px;object-fit:cover;border-radius:12px;display:block"><button class="lnk" data-rm="${i}" aria-label="Tirar esta foto" style="position:absolute;top:4px;right:4px;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;width:24px;height:24px;display:grid;place-items:center;padding:0">×</button></div>`).join('');
+    const vs = F.vid.slice(0, 12);
+    $('#rcThumbs').innerHTML = F.fotos.map((f, i) => `<div style="position:relative"><img src="${f.url}" alt="" style="width:76px;height:76px;object-fit:cover;border-radius:12px;display:block"><button class="lnk" data-rm="${i}" aria-label="Tirar esta foto" style="position:absolute;top:4px;right:4px;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;width:22px;height:22px;display:grid;place-items:center;padding:0">×</button></div>`).join('')
+      + vs.map(q => `<img src="${urlDe(q)}" alt="" title="Rosto tirado do vídeo" style="width:76px;height:76px;object-fit:cover;border-radius:12px;display:block;outline:1px solid var(--line)">`).join('')
+      + (F.vid.length > vs.length ? `<div style="width:76px;height:76px;border-radius:12px;display:grid;place-items:center;background:var(--p2);font-weight:700">+${F.vid.length - vs.length}</div>` : '');
     $('#rcThumbs').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { F.fotos.splice(Number(b.dataset.rm), 1); thumbs() });
   };
-  // acha o rosto, recorta com folga e guarda o descritor
-  async function addRosto(fonte, w, h) {
-    if (F.fotos.length >= 5) return msg('Já tem 5 fotos. Tire uma para pôr outra.');
-    msg('Procurando o rosto…');
+  const parecido = (R, d) => { for (const x of lista) for (const e of x.descritores || []) if (R.distancia(d, e) < R.LIMIAR) return x.nome; return null };
+
+  // ---- varredura do vídeo ----
+  async function varrer() {
+    if (!F.url) return;
+    const rodada = ++F.rodada, box = $('#rcVarre');
+    const barra = (p, k) => { if (rodada !== F.rodada) return; box.innerHTML = `<div class="rc-varre"><div class="row" style="justify-content:space-between"><b>Buscando o rosto no vídeo inteiro…</b><span class="mu sm num">${Math.round(p * 100)}% · ${k} ${k === 1 ? 'rosto visto' : 'rostos vistos'}</span></div><div style="height:6px;border-radius:99px;background:var(--p2);margin-top:8px;overflow:hidden"><div style="height:100%;width:${Math.round(p * 100)}%;background:var(--y);transition:width .2s"></div></div></div>` };
+    barra(0, 0);
     try {
       const R = await rosto();
-      const r = await R.ler(fonte, { preciso: true, minimo: 40 });
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.crossOrigin = 'anonymous'; v.preload = 'auto'; v.src = F.url;
+      const r = await R.doVideo(v, { ancora: F.ancora, max: 24, progresso: barra, parar: () => rodada !== F.rodada || !document.body.contains(box) });
+      v.removeAttribute('src'); v.load();
+      if (rodada !== F.rodada) return;
+      F.vid = r.rostos; thumbs();
+      const n = r.rostos.length, dup = n && parecido(R, r.rostos[0].d);
+      const nivel = n >= 8 ? 'ok' : n >= 3 ? 'warn' : 'bad';
+      const txt = !n ? 'Não achei um rosto bom no vídeo. Use outro trecho em que a pessoa olha para o caixa, ou envie fotos de frente.'
+        : n < 3 ? `Só ${n} ${n === 1 ? 'rosto bom' : 'rostos bons'} no vídeo: o rosto aparece pouco, de lado ou longe. O caixa pode demorar ou falhar. Envie também fotos de frente.`
+        : n < 8 ? `${n} rostos bons tirados do vídeo. Dá para usar; com mais fotos de frente o caixa acerta mais.`
+        : `${n} rostos bons tirados do vídeo, de ângulos e luz diferentes.`;
+      box.innerHTML = `<div class="rc-varre ${nivel}"><b>${txt}</b>${r.outros ? `<div class="mu sm">Apareceram outras pessoas no vídeo (${r.outros} ${r.outros === 1 ? 'rosto' : 'rostos'}); ficaram de fora. ${F.ancora ? '' : 'Se pegou a pessoa errada, pause no rosto certo e toque em "Esta é a pessoa".'}</div>` : ''}${dup ? `<div class="mu sm" style="color:var(--warn)">Atenção: parece com ${esc(dup)}, que já está na lista.</div>` : ''}</div>`;
+    } catch (e) { if (rodada === F.rodada) box.innerHTML = `<div class="rc-varre bad"><b>Não consegui ler o vídeo aqui: ${esc(e.message || String(e))}.</b><div class="mu sm">Pause no rosto e toque em "Esta é a pessoa", ou envie fotos.</div></div>` }
+  }
+
+  // foto enviada ou momento do vídeo: maior rosto, no formato do caixa
+  async function addFoto(fonte) {
+    if (F.fotos.length >= 6) return msg('Já tem 6 fotos. Tire uma para pôr outra.');
+    msg('Procurando o rosto…');
+    try {
+      const R = await rosto(), r = await R.daFoto(fonte);
       if (!r) return msg('Não achei um rosto nesta imagem. Escolha um momento com o rosto de frente e mais perto.');
-      // mesmo rosto de um cadastro que já existe?
-      for (const x of lista) for (const d of x.descritores || []) if (R.distancia(r.d, d) < R.LIMIAR) msg(`Atenção: parece com ${x.nome}, que já está na lista.`);
-      const k = 0.45, bx = r.caixa, cx = Math.max(0, bx.x - bx.w * k), cy = Math.max(0, bx.y - bx.h * k), cw = Math.min(w - cx, bx.w * (1 + 2 * k)), ch = Math.min(h - cy, bx.h * (1 + 2 * k));
-      const cv = document.createElement('canvas'), lado = 320; cv.width = lado; cv.height = Math.round(lado * ch / cw);
-      cv.getContext('2d').drawImage(fonte, cx, cy, cw, ch, 0, 0, cv.width, cv.height);
-      const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.88));
-      F.fotos.push({ blob, d: R.curto(r.d), url: URL.createObjectURL(blob) });
-      thumbs();
-      if (!/Atenção/.test($('#rcRostoMsg').textContent)) msg(r.quantos > 1 ? `Rosto guardado (havia ${r.quantos} pessoas; usei a mais próxima).` : 'Rosto guardado.');
+      const blob = await new Promise(ok => r.quadro.toBlob(ok, 'image/jpeg', 0.88));
+      F.fotos.push({ blob, d: R.curto(r.d), url: URL.createObjectURL(blob) }); thumbs();
+      const dup = parecido(R, r.d);
+      msg(dup ? `Atenção: parece com ${dup}, que já está na lista.` : r.quantos > 1 ? `Rosto guardado (havia ${r.quantos} pessoas; usei a mais próxima).` : 'Rosto guardado.');
+      return r.d;
     } catch (e) { msg('Não foi possível ler o rosto: ' + (e.message || e)) }
   }
   $('#rcFotos').onchange = async e => {
-    for (const f of [...e.target.files].slice(0, 5)) {
+    for (const f of [...e.target.files].slice(0, 6)) {
       const img = new Image(); img.src = URL.createObjectURL(f);
       try { await img.decode() } catch (_) { msg('Imagem inválida: ' + f.name); continue }
-      await addRosto(img, img.naturalWidth, img.naturalHeight);
+      await addFoto(img);
     }
     e.target.value = '';
   };
   function mostrarVideo(url, nome) {
+    F.url = url; F.ancora = null; F.vid = []; thumbs();
     $('#rcVidNome').textContent = nome;
-    $('#rcVidBox').innerHTML = `<video id="rcVid" src="${esc(url)}" controls playsinline crossorigin="anonymous" style="width:100%;max-height:46vh;border-radius:12px;background:#000;margin-top:6px"></video><div class="row" style="margin-top:8px"><span class="mu sm">Pause no rosto da pessoa.</span><span class="sp"></span><button class="btn sm pri" id="rcCap">${'Usar o rosto deste momento'}</button></div>`;
-    $('#rcCap').onclick = () => { const v = $('#rcVid'); if (!v.videoWidth) return msg('O vídeo ainda está carregando.'); v.pause(); addRosto(v, v.videoWidth, v.videoHeight) };
+    $('#rcVidBox').innerHTML = `<video id="rcVid" src="${esc(url)}" controls playsinline crossorigin="anonymous" style="width:100%;max-height:46vh;border-radius:12px;background:#000;margin-top:6px"></video><div class="row" style="margin-top:8px"><span class="mu sm">Mais de uma pessoa no vídeo? Pause no rosto certo.</span><span class="sp"></span><button class="btn sm pri" id="rcCap">Esta é a pessoa</button></div>`;
+    $('#rcCap').onclick = async () => {
+      const v = $('#rcVid'); if (!v.videoWidth) return msg('O vídeo ainda está carregando.'); v.pause();
+      const d = await addFoto(v); if (d) { F.ancora = d; varrer() }
+    };
+    varrer();
   }
   $('#rcVidArq').onchange = e => {
     const f = e.target.files[0]; if (!f) return;
@@ -258,14 +301,19 @@ async function cadastrar(c, lista, loja, videoInicial) {
     if (motivo.length < 10) return c.toast('Escreva o relato do que aconteceu');
     if (valor != null && !(valor >= 0)) return c.toast('Valor devido inválido');
     if (!F.video) return c.toast('Anexe o vídeo que comprova o delito');
-    if (!F.fotos.length) return c.toast('Falta o rosto: pause o vídeo no rosto ou envie uma foto');
+    if (!F.fotos.length && !F.vid.length) return c.toast('Falta o rosto: espere a busca no vídeo terminar, ou envie uma foto');
+    const R = await rosto();
     const b = e.currentTarget; b.disabled = true; b.textContent = 'Salvando…';
+    F.rodada++;   // para a varredura, se ainda estiver rodando
     const id = crypto.randomUUID(), base = `${S.emp.id}/rosto/${id}/`, enviados = [];
     try {
+      // fotos guardadas (para o Painel mostrar): as enviadas + os melhores rostos do vídeo, até 6
+      const blobs = F.fotos.map(f => f.blob);
+      for (const q of F.vid) { if (blobs.length >= 6) break; blobs.push(await new Promise(ok => q.quadro.toBlob(ok, 'image/jpeg', 0.85))) }
       const fotos = [];
-      for (const [i, f] of F.fotos.entries()) {
+      for (const [i, bl] of blobs.entries()) {
         const p = `${base}foto-${i + 1}.jpg`;
-        const { error } = await sb.storage.from('seguranca').upload(p, f.blob, { contentType: 'image/jpeg' });
+        const { error } = await sb.storage.from('seguranca').upload(p, bl, { contentType: 'image/jpeg' });
         if (error) throw error; enviados.push(p); fotos.push(p);
       }
       let video;
@@ -281,13 +329,14 @@ async function cadastrar(c, lista, loja, videoInicial) {
         if (error) throw error;
       }
       enviados.push(video);
+      const descritores = [...F.fotos.map(f => f.d), ...F.vid.map(q => R.curto(q.d))].slice(0, 30);
       const { error } = await sb.from('rosto_bloqueados').insert({
         id, empresa_id: S.emp.id, nome, motivo, ocorrido_em: new Date(q).toISOString(), local_id: local, video_path: video,
         video_origem: F.video.tipo === 'caixa' ? F.video.v.id : null, valor_devido: valor, lojas: $('#rcOnde').value === 'uma' ? [local] : null,
-        descritores: F.fotos.map(f => f.d), fotos,
+        descritores, fotos,
       });
       if (error) throw error;
-      c.fechar(); c.toast(`${nome} cadastrado. Os caixas das lojas com bloqueio ligado passam a reconhecer em até 1 minuto.`);
+      c.fechar(); c.toast(`${nome} cadastrado com ${descritores.length} ${descritores.length === 1 ? 'rosto' : 'rostos'}. Os caixas recebem na hora.`);
       telaBloqueio(c);
     } catch (x) {
       if (enviados.length) await sb.storage.from('seguranca').remove(enviados);

@@ -227,6 +227,9 @@ html.claro #cupomM .idade-box{background:#fff}
 #ok{background:var(--ok);align-items:center;justify-content:center;text-align:center;gap:18px}
 #ruim{background:var(--bad);align-items:center;justify-content:center;text-align:center;gap:18px}
 /* bloqueio facial: compra não liberada (vermelho, visível nas câmeras) */
+/* aviso de quem se esconde da câmera */
+.esc-aviso{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:14px 22px;border-radius:16px;background:#f59e0b;color:#111;font-size:20px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 32px)}.esc-aviso[hidden]{display:none}.esc-aviso svg{width:28px;height:28px;flex:none}
+@media(max-width:600px){.esc-aviso{font-size:16px;padding:12px 16px;top:12px}.esc-aviso svg{width:22px;height:22px}}
 #bloqT{background:var(--bad);align-items:center;justify-content:center;text-align:center;gap:18px;padding:32px}
 #bloqT .bloq-selo{width:fit-content;align-self:center;white-space:nowrap;margin:0 auto 4px;padding:8px 16px;border-radius:999px;background:rgba(0,0,0,.2);font-size:15px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}#bloqT .bloq-tx{font-size:22px;line-height:1.35;max-width:720px;margin:0 auto}
 #bloqT .bloq-sup{display:flex;align-items:center;justify-content:center;gap:28px;margin:8px auto 0;padding:18px 28px 18px 18px;border-radius:22px;background:rgba(0,0,0,.18)}#bloqT .bloq-qr{width:168px;height:168px;padding:12px;border-radius:14px;background:#fff;flex:none}#bloqT .bloq-qr svg{display:block;width:100%;height:100%}#bloqT .bloq-fone{display:grid;gap:4px;text-align:left}#bloqT .bloq-fone span{font-size:15px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.85}#bloqT .bloq-fone b{font-size:34px;font-weight:800;letter-spacing:.01em;font-variant-numeric:tabular-nums;white-space:nowrap}@media(max-width:600px){#bloqT .bloq-sup{flex-direction:column;gap:14px;padding:18px}#bloqT .bloq-fone{text-align:center}#bloqT .bloq-fone b{font-size:28px}#bloqT .bloq-tx{font-size:19px}#bloqT .bloq-selo{font-size:12px;padding:7px 14px}}
@@ -602,7 +605,7 @@ html.claro .c-card,html.claro .vit,html.claro .lista{box-shadow:0 1px 2px rgba(0
   </div>
 </section>
 
-<div class="rosto" id="rosto"><video id="vRosto" playsinline muted autoplay></video><span>VOCÊ ESTÁ SENDO FILMADO</span></div>
+<div class="esc-aviso" id="escAviso" hidden role="alert"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="11" r="3.2"/></svg><span>Por favor, posicione-se à frente do caixa</span></div><div class="rosto" id="rosto"><video id="vRosto" playsinline muted autoplay></video><span>VOCÊ ESTÁ SENDO FILMADO</span></div>
 <input id="leitor" inputmode="none" autocomplete="off" aria-hidden="true" tabindex="-1">
 <div class="toast" id="toast"></div>
 <style>
@@ -819,27 +822,63 @@ setInterval(()=>{if(rostoLigando||document.visibilityState!=='visible'||!telaCom
 // A lista (só os descritores, 128 números por foto) fica na memória do tablet, nunca no catálogo guardado.
 // A leitura roda aqui mesmo na câmera frontal; o rosto de quem não está na lista não é guardado nem enviado.
 // Bloqueia com 2 leituras parecidas seguidas (em até 8 s), para não confundir com uma leitura ruim.
-var rostoCfg={ligado:false,lista:[],limiar:.42,em:0},rostoLendo=false,rostoHits={},rostoLivres=0,rostoTick=0,rostoBloqAte=0,rostoVolta=null,rostoCarregando=null,rostoMelhor=null,rostoDiag=0,rostoLidas=0;
-function scriptRosto(){if(window.PagNowRosto)return Promise.resolve();return rostoCarregando||(rostoCarregando=new Promise((ok,falha)=>{const s=document.createElement('script');s.src='rosto.js?v=2';s.onload=ok;s.onerror=()=>{rostoCarregando=null;falha(new Error('rosto.js'))};document.head.appendChild(s)}))}
-function aplicarRosto(){const on=!!(cat&&cat.rosto);const a=$('#avisoRosto');if(a)a.hidden=!on;if(!on){rostoCfg={ligado:false,lista:[],limiar:.42,em:0};return}if(Date.now()-rostoCfg.em>50000)carregarListaRosto()}
-// a lista de bloqueio se atualiza sozinha a cada minuto: quem acabou de ser cadastrado já é reconhecido
+var rostoCfg={ligado:false,lista:[],limiar:.45,forte:.36,em:0},rostoLendo=false,rostoHits={},rostoLivres=0,rostoTick=0,rostoBloqAte=0,rostoVolta=null,rostoCarregando=null,rostoMelhor=null,rostoDiag=0,rostoLidas=0,rostoVer=null,rostoPronto=false;
+// quem se esconde da câmera: último rosto visto, toques/bipes no caixa e o aviso
+var rostoVisto=0,rostoToques=[],rostoEscAviso=0,rostoEscAvisos=0,rostoEscBloq=0;
+function scriptRosto(){if(window.PagNowRosto)return Promise.resolve();return rostoCarregando||(rostoCarregando=new Promise((ok,falha)=>{const s=document.createElement('script');s.src='rosto.js?v=3';s.onload=ok;s.onerror=()=>{rostoCarregando=null;falha(new Error('rosto.js'))};document.head.appendChild(s)}))}
+const ROSTO_SEM={ligado:false,lista:[],limiar:.45,forte:.36,em:0};
+function aplicarRosto(){const on=!!(cat&&cat.rosto);const a=$('#avisoRosto');if(a)a.hidden=!on;if(!on){rostoCfg={...ROSTO_SEM};ls.set('bp-rosto',null);return}
+ // sem internet ao abrir: usa a última lista (até 24 h) até conseguir baixar de novo
+ if(!rostoCfg.ligado){const c=ls.get('bp-rosto',null);if(c&&c.ligado&&Date.now()-c.em<864e5){rostoCfg={...ROSTO_SEM,...c};prepararLeitor()}}
+ if(Date.now()-rostoCfg.em>50000||!rostoCfg.baixada)carregarListaRosto()}
+// reserva: a cada minuto confere a lista (o aviso na hora vem pelo Realtime e pelo sinal de 30 s)
 setInterval(()=>{if(cat&&cat.rosto&&document.visibilityState==='visible')carregarListaRosto()},60000);
-async function carregarListaRosto(){try{const r=await api('rosto_lista');rostoCfg={ligado:!!r.ligado,lista:Array.isArray(r.lista)?r.lista:[],limiar:Number(r.limiar)||.42,em:Date.now()};if(rostoCfg.ligado){await scriptRosto();window.PagNowRosto.carregar().then(()=>window.PagNowRosto.aquecer()).catch(()=>{})}}catch(e){}}
-setInterval(async()=>{if(!rostoCfg.ligado||!rostoCfg.lista.length||!window.PagNowRosto||rostoLendo||document.visibilityState!=='visible'||!telaComRosto()||!rostoVivo())return;
+function prepararLeitor(){scriptRosto().then(()=>window.PagNowRosto.carregar()).then(()=>window.PagNowRosto.aquecer()).then(()=>{rostoPronto=true}).catch(()=>{})}
+async function carregarListaRosto(){try{const r=await api('rosto_lista');rostoCfg={ligado:!!r.ligado,lista:Array.isArray(r.lista)?r.lista:[],limiar:Number(r.limiar)||.45,forte:Number(r.forte)||.36,em:Date.now(),baixada:true};
+  ls.set('bp-rosto',rostoCfg.ligado?{ligado:true,lista:rostoCfg.lista,limiar:rostoCfg.limiar,forte:rostoCfg.forte,em:rostoCfg.em}:null);if(rostoCfg.ligado)prepararLeitor()}catch(e){}}
+// aviso na hora (cadastro novo, liberado ou loja ligada/desligada): Realtime "rosto" ou versão nova no sinal de 30 s
+function rostoVersao(v){if(!v||v===rostoVer)return;const antes=rostoVer;rostoVer=v;if(antes!==null&&cat&&cat.rosto)carregarListaRosto()}
+function rostoAvisado(){if(cat&&cat.rosto)carregarListaRosto();else sincronizar(true)}
+// toque na tela ou bipe (o leitor de código é teclado) contam como "mexendo no caixa"
+function rostoToque(){const a=Date.now();rostoToques.push(a);if(rostoToques.length>40)rostoToques=rostoToques.slice(-40)}
+document.addEventListener('pointerdown',rostoToque,true);document.addEventListener('keydown',rostoToque,true);
+const telaEscondido=()=>{const t=document.querySelector('.tela.on');return !!(t&&['carrinho','buscaT','vozT'].includes(t.id))};
+function escAviso(on){const el=$('#escAviso');if(!el)return;if(on===!el.hidden)return;el.hidden=!on}
+setInterval(async()=>{if(!rostoCfg.ligado||!window.PagNowRosto||!rostoPronto||rostoLendo||rostoParado||document.visibilityState!=='visible'||!telaComRosto()||!rostoVivo())return;
  // lê sem parar (próxima leitura em até 0,7 s); depois de 20 leituras sem ninguém da lista, uma sim, outra não (poupa o tablet)
- // rosto muito parecido (< 0,38) bloqueia na 1ª leitura; entre 0,38 e o limiar, precisa de 2 leituras em 8 s
  if(rostoLivres>=20&&(++rostoTick%2))return;
- const v=$('#vRosto');if(!v||v.readyState<2)return;rostoLendo=true;
- try{const r=await window.PagNowRosto.ler(v,{tamanho:224,minimo:60});if(!r)return;if(r.pequeno){rostoLidas+=1000;return}rostoLidas++;const m=window.PagNowRosto.comparar(r.d,rostoCfg.lista);if(m)rostoMelhor=Math.min(rostoMelhor==null?9:rostoMelhor,Math.round(m.dist*1000)/1000);
-  if(m&&m.dist<rostoCfg.limiar){const h=rostoHits[m.id];rostoHits[m.id]=h&&Date.now()-h.t<8000?{n:h.n+1,t:Date.now()}:{n:1,t:Date.now()};if(rostoHits[m.id].n>=2||m.dist<.38)bloquearRosto({id:m.id,dist:m.dist,d:Array.from(window.PagNowRosto.curto(r.d))})}else rostoLivres++}
+ const v=$('#vRosto');if(!v||v.readyState<2||v.paused)return;rostoLendo=true;
+ try{const r=await window.PagNowRosto.ler(v,{tamanho:224,nota:.35,minimo:44});
+  if(r){rostoVisto=Date.now();if(rostoEscAviso){rostoEscAviso=0;escAviso(false)}}
+  else{rostoEscondido();return}
+  if(!rostoCfg.lista.length)return;
+  // compara TODOS os rostos que aparecem (a pessoa pode estar atrás de outra); rosto pequeno/fraco só com 2 leituras
+  let m=null;for(const f of r.todos||[]){if(f.lado<44||f.nota<.5)continue;const x=window.PagNowRosto.comparar(f.d,rostoCfg.lista);if(x&&(!m||x.dist<m.dist)){m={...x,d:f.d,firme:f.lado>=60&&f.nota>=.7}}}
+  if(!m){rostoLidas+=1000;return}
+  rostoLidas++;rostoMelhor=Math.min(rostoMelhor==null?9:rostoMelhor,Math.round(m.dist*1000)/1000);
+  if(m.dist<rostoCfg.limiar){const h=rostoHits[m.id];rostoHits[m.id]=h&&Date.now()-h.t<8000?{n:h.n+1,t:Date.now()}:{n:1,t:Date.now()};
+   // muito parecido (< forte) num rosto firme: 1ª leitura; até o limiar: 2 leituras em 8 s
+   if(rostoHits[m.id].n>=2||(m.firme&&m.dist<rostoCfg.forte))bloquearTela({id:m.id,dist:m.dist,d:Array.from(window.PagNowRosto.curto(m.d))})}else rostoLivres++}
  catch(e){}finally{rostoLendo=false}},700);
+// Regra de quem se esconde: com produto no carrinho, mexendo no caixa e nenhum rosto na câmera (câmera funcionando):
+//  - 8 s sem rosto e tocou/bipou nos últimos 5 s → aviso "Por favor, posicione-se à frente do caixa" (some quando o rosto aparece);
+//  - depois do aviso, mais 15 s sem rosto e mais 2 toques/bipes → mesma tela de bloqueio.
+// Qualquer rosto (até de lado, de boné, longe ou com pouca luz: detector com nota 0,35) zera a contagem. Não vale na
+// tela de pagamento (o cliente olha a maquininha) nem com a câmera travada ou sem imagem (aí não dá para saber).
+function rostoEscondido(){const a=Date.now();if(!carrinho.length||!telaEscondido()){rostoVisto=a;return}
+ if(!rostoVisto)rostoVisto=a;const sem=a-rostoVisto;
+ if(!rostoEscAviso){if(sem>=8000&&rostoToques.some(t=>a-t<5000)){rostoEscAviso=a;rostoEscAvisos++;escAviso(true);falar('Por favor, posicione-se à frente do caixa.')}return}
+ const depois=rostoToques.filter(t=>t>rostoEscAviso).length;
+ if(a-rostoEscAviso>=15000&&depois>=2){rostoEscBloq++;bloquearTela(null)}}
 function fotoDoRosto(){return new Promise(res=>{try{const v=$('#vRosto'),c=document.createElement('canvas');c.width=v.videoWidth||320;c.height=v.videoHeight||240;c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(b=>res(b),'image/jpeg',.82)}catch(e){res(null)}})}
-async function bloquearRosto(m){if(Date.now()<rostoBloqAte)return;rostoBloqAte=Date.now()+35000;desenharQrSuporte();rostoHits={};const foto=fotoDoRosto();
+// bloqueio: m = pessoa da lista reconhecida; m = null = ficou se escondendo da câmera
+async function bloquearTela(m){if(Date.now()<rostoBloqAte)return;rostoBloqAte=Date.now()+35000;desenharQrSuporte();rostoHits={};rostoEscAviso=0;escAviso(false);const foto=m?fotoDoRosto():null;const itens=carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}));
  // pagamento em andamento: cancela a cobrança na maquininha ou o Pix antes de bloquear
  const p=pagReal;if(p&&p.cobranca&&!p.cancelando){p.cancelando=true;apiCartao('cancelar',{cobranca:p.cobranca}).catch(()=>{})}pagReal=null;
  if(carrinho.length){api('evento',{tipo:'venda_cancelada',venda_id:vendaId,itens:carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}))}).catch(()=>{});pararGravacao('cancelada')}else pararGravacao(null);
  limpar();mostrar('bloqT');falar('Loja equipada com leitor facial. Compra não autorizada. Por favor, devolva os produtos para a prateleira e entre em contato com o suporte da loja.');navigator.vibrate?.([300,120,300]);
- api('rosto_alerta',{bloqueado_id:m.id,distancia:m.dist,d:m.d||null,em:new Date().toISOString()}).then(async r=>{const b=await foto;if(r&&r.url&&b)await fetch(r.url,{method:'PUT',headers:{'content-type':'image/jpeg','x-upsert':'false'},body:b})}).catch(()=>{});
+ if(!m)api('evento',{tipo:'rosto_escondido',venda_id:null,itens}).catch(()=>{});
+ else api('rosto_alerta',{bloqueado_id:m.id,distancia:m.dist,d:m.d||null,em:new Date().toISOString()}).then(async r=>{const b=await foto;if(r&&r.url&&b)await fetch(r.url,{method:'PUT',headers:{'content-type':'image/jpeg','x-upsert':'false'},body:b})}).catch(()=>{});
  clearTimeout(rostoVolta);rostoVolta=setTimeout(()=>{const t=document.querySelector('.tela.on');if(t&&t.id==='bloqT')mostrar('espera')},30000)}
 // suporte mostrado na tela de bloqueio (número e QR do WhatsApp)
 const SUPORTE_FONE='5585999017203';
@@ -1183,7 +1222,7 @@ async function registrarCartao(p,r){const tot=p.total;
 function cancelar(motivo){if(pagReal){armarInatividade('pagamento');return}if(carrinho.length)pararGravacao(/Tempo/.test(motivo)?'abandonada':'cancelada');else pararGravacao(null);if(carrinho.length)api('evento',{tipo:'venda_cancelada',venda_id:vendaId,itens:carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}))}).catch(()=>{});const tinha=carrinho.length;limpar();if(!tinha){mostrar('espera');return}$('#ruimTxt').textContent=motivo+'. Devolva os produtos à prateleira.';mostrar('ruim');falar('Compra não finalizada. Devolva os produtos à prateleira.');navigator.vibrate?.([200,80,200]);setTimeout(()=>mostrar('espera'),6000)}
 // baixa o estoque guardado no tablet na hora da venda: o produto que zerou sai da tela sem esperar a próxima atualização (10 min)
 function baixaLocal(){try{if(!cat?.produtos)return;for(const i of carrinho){const p=cat.produtos.find(x=>x.id===i.id);if(p&&p.estoque!=null)p.estoque-=i.q}ls.set('bp-cat',cat)}catch(e){}}
-function limpar(){rostoHits={};rostoLivres=0;if(cat&&cat.rosto&&carrinho.length&&Date.now()-rostoDiag>60000){rostoDiag=Date.now();setTimeout(()=>{telaEstado('na_tela').finally(()=>{rostoMelhor=null;rostoLidas=0})},300)}clearTimeout(vozT);vozPend.clear();fecharIdade(false);fecharCupom();cupom=null;maior18Em=null;carrinho=[];vendaId=null;iniciada=null;forma=null;desenhar()}
+function limpar(){rostoHits={};rostoLivres=0;rostoVisto=Date.now();rostoToques=[];if(rostoEscAviso){rostoEscAviso=0;escAviso(false)}if(cat&&cat.rosto&&carrinho.length&&Date.now()-rostoDiag>60000){rostoDiag=Date.now();setTimeout(()=>{telaEstado('na_tela').finally(()=>{rostoMelhor=null;rostoLidas=0;rostoEscAvisos=0;rostoEscBloq=0})},300)}clearTimeout(vozT);vozPend.clear();fecharIdade(false);fecharCupom();cupom=null;maior18Em=null;carrinho=[];vendaId=null;iniciada=null;forma=null;desenhar()}
 
 // ---------- admin escondido: 5 toques no logo + PIN ----------
 const hashPin=async p=>{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('beep:'+p));return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')};
@@ -1532,7 +1571,7 @@ const linkApp=()=>{if(!loja?.id)return '';const cx=ls.get('bp-caixa-id','');retu
 async function sinal(){if(!token)return;if(!navigator.onLine){marcarRede(false);return}
  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),15000);
  try{const r=await fetch(SB_URL+'/rest/v1/rpc/caixa_sinal',{method:'POST',headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token}),signal:ac.signal});
-  falhasSinal=0;if(r.ok){const j=await r.json().catch(()=>null);if(j&&j.ok&&!!j.contingencia!==contUsa){contUsa=!!j.contingencia;ls.set('bp-cont',contUsa)}if(j?.ok&&j.caixa&&j.caixa!==ls.get('bp-caixa-id',''))ls.set('bp-caixa-id',j.caixa);if(j?.ok)estoqueVersao(j)}
+  falhasSinal=0;if(r.ok){const j=await r.json().catch(()=>null);if(j&&j.ok&&!!j.contingencia!==contUsa){contUsa=!!j.contingencia;ls.set('bp-cont',contUsa)}if(j?.ok&&j.caixa&&j.caixa!==ls.get('bp-caixa-id',''))ls.set('bp-caixa-id',j.caixa);if(j?.ok){estoqueVersao(j);rostoVersao(j.rosto_em)}}
   marcarRede(true);prepararQr()}
  catch(e){if(++falhasSinal>=3)marcarRede(false)}finally{clearTimeout(t)}}
 // Estoque na hora: abastecimento, entrada ou contagem da loja avisam o caixa pelo Realtime (canal pn-loja-<loja>).
@@ -1551,12 +1590,12 @@ function rtLigar(lojaId){if(!lojaId||!('WebSocket' in window))return;const tp='r
  let ws;try{ws=new WebSocket(SB_URL.replace(/^http/,'ws')+'/realtime/v1/websocket?apikey='+encodeURIComponent(SB_PUB)+'&vsn=1.0.0')}catch(e){return}rtWs=ws;
  const env=(topic,event,payload)=>{try{ws.readyState===1&&ws.send(JSON.stringify({topic,event,payload,ref:String(Date.now())}))}catch(e){}};
  ws.onopen=()=>{rtTent=0;env(tp,'phx_join',{config:{broadcast:{self:false,ack:false},presence:{key:''},private:false}});rtHb=setInterval(()=>env('phoenix','heartbeat',{}),25000)};
- ws.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.topic===tp&&m.event==='broadcast')estoqueAvisado()}catch(x){}};
+ ws.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.topic===tp&&m.event==='broadcast'){if(m.payload&&m.payload.event==='rosto')rostoAvisado();else estoqueAvisado()}}catch(x){}};
  ws.onclose=()=>{clearInterval(rtHb);if(rtWs!==ws)return;rtWs=null;setTimeout(()=>{if(!rtWs)rtLigar(rtTopico.slice(17))},Math.min(60000,3000*2**rtTent++))};
  ws.onerror=()=>{try{ws.close()}catch(e){}}}
 window.addEventListener('online',()=>{if(rtTopico)rtLigar(rtTopico.slice(17))});
 // "Sistema fora do ar": o caixa avisa na hora em que o PagNow abre, sai da tela ou volta (o servidor manda o aviso se ficar fora mais de 1 min)
-async function infoCaixa(){const i={web:1};try{if(cat&&cat.rosto)i.rosto={n:rostoCfg.lista.length,lig:rostoCfg.ligado,ha:rostoCfg.em?Math.round((Date.now()-rostoCfg.em)/1000):null,mod:!!window.PagNowRosto,cam:rostoVivo(),melhor:rostoMelhor,lidas:rostoLidas%1000,pequenos:Math.floor(rostoLidas/1000)}}catch(e){}try{const N=window.BeepNativo;if(N&&N.disponivel){i.v=N.versao();i.q=JSON.parse(N.quiosqueEstado());if(N.bateriaLivre)i.bat=!!N.bateriaLivre()}}catch(e){}try{const ks=await caches.keys();const n=ks.map(k=>+((/^beep-caixa-v(\d+)$/.exec(k)||[])[1]||0));if(n.length)i.sw=Math.max(...n)}catch(e){}return i}
+async function infoCaixa(){const i={web:1};try{if(cat&&cat.rosto)i.rosto={n:rostoCfg.lista.length,lig:rostoCfg.ligado,ha:rostoCfg.em?Math.round((Date.now()-rostoCfg.em)/1000):null,mod:!!window.PagNowRosto,cam:rostoVivo(),melhor:rostoMelhor,lidas:rostoLidas%1000,pequenos:Math.floor(rostoLidas/1000),pronto:rostoPronto,esc_avisos:rostoEscAvisos,esc_bloq:rostoEscBloq}}catch(e){}try{const N=window.BeepNativo;if(N&&N.disponivel){i.v=N.versao();i.q=JSON.parse(N.quiosqueEstado());if(N.bateriaLivre)i.bat=!!N.bateriaLivre()}}catch(e){}try{const ks=await caches.keys();const n=ks.map(k=>+((/^beep-caixa-v(\d+)$/.exec(k)||[])[1]||0));if(n.length)i.sw=Math.max(...n)}catch(e){}return i}
 async function telaEstado(e){if(!token)return;const info=e==='fora'?null:await infoCaixa();try{fetch(SB_URL+'/rest/v1/rpc/caixa_tela',{method:'POST',keepalive:true,headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token,p_estado:e,p_info:info})}).catch(()=>{})}catch(x){}}
 window.beepSaiuTela=()=>telaEstado('fora');
 // ---------- trava antifurto (app Android): alarme, gravação de vídeo e áudio e aviso ao dono ----------

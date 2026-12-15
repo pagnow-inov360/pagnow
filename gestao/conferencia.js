@@ -251,6 +251,7 @@ export async function telaConferencia(ctx, C, opt = {}) {
       if (e.tipo === 'item_removido') L(e.ocorrido_em, (e.itens || []).some(i => i.alerta) ? 'warn' : 'warn', (e.itens || []).some(i => i.alerta) ? nomes : `Tirou do carrinho: ${nomes}`);
       else if (e.tipo === 'venda_cancelada') L(e.ocorrido_em, 'bad', `${a.sit === 'abandonada' ? 'Compra abandonada (tempo esgotado)' : 'Compra cancelada no caixa'}, com ${nomes || 'itens'} no carrinho`);
       else if (e.tipo === 'pagamento_negado') L(e.ocorrido_em, 'bad', 'O caixa mostrou pagamento recusado');
+      else if (e.tipo === 'rosto_escondido') L(e.ocorrido_em, 'bad', `Compra bloqueada: a pessoa ficou fora da câmera mesmo depois do aviso${nomes ? ', com ' + nomes + ' no carrinho' : ''}`);
       else L(e.ocorrido_em, '', esc(e.tipo));
     });
     a.cobs.forEach(c => {
