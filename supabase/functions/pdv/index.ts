@@ -384,8 +384,9 @@ Deno.serve(async (req) => {
     const { data: bl, error } = await db.from("rosto_bloqueados").select("id, nome, descritores, aprendidos, lojas").eq("empresa_id", d.empresa_id).eq("ativo", true).gte("valido_ate", hoje);
     if (error) return erro("Não foi possível ler a lista", 500);
     const lista = (bl ?? []).filter((x: any) => !x.lojas?.length || x.lojas.includes(d.local_id)).map((x: any) => ({ id: x.id, d: [...(x.descritores ?? []), ...(Array.isArray(x.aprendidos) ? x.aprendidos.map((a: any) => a?.d).filter((v: any) => Array.isArray(v) && v.length === 128) : [])] }));
-    // limiar: até 0,45 bloqueia com 2 leituras seguidas; abaixo de "forte", na 1ª leitura (ver index.html)
-    return json({ ligado: true, limiar: 0.45, forte: 0.36, lista });
+    // limiar: até 0,48 bloqueia com 2 leituras em 10 s; abaixo de "forte" (0,40), num rosto firme, na 1ª leitura (ver index.html).
+    // Medido em 15/12: a mesma pessoa fica entre 0,37 e 0,445 de câmeras diferentes; outra pessoa no teste, 0,74 (o padrão da biblioteca para "mesma pessoa" é 0,6).
+    return json({ ligado: true, limiar: 0.48, forte: 0.40, lista });
   }
 
   // o caixa reconheceu alguém da lista e bloqueou a compra: registra, devolve link para a foto do momento e avisa dono e gerente
@@ -408,7 +409,7 @@ Deno.serve(async (req) => {
     // o caixa só bloqueia com leitura confirmada: guarda este rosto da câmera da loja no cadastro ("aprendidos", até 10,
     // ligados à ocorrência). Assim a luz e o ângulo do caixa passam a valer. "Foi engano" no Painel tira a leitura.
     const nd = Array.isArray(b.d) && b.d.length === 128 && b.d.every((x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 2) ? b.d.map((x: number) => Math.round(x * 10000) / 10000) : null;
-    if (nd && Number.isFinite(dist) && dist < 0.45) {
+    if (nd && Number.isFinite(dist) && dist < 0.48) {
       const { data: cad } = await db.from("rosto_bloqueados").select("aprendidos").eq("id", p.id).maybeSingle();
       const ap = Array.isArray(cad?.aprendidos) ? cad.aprendidos : [];
       const novo = [...ap, { oc: id, d: nd, em }].slice(-10);
