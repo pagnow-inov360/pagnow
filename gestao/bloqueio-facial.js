@@ -36,10 +36,11 @@ export async function telaBloqueio(c) {
    ${pode ? '<div class="row"><button class="btn pri" id="rbNovo">Cadastrar pessoa</button></div>' : ''}</div>
    <div class="grid4" id="rbKpi" style="margin-bottom:18px"></div>
    <div class="card" id="rbLojas" style="margin-bottom:18px"></div>
+   <div id="rbRefaz"></div>
    <div class="row" id="rbAbas" style="gap:8px;margin-bottom:12px"></div><div id="rbCorpo"><p class="vazio">Carregando…</p></div>`;
   const desde30 = new Date(Date.now() - 30 * 86400000).toISOString();
   const [bl, oc, lb, ls] = await Promise.all([
-    sb.from('rosto_bloqueados').select('id,nome,motivo,ocorrido_em,local_id,video_path,valor_devido,lojas,fotos,descritores,aprendidos,valido_ate,ativo,criado_em').eq('empresa_id', S.emp.id).order('criado_em', { ascending: false }),
+    sb.from('rosto_bloqueados').select('id,nome,motivo,ocorrido_em,local_id,video_path,valor_devido,lojas,fotos,descritores,aprendidos,rostos_v,valido_ate,ativo,criado_em').eq('empresa_id', S.emp.id).order('criado_em', { ascending: false }),
     sb.from('rosto_ocorrencias').select('id,local_id,bloqueado_id,nome,distancia,foto_path,ocorrido_em,revisao').eq('empresa_id', S.emp.id).order('ocorrido_em', { ascending: false }).limit(500),
     sb.from('rosto_liberacoes').select('id,nome,motivo,valor_devido,obs,liberado_em').eq('empresa_id', S.emp.id).order('liberado_em', { ascending: false }).limit(300),
     sb.from('locais').select('id,rosto_bloqueio').eq('empresa_id', S.emp.id)]);
@@ -148,6 +149,48 @@ export async function telaBloqueio(c) {
     if (b2) b2.onclick = () => liberar(x, 'erro_cadastro');
   }
 
+  // cadastros feitos antes de 15/12 (rostos_v 1) têm 1 a 4 rostos num formato diferente do caixa e falham às vezes.
+  // Ao abrir a tela, o Painel refaz esses cadastros sozinho a partir do vídeo e das fotos guardados, no formato do caixa
+  // (até 30 rostos), e os caixas recebem na hora. Os rostos antigos ficam no fim da lista, como reserva.
+  async function refazerAntigos() {
+    const velhos = L.filter(x => (x.rostos_v || 1) < 2 && (x.video_path || x.fotos?.length));
+    if (!velhos.length) return;
+    const box = $('#rbRefaz'), aviso = (h, cl = '') => { if (document.body.contains(box)) box.innerHTML = `<div class="rc-varre ${cl}" style="margin-bottom:18px">${h}</div>` };
+    let R; try { R = await rosto() } catch (e) { return aviso(`<b>Não consegui carregar o leitor de rosto para atualizar ${velhos.length} ${velhos.length === 1 ? 'cadastro antigo' : 'cadastros antigos'}.</b><div class="mu sm">Abra esta tela de novo com internet.</div>`, 'bad') }
+    const feitos = [];
+    for (const [i, x] of velhos.entries()) {
+      if (S.tela !== t0) return;
+      const pre = `Atualizando ${i + 1} de ${velhos.length}: ${esc(x.nome)}`;
+      aviso(`<b>${pre}…</b><div class="mu sm">Cadastro antigo: o PagNow está tirando mais rostos do vídeo guardado, no formato que o caixa lê. Pode continuar usando o Painel.</div>`);
+      const u = await links(sb, [x.video_path, ...(x.fotos || [])]);
+      const novos = [];
+      for (const f of x.fotos || []) {
+        if (!u.get(f)) continue;
+        try { const img = new Image(); img.crossOrigin = 'anonymous'; img.src = u.get(f); await img.decode(); const r = await R.daFoto(img); if (r) novos.push(R.curto(r.d)) } catch (_) { }
+      }
+      let vid = [];
+      if (u.get(x.video_path)) {
+        const rodar = async ancora => {
+          const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.crossOrigin = 'anonymous'; v.preload = 'auto'; v.src = u.get(x.video_path);
+          try { return (await R.doVideo(v, { ancora, max: 24, progresso: (p, k) => aviso(`<b>${pre}… ${Math.round(p * 100)}%</b><div class="mu sm">${k} ${k === 1 ? 'rosto visto' : 'rostos vistos'} no vídeo guardado.</div>`), parar: () => S.tela !== t0 })).rostos }
+          catch (_) { return [] } finally { v.removeAttribute('src'); v.load() }
+        };
+        // a pessoa certa: a mais parecida com o rosto já cadastrado; se não achar, a que mais aparece
+        vid = await rodar(novos[0] || x.descritores?.[0] || null);
+        if (!vid.length) vid = await rodar(null);
+      }
+      if (S.tela !== t0) return;
+      const descritores = [...novos.slice(0, 6), ...vid.map(q => R.curto(q.d)), ...(x.descritores || [])].slice(0, 30);
+      if (descritores.length <= (x.descritores?.length || 0)) { feitos.push({ x, n: 0 }); continue }
+      const { error } = await sb.from('rosto_bloqueados').update({ descritores, rostos_v: 2, atualizado_em: new Date().toISOString() }).eq('id', x.id);
+      if (!error) { x.descritores = descritores; x.rostos_v = 2 }
+      feitos.push({ x, n: error ? -1 : descritores.length });
+    }
+    corpo();
+    const ok = feitos.filter(f => f.n > 0), ruins = feitos.filter(f => f.n <= 0);
+    aviso(`<b>${ok.length ? `${ok.length === 1 ? 'Cadastro antigo atualizado' : ok.length + ' cadastros antigos atualizados'}: ${ok.map(f => `${esc(f.x.nome)} (${f.n} rostos)`).join(', ')}. Os caixas já receberam.` : 'Nenhum cadastro antigo pôde ser atualizado.'}</b>${ruins.length ? `<div class="mu sm">Sem rostos bons no vídeo de ${ruins.map(f => esc(f.x.nome)).join(', ')}: cadastre de novo com outro vídeo ou fotos de frente.</div>` : ''}`, ruins.length ? 'warn' : 'ok');
+  }
+
   function liberar(x, motivo = 'regularizado') {
     $('#modal').classList.remove('wide');
     const reg = motivo === 'regularizado';
@@ -167,6 +210,7 @@ export async function telaBloqueio(c) {
   }
 
   desenharAbas(); corpo();
+  if (pode) refazerAntigos();
   const bn = $('#rbNovo'); if (bn) bn.onclick = () => cadastrar(c, L, loja);
   if (P.videoInicial) { const v = P.videoInicial; P.videoInicial = null; cadastrar(c, L, loja, v) }
 }
@@ -333,7 +377,7 @@ async function cadastrar(c, lista, loja, videoInicial) {
       const { error } = await sb.from('rosto_bloqueados').insert({
         id, empresa_id: S.emp.id, nome, motivo, ocorrido_em: new Date(q).toISOString(), local_id: local, video_path: video,
         video_origem: F.video.tipo === 'caixa' ? F.video.v.id : null, valor_devido: valor, lojas: $('#rcOnde').value === 'uma' ? [local] : null,
-        descritores, fotos,
+        descritores, fotos, rostos_v: 2,
       });
       if (error) throw error;
       c.fechar(); c.toast(`${nome} cadastrado com ${descritores.length} ${descritores.length === 1 ? 'rosto' : 'rostos'}. Os caixas recebem na hora.`);
