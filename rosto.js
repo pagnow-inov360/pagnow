@@ -44,6 +44,12 @@
     const lado = Math.min(bx.width, bx.height);
     return { d: r.descriptor, caixa: { x: bx.x, y: bx.y, w: bx.width, h: bx.height }, nota: r.detection.score, pequeno: lado < (opc && opc.minimo || 70), quantos: todos.length };
   }
+  // a 1ª leitura na placa de vídeo é lenta (monta os programas da GPU): faz uma em branco logo ao carregar,
+  // para a leitura do cliente já sair rápida
+  let aquecido = null;
+  function aquecer() {
+    return aquecido || (aquecido = (async () => { const c = document.createElement('canvas'); c.width = c.height = 224; c.getContext('2d').fillRect(0, 0, 224, 224); await ler(c, { tamanho: 224 }); const fa = window.faceapi; await fa.nets.faceLandmark68Net.detectLandmarks(c); await fa.nets.faceRecognitionNet.computeFaceDescriptor(c) })().catch(() => { aquecido = null }));
+  }
   function distancia(a, b) { let s = 0; for (let i = 0; i < 128; i++) { const x = a[i] - b[i]; s += x * x } return Math.sqrt(s) }
   // lista = [{id, nome, d:[[128 números], ...]}] → {id, nome, dist} do mais parecido, ou null
   function comparar(d, lista) {
@@ -56,5 +62,5 @@
   }
   // descritor com 4 casas (cabe em JSON pequeno; a perda de precisão não muda a comparação)
   const curto = d => Array.from(d, v => Math.round(v * 10000) / 10000);
-  window.PagNowRosto = { carregar, ler, distancia, comparar, curto, LIMIAR: 0.42 };
+  window.PagNowRosto = { carregar, aquecer, ler, distancia, comparar, curto, LIMIAR: 0.42 };
 })();
