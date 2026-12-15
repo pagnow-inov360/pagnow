@@ -381,10 +381,11 @@ Deno.serve(async (req) => {
     }
     const { data: velhas } = await db.from("rosto_ocorrencias").select("id, foto_path").eq("empresa_id", d.empresa_id).not("foto_path", "is", null).lt("ocorrido_em", new Date(Date.now() - 90 * 86400000).toISOString()).limit(100);
     if (velhas?.length) { await db.storage.from("seguranca").remove(velhas.map((v: any) => v.foto_path)); await db.from("rosto_ocorrencias").update({ foto_path: null }).in("id", velhas.map((v: any) => v.id)); }
-    const { data: bl, error } = await db.from("rosto_bloqueados").select("id, nome, descritores, lojas").eq("empresa_id", d.empresa_id).eq("ativo", true).gte("valido_ate", hoje);
+    const { data: bl, error } = await db.from("rosto_bloqueados").select("id, nome, descritores, aprendidos, lojas").eq("empresa_id", d.empresa_id).eq("ativo", true).gte("valido_ate", hoje);
     if (error) return erro("Não foi possível ler a lista", 500);
-    const lista = (bl ?? []).filter((x: any) => !x.lojas?.length || x.lojas.includes(d.local_id)).map((x: any) => ({ id: x.id, d: x.descritores }));
-    return json({ ligado: true, limiar: 0.45, lista });
+    const lista = (bl ?? []).filter((x: any) => !x.lojas?.length || x.lojas.includes(d.local_id)).map((x: any) => ({ id: x.id, d: [...(x.descritores ?? []), ...(Array.isArray(x.aprendidos) ? x.aprendidos.map((a: any) => a?.d).filter((v: any) => Array.isArray(v) && v.length === 128) : [])] }));
+    // limiar: até 0,45 bloqueia com 2 leituras seguidas; abaixo de "forte", na 1ª leitura (ver index.html)
+    return json({ ligado: true, limiar: 0.45, forte: 0.36, lista });
   }
 
   // o caixa reconheceu alguém da lista e bloqueou a compra: registra, devolve link para a foto do momento e avisa dono e gerente
@@ -404,23 +405,21 @@ Deno.serve(async (req) => {
     const { data: up } = await db.storage.from("seguranca").createSignedUploadUrl(path);
     const { error: eAv } = await db.rpc("avisos_caixa2", { p_disp: d.id, p_evento: "rosto", p_desde: em, p_tipo: p.nome, p_reaberto: false });
     if (eAv) console.error("rosto: aviso", eAv.message);
-    // leitura bem parecida (< 0,40): guarda o rosto desta câmera no cadastro (só de quem já está na lista),
-    // para o caixa reconhecer melhor com a luz e o ângulo da loja. Fica a 1ª foto + as 4 leituras mais novas.
+    // o caixa só bloqueia com leitura confirmada: guarda este rosto da câmera da loja no cadastro ("aprendidos", até 10,
+    // ligados à ocorrência). Assim a luz e o ângulo do caixa passam a valer. "Foi engano" no Painel tira a leitura.
     const nd = Array.isArray(b.d) && b.d.length === 128 && b.d.every((x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 2) ? b.d.map((x: number) => Math.round(x * 10000) / 10000) : null;
-    if (nd && Number.isFinite(dist) && dist < 0.4) {
-      const { data: cad } = await db.from("rosto_bloqueados").select("descritores").eq("id", p.id).maybeSingle();
-      const ds = Array.isArray(cad?.descritores) ? cad.descritores : [];
-      if (ds.length) {
-        const novo = ds.length < 5 ? [...ds, nd] : [ds[0], ...ds.slice(-3), nd];
-        const { error: eD } = await db.from("rosto_bloqueados").update({ descritores: novo, atualizado_em: new Date().toISOString() }).eq("id", p.id);
-        if (eD) console.error("rosto: aprender", eD.message);
-      }
+    if (nd && Number.isFinite(dist) && dist < 0.45) {
+      const { data: cad } = await db.from("rosto_bloqueados").select("aprendidos").eq("id", p.id).maybeSingle();
+      const ap = Array.isArray(cad?.aprendidos) ? cad.aprendidos : [];
+      const novo = [...ap, { oc: id, d: nd, em }].slice(-10);
+      const { error: eD } = await db.from("rosto_bloqueados").update({ aprendidos: novo, atualizado_em: new Date().toISOString() }).eq("id", p.id);
+      if (eD) console.error("rosto: aprender", eD.message);
     }
     return json({ ok: true, id, url: up?.signedUrl ?? null });
   }
 
   if (acao === "evento") {
-    const tipos = ["venda_cancelada", "pagamento_negado", "carrinho_abandonado", "item_removido"];
+    const tipos = ["venda_cancelada", "pagamento_negado", "carrinho_abandonado", "item_removido", "rosto_escondido"];
     if (!tipos.includes(b.tipo)) return erro("Tipo inválido");
     await db.from("eventos_seguranca").insert({ empresa_id: d.empresa_id, local_id: d.local_id, dispositivo_id: d.id, tipo: b.tipo, venda_id: uuidOk(b.venda_id) ? b.venda_id : null, ocorrido_em: new Date().toISOString(), itens: Array.isArray(b.itens) ? b.itens.slice(0, 50) : [] });
     return json({ ok: true });
