@@ -1,9 +1,12 @@
 # Busca as notas de compra emitidas para o CNPJ da empresa na SEFAZ (Ambiente Nacional).
-# Roda quando o dono aperta "Atualizar notas" no painel (ou em Actions > Run workflow).
+# Roda sozinho a cada hora e também quando o dono aperta "Atualizar notas" no painel (ou em Actions > Run workflow).
+# A função nfe-entrada respeita a espera exigida pela SEFAZ (dfe_controle.proxima_em): se ainda não pode, a rodada só sai.
 # Repositório público: o script só imprime contagens, nunca dados de nota, certificado ou CNPJ.
 name: Notas de compra (SEFAZ)
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
 permissions:
   contents: read
 concurrency:
