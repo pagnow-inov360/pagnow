@@ -710,7 +710,7 @@ function mascoteSrc(){const m=cat?.voz?.mascote;if(!m?.url)return null;const g=l
 async function guardarMascote(m){if(!m?.url){ls.del('bp-masc');return}const g=ls.get('bp-masc',null);if(g&&g.v===m.v&&g.data)return;
  try{const r=await fetch(m.url);if(!r.ok)return;const b=await r.blob();if(b.size>900000)return;const d=await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)});ls.set('bp-masc',{v:m.v,data:d})}catch(e){}}
 async function vozDaLojaFala(){try{const r=await fetch(API.replace(/\/pdv$/,'/fala'),{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({consulta:true})});if(!r.ok)return;const j=await r.json();if(!cat)return;cat.voz={...(cat.voz||{}),fala:j.voz||null,mascote:j.mascote||null};guardarMascote(j.mascote);aplicarVozLoja();ls.set('bp-cat',cat);setTimeout(preCarregarFala,2000)}catch(e){}}
-function preCarregarFala(){const v=vozPremium();if(!v)return;[saudacaoIA(),'Pode falar o que você quer levar.','Diga o nome do produto.','Olá! Passe o código de barras dos seus produtos.','Compra finalizada. Obrigado e volte sempre!','Pague na maquininha ao lado. Aproxime ou insira o cartão.','Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!','Não entendi. Toque na foto, ou diga o número.'].forEach((t,i)=>setTimeout(()=>audioFala(t,v),i*700))}
+function preCarregarFala(){const v=vozPremium();if(!v)return;[saudacaoIA(),'Pode falar o que você quer levar.','Diga o nome do produto.','Olá! Passe o código de barras dos seus produtos.','Compra finalizada. Obrigado e volte sempre!','Pague na maquininha ao lado. Aproxime ou insira o cartão.','Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!','Não entendi. Toque na foto, ou diga o número.',...(cat?.rosto?[...FALA_BLOQ,'Por favor, posicione-se à frente do caixa.']:[])].forEach((t,i)=>setTimeout(()=>audioFala(t,v),i*700))}
 function calarVoz(){try{if(falaAudio){const a=falaAudio;falaAudio=null;a.pause()}}catch(e){}try{if(NATIVO)NATIVO.calar();else if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}}
 const falarTablet=t=>{if(!voz)return;if(NATIVO){try{NATIVO.falar(String(t))}catch(e){}return}if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}};
 // uma fala por vez: a voz da IA leva 1 a 2 s para chegar; se outra fala começou nesse meio tempo, a antiga é descartada
@@ -871,12 +871,19 @@ function rostoEscondido(){const a=Date.now();if(!carrinho.length||!telaEscondido
  const depois=rostoToques.filter(t=>t>rostoEscAviso).length;
  if(a-rostoEscAviso>=15000&&depois>=2){rostoEscBloq++;bloquearTela(null)}}
 function fotoDoRosto(){return new Promise(res=>{try{const v=$('#vRosto'),c=document.createElement('canvas');c.width=v.videoWidth||320;c.height=v.videoHeight||240;c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(b=>res(b),'image/jpeg',.82)}catch(e){res(null)}})}
+// aviso sonoro do bloqueio: 2 toques de alerta (saem sempre, sem depender da voz) e a fala em frases curtas.
+// Frases curtas ficam guardadas na memória desde que o caixa abre (preCarregarFala), então a voz sai na hora;
+// a frase longa de antes passava de 3,5 s para chegar e caía na voz do aparelho, que às vezes não fala.
+const FALA_BLOQ=['Loja equipada com leitor facial.','Compra não autorizada.','Por favor, devolva os produtos para a prateleira e entre em contato com o suporte da loja.'];
+async function tomAlerta(){try{const c=await ctxFala();if(!c)return;const t0=c.currentTime+.02;[[880,0],[660,.32],[880,.64],[660,.96]].forEach(([f,d])=>{const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.22,t0+d+.02);g.gain.setValueAtTime(.22,t0+d+.26);g.gain.linearRampToValueAtTime(0,t0+d+.3);o.connect(g);g.connect(c.destination);o.start(t0+d);o.stop(t0+d+.32)});await new Promise(r=>setTimeout(r,1350))}catch(e){}}
+async function avisoBloqueio(){const g=++bloqFalaGen;await tomAlerta();for(const f of FALA_BLOQ){if(g!==bloqFalaGen||document.querySelector('.tela.on')?.id!=='bloqT')return;await falarE(f)}}
+let bloqFalaGen=0;
 // bloqueio: m = pessoa da lista reconhecida; m = null = ficou se escondendo da câmera
 async function bloquearTela(m){if(Date.now()<rostoBloqAte)return;rostoBloqAte=Date.now()+35000;desenharQrSuporte();rostoHits={};rostoEscAviso=0;escAviso(false);const foto=m?fotoDoRosto():null;const itens=carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}));
  // pagamento em andamento: cancela a cobrança na maquininha ou o Pix antes de bloquear
  const p=pagReal;if(p&&p.cobranca&&!p.cancelando){p.cancelando=true;apiCartao('cancelar',{cobranca:p.cobranca}).catch(()=>{})}pagReal=null;
  if(carrinho.length){api('evento',{tipo:'venda_cancelada',venda_id:vendaId,itens:carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}))}).catch(()=>{});pararGravacao('cancelada')}else pararGravacao(null);
- limpar();mostrar('bloqT');falar('Loja equipada com leitor facial. Compra não autorizada. Por favor, devolva os produtos para a prateleira e entre em contato com o suporte da loja.');navigator.vibrate?.([300,120,300]);
+ limpar();mostrar('bloqT');avisoBloqueio();navigator.vibrate?.([300,120,300]);
  if(!m)api('evento',{tipo:'rosto_escondido',venda_id:null,itens}).catch(()=>{});
  else api('rosto_alerta',{bloqueado_id:m.id,distancia:m.dist,d:m.d||null,em:new Date().toISOString()}).then(async r=>{const b=await foto;if(r&&r.url&&b)await fetch(r.url,{method:'PUT',headers:{'content-type':'image/jpeg','x-upsert':'false'},body:b})}).catch(()=>{});
  clearTimeout(rostoVolta);rostoVolta=setTimeout(()=>{const t=document.querySelector('.tela.on');if(t&&t.id==='bloqT')mostrar('espera')},30000)}
