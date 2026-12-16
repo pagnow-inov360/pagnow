@@ -10,6 +10,7 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const erro = (m: string, s = 400) => json({ erro: m }, s);
+const URL_WH_CTEF = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "") + "/functions/v1/cartao?wh=connecttef";
 const fim4 = (t?: string | null) => (t ? "…" + t.slice(-4) : null);
 // nível de segurança da sessão (aal1 = só senha; aal2 = senha + código do celular). O token já foi validado por auth.getUser.
 const aalDoToken = (t: string) => { try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal ?? null; } catch { return null; } };
@@ -37,7 +38,10 @@ Deno.serve(async (req) => {
     const { count } = await db.from("dispositivos").select("id", { count: "exact", head: true }).eq("empresa_id", emp).eq("ativo", true).not("mp_terminal_id", "is", null);
     const { data: stInfo } = await db.from("integracoes_pagamento_dados").select("conta_nome, atualizado_em").eq("empresa_id", emp).eq("provedor", "stone").maybeSingle();
     const st = stInfo ? { ...stInfo, ...(await segredosPagamento(db, emp, "stone")) } : null;
+    const { data: ctInfo } = await db.from("integracoes_pagamento_dados").select("atualizado_em").eq("empresa_id", emp).eq("provedor", "connecttef").maybeSingle();
+    const ct = ctInfo ? { ...ctInfo, ...(await segredosPagamento(db, emp, "connecttef")) } : null;
     return json({
+      connecttef: { configurado: !!ct?.access_token, token_final: fim4(ct?.access_token), webhook: !!ct?.webhook_secret, atualizado_em: ct?.atualizado_em ?? null, url_webhook: URL_WH_CTEF },
       stone: { configurado: !!st?.access_token, token_final: fim4(st?.access_token), conta: st?.conta_nome ?? null, atualizado_em: st?.atualizado_em ?? null },
       configurado: !!c?.access_token, token_final: fim4(c?.access_token), webhook: !!c?.webhook_secret,
       conta: c?.conta_nome ?? null, atualizado_em: c?.atualizado_em ?? null, caixas_com_maquininha: count ?? 0, pode_editar: papel === "dono",
@@ -63,6 +67,33 @@ Deno.serve(async (req) => {
     if (error) return erro("Não foi possível salvar", 500);
     return json({ ok: true, stone: { configurado: true, token_final: fim4(sk) } });
   }
+  // ConnectTEF (Moderninha Smart e outras Smart POS): chave da API (ctef_key_...) do portal da revenda.
+  // O token do webhook é gerado aqui e mostrado UMA vez, para colar no portal (Configurações > Webhook > Token).
+  if (b.acao === "salvar_connecttef") {
+    const chave = typeof b.chave === "string" ? b.chave.trim() : "";
+    const upd: Record<string, unknown> = { empresa_id: emp, provedor: "connecttef", conta_nome: "ConnectTEF", atualizado_em: new Date().toISOString(), atualizado_por: u.user.id };
+    if (chave) {
+      if (!/^ctef_key_[A-Za-z0-9_]{20,100}$/.test(chave)) return erro("Cole a chave de produção da API do ConnectTEF (começa com ctef_key_). Ela fica no portal, em Configurações > Chave de API.");
+      upd.access_token = chave;
+    }
+    const atualCt = await segredosPagamento(db, emp, "connecttef");
+    if (!chave && !atualCt.access_token) return erro("Cole a chave da API do ConnectTEF");
+    let novoToken: string | null = null;
+    if (b.novo_token || !atualCt.webhook_secret) {
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      novoToken = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      upd.webhook_secret = novoToken;
+    }
+    const { error } = await db.from("integracoes_pagamento_dados").upsert(upd, { onConflict: "empresa_id,provedor" });
+    if (error) return erro("Não foi possível salvar", 500);
+    const ct = await segredosPagamento(db, emp, "connecttef");
+    return json({ ok: true, connecttef: { configurado: !!ct.access_token, token_final: fim4(ct.access_token), webhook: !!ct.webhook_secret, url_webhook: URL_WH_CTEF }, token_webhook: novoToken });
+  }
+  if (b.acao === "remover_connecttef") {
+    await db.from("integracoes_pagamento_dados").delete().eq("empresa_id", emp).eq("provedor", "connecttef");
+    return json({ ok: true });
+  }
+
   if (b.acao === "remover_stone") {
     await db.from("integracoes_pagamento_dados").delete().eq("empresa_id", emp).eq("provedor", "stone");
     return json({ ok: true });
@@ -105,6 +136,7 @@ Deno.serve(async (req) => {
     }
     // a Stone não aceita estorno pelo sistema: faz na própria maquininha (ou no portal) e o PagNow registra sozinho pelo aviso
     if (c.provedor === "stone") return erro("Venda paga na maquininha Stone: estorne na própria maquininha Stone ou no portal da Stone. O PagNow registra o estorno e devolve o produto ao estoque sozinho.", 409);
+    if (c.provedor === "connecttef") return erro("Venda paga na maquininha pelo ConnectTEF: estorne no app da maquininha (PagBank). Depois registre o estorno aqui no PagNow.", 409);
     const cred = await atual();
     if (!cred?.access_token) return erro("Credencial do Mercado Pago não cadastrada", 409);
     let r: Response;
