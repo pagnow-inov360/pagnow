@@ -385,6 +385,14 @@ class InicioReceiver : BroadcastReceiver() {
         if (intent.action != Quiosque.VOLTAR) Quiosque.encerrarPausa()
         // quiosque desligado no tablet: na hora marcada liga de novo; se o tablet reiniciou nesse meio tempo, liga na hora
         if (Quiosque.religarSeHora(forcar = intent.action == Intent.ACTION_BOOT_COMPLETED)) return
+        // atualização feita pelo botão do próprio tablet: o caixa volta mesmo com o quiosque desligado
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            Diag.log("app atualizado para ${BuildConfig.VERSION_NAME}")
+            if (!Quiosque.ligado && Atualizacao.pedidaAgora(ctx)) {
+                try { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Throwable) { Diag.log("atualização: não reabriu: ${e.message}") }
+                return
+            }
+        }
         if (intent.action == Quiosque.RELIGAR) return
         if (Quiosque.ligado) {
             if (intent.action == Quiosque.VOLTAR && Quiosque.naTela) return

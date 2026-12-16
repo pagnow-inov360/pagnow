@@ -409,6 +409,10 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun travaDesarmar(pin: String): Boolean = Trava.desarmar(pin.filter { it.isDigit() }.take(6))
         /** Abre a área do responsável (o menu do caixa pode chamar). */
         @JavascriptInterface fun abrirQuiosque() { runOnUiThread { this@MainActivity.abrirQuiosque() } }
+        /** Versão da tela (service worker) que a página está usando; aparece na tela de versão. */
+        @JavascriptInterface fun informarTela(v: String) { Atualizacao.guardarTela(this@MainActivity, v) }
+        /** Tela "Versão do app" com o botão Atualizar (aberta pela Administração, já com o PIN do gerente). */
+        @JavascriptInterface fun abrirAtualizacao() { runOnUiThread { startActivity(Intent(this@MainActivity, AtualizacaoActivity::class.java)) } }
 
         /** Voz do caixa (o WebView do Android não fala sozinho). */
         @JavascriptInterface fun falar(texto: String) {

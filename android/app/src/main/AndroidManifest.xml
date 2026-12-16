@@ -27,6 +27,10 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
 
+    <!-- Atualizar o app pelo próprio tablet (botão "Atualizar agora") -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
@@ -115,6 +119,15 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <activity
+            android:name=".AtualizacaoActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="Versão do app"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|screenLayout|uiMode" />
+
+        <receiver android:name=".AtualizacaoReceiver" android:exported="false" />
 
         <activity
             android:name=".MaquininhaActivity"
