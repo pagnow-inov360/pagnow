@@ -60,6 +60,8 @@ jobs:
           pip install --quiet qrcode pillow
           python3 -c "import qrcode,sys;q=qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M,box_size=10,border=4);q.add_data(open('preparar-tablet.json').read());q.make(fit=True);q.make_image().save('preparar-tablet-qr.png')"
           echo "CHECKSUM=$SUM" >> "$GITHUB_ENV"
+          # versão publicada: o botão "Atualizar agora" do tablet lê este arquivo
+          printf '{"versao":"0.1.%s","codigo":%s,"publicada":"%s"}' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > versao.json
       - name: Publicar para download
         uses: softprops/action-gh-release@v2
         with:
@@ -73,12 +75,14 @@ jobs:
             Versão 0.1.${{ github.run_number }} (ramo ${{ github.ref_name }}, assinatura ${{ env.ASSINATURA }}).
 
             - pagnow.apk: instale no tablet (beep-caixa.apk é o mesmo arquivo, mantido para links antigos).
+            - versao.json: versão publicada (o tablet confere aqui pelo botão "Atualizar agora").
             - preparar-tablet-qr.png: QR para preparar um tablet zerado com proteção total do quiosque (6 toques na tela de boas-vindas do Android e leia o QR).
           files: |
             beep-caixa.apk
             pagnow.apk
             preparar-tablet-qr.png
             preparar-tablet.json
+            versao.json
           fail_on_unmatched_files: true
       - name: Guardar log da falha
         if: failure()

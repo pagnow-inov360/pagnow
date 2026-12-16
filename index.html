@@ -238,6 +238,10 @@ html.claro #cupomM .idade-box{background:#fff}
 .marca svg{width:80px;height:80px}
 /* ativação e admin */
 .cartao{background:var(--k2);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:12px}
+.versoes{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.versoes>div{padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}.versoes>div+div{border-left:1px solid var(--line)}
+.versoes span{font:500 13px Inter;color:var(--mu)}.versoes b{font:700 18px Inter;font-variant-numeric:tabular-nums}
+#admVerSit{text-align:center;font-size:14px;color:var(--mu);margin:-2px 0 0}#admVerSit.tem{color:var(--y)}
 .campo{min-height:60px;border-radius:14px;border:2px solid var(--line);background:var(--k);color:var(--w);padding:0 16px;font-size:20px;letter-spacing:.08em;text-transform:uppercase;width:100%}
 .campo:focus{outline:none;border-color:var(--y)}
 .opcao{min-height:56px;border-radius:14px;background:var(--k);border:2px solid var(--line);display:flex;align-items:center;padding:0 16px;font-weight:600;width:100%}
@@ -600,6 +604,9 @@ html.claro .c-oferta{color:var(--bad)}html.claro .pr-tp:not(.on){color:var(--bad
   <div class="topo"><h2>Administração</h2><button class="pill" id="fecharAdmin">Fechar</button></div>
   <div class="cartao">
     <div><b id="admLoja">—</b><br><span class="mu" id="admInfo"></span></div>
+    <div class="versoes"><div><span>App do tablet</span><b id="admVerApp">—</b></div><div><span>Tela do caixa</span><b id="admVerTela">—</b></div></div>
+    <p id="admVerSit"></p>
+    <button class="btn y" id="admAtualizar" style="display:none">Atualizar o app</button>
     <button class="btn g" id="admSync">Atualizar produtos e preços</button>
     <button class="btn g" id="admFila">Enviar vendas pendentes</button>
     <button class="btn g" id="admVoz">Voz: ligada</button>
@@ -1294,7 +1301,22 @@ $('#pinTec').onclick=async e=>{const b=e.target.closest('.pinb');if(!b)return;co
  if(pinModo==='confirmar'){if(pinDig!==pinPrimeiro){$('#pinMsg').textContent='Os PINs não conferem. Comece de novo.';pinModo='criar';$('#pinTit').textContent='Crie o PIN do gerente';pinDig='';desenhaPin();return}ls.set('bp-pin',await hashPin(pinDig));toast('PIN salvo');abrirAdmin()}};
 $('#pinVoltar').onclick=()=>{liberarNav=false;mostrar('espera');travaNav()};
 let toques=0,tq=null;$('#logoSecreto').onclick=()=>{toques++;clearTimeout(tq);tq=setTimeout(()=>toques=0,2500);if(toques>=5){toques=0;telaPin(ls.get('bp-pin','')?'entrar':'criar')}};
-function abrirAdmin(){$('#admLoja').textContent=(cat?.empresa?.nome_exibicao?cat.empresa.nome_exibicao+' · ':'')+(cat?.loja||loja?.nome||'');$('#admInfo').textContent=`${cat?.produtos?.length||0} produtos · ${fila.length} venda(s) na fila · atualizado ${cat?.atualizado?new Date(cat.atualizado).toLocaleString('pt-BR'):'—'} · app ${NATIVO?(()=>{try{return NATIVO.versao()}catch(e){return '?'}})():'navegador'} · voz ${VOZ_NATIVA?'nativa':'do navegador'}`;$('#admVoz').textContent='Voz: '+(voz?'ligada':'desligada');mostrar('admin')}
+function abrirAdmin(){$('#admLoja').textContent=(cat?.empresa?.nome_exibicao?cat.empresa.nome_exibicao+' · ':'')+(cat?.loja||loja?.nome||'');$('#admInfo').textContent=`${cat?.produtos?.length||0} produtos · ${fila.length} venda(s) na fila · atualizado ${cat?.atualizado?new Date(cat.atualizado).toLocaleString('pt-BR'):'—'} · voz ${VOZ_NATIVA?'nativa':'do navegador'}`;$('#admVoz').textContent='Voz: '+(voz?'ligada':'desligada');mostrarVersoes();mostrar('admin')}
+// ---------- versão do app e da tela (Administração) ----------
+// Tela = versão guardada pelo service worker (beep-caixa-vNNN). App = versão do APK. A mais nova vem do release android-teste.
+let telaV=null,appMaisNova=null;
+const appV=()=>{if(!NATIVO)return null;try{return NATIVO.versao()}catch(e){return null}};
+const numV=v=>{const m=String(v||'').match(/(\d+)\.(\d+)\.(\d+)/);return m?(+m[1])*1e6+(+m[2])*1e3+(+m[3]):0};
+async function lerTelaV(){if(telaV)return telaV;try{const k=(await caches.keys()).filter(x=>/^beep-caixa-v\d+$/.test(x)).sort((a,b)=>+b.slice(12)-+a.slice(12))[0];if(k)telaV='v'+k.slice(12)}catch(e){}
+ if(telaV&&NATIVO&&typeof NATIVO.informarTela==='function')try{NATIVO.informarTela(telaV)}catch(e){}return telaV}
+async function lerAppMaisNova(){if(appMaisNova)return appMaisNova;try{const r=await fetch('https://api.github.com/repos/pagnow-inov360/pagnow/releases/tags/android-teste',{headers:{accept:'application/vnd.github+json'}});if(r.ok){const j=await r.json();const m=String(j.body||'').match(/Vers[aã]o (\d+\.\d+\.\d+)/);if(m)appMaisNova=m[1]}}catch(e){}return appMaisNova}
+async function mostrarVersoes(){const a=appV(),B=$('#admAtualizar'),S=$('#admVerSit');$('#admVerApp').textContent=a||(NATIVO?'?':'Navegador');$('#admVerTela').textContent=telaV||'…';B.style.display='none';S.textContent='';S.className='';
+ $('#admVerTela').textContent=(await lerTelaV())||'—';if(!a)return;const n=await lerAppMaisNova();const temNova=n&&numV(n)>numV(a);
+ const pode=typeof NATIVO.abrirAtualizacao==='function';
+ if(temNova){S.className='tem';S.textContent=pode?`Tem versão nova do app: ${n}.`:`Tem versão nova do app (${n}), mas esta versão ainda não atualiza por aqui. Instale a ${n} uma vez pelo link do APK; dali em diante, é só tocar em Atualizar.`}
+ else if(n)S.textContent='O app está na versão mais nova.';
+ if(pode){B.style.display='';B.className='btn '+(temNova?'y':'g');B.textContent=temNova?`Atualizar o app para ${n}`:'Ver versão e atualizar'}}
+$('#admAtualizar').onclick=()=>{try{NATIVO.abrirAtualizacao()}catch(e){toast('Não deu para abrir a atualização')}};
 $('#fecharAdmin').onclick=()=>mostrar('espera');
 $('#admSync').onclick=async()=>{await sincronizar();abrirAdmin()};
 $('#admFila').onclick=async()=>{await enviarFila();toast(fila.length?fila.length+' ainda na fila':'Fila enviada');abrirAdmin()};
@@ -1619,6 +1641,8 @@ const SB_URL='https://gdnvjpmpfgautrmtkjmx.supabase.co',SB_PUB='sb_publishable_z
 const emContingencia=()=>semRede&&contUsa&&!carrinho.length&&!!loja?.id;
 // o QR leva também o código deste caixa: se ele cair, o app libera a compra para quem veio por ele
 const linkApp=()=>{if(!loja?.id)return '';const cx=ls.get('bp-caixa-id','');return location.origin+location.pathname.replace(/[^/]*$/,'')+'cliente/#l='+loja.id+(cx?'&c='+cx:'')};
+// versões deste caixa (Painel › Caixas mostra qual app e tela cada tablet usa): ao abrir e de hora em hora. Falha não atrapalha nada.
+async function enviarVersao(){if(!token||!navigator.onLine)return;try{const t=await lerTelaV();await fetch(SB_URL+'/rest/v1/rpc/caixa_versao',{method:'POST',headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token,p_versao:{app:appV()||'navegador',tela:t||''}})})}catch(e){}}
 async function sinal(){if(!token)return;if(!navigator.onLine){marcarRede(false);return}
  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),15000);
  try{const r=await fetch(SB_URL+'/rest/v1/rpc/caixa_sinal',{method:'POST',headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token}),signal:ac.signal});
@@ -1706,7 +1730,7 @@ function desenharQr(svg){const ok=!!(svg&&svg.startsWith('<svg'));const a=$('#ap
 $('#appQr').onclick=e=>e.stopPropagation();
 function avisoCont(){navigator.vibrate?.(120);toast('Sem internet no caixa: compre pelo celular');falar('O caixa está sem internet. Leia o QR code com o seu celular e use o app da loja.')}
 $('#contToque').addEventListener('pointerdown',avisoCont);
-function iniciar(){aplicarLogo();$('#lojaNome').textContent=cat?.loja||loja?.nome||'—';const q=ls.get('bp-qr-app',null);desenharQr(q?.link===linkApp()?q.svg:null);atualizarRede();mostrar('espera');sinal();setInterval(sinal,30000);setInterval(()=>{try{aplicarVozLoja()}catch(e){}},30000);document.addEventListener('visibilitychange',()=>{try{aplicarVozLoja()}catch(e){}});telaEstado('abriu');setInterval(()=>{if(!document.hidden)telaEstado('na_tela')},3600e3);document.addEventListener('visibilitychange',()=>telaEstado(document.hidden?'fora':'na_tela'));{const vt=window.beepNativoVoltou;window.beepNativoVoltou=()=>{try{vt&&vt()}catch(e){}telaEstado('na_tela')}}ligarRosto();enviarFila();setInterval(()=>{sincronizar(true);enviarFila();enviarDs()},10*60*1000)}
+function iniciar(){aplicarLogo();$('#lojaNome').textContent=cat?.loja||loja?.nome||'—';const q=ls.get('bp-qr-app',null);desenharQr(q?.link===linkApp()?q.svg:null);atualizarRede();mostrar('espera');sinal();setInterval(sinal,30000);setInterval(()=>{try{aplicarVozLoja()}catch(e){}},30000);document.addEventListener('visibilitychange',()=>{try{aplicarVozLoja()}catch(e){}});telaEstado('abriu');setInterval(()=>{if(!document.hidden)telaEstado('na_tela')},3600e3);document.addEventListener('visibilitychange',()=>telaEstado(document.hidden?'fora':'na_tela'));{const vt=window.beepNativoVoltou;window.beepNativoVoltou=()=>{try{vt&&vt()}catch(e){}telaEstado('na_tela')}}ligarRosto();enviarFila();setInterval(()=>{sincronizar(true);enviarFila();enviarDs()},10*60*1000);setTimeout(enviarVersao,20000);setInterval(enviarVersao,3600e3)}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{setInterval(()=>r.update().catch(()=>{}),10*60000)}).catch(()=>{});
  // versão nova chegou: recarrega sozinho, mas nunca no meio de uma compra
  let recarregar=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(recarregar)return;recarregar=true;const tenta=()=>{if(typeof carrinho!=='undefined'&&carrinho.length){setTimeout(tenta,5000);return}location.reload()};tenta()})}

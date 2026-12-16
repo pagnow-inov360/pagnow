@@ -307,6 +307,9 @@ class QuiosqueActivity : AppCompatActivity() {
         b4.addView(botao("Maquininha", false) { startActivity(Intent(this, MaquininhaActivity::class.java)) }
             .also { if (!ligado) (it.layoutParams as LinearLayout.LayoutParams).topMargin = 0 })
         b4.addView(botao("Recarregar o caixa", false) { voltarAoCaixa(recarregar = true) })
+        b4.addView(botao("Versão do app e atualizar (${BuildConfig.VERSION_NAME})", false) {
+            startActivity(Intent(this, AtualizacaoActivity::class.java)); finish()
+        })
         if (ligado) b4.addView(texto("Nos ajustes, o quiosque volta a travar sozinho em ${Quiosque.PAUSA_MIN} minutos.", 13, cinza).apply { setPadding(0, dp(10), 0, 0) })
 
         // 5. trava antifurto
