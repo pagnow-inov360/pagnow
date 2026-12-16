@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
     const chave = typeof b.chave === "string" ? b.chave.trim() : "";
     const upd: Record<string, unknown> = { empresa_id: emp, provedor: "connecttef", conta_nome: "ConnectTEF", atualizado_em: new Date().toISOString(), atualizado_por: u.user.id };
     if (chave) {
-      if (!/^ctef_key_[A-Za-z0-9_]{20,100}$/.test(chave)) return erro("Cole a chave de produção da API do ConnectTEF (começa com ctef_key_). Ela fica no portal, em Configurações > Chave de API.");
+      if (!/^ctef_key_[A-Za-z0-9_-]{20,100}$/.test(chave)) return erro("Cole a chave de produção da API do ConnectTEF (começa com ctef_key_). Ela fica no portal, em Configurações > Chave de API.");
       upd.access_token = chave;
     }
     const atualCt = await segredosPagamento(db, emp, "connecttef");
