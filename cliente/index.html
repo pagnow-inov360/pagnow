@@ -149,12 +149,22 @@ html.claro .cont span{color:#3f3f46}html.claro .cont.on .ic{color:#fff}
 .ficha-acao{display:grid;gap:12px;text-align:center}
 .sk{background:linear-gradient(90deg,var(--k1),var(--k2),var(--k1));background-size:200% 100%;animation:sk 1.2s linear infinite}.ficha-foto.sk{border:0}
 @keyframes sk{to{background-position:-200% 0}}
+/* promoções */
+.selo-pr{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);height:24px;padding:0 9px;border-radius:8px;background:#e5262d;color:#fff;font:800 11.5px/24px Manrope,Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prod.tem-pr{border-color:rgba(229,38,45,.45)}
+.prod .oferta{font-size:12.5px;font-weight:700;color:#ff8a8e;line-height:1.25}
+.prod .precos{display:flex;flex-direction:column;line-height:1.05}.prod .precos s{font-size:12px;color:var(--mu);font-weight:600}
+.chips button.pr{border-color:rgba(229,38,45,.6);color:#ff8a8e}.chips button.pr.on{background:#e5262d;border-color:#e5262d;color:#fff}
+.economia{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:14px;padding:10px 14px;border-radius:12px;background:rgba(34,197,94,.12);color:#22c55e;font-weight:700}.economia b{white-space:nowrap}
+.item small s{color:var(--mu);margin-right:2px}.i-pr{font-style:normal;margin-left:4px;padding:1px 6px;border-radius:6px;background:rgba(34,197,94,.14);color:#22c55e;font-weight:700}
+html.claro .prod .oferta,html.claro .chips button.pr:not(.on){color:#c81e25}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
 <nav class="nav" id="nav" style="display:none"></nav>
 <div class="toast" id="toast"></div>
+<script src="../promocoes.js"></script>
 <script>
 (()=>{
 const API='https://gdnvjpmpfgautrmtkjmx.supabase.co/functions/v1/cliente',API_PAG=API.replace(/\/cliente$/,'/cartao');
@@ -261,7 +271,7 @@ function telaTermos(){$('#nav').style.display='none';$('#app').innerHTML=`${logo
  $('#acT').onchange=e=>$('#okT').disabled=!e.target.checked;$('#okT').onclick=async()=>{$('#okT').disabled=true;try{await api('aceitar_termos');me.termos_ok=true;iniciar()}catch(e){toast(e.message);$('#okT').disabled=false}}}
 let avisos=new Set(),chegaram=[],favs=new Set(ls.get('bc-favs',[]));
 const salvarFavs=()=>ls.set('bc-favs',[...favs]);
-async function carregarCat(){try{const r=await api('catalogo');cat=r.produtos;semEstoque=r.sem_estoque||'apagado';ls.set('bc-semest',semEstoque);me.perm=r.perm;avisos=new Set(r.avisos||[]);if(r.chegaram?.length){chegaram=r.chegaram;navigator.vibrate?.([40,60,40])}ls.set('bc-cat',cat);carrinho=carrinho.filter(i=>cat.some(p=>p.id===i.id));salvarCar()}catch(e){if(!cat)toast(e.message)}}
+async function carregarCat(){try{const r=await api('catalogo');cat=r.produtos;promos=Array.isArray(r.promocoes)?r.promocoes:[];fusoLoja=r.fuso||null;ls.set('bc-promos',{p:promos,f:fusoLoja});semEstoque=r.sem_estoque||'apagado';ls.set('bc-semest',semEstoque);me.perm=r.perm;avisos=new Set(r.avisos||[]);if(r.chegaram?.length){chegaram=r.chegaram;navigator.vibrate?.([40,60,40])}ls.set('bc-cat',cat);carrinho=carrinho.filter(i=>cat.some(p=>p.id===i.id));salvarCar()}catch(e){if(!cat)toast(e.message)}}
 // ---------- anúncios de parceiros ----------
 let ads=[],adsVistos=new Set(),adsFila=[],adsTimer=null,adsIdx=0,adsRoda=null;
 async function carregarAds(){try{ads=(await api('anuncios')).anuncios||[]}catch(e){ads=[]}}
@@ -283,7 +293,12 @@ function ligarAds(){clearInterval(adsRoda);document.querySelectorAll('[data-ad]'
 async function carregarPend(){if(!me?.perm?.pendente){pend=[];return}try{pend=(await api('pendentes')).vendas}catch(e){}}
 function telaErro(t){$('#app').innerHTML=`<div class="ok-tela"><div><h1 style="font-size:22px">${esc(t)}</h1><button class="btn" style="margin-top:20px" onclick="location.reload()">Tentar de novo</button></div></div>`}
 const salvarCar=()=>ls.set('bc-carrinho',carrinho);
-const qtdCar=()=>carrinho.reduce((s,i)=>s+i.q,0),totCar=()=>carrinho.reduce((s,i)=>{const p=cat?.find(x=>x.id===i.id);return s+(p?p.preco*i.q:0)},0);
+// Promoções da loja (Painel › Promoções): mesma conta do caixa e do servidor (promocoes.js); o servidor confere antes do Pix
+let promos=(ls.get('bc-promos',null)||{}).p||[],fusoLoja=(ls.get('bc-promos',null)||{}).f||null;
+const PRM=()=>window.PagNowPromo&&promos.length?window.PagNowPromo:null;
+const seloPr=p=>{const P=PRM();return P?P.selo(p,promos,P.agoraEm(new Date(),fusoLoja)):null};
+function contaPr(){const P=PRM();const its=carrinho.map(i=>({i,p:cat?.find(x=>x.id===i.id)})).filter(x=>x.p);if(!P||!its.length)return{linhas:[],desconto:0,aplicadas:[],ids:its.map(x=>x.i.id)};const r=P.calcular(its.map(x=>({produto_id:x.p.id,quantidade:x.i.q,preco_unit:x.p.preco})),promos,P.agoraEm(new Date(),fusoLoja));r.ids=its.map(x=>x.i.id);return r}
+const qtdCar=()=>carrinho.reduce((s,i)=>s+i.q,0),brutoCar=()=>carrinho.reduce((s,i)=>{const p=cat?.find(x=>x.id===i.id);return s+(p?p.preco*i.q:0)},0),totCar=()=>brutoCar()-contaPr().desconto;
 function nav(){const it=[['produtos','Produtos',ICON.prod],['ler','Ler código',ICON.ler]];if(me.perm.pendente)it.push(['pendentes','A pagar',ICON.pend,pend.length]);if(me.perm.compra)it.push(['carrinho','Carrinho',ICON.car,qtdCar()]);it.push(['conta','Conta',ICON.conta]);
  const n=$('#nav');n.style.display='flex';n.innerHTML=it.map(([k,t,ic,b])=>`<button class="${aba===k?'on':''}" data-a="${k}">${ic}${t}${b?`<span class="badge">${b}</span>`:''}</button>`).join('');
  n.querySelectorAll('button').forEach(b=>b.onclick=()=>{pararCam();aba=b.dataset.a;render();window.scrollTo(0,0)})}
@@ -298,12 +313,12 @@ function faixaCont(){if(me?.perm?.contingencia)ls.set('bc-cont-visto',Date.now()
  const t=aba==='ler'?'Leia o código de barras de cada produto aqui e pague no Pix pelo carrinho.':aba==='carrinho'?'Confira os produtos e pague no Pix. A tela fica verde quando o pagamento é aprovado.':'Sua compra continua por aqui: toque em Ler código, leia cada produto e pague no Pix.';return `<div class="cont"><span class="ic">${ICON.wifi}</span><span><b>O caixa da loja está sem internet</b><span>${t}</span></span></div>`}
 function cabeca(t,sub){return `<div class="topo"><div class="ola"><h1>${t}</h1><p>${sub}</p></div>${logoImg()}</div>`}
 
-function cardProd(p){const esg=p.estoque==='esgotado';return `<div class="prod ${esg?'esg':''}"><div class="foto${p.foto?'':' sem'}">${p.foto?`<img src="${esc(p.foto)}" alt="" loading="lazy">`:esc(p.nome.trim().charAt(0).toUpperCase())}${p.estoque?`<span class="est ${p.estoque}">${esg?'Produto em falta':p.estoque==='poucos'?'Últimas unidades':'Disponível'}</span>`:''}<button class="fav ${favs.has(p.id)?'on':''}" data-fav="${p.id}" aria-label="${favs.has(p.id)?'Tirar dos favoritos':'Favoritar'}">${ICON.coracao}</button></div>
- <div class="info"><span class="nome">${esc(bonito(p.nome))}</span><div class="linha"><span class="preco num">${brl(p.preco)}</span>${esg?`<button class="avisar ${avisos.has(p.id)?'on':''}" data-avisar="${p.id}">${ICON.sino}${avisos.has(p.id)?'Vou avisar':'Avise-me'}</button>`:me.perm.compra?`<button class="add" data-add="${p.id}" aria-label="Adicionar ao carrinho">+</button>`:''}</div></div></div>`}
-function telaProdutos(){const pr=(cat||[]).filter(p=>(filtro==='todos'||(filtro==='fav'?favs.has(p.id):filtro==='disp'?p.estoque!=='esgotado':p.estoque==='esgotado'))&&(!busca||semAc(p.nome).includes(semAc(busca))||p.codigos.includes(busca.trim())));
+function cardProd(p){const esg=p.estoque==='esgotado',sp=esg?null:seloPr(p);return `<div class="prod ${esg?'esg':''}${sp?' tem-pr':''}"><div class="foto${p.foto?'':' sem'}">${p.foto?`<img src="${esc(p.foto)}" alt="" loading="lazy">`:esc(p.nome.trim().charAt(0).toUpperCase())}${p.estoque?`<span class="est ${p.estoque}">${esg?'Produto em falta':p.estoque==='poucos'?'Últimas unidades':'Disponível'}</span>`:''}${sp?`<span class="selo-pr">${esc(sp.selo)}</span>`:''}<button class="fav ${favs.has(p.id)?'on':''}" data-fav="${p.id}" aria-label="${favs.has(p.id)?'Tirar dos favoritos':'Favoritar'}">${ICON.coracao}</button></div>
+ <div class="info"><span class="nome">${esc(bonito(p.nome))}</span>${sp&&sp.cada?`<span class="oferta">${esc(sp.cada)}</span>`:''}<div class="linha">${sp&&sp.por!=null&&sp.por<p.preco?`<span class="precos"><s class="num">${brl(p.preco)}</s><span class="preco num">${brl(sp.por)}</span></span>`:`<span class="preco num">${brl(p.preco)}</span>`}${esg?`<button class="avisar ${avisos.has(p.id)?'on':''}" data-avisar="${p.id}">${ICON.sino}${avisos.has(p.id)?'Vou avisar':'Avise-me'}</button>`:me.perm.compra?`<button class="add" data-add="${p.id}" aria-label="Adicionar ao carrinho">+</button>`:''}</div></div></div>`}
+function telaProdutos(){const nPr=(cat||[]).filter(p=>p.estoque!=='esgotado'&&seloPr(p)).length;if(filtro==='promo'&&!nPr)filtro='todos';const pr=(cat||[]).filter(p=>(filtro==='todos'||(filtro==='promo'?p.estoque!=='esgotado'&&!!seloPr(p):filtro==='fav'?favs.has(p.id):filtro==='disp'?p.estoque!=='esgotado':p.estoque==='esgotado'))&&(!busca||semAc(p.nome).includes(semAc(busca))||p.codigos.includes(busca.trim())));
  $('#app').innerHTML=cabeca('Olá, '+esc((me.cliente.nome||'').split(' ')[0]),'Loja '+esc(me.loja.nome)+(me.perm.compra?' · compra pelo celular liberada':''))+faixaCont()+(chegaram.length?`<div class="chegou"><span style="font-size:26px">🎉</span><span><b>Chegou na loja!</b><span class="mu sm">${chegaram.map(p=>esc(bonito(p.nome))).join(', ')} ${chegaram.length>1?'voltaram':'voltou'} ao estoque.</span></span><button class="x" id="xCheg" aria-label="Fechar">×</button></div>`:'')+(busca?'':blocoAds())+
   `<div class="busca">${ICON.lupa}<input type="search" id="q" placeholder="Buscar produto" value="${esc(busca)}"></div>
-  <div class="chips"><button class="${filtro==='todos'?'on':''}" data-f="todos">Todos (${(cat||[]).length})</button><button class="${filtro==='disp'?'on':''}" data-f="disp">Disponíveis</button><button class="${filtro==='fav'?'on':''}" data-f="fav">♥ Favoritos${favs.size?` (${favs.size})`:''}</button>${semEstoque==='esconder'?'':`<button class="${filtro==='esg'?'on':''}" data-f="esg">Em falta</button>`}</div>
+  <div class="chips"><button class="${filtro==='todos'?'on':''}" data-f="todos">Todos (${(cat||[]).length})</button>${nPr?`<button class="pr${filtro==='promo'?' on':''}" data-f="promo">Promoções (${nPr})</button>`:''}<button class="${filtro==='disp'?'on':''}" data-f="disp">Disponíveis</button><button class="${filtro==='fav'?'on':''}" data-f="fav">♥ Favoritos${favs.size?` (${favs.size})`:''}</button>${semEstoque==='esconder'?'':`<button class="${filtro==='esg'?'on':''}" data-f="esg">Em falta</button>`}</div>
   ${!cat?'<p class="vazio">Carregando produtos…</p>':pr.length?`<div class="grade">${gradeComAd(pr)}</div>`:'<p class="vazio">Nenhum produto encontrado.</p>'}
   ${!me.perm.compra?'<p class="mu sm" style="text-align:center;margin-top:20px">Para comprar, use o caixa da loja.</p>':''}`;
  const q=$('#q');q.oninput=()=>{busca=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{telaProdutos();const n=$('#q');n.focus();n.setSelectionRange(busca.length,busca.length)},250)};
@@ -380,10 +395,10 @@ const mostrarCod=c=>aceitarCod(soNum(c),true);
 
 // ---------- carrinho e pagamento ----------
 let formaSel='pix';
-function telaCarrinho(){const itens=carrinho.map(i=>({...i,p:cat.find(x=>x.id===i.id)})).filter(i=>i.p);
+function telaCarrinho(){const itens=carrinho.map(i=>({...i,p:cat.find(x=>x.id===i.id)})).filter(i=>i.p);const cpr=contaPr();const dPr=id=>{const k=cpr.ids.indexOf(id);return k>=0?cpr.linhas[k]||{}:{}};
  const zero=!!cupomApp&&!cupomApp.total,tot=cupomApp?cupomApp.total:totCar();
- $('#app').innerHTML=cabeca('Carrinho','Pague aqui mesmo, antes de sair da loja')+faixaCont()+(itens.length?`<div class="lista">${itens.map(i=>`<div class="item">${foto(i.p,'th')}<span class="n">${esc(bonito(i.p.nome))}<small class="num">${brl(i.p.preco*i.q)}</small></span><span class="qtd"><button data-d="-1" data-id="${i.id}" aria-label="Menos">−</button><b class="num">${i.q}</b><button data-d="1" data-id="${i.id}" aria-label="Mais">+</button></span></div>`).join('')}</div>
-  <div class="total"><span class="mu">Total</span><span>${cupomApp?`<s class="num">${brl(totCar())}</s>`:''}<b class="num">${brl(tot)}</b></span></div><div class="cupom" id="cupomBox">${cupomHtml()}</div>${zero?'':blocoPagar()}<button class="btn y" id="pagar">${zero?'Finalizar compra':'Pagar '+brl(tot)}</button>`:'<p class="vazio">Seu carrinho está vazio.<br>Adicione produtos pela lista ou lendo o código.</p>');
+ $('#app').innerHTML=cabeca('Carrinho','Pague aqui mesmo, antes de sair da loja')+faixaCont()+(itens.length?`<div class="lista">${itens.map(i=>`<div class="item">${foto(i.p,'th')}<span class="n">${esc(bonito(i.p.nome))}<small class="num">${dPr(i.id).desconto?`<s>${brl(i.p.preco*i.q)}</s> ${brl(i.p.preco*i.q-dPr(i.id).desconto)} <em class="i-pr">${esc(cpr.aplicadas.find(a=>a.id===dPr(i.id).promocao_id)?.nome||'Promoção')}</em>`:brl(i.p.preco*i.q)}</small></span><span class="qtd"><button data-d="-1" data-id="${i.id}" aria-label="Menos">−</button><b class="num">${i.q}</b><button data-d="1" data-id="${i.id}" aria-label="Mais">+</button></span></div>`).join('')}</div>
+  ${cpr.desconto?`<div class="economia"><span>Economia nas promoções</span><b class="num">− ${brl(cpr.desconto)}</b></div>`:''}<div class="total"><span class="mu">Total</span><span>${cupomApp?`<s class="num">${brl(totCar())}</s>`:''}<b class="num">${brl(tot)}</b></span></div><div class="cupom" id="cupomBox">${cupomHtml()}</div>${zero?'':blocoPagar()}<button class="btn y" id="pagar">${zero?'Finalizar compra':'Pagar '+brl(tot)}</button>`:'<p class="vazio">Seu carrinho está vazio.<br>Adicione produtos pela lista ou lendo o código.</p>');
  document.querySelectorAll('.qtd button').forEach(b=>b.onclick=()=>{const x=carrinho.find(i=>i.id===b.dataset.id);x.q+= +b.dataset.d;if(x.q<=0)carrinho=carrinho.filter(i=>i!==x);if(!carrinho.some(i=>cat.find(p=>p.id===i.id)?.maior18))ls.del('bc-18em');salvarCar();if(!carrinho.length)cupomApp=null;render();if(cupomApp)conferirCupom(cupomApp.codigo,true)});
  ligarFormas();ligarCupom();const bp=$('#pagar');if(bp)bp.onclick=()=>zero?finalizarCupom():pagar(null)}
 // ---------- cupom de desconto: o app guarda só o código; o desconto é conferido no servidor ----------

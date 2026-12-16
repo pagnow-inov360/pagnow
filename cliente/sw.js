@@ -1,6 +1,6 @@
 // App do cliente: sempre busca a versão nova; sem internet abre a última cópia salva.
-const V = 'beep-cliente-v16';
-self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(V).then((c) => c.addAll(['./', 'manifest.webmanifest', '../site/marca/logo-fundo-escuro.svg', 'icone-192.png', 'icone.svg', 'apple-touch-icon.png']).catch(() => {}))); });
+const V = 'beep-cliente-v17';
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(V).then((c) => c.addAll(['./', 'manifest.webmanifest', '../site/marca/logo-fundo-escuro.svg', 'icone-192.png', 'icone.svg', 'apple-touch-icon.png', '../promocoes.js']).catch(() => {}))); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('beep-cliente') && k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
