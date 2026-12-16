@@ -317,6 +317,31 @@ button.navsec .nsc{flex:none;transition:transform .2s ease}
 .etqqtd.off{opacity:.38}.etqpm{display:none}
 @media(max-width:700px){.etqtbl th:nth-child(2),.etqtbl td:nth-child(2){display:none}.etqtbl th,.etqtbl td{padding-left:8px!important;padding-right:8px!important}.etqtbl th:nth-child(4),.etqtbl td:nth-child(4){display:none}.etqpm{display:block!important;font-weight:700;font-size:13px}.etqqtd{grid-template-columns:26px 34px 26px}.etqqtd input{width:34px}.etqtbl b{font-size:13px}}
 @media(max-width:1100px){.etqgrid{grid-template-columns:1fr}.etqlado{position:static;order:-1}}
+/* Promoções (gestao/promocoes.js) */
+.prv{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:18px 20px}
+.prv-ic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--p3);color:var(--mu)}
+.prv.alerta{border-color:rgba(245,158,11,.35);background:linear-gradient(180deg,rgba(245,158,11,.07),transparent 75%),var(--p1)}.prv.alerta .prv-ic{background:rgba(245,158,11,.14);color:var(--warnt)}
+.prv.on .prv-ic{background:rgba(34,197,94,.12);color:var(--okt)}
+.prv-tx{flex:1 1 320px;min-width:0;display:grid;gap:4px}.prv-tx b{font-size:16px}.prv-l{line-height:1.5}
+.prv .btn{flex:none}
+.prtp{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}.prtp svg{color:var(--yt);flex:none}
+.prtp.big{font-size:inherit;font-weight:inherit}
+.prps{max-width:260px;font-size:13px;color:var(--mu)}
+.prtipos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:16px}
+.prtipo{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;row-gap:4px;align-items:start;text-align:left;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--p2);color:var(--ink);cursor:pointer;transition:border-color .15s,background .15s}
+.prtipo svg{grid-row:1/3;color:var(--yt);margin-top:1px}.prtipo b{font-size:15px}.prtipo span{font-size:13px;color:var(--mu);line-height:1.4}
+.prtipo:hover,.prtipo:focus-visible{border-color:var(--y);background:rgba(255,214,10,.05);outline:none}
+.prsel{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.prsel-i{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 6px 0 12px;border-radius:10px;border:1px solid var(--line);background:var(--p2);max-width:100%}
+.prsel-i b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
+.prq{width:48px!important;min-height:30px!important;padding:0 6px!important;text-align:center}
+.prx{width:30px;height:30px;border-radius:8px;color:var(--mu);font-size:18px;line-height:1;cursor:pointer}.prx:hover{background:var(--p3);color:var(--ink)}
+.prpbusca{position:relative}.prpbusca input{font-size:13px}.prres{display:grid;margin-top:6px;border-radius:12px;overflow:hidden}
+.prres:empty{display:none}.prres button{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:42px;padding:0 12px;text-align:left;background:var(--p2);border-bottom:1px solid var(--line);color:var(--ink);cursor:pointer}
+.prres button:hover,.prres button:focus-visible{background:var(--p3);outline:none}
+.prprev{display:grid;gap:4px;padding:12px 14px;border-radius:12px;background:var(--p2);border:1px solid var(--line);font-size:14px}
+.prprev>b{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu2)}.prprev.mal{border-color:rgba(239,68,68,.35)}.prprev .bad{color:var(--badt);font-weight:600}
+@media(max-width:700px){.prv{padding:16px}.prv .btn{width:100%}.prtipos{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -363,10 +388,10 @@ const ICON={qr:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
  up:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'};
 
 // ---------- estado ----------
-const TELAS=['ini','ag','int','iae','iac','iat','comp','ped','nf','abs','est','mov','qb','venc','mm','log','vend','vconf','cup','fin','rec','cp','prod','etq','pf','forn','eq','eqab','cx','seg','prev','pvid','cam','rbl','app','ads','vid','cfg'];
+const TELAS=['ini','ag','int','iae','iac','iat','comp','ped','nf','abs','est','mov','qb','venc','mm','log','vend','vconf','cup','promo','fin','rec','cp','prod','etq','pf','forn','eq','eqab','cx','seg','prev','pvid','cam','rbl','app','ads','vid','cfg'];
 // Menu pela ordem do dia (01/12): cada item do menu pode ter abas que abrem telas já existentes.
 // GRUPOS: item do menu -> abas [tela, nome]. VISTAS: recorte de telas com abas internas (Logística e Movimentações).
-const GRUPOS={comp:[['comp','Lista de compras'],['ped','Pedidos feitos']],est:[['est','Saldos'],['mm','Mínimo e máximo'],['mov','Movimentações'],['qb','Quebras'],['venc','Vencimentos']],vend:[['vend','Resumo do dia'],['vconf','Conferir com vídeo'],['cup','Cupons de desconto'],['vid','Vídeos de segurança']],fin:[['fin','Resultado'],['rec','Recebíveis'],['cp','Contas a pagar']],cx:[['cx','Aparelhos'],['seg','Segurança']],prev:[['prev','Alertas de desvio'],['rbl','Bloqueio facial'],['pvid','Enviar vídeos'],['cam','Câmeras']],app:[['app','Lojas e clientes'],['iat','Atendente']],prod:[['prod','Produtos'],['etq','Etiquetas'],['ag','Importar e organizar'],['iac','Organizar com IA']],eq:[['eq','Colaboradores'],['eqab','Abastecedores']]};
+const GRUPOS={comp:[['comp','Lista de compras'],['ped','Pedidos feitos']],est:[['est','Saldos'],['mm','Mínimo e máximo'],['mov','Movimentações'],['qb','Quebras'],['venc','Vencimentos']],vend:[['vend','Resumo do dia'],['vconf','Conferir com vídeo'],['vid','Vídeos de segurança']],promo:[['promo','Promoções'],['cup','Cupons de desconto']],fin:[['fin','Resultado'],['rec','Recebíveis'],['cp','Contas a pagar']],cx:[['cx','Aparelhos'],['seg','Segurança']],prev:[['prev','Alertas de desvio'],['rbl','Bloqueio facial'],['pvid','Enviar vídeos'],['cam','Câmeras']],app:[['app','Lojas e clientes'],['iat','Atendente']],prod:[['prod','Produtos'],['etq','Etiquetas'],['ag','Importar e organizar'],['iac','Organizar com IA']],eq:[['eq','Colaboradores'],['eqab','Abastecedores']]};
 const MENU_DE={};for(const [g,ts] of Object.entries(GRUPOS))for(const [t] of ts)MENU_DE[t]=g;MENU_DE.iae='int';
 const VISTAS={log:{abas:['agenda','rota','enderecos'],h1:'Agenda e rota',p:'Dias de compra, entrega e abastecimento de cada loja, e a rota do carro. A Inteligência usa essas datas para calcular o que comprar e o que levar.'},
  ped:{abas:['pedidos'],h1:'Pedidos feitos',p:'Pedidos aos fornecedores que estão a caminho, com a data prevista de chegada. Ao lançar a nota, o pedido sai daqui.'},
@@ -473,6 +498,7 @@ function shell(){$('#raiz').innerHTML=`<div class="app"><aside class="side"><img
   <button class="nav" data-t="log"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg>Agenda e rota</button>
   <div class="navsec">Vender</div>
   <button class="nav" data-t="vend"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>Vendas</button>
+  <button class="nav" data-t="promo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><path d="M9.5 14.5l5-5"/><circle cx="9.5" cy="9.5" r=".8" fill="currentColor"/><circle cx="14.5" cy="14.5" r=".8" fill="currentColor"/></svg>Promoções</button>
   <button class="nav" data-t="cx"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>Caixas e segurança</button>
   <button class="nav" data-t="prev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><circle cx="12" cy="11" r="2.5"/><path d="M12 13.5V16"/></svg>Prevenção</button>
   <button class="nav" data-t="app"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>App do cliente</button>
@@ -502,7 +528,7 @@ function navegar(t){if(S.tela==='mm'&&t!=='mm'&&AB.ed.size){if(!confirmar('Há a
 function abasGrupo(){const el=$('#gnav');if(!el)return;const g=MENU_DE[S.tela],ts=g&&GRUPOS[g];el.hidden=!ts;if(!ts){el.innerHTML='';return}
  el.innerHTML=ts.map(([t,n])=>`<button type="button" data-g="${t}" class="${t===S.tela?'on':''}" ${t===S.tela?'aria-current="page"':''}>${n}</button>`).join('');
  el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{if(b.dataset.g!==S.tela)navegar(b.dataset.g)})}
-function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));acordeaoDaTela(m);abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,iac:telaIAC,iat:telaIAT,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,vconf:telaVend,cup:telaCup,fin:telaFin,rec:telaRec,cp:telaCp,prod:telaProd,etq:telaEtq,est:telaEst,mov:telaMov,qb:telaMov,venc:telaMov,eq:telaMov,eqab:telaMov,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,prev:telaPrev,pvid:telaPrev,cam:telaPrev,rbl:telaPrev,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
+function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));acordeaoDaTela(m);abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,iac:telaIAC,iat:telaIAT,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,vconf:telaVend,cup:telaCup,promo:telaPromo,fin:telaFin,rec:telaRec,cp:telaCp,prod:telaProd,etq:telaEtq,est:telaEst,mov:telaMov,qb:telaMov,venc:telaMov,eq:telaMov,eqab:telaMov,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,prev:telaPrev,pvid:telaPrev,cam:telaPrev,rbl:telaPrev,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
 
 // ---------- agente "Configurar minha loja" (arquivo próprio, carregado só quando abre a tela) ----------
 const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,precoSugerido,regra,lojas,carregar,render,
@@ -1384,6 +1410,7 @@ const telaErro=e=>{$('#main').innerHTML=`<p class="vazio">Não foi possível abr
 async function telaAbsLista(){const loja=ABS_LOJA;ABS_LOJA=null;const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'abs',{loja})}catch(e){telaErro(e)}}
 async function telaPrev(){const t0=S.tela;try{if(t0==='rbl'){const b=await import('./bloqueio-facial.js?v=4');if(S.tela===t0)await b.telaBloqueio(ctxBeep());return}const m=await import('./prevencao.js?v=4');if(S.tela!==t0)return;await (t0==='cam'?m.telaCameras:t0==='pvid'?m.telaEnviar:m.telaAlertas)(ctxBeep())}catch(e){telaErro(e)}}
 async function telaSeg(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaSeguranca(ctxBeep())}catch(e){telaErro(e)}}
+async function telaPromo(){const t0=S.tela;try{const m=await import('./promocoes.js?v=1');if(S.tela!==t0)return;await m.telaPromocoes(ctxBeep())}catch(e){telaErro(e)}}
 async function telaCup(){const t0=S.tela;try{const m=await import('./cupons.js?v=2');if(S.tela!==t0)return;await m.telaCupons(ctxBeep())}catch(e){telaErro(e)}}
 async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=11');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}
 async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=19');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}

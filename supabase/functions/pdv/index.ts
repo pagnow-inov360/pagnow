@@ -3,6 +3,7 @@
 // Preços e total são sempre calculados aqui, nunca confiados ao aparelho.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { aplicarCupom, resumoCupom } from "../_shared/desconto.ts";
+import { aplicarPromocoes, promocoesDaLoja, resumoPromocoes } from "../_shared/promocoes.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 // logo da empresa (marca própria, bucket privado "marca"): link assinado de 30 dias; o caixa guarda uma cópia local
@@ -188,7 +189,9 @@ Deno.serve(async (req) => {
     const trava = (tv as any)?.trava?.ligada !== false;
     // maquininha do caixa escolhida no Painel: "pagbank" = Moderninha Pro 2 pelo app Android (Bluetooth); as outras vão pela função cartao
     const maquininha = (d as any).maquininha_principal ?? "mercadopago";
-    return json({ trava, maquininha, empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, sem_estoque: loja?.sem_estoque === "esconder" || estrito ? "esconder" : "apagado", controla_estoque: controla, sem_categorias: semCats, toque: !!loja?.caixa_toque, so_pix: !!loja?.caixa_so_pix, aparelho: d.nome, gravacao, produtos, categorias, mais_vendidos, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), rosto: !!(loja as any)?.rosto_bloqueio, atualizado: new Date().toISOString() });
+    // promoções da loja: o caixa mostra os selos, a aba Promoções e Ofertas do Dia, e faz a mesma conta do servidor
+    const promo = await promocoesDaLoja(db, d.local_id);
+    return json({ promocoes: promo.promocoes, fuso: promo.fuso, trava, maquininha, empresa: { nome_exibicao: emp?.nome_exibicao, cores: emp?.cores, logo: await logoAssinado(emp?.logo_path), logo_versao: emp?.logo_path ?? null }, loja: loja?.nome, loja_teste: !!loja?.teste, sem_estoque: loja?.sem_estoque === "esconder" || estrito ? "esconder" : "apagado", controla_estoque: controla, sem_categorias: semCats, toque: !!loja?.caixa_toque, so_pix: !!loja?.caixa_so_pix, aparelho: d.nome, gravacao, produtos, categorias, mais_vendidos, midia: await midiaCaixa(d), quiosque: await quiosqueDoCaixa(d), voz: await vozDaLoja(d), rosto: !!(loja as any)?.rosto_bloqueio, atualizado: new Date().toISOString() });
   }
 
   // preços sempre daqui: o aparelho nunca define o valor
@@ -208,7 +211,9 @@ Deno.serve(async (req) => {
       total += p.preco * q;
       linhas.push({ seq: k + 1, produto_id: i.produto_id, quantidade: q, preco_unit: p.preco, custo_unit: p.produtos.custo });
     }
-    return { total, linhas };
+    // promoções da loja (Painel › Promoções): desconto por linha, antes do cupom
+    const pr = await aplicarPromocoes(db, d!.local_id, linhas);
+    return { total: total - pr.desconto, linhas: pr.linhas, desconto: pr.desconto, promocoes: resumoPromocoes(pr.aplicadas) };
   }
 
   // total oficial antes de cobrar no cartão
@@ -217,7 +222,7 @@ Deno.serve(async (req) => {
     if (c.erro) return erro(c.erro);
     const cp = await aplicarCupom(db, d.empresa_id, d.local_id, b.cupom, c.linhas, "caixa:" + d.id);
     if (cp && "erro" in cp) return erro(cp.erro);
-    return json({ total: cp ? cp.total : c.total, cupom: cp ? resumoCupom(cp) : null });
+    return json({ total: cp ? cp.total : c.total, cupom: cp ? resumoCupom(cp) : null, desconto_promocoes: c.desconto, promocoes: c.promocoes });
   }
 
   // cupom de desconto: confere o código e devolve o desconto deste carrinho (nada é gravado aqui)
@@ -279,10 +284,11 @@ Deno.serve(async (req) => {
     const pago = !simulado ? Number(cartao.valor) : total;
     // o cartão já foi cobrado: grava mesmo se o valor divergir, mas marca para conferência
     const divergente = !simulado && pago !== total;
-    const linhas = c.linhas.map((l: any) => ({ ...l, venda_id: b.id, empresa_id: d.empresa_id }));
+    const linhas = c.linhas.map((l: any) => ({ venda_id: b.id, empresa_id: d.empresa_id, seq: l.seq, produto_id: l.produto_id, quantidade: l.quantidade, preco_unit: l.preco_unit, custo_unit: l.custo_unit, desconto: l.desconto ?? 0, promocao_id: l.promocao_id ?? null }));
+    const descTotal = linhas.reduce((s: number, l: any) => s + (l.desconto || 0), 0);
     const agora = new Date().toISOString();
     const limpo = (x: any, n = 40) => (typeof x === "string" ? x.trim().slice(0, n) : null) || null;
-    const { error: e1 } = await db.from("vendas").insert({ id: b.id, empresa_id: d.empresa_id, local_id: d.local_id, dispositivo_id: d.id, iniciada_em: b.iniciada_em ?? agora, finalizada_em: agora, status: "paga", total, desconto: cp ? cp.desconto : 0, origem: "telefone", teste: simulado, observacao: simulado ? null : [divergente ? `Valor cobrado na maquininha (${pago}) diferente do total (${total})` : null, "PagBank: conferir no extrato"].filter(Boolean).join(" · ") });
+    const { error: e1 } = await db.from("vendas").insert({ id: b.id, empresa_id: d.empresa_id, local_id: d.local_id, dispositivo_id: d.id, iniciada_em: b.iniciada_em ?? agora, finalizada_em: agora, status: "paga", total, desconto: descTotal, origem: "telefone", teste: simulado, observacao: simulado ? null : [divergente ? `Valor cobrado na maquininha (${pago}) diferente do total (${total})` : null, "PagBank: conferir no extrato"].filter(Boolean).join(" · ") });
     if (e1) return erro("Não foi possível gravar a venda", 500);
     await db.from("venda_itens").insert(linhas);
     await db.from("pagamentos").insert({
@@ -296,6 +302,7 @@ Deno.serve(async (req) => {
       await db.from("cupom_usos").insert({ empresa_id: d.empresa_id, cupom_id: cp.cupom_id, venda_id: b.id, cliente_id: null, valor: cp.desconto });
       await db.from("venda_descontos").insert({ empresa_id: d.empresa_id, venda_id: b.id, cupom_id: cp.cupom_id, valor: cp.desconto });
     }
+    await db.rpc("promocoes_registrar", { p_venda: b.id, p_empresa: d.empresa_id, p_linhas: c.linhas });
     return json({ ok: true, venda: b.id, total, divergente });
   }
 

@@ -4,6 +4,7 @@
 // Quem pode comprar vem do banco (app_perm): loja liberada, cliente selecionado ou contingência
 // (caixa da loja sem internet). O pagamento é Pix de verdade, feito pela função "cartao" (ações app_*).
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { promocoesDaLoja } from "../_shared/promocoes.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 // logo da empresa (marca própria, bucket privado "marca"): link assinado de 30 dias
@@ -343,7 +344,9 @@ Deno.serve(async (req) => {
     const voltou = (avs ?? []).filter((a: any) => (saldo.get(a.produto_id) ?? 0) > 0);
     if (voltou.length) await db.from("avisos_estoque").update({ avisado_em: new Date().toISOString() }).in("id", voltou.map((a: any) => a.id));
     const chegaram = voltou.map((a: any) => produtos.find((p: any) => p.id === a.produto_id)).filter(Boolean).map((p: any) => ({ id: p.id, nome: p.nome }));
-    return json({ produtos, sem_estoque: esconde ? "esconder" : "apagado", perm: s.perm, avisos: (avs ?? []).filter((a: any) => !voltou.includes(a)).map((a: any) => a.produto_id), chegaram });
+    // promoções da loja: selos, aba Promoções e a mesma conta do servidor no carrinho
+    const promo = await promocoesDaLoja(db, s.l.id);
+    return json({ produtos, promocoes: promo.promocoes, fuso: promo.fuso, sem_estoque: esconde ? "esconder" : "apagado", perm: s.perm, avisos: (avs ?? []).filter((a: any) => !voltou.includes(a)).map((a: any) => a.produto_id), chegaram });
   }
 
   if (acao === "pendentes") {

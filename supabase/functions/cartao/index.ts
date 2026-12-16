@@ -7,6 +7,7 @@
 //   repetir a chamada (rede caiu, toque duplo) nunca cria uma segunda cobrança na maquininha.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { aplicarCupom, codigoCupom } from "../_shared/desconto.ts";
+import { aplicarPromocoes } from "../_shared/promocoes.ts";
 import { atendente, qrImagem } from "./atendente.ts";
 import { ABERTOS, FINAIS, assinaturaValida, cobrancaDaReferencia, dataOk, descricaoLoja, lerOrdem, lerPix, motivo, pagadorLoja, reais, referencia } from "../_shared/mp.ts";
 import { corpoStone, lerStone, msgStone, stone } from "../_shared/stone.ts";
@@ -112,8 +113,11 @@ async function calcular(d: any, itensIn: any[], forma: string) {
     total += p.preco * q;
     linhas.push({ seq: k + 1, produto_id: i.produto_id, quantidade: q, preco_unit: p.preco, custo_unit: p.produtos.custo });
   }
+  // promoções da loja (Painel › Promoções): desconto por linha, antes do cupom
+  const pr = await aplicarPromocoes(db, d.local_id, linhas);
+  total -= pr.desconto;
   if (forma !== "pix" && total < 100) return { erro: "Valor mínimo no cartão: R$ 1,00" };
-  return { total, linhas };
+  return { total, linhas: pr.linhas };
 }
 
 const ehTeste = (c: any) => TESTE() || c.terminal_id === TERMINAL_VIRTUAL;
@@ -363,8 +367,10 @@ async function calcularApp(c: any, itensIn: any[]) {
     total += p.preco * q;
     linhas.push({ seq: k + 1, produto_id: i.produto_id, quantidade: q, preco_unit: p.preco, custo_unit: p.produtos.custo });
   }
+  const pr = await aplicarPromocoes(db, c.local_id, linhas);
+  total -= pr.desconto;
   if (total <= 0) return { erro: "Valor inválido" };
-  return { total, linhas, maior18 };
+  return { total, linhas: pr.linhas, maior18 };
 }
 
 async function appCliente(req: Request, b: Record<string, any>) {
