@@ -12,6 +12,7 @@ import { atendente, qrImagem } from "./atendente.ts";
 import { ABERTOS, FINAIS, assinaturaValida, cobrancaDaReferencia, dataOk, descricaoLoja, lerOrdem, lerPix, motivo, pagadorLoja, reais, referencia } from "../_shared/mp.ts";
 import { corpoStone, lerStone, msgStone, stone } from "../_shared/stone.ts";
 import { segredosPagamento } from "../_shared/segredos.ts";
+import { corpoCtef, ctef, ctefLigada, lerCtef, msgCtef, tokenValido } from "../_shared/connecttef.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const MP = "https://api.mercadopago.com";
@@ -78,7 +79,7 @@ async function sha256(t: string) {
 async function aparelho(req: Request) {
   const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (tok.length < 40) return null;
-  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, nome, ativo, mp_terminal_id, stone_serial, maquininha_principal").eq("token_hash", await sha256(tok)).maybeSingle();
+  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, nome, ativo, mp_terminal_id, stone_serial, connecttef_smartpos, maquininha_principal").eq("token_hash", await sha256(tok)).maybeSingle();
   return data && data.ativo ? data : null;
 }
 
@@ -136,7 +137,7 @@ async function gravarVenda(c: any) {
 
 // aplica o que o Mercado Pago disse sobre o pedido
 async function aplicarOrdem(c: any, ordem: any) {
-  const o = c.provedor === "stone" ? lerStone(ordem) : lerOrdem(ordem);
+  const o = c.provedor === "stone" ? lerStone(ordem) : c.provedor === "connecttef" ? lerCtef(ordem) : lerOrdem(ordem);
   // estorno (pelo Painel ou direto no Mercado Pago) vale sempre
   if (o.status === "estornado") {
     if (c.status === "estornado") return c;
@@ -169,6 +170,11 @@ async function aplicarOrdem(c: any, ordem: any) {
 
 // consulta o Mercado Pago (se ainda não terminou, ou sempre quando "forcar"), atualiza e grava a venda quando aprovada
 async function atualizar(c: any, tk: string, forcar = false) {
+  // ConnectTEF não tem consulta: o resultado chega só pelo aviso (webhookCtef), que já atualizou a cobrança
+  if (c.provedor === "connecttef") {
+    if (c.status === "aprovado" && !c.venda_gravada) c = await gravarVenda(c);
+    return c;
+  }
   if (c.provedor === "stone") {
     if (c.mp_order_id && (forcar || !FINAIS.has(c.status))) {
       const r = await stone(await credStone(c.empresa_id), `/orders/${encodeURIComponent(c.mp_order_id)}`);
@@ -183,6 +189,28 @@ async function atualizar(c: any, tk: string, forcar = false) {
   }
   if (c.status === "aprovado" && !c.venda_gravada) c = await gravarVenda(c);
   return c;
+}
+
+// chave do ConnectTEF e token do aviso (cofre, provedor "connecttef") de cada empresa: só no servidor
+const ctefCache = new Map<string, { chave: string; token: string; t: number }>();
+async function credCtef(empresaId: string) {
+  const c = ctefCache.get(empresaId);
+  if (c && Date.now() - c.t < 60_000) return c;
+  const data = await segredosPagamento(db, empresaId, "connecttef");
+  const v = { chave: String(data?.access_token ?? "").trim(), token: String(data?.webhook_secret ?? "").trim(), t: Date.now() };
+  ctefCache.set(empresaId, v);
+  return v;
+}
+
+// CNPJ da empresa (cliente no ConnectTEF), guardado por 5 minutos
+const cnpjCache = new Map<string, { cnpj: string; t: number }>();
+async function cnpjEmpresa(empresaId: string) {
+  const c = cnpjCache.get(empresaId);
+  if (c && Date.now() - c.t < 300_000) return c.cnpj;
+  const { data } = await db.from("empresas").select("cnpj").eq("id", empresaId).maybeSingle();
+  const cnpj = String(data?.cnpj ?? "").replace(/\D/g, "");
+  cnpjCache.set(empresaId, { cnpj, t: Date.now() });
+  return cnpj;
 }
 
 // nome da loja (para aparecer no app do Mercado Pago de quem recebe), guardado por 5 minutos
@@ -228,6 +256,16 @@ async function criarOrdem(c: any, tk: string, loja: string, chave: string) {
   return r;
 }
 async function enviarOrdem(c: any, tk: string) {
+  if (c.provedor === "connecttef") {
+    const cnpj = await cnpjEmpresa(c.empresa_id);
+    if (!cnpj) return { ok: false, status: 400, corpo: { mensagem: "CNPJ da empresa não cadastrado" } };
+    // a referência é o id da cobrança: repetir o pedido com ela não cria outra cobrança
+    const { chave } = await credCtef(c.empresa_id);
+    let r = await ctef(chave, "/v1/payments", corpoCtef(c, cnpj));
+    if (r.status === 0 || r.status >= 500) r = await ctef(chave, "/v1/payments", corpoCtef(c, cnpj));
+    if (r.ok) r = { ...r, corpo: { ...r.corpo, id: c.id } };
+    return r;
+  }
   const loja = await nomeLoja(c.local_id).catch(() => "");
   if (c.provedor === "stone") {
     const sk = await credStone(c.empresa_id);
@@ -244,6 +282,13 @@ async function enviarOrdem(c: any, tk: string) {
 }
 
 async function cancelarNoMp(c: any, tk: string) {
+  if (c.provedor === "connecttef") {
+    // tira da fila / aborta enquanto a maquininha pede o cartão (PagBank e Stone). O aceite não prova que não houve
+    // pagamento: se depois chegar "pagamento.aprovado", a cobrança volta para aprovada e a venda é gravada (aplicarOrdem).
+    const cnpj = await cnpjEmpresa(c.empresa_id);
+    const r = await ctef((await credCtef(c.empresa_id)).chave, "/v1/queue-removals", { referencia: crypto.randomUUID(), documentoCliente: cnpj, referenciaOperacao: c.id });
+    return r.ok ? { ...r, corpo: { status: "cancelado_api" } } : r;
+  }
   if (c.provedor === "stone") {
     // só cancela o que ainda não foi pago; o pedido some da maquininha em até 1 minuto
     return await stone(await credStone(c.empresa_id), `/orders/${encodeURIComponent(c.mp_order_id)}/closed`, { method: "PATCH", body: JSON.stringify({ status: "canceled" }) }, `beep-cancelar-${c.id}`);
@@ -314,6 +359,35 @@ async function webhookStone(req: Request) {
 }
 
 // cobrança anterior deste caixa que ficou aberta: tenta encerrar antes de abrir outra
+// ---------- aviso do ConnectTEF (pagamento.aprovado / pagamento.recusado) ----------
+// A cobrança é achada pela referência (= id da cobrança); o aviso só vale com o token da empresa dela
+// (Authorization: Bearer, cadastrado no portal do ConnectTEF) e tem de bater com o CNPJ e a maquininha do caixa.
+// Repetir o aviso é seguro.
+// A doc pede resposta em 1 a 2 s: o aviso é guardado e respondido na hora; a venda é gravada logo em seguida.
+async function webhookCtef(req: Request) {
+  const aut = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  let b: any = {};
+  try { b = await req.json(); } catch { /* corpo vazio */ }
+  const tipo = String(b?.tipo ?? req.headers.get("x-connecttef-event-type") ?? "").slice(0, 40);
+  const d = b?.dados ?? {};
+  const ref = String(d.referencia ?? "").slice(0, 36);
+  const { data: cob } = uuidOk(ref) ? await db.from("cobrancas_cartao").select("*").eq("id", ref).eq("provedor", "connecttef").maybeSingle() : { data: null as any };
+  const autorizado = !!cob && tokenValido(aut, (await credCtef(cob.empresa_id)).token);
+  const confere = autorizado && String(d.smartposId ?? "") === String(cob.terminal_id ?? "") && String(d.documentoCliente ?? "").replace(/\D/g, "") === await cnpjEmpresa(cob.empresa_id);
+  await db.from("mp_webhooks").insert({ tipo: ("connecttef:" + tipo).slice(0, 60), data_id: ref || null, valido: confere, corpo: autorizado ? b : null });
+  if (cob && !autorizado) return new Response("unauthorized", { status: 401 });
+  if (!confere || !tipo.startsWith("pagamento.")) return new Response("ok", { status: 200 });
+  const processar = (async () => {
+    await db.from("cobrancas_cartao").update({ webhook_ok: true }).eq("id", cob.id);
+    const c = await aplicarOrdem(cob, b);
+    if (c.status === "aprovado" && !c.venda_gravada) await gravarVenda(c);
+  })().catch(() => { /* o caixa consulta de novo e grava; a conferência das 8h também vê */ });
+  // deno-lint-ignore no-explicit-any
+  const er = (globalThis as any).EdgeRuntime;
+  if (er?.waitUntil) er.waitUntil(processar); else await processar;
+  return new Response("ok", { status: 200 });
+}
+
 async function encerrarAnterior(a: any, tk: string) {
   if (!a.mp_order_id) {
     // ficou em "criando": pergunta de novo com a mesma chave; se o pedido existe, volta o mesmo
@@ -509,6 +583,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return erro("use POST", 405);
   if (new URL(req.url).searchParams.get("wh") === "1") return webhook(req);
   if (new URL(req.url).searchParams.get("wh") === "stone") return webhookStone(req);
+  if (new URL(req.url).searchParams.get("wh") === "connecttef") return webhookCtef(req);
 
   let b: Record<string, any>;
   try { b = await req.json(); } catch { return erro("JSON inválido"); }
@@ -525,18 +600,21 @@ Deno.serve(async (req) => {
   // maquininhas deste caixa: Mercado Pago Point e/ou Stone Smart (Stone Connect). A principal cobra primeiro;
   // a outra é a reserva (o caixa troca sozinho se a principal não responder).
   const sk = d.stone_serial && stoneLigada() ? await credStone(d.empresa_id) : "";
-  const prontas: Record<string, boolean> = { mercadopago: temToken && !!terminal, stone: sk.length > 10 && !!d.stone_serial };
-  const principal = d.maquininha_principal === "stone" && prontas.stone ? "stone" : prontas.mercadopago ? "mercadopago" : prontas.stone ? "stone" : null;
-  const reserva = principal && prontas[principal === "stone" ? "mercadopago" : "stone"] ? (principal === "stone" ? "mercadopago" : "stone") : null;
+  // ConnectTEF (Smart POS, ex.: Moderninha Smart 2): pronta com a chave do PagNow e o Smart POS ligado ao caixa
+  const prontas: Record<string, boolean> = { mercadopago: temToken && !!terminal, stone: sk.length > 10 && !!d.stone_serial, connecttef: !!d.connecttef_smartpos && ctefLigada() && (await credCtef(d.empresa_id)).chave.length > 20 };
+  const ordem = ["mercadopago", "stone", "connecttef"];
+  const principal = prontas[d.maquininha_principal] ? d.maquininha_principal : ordem.find((k) => prontas[k]) ?? null;
+  const reserva = principal ? ordem.find((k) => k !== principal && prontas[k]) ?? null : null;
 
   // o caixa pergunta se já pode cobrar no cartão
-  if (acao === "config") return json({ provedor: principal ?? "mercadopago", pronto: !!principal, principal, reserva, mp_pronto: prontas.mercadopago, stone_pronto: prontas.stone, stone_serial: d.stone_serial ?? null, pix: temToken && Deno.env.get("MP_PIX_DESLIGADO") !== "true", credencial: temToken, terminal, teste: TESTE() || terminal === TERMINAL_VIRTUAL });
+  if (acao === "config") return json({ provedor: principal ?? "mercadopago", pronto: !!principal, principal, reserva, mp_pronto: prontas.mercadopago, stone_pronto: prontas.stone, stone_serial: d.stone_serial ?? null, connecttef_pronto: prontas.connecttef, connecttef_smartpos: d.connecttef_smartpos ?? null, pix: temToken && Deno.env.get("MP_PIX_DESLIGADO") !== "true", credencial: temToken, terminal, teste: TESTE() || terminal === TERMINAL_VIRTUAL });
 
-  // acompanhar e cancelar uma cobrança da Stone não dependem do Mercado Pago
-  let cartaoStone = acao === "iniciar" && b.forma !== "pix" && (b.maquininha === "reserva" ? reserva : principal) === "stone";
-  if (!temToken && (acao === "status" || acao === "cancelar") && uuidOk(b.cobranca)) {
+  // acompanhar e cancelar uma cobrança da Stone ou do ConnectTEF não dependem do Mercado Pago
+  const semMp = (p: unknown) => p === "stone" || p === "connecttef";
+  let cartaoStone = acao === "iniciar" && b.forma !== "pix" && semMp(b.maquininha === "reserva" ? reserva : principal);
+  if (!temToken && (acao === "status" || acao === "cancelar" || acao === "sem_resposta") && uuidOk(b.cobranca)) {
     const { data: cs } = await db.from("cobrancas_cartao").select("provedor").eq("id", b.cobranca).eq("dispositivo_id", d.id).maybeSingle();
-    cartaoStone = cs?.provedor === "stone";
+    cartaoStone = semMp(cs?.provedor);
   }
   if (!temToken && !cartaoStone) return erro("Credencial do Mercado Pago ainda não cadastrada. O dono cadastra no Painel, em Configurações.", 503);
 
@@ -666,7 +744,7 @@ Deno.serve(async (req) => {
     if (forma === "pix" && Deno.env.get("MP_PIX_DESLIGADO") === "true") return erro("Pix desligado no momento", 409);
     const prov = forma === "pix" ? "mercadopago" : (b.maquininha === "reserva" ? reserva : principal);
     if (forma !== "pix" && !prov) return erro("Nenhuma maquininha ligada a este caixa", 409);
-    const term = forma === "pix" ? null : prov === "stone" ? String(d.stone_serial) : terminal;
+    const term = forma === "pix" ? null : prov === "stone" ? String(d.stone_serial) : prov === "connecttef" ? String(d.connecttef_smartpos) : terminal;
     const { data: vendida } = await db.from("vendas").select("id").eq("id", b.venda_id).maybeSingle();
     if (vendida) return erro("Esta venda já foi paga", 409);
     const { data: aprovada } = await db.from("cobrancas_cartao").select("*").eq("venda_id", b.venda_id).eq("status", "aprovado").maybeSingle();
@@ -699,14 +777,14 @@ Deno.serve(async (req) => {
     if (error || !cob) return erro("Não foi possível registrar a cobrança", 500);
 
     const r = await enviarOrdem(cob, tk);
-    const marca = prov === "stone" ? "da Stone" : "do Mercado Pago";
+    const marca = prov === "stone" ? "da Stone" : prov === "connecttef" ? "do ConnectTEF" : "do Mercado Pago";
     if (r.status === 0) {
       // não sabemos se a maquininha recebeu: a cobrança fica "criando" e a próxima tentativa reencontra o pedido pela mesma chave
       await db.from("cobrancas_cartao").update({ erro: msgMp(r), atualizado_em: agora() }).eq("id", cob.id);
       return erro(`Sem resposta ${marca}. Tente de novo.`, 504, { cobranca: cob.id });
     }
     if (!r.ok || !r.corpo?.id) {
-      const m = prov === "stone" ? msgStone(r) : msgMp(r);
+      const m = prov === "stone" ? msgStone(r) : prov === "connecttef" ? msgCtef(r) : msgMp(r);
       await db.from("cobrancas_cartao").update({ status: "falhou", erro: m, atualizado_em: agora() }).eq("id", cob.id);
       return erro((forma === "pix" ? "O Mercado Pago não gerou o Pix: " : "A maquininha não recebeu a cobrança: ") + m, 502);
     }
