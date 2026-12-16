@@ -136,7 +136,7 @@ Deno.serve(async (req) => {
     }
     // a Stone não aceita estorno pelo sistema: faz na própria maquininha (ou no portal) e o PagNow registra sozinho pelo aviso
     if (c.provedor === "stone") return erro("Venda paga na maquininha Stone: estorne na própria maquininha Stone ou no portal da Stone. O PagNow registra o estorno e devolve o produto ao estoque sozinho.", 409);
-    if (c.provedor === "connecttef") return erro("Venda paga na maquininha pelo ConnectTEF: estorne no app da maquininha (PagBank). Depois registre o estorno aqui no PagNow.", 409);
+    if (c.provedor === "connecttef") return erro("Venda paga na maquininha pelo ConnectTEF: estorne no app do PagBank na própria maquininha.", 409);
     const cred = await atual();
     if (!cred?.access_token) return erro("Credencial do Mercado Pago não cadastrada", 409);
     let r: Response;
