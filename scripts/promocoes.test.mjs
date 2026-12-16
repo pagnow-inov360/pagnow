@@ -60,3 +60,12 @@ for (let n = 0; n < 3000; n++) {
   assert.equal(x.aplicadas.reduce((s, a) => s + a.desconto, 0), x.desconto);
 }
 console.log('promoções: ok');
+
+// "perto de vencer" nunca mostra esse nome ao cliente (pedido de Tom 16/12)
+{
+  const pv = [{ id: 'v', nome: 'Perto de vencer', tipo: 'vencer', regra: { pct: 30, dias: 7 }, ids: [B] }];
+  const rv = P.calcular([L(B, 1, 1000)], pv, agora);
+  assert.equal(rv.aplicadas[0].nome, 'Promoção');
+  const sv = P.selo({ id: B, preco: 1000 }, pv, agora);
+  assert.equal(sv.selo, '-30%'); assert.equal(sv.nome, 'Promoção');
+}

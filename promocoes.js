@@ -123,11 +123,14 @@
       ks.forEach(function (k) { L[k].desconto = Math.min(L[k].quantidade * L[k].preco_unit, melhor.s.por[k]); L[k].promocao_id = melhor.p.id; });
       var dv = ks.reduce(function (s, k) { return s + L[k].desconto; }, 0);
       desconto += dv;
-      aplicadas.push({ id: melhor.p.id, nome: melhor.p.nome, tipo: melhor.p.tipo, desconto: dv });
+      aplicadas.push({ id: melhor.p.id, nome: nomeVisivel(melhor.p), tipo: melhor.p.tipo, desconto: dv });
       livres = livres.filter(function (k) { return ks.indexOf(k) < 0; });
     }
     return { linhas: L, desconto: desconto, aplicadas: aplicadas };
   }
+
+  // "perto de vencer" nunca aparece para o cliente: no caixa e no app é só uma promoção comum (pedido de Tom 16/12)
+  function nomeVisivel(p) { return p.tipo === 'vencer' ? 'Promoção' : p.nome; }
 
   // selo para o card do produto no caixa e no app: a melhor promoção do produto, vista com 1 unidade
   // devolve null ou { id, tipo, selo, por (preço unitário com a promoção ou null), cada (texto curto) }
@@ -139,11 +142,11 @@
       var r = p.regra, s = null, preco = int(produto.preco);
       if (p.tipo === 'preco_fixo' && int(r.preco) < preco) s = { selo: 'De/Por', por: int(r.preco), peso: preco - int(r.preco) };
       else if (p.tipo === 'percentual') s = { selo: '-' + int(r.pct) + '%', por: Math.round(preco * (100 - int(r.pct)) / 100), peso: preco * int(r.pct) / 100 };
-      else if (p.tipo === 'vencer') s = { selo: 'Vence logo -' + int(r.pct) + '%', por: Math.round(preco * (100 - int(r.pct)) / 100), peso: preco * int(r.pct) / 100 };
+      else if (p.tipo === 'vencer') s = { selo: '-' + int(r.pct) + '%', por: Math.round(preco * (100 - int(r.pct)) / 100), peso: preco * int(r.pct) / 100 };
       else if (p.tipo === 'progressivo' && int(r.preco) < preco) s = { selo: 'A partir de ' + int(r.min), por: null, cada: 'A partir de ' + int(r.min) + ': ' + brl(int(r.preco)) + ' cada', peso: (preco - int(r.preco)) / 2 };
       else if (p.tipo === 'leve_pague') s = { selo: 'Leve ' + int(r.leve) + ', pague ' + int(r.pague), por: null, cada: 'Leve ' + int(r.leve) + ', pague ' + int(r.pague), peso: preco * (int(r.leve) - int(r.pague)) / int(r.leve) / 2 };
       else if (p.tipo === 'combo') s = { selo: 'Kit', por: null, cada: (/^kit\b/i.test(p.nome) ? p.nome : 'Kit ' + p.nome) + ': ' + brl(int(r.preco)), peso: 0.01 };
-      if (s && (!melhor || s.peso > melhor.peso)) { s.id = p.id; s.tipo = p.tipo; s.nome = p.nome; melhor = s; }
+      if (s && (!melhor || s.peso > melhor.peso)) { s.id = p.id; s.tipo = p.tipo; s.nome = nomeVisivel(p); melhor = s; }
     });
     if (melhor) delete melhor.peso;
     return melhor;

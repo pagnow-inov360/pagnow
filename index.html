@@ -1024,7 +1024,7 @@ function aplicarModoToque(){const t=toque();document.body.classList.toggle('modo
 function ordemVendas(r){const pos=new Map((cat?.mais_vendidos||[]).map((id,i)=>[id,i]));return [...r].sort((a,b)=>(semEst(a)?1:0)-(semEst(b)?1:0)||(pos.get(a.id)??1e9)-(pos.get(b.id)??1e9)||a.nome.localeCompare(b.nome,'pt-BR'))}
 // produtos em promoção agora (sem os em falta), na ordem dos mais vendidos
 function emPromo(ps){if(!PROMO())return[];return ordemVendas(ps.filter(p=>seloDe(p)&&!semEst(p)))}
-const TIPO_PROMO=[['combo','Kit/Combo'],['preco_fixo','De/Por'],['leve_pague','Leve e pague'],['progressivo','A partir de'],['percentual','Desconto'],['vencer','Vence logo']];let gTipo='';
+const TIPO_PROMO=[['combo','Kit/Combo'],['preco_fixo','De/Por'],['leve_pague','Leve e pague'],['progressivo','A partir de'],['percentual','Desconto']];const tipoVis=t=>t==='vencer'?'percentual':t;let gTipo='';
 function listaCats(){const ps=(cat?.produtos||[]).filter(p=>!p.oculto&&naTela(p));if(semCats())return{ps,cs:[],semCat:[],m18:[],top:[],pr:emPromo(ps)};const cs=(cat?.categorias||[]).map(c=>({id:c.id,nome:c.nome,ps:ps.filter(p=>p.categoria===c.id)})).filter(c=>c.ps.length);const semCat=cs.length?ps.filter(p=>!p.categoria):[];const m18=ps.filter(p=>p.maior18);return{ps,cs,semCat,m18,top:maisVendidos(ps),pr:emPromo(ps)}}
 // "Mais vendidos": top 12 da loja que vem do servidor (últimos 30 dias, por dias com venda); só o que está à venda e com estoque, sem bebida alcoólica (tem a categoria 18+). Com menos de 4, a categoria não aparece
 function maisVendidos(ps){const m=new Map(ps.map(p=>[p.id,p]));const r=(cat?.mais_vendidos||[]).map(id=>m.get(id)).filter(p=>p&&!p.maior18&&!semEst(p)).slice(0,12);return r.length>=4?r:[]}
@@ -1047,7 +1047,7 @@ function desenharCards(){const{ps,cs,semCat,m18,top}=listaCats();
  const it=[...(top.length?[{id:'mais',nome:'Mais vendidos',ps:top,top:1}]:[]),{id:'todos',nome:'Todos os produtos',ps,todos:1},...cs,...(semCat.length?[{id:'outros',nome:'Outros',ps:semCat}]:[]),...(m18.length?[{id:'m18',nome:'Bebidas alcoólicas',ps:m18,m18:1}]:[])];
  $('#resBusca').classList.add('com-cats');$('#resBusca').innerHTML=it.map(cardCat).join('');rodapeGrade()}
 function buscar(q){const t=semAc(q).trim().split(/\s+/).filter(Boolean);if(gCat==='inicio'&&!t.length)return desenharCards();$('#resBusca').classList.remove('com-cats');let r=(cat?.produtos||[]).filter(p=>(t.length||!p.oculto)&&naTela(p));
- if(gCat==='mais'&&!t.length){const top=listaCats().top;r=top.length?top:r}else if(gCat==='promo'){r=emPromo(r);if(gTipo)r=r.filter(p=>seloDe(p)?.tipo===gTipo)}else if(gCat==='m18')r=r.filter(p=>p.maior18);else if(gCat==='outros')r=r.filter(p=>!p.categoria);else if(gCat!=='todos')r=r.filter(p=>p.categoria===gCat);
+ if(gCat==='mais'&&!t.length){const top=listaCats().top;r=top.length?top:r}else if(gCat==='promo'){r=emPromo(r);if(gTipo)r=r.filter(p=>tipoVis(seloDe(p)?.tipo)===gTipo)}else if(gCat==='m18')r=r.filter(p=>p.maior18);else if(gCat==='outros')r=r.filter(p=>!p.categoria);else if(gCat!=='todos')r=r.filter(p=>p.categoria===gCat);
  if(t.length)r=r.filter(p=>{const n=semAc(p.nome);return t.every(w=>n.includes(w))||p.codigos?.some(c=>String(c).includes(q.trim()))});
  // todas as listas (Todos, cada categoria, Outros, 18+ e a busca) vão do mais vendido da loja para baixo; sem venda no fim, em ordem alfabética
  const rank=gCat==='mais'&&!t.length;if(!rank)r=ordemVendas(r).slice(0,300);
@@ -1056,7 +1056,7 @@ function buscar(q){const t=semAc(q).trim().split(/\s+/).filter(Boolean);if(gCat=
  rodapeGrade()}
 // Ofertas do Dia (faixa no alto de "Todos") e filtros por tipo dentro de "Promoções", como nas telas de autoatendimento de referência
 function topoPromo(){const pr=listaCats().pr;if(!pr.length)return '';
- if(gCat==='promo'){const n=k=>pr.filter(p=>seloDe(p)?.tipo===k).length;const ts=TIPO_PROMO.filter(([k])=>n(k));if(ts.length<2)return '';return `<div class="pr-tipos">${[['','Todas',pr.length],...ts.map(([k,nm])=>[k,nm,n(k)])].map(([k,nm,c])=>`<button class="pr-tp${gTipo===k?' on':''}" data-tp="${k}">${esc(nm)} <span>${c}</span></button>`).join('')}</div>`}
+ if(gCat==='promo'){const n=k=>pr.filter(p=>tipoVis(seloDe(p)?.tipo)===k).length;const ts=TIPO_PROMO.filter(([k])=>n(k));if(ts.length<2)return '';return `<div class="pr-tipos">${[['','Todas',pr.length],...ts.map(([k,nm])=>[k,nm,n(k)])].map(([k,nm,c])=>`<button class="pr-tp${gTipo===k?' on':''}" data-tp="${k}">${esc(nm)} <span>${c}</span></button>`).join('')}</div>`}
  if(gCat!=='todos')return '';const ds=pr.filter(p=>{const s=seloDe(p);return s&&cat.promocoes.find(x=>x.id===s.id)?.destaque!==false}).slice(0,10);if(!ds.length)return '';
  return `<section class="ofertas" aria-label="Ofertas do dia"><div class="of-topo"><b>${IC_PROMO.replace(/16/g,'20')}Ofertas do dia</b><button class="of-ver" data-c="promo">Ver todas <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="of-lista">${ds.map(p=>cardProduto(p,0,true)).join('')}</div></section>`}
 function cardProduto(p,pos,oferta){const q=carrinho.find(i=>i.id===p.id)?.q||0;const ini=esc(p.nome.trim().charAt(0).toUpperCase());const sp=seloDe(p);
