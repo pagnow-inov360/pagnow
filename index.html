@@ -151,7 +151,7 @@ img.marca-propria{width:auto;object-fit:contain;border-radius:0}
 @keyframes p{0%,100%{box-shadow:0 0 0 0 rgba(var(--yr),.45)}50%{box-shadow:0 0 0 26px rgba(var(--yr),0)}}
 @media (prefers-reduced-motion:reduce){.pulso{animation:none}}
 /* câmera */
-.vitrine{position:relative;border-radius:var(--r);overflow:hidden;background:var(--k2);aspect-ratio:4/3;flex:none;display:flex}
+.vitrine{position:relative;width:100%;border-radius:var(--r);overflow:hidden;background:var(--k2);aspect-ratio:4/3;flex:none;display:flex}
 .vit-vazio{margin:auto;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--mu);text-align:center;padding:20px}.vit-vazio svg{color:var(--y);opacity:.9}.vit-vazio b{color:var(--w);font:700 19px Manrope,Inter,sans-serif}.vit-vazio span{font-size:14px}
 .vit-prod{flex:1;display:flex;flex-direction:column;animation:vitIn .28s cubic-bezier(.2,.8,.2,1)}
 .vit-foto{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#fff;padding:14px}.vit-foto img{max-width:100%;max-height:100%;object-fit:contain}
@@ -272,7 +272,7 @@ html.claro #cupomM .idade-box{background:#fff}
 .grade.com-cats{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
 .ccat{position:relative;padding:0;display:flex;flex-direction:column;text-align:left;border-radius:20px;background:var(--k2);border:1.5px solid var(--line);overflow:hidden;transition:transform .12s ease,border-color .15s}
 .ccat:active{transform:scale(.97);border-color:var(--y)}
-.cc-mos{aspect-ratio:4/3;overflow:hidden;background:#fff;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.cc-mos{width:100%;aspect-ratio:4/3;overflow:hidden;background:#fff;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .cc-mos.n2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .cc-mos.n3{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
 .cc-mos.n3 .f:first-child{grid-row:1/3}
@@ -303,7 +303,7 @@ html.claro #cupomM .idade-box{background:#fff}
 .card{position:relative;padding:0;display:flex;flex-direction:column;text-align:left;border-radius:18px;background:var(--k2);border:1.5px solid var(--line);overflow:hidden;transition:transform .12s ease,border-color .15s}
 .card:active{transform:scale(.97)}
 .card.no{border-color:var(--y)}
-.c-foto{position:relative;aspect-ratio:1;background:#fff;display:grid;place-items:center;overflow:hidden;flex:none}
+.c-foto{position:relative;width:100%;aspect-ratio:1;background:#fff;display:grid;place-items:center;overflow:hidden;flex:none}
 /* foto sempre dentro do quadrado: produto alto (garrafa) não estica o card */
 .c-foto img{position:absolute;inset:12px;width:calc(100% - 24px);height:calc(100% - 24px);object-fit:contain}
 /* produto sem foto: marcador neutro (caixa de produto), sem letra gigante */
