@@ -632,6 +632,8 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updat
 
 // link de ativação do Painel: o código vem no #c=XXXX-XXXX (fica só no aparelho, não vai para o servidor)
 (()=>{const m=location.hash.match(/c=([A-Za-z0-9-]{8,9})/);if(!m)return;history.replaceState(null,'',location.pathname);if(token)return;const v=m[1].toUpperCase().replace(/[^A-Z0-9]/g,'');$('#codigo').value=v.slice(0,4)+'-'+v.slice(4);setTimeout(()=>$('#btnCodigo').click(),300)})();
+// Reinício de madrugada (app Android): só com a venda vazia e sem cobrança aberta.
+window.beepOcioso=()=>!venda.itens.length&&!pag;
 if(token){iniciar();sincronizar(true)}else mostrar('ativar');
 }
 </script>

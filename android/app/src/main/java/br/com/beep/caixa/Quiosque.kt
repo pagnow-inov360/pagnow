@@ -232,6 +232,7 @@ object Quiosque {
         .put("religa", religarEm > 0L)
         .put("painel", doPainelEm ?: JSONObject.NULL)
         .put("pin_android", temPinAndroid()).put("abre_sozinho", podeAbrirSozinho())
+        .put("reinicio_em", if (Reinicio.ultimoEm > 0L) Reinicio.ultimoEm else JSONObject.NULL).put("reinicio_tipo", Reinicio.ultimoTipo ?: JSONObject.NULL)
 
     // ---------- travar e soltar ----------
     /** Chamado sempre que o caixa volta para a frente: se o quiosque está ligado, trava. */
