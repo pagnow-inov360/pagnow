@@ -26,6 +26,7 @@ class BeepApp : Application() {
         Quiosque.iniciar(this)
         Trava.iniciar(this)
         Pagamento.iniciar(this)
+        Reinicio.iniciar(this)
     }
 }
 

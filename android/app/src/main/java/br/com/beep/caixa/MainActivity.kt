@@ -43,6 +43,8 @@ import java.util.Locale
  */
 class MainActivity : AppCompatActivity() {
     companion object {
+        /** O caixa foi reiniciado pelo reinício de madrugada: abre a página do zero. */
+        @Volatile private var doZero = false
         // app.pagnow.com.br: domínio próprio (o endereço antigo do GitHub passa a redirecionar para ele)
         private val HOSTS_OK = setOf("tomamorim-gif.github.io", "app.pagnow.com.br")
         private const val REQ_PERM = 10
@@ -151,7 +153,9 @@ class MainActivity : AppCompatActivity() {
         pedirPermissoesIniciais()
         prepararEscuta()
         paginaAberta = Quiosque.pagina
-        if (savedInstanceState == null) web.loadUrl(Quiosque.url) else web.restoreState(savedInstanceState)
+        // reinício de madrugada: a página começa do zero (sem o histórico guardado)
+        if (savedInstanceState == null || doZero) web.loadUrl(Quiosque.url) else web.restoreState(savedInstanceState)
+        doZero = false
 
         // primeira vez: abre a configuração da maquininha
         if (Pagamento.maquininhaEndereco == null && savedInstanceState == null) {
@@ -205,7 +209,47 @@ class MainActivity : AppCompatActivity() {
         mao.removeCallbacks(vigia); mao.post(vigia)
         Quiosque.religarSeHora()
         Quiosque.garantir(this)
+        Reinicio.caixa = { motivo -> runOnUiThread { reiniciarSeParado(motivo) } }
         js("window.beepNativoVoltou&&window.beepNativoVoltou()")
+    }
+
+    /**
+     * Reinício de madrugada (ver Reinicio): só com o caixa parado. Tablet com proteção total e sem PIN do Android
+     * reinicia inteiro; nos outros, o caixa reabre do zero dentro do app (motor da página novo), sem sair da tela.
+     */
+    private fun reiniciarSeParado(motivo: String) {
+        if (isFinishing || webMorta) { Reinicio.tentarDeNovo(); return }
+        val trava = try { Trava.estadoJson().optString("estado", "normal") } catch (_: Throwable) { "normal" }
+        if (Pagamento.cobrando || trava == "alarme" || trava == "pre") {
+            Diag.log("reinício: caixa ocupado (maquininha ou trava), tento de novo em 5 min"); Reinicio.tentarDeNovo(); return
+        }
+        // página antiga (aberta antes desta versão, sem beepOcioso): só na tela de espera, sem a pergunta de 18+
+        val conferir = "(function(){try{if(typeof window.beepOcioso==='function')return !!window.beepOcioso();" +
+            "var t=document.querySelector('.tela.on'),i=document.getElementById('idade');" +
+            "return !!t&&['espera','contT','ativar'].indexOf(t.id)>=0&&!(i&&i.classList.contains('on'))}catch(e){return false}})()"
+        web.evaluateJavascript(conferir) { r ->
+            if (r != "true" || isFinishing || webMorta) {
+                Diag.log("reinício: venda em andamento, tento de novo em 5 min"); Reinicio.tentarDeNovo(); return@evaluateJavascript
+            }
+            if (Reinicio.podeReiniciarTablet()) {
+                Reinicio.registrar("tablet")
+                Diag.log("reinício $motivo: reiniciando o tablet (volta sozinho no caixa)")
+                // alguns segundos para o registro chegar ao servidor antes de desligar
+                Handler(Looper.getMainLooper()).postDelayed({ if (!Reinicio.reiniciarTablet()) reabrirDoZero() }, 8000)
+            } else {
+                Reinicio.registrar("caixa")
+                Diag.log("reinício $motivo: reabrindo o caixa do zero (${if (Quiosque.protecaoTotal()) "PIN do Android ligado" else "proteção básica"})")
+                reabrirDoZero()
+            }
+        }
+    }
+
+    /** Fecha e abre o caixa de novo na mesma tarefa: o quiosque continua fixado e a memória do motor da página é liberada. */
+    private fun reabrirDoZero() {
+        if (isFinishing) return
+        try { web.clearCache(false) } catch (_: Throwable) {}
+        doZero = true
+        recreate()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -234,13 +278,14 @@ class MainActivity : AppCompatActivity() {
     // avisa o servidor que o PagNow saiu da tela ("Sistema fora do ar"); a volta é avisada pelo beepNativoVoltou no onResume
     override fun onPause() {
         Quiosque.naTela = false
+        Reinicio.caixa = null
         mao.removeCallbacks(vigia)
         if (!webMorta) { web.evaluateJavascript("window.beepSaiuTela&&window.beepSaiuTela()", null); web.onPause() }
         super.onPause()
     }
     // fora da tela (Início, outro app, app fechado): com o quiosque ligado, o caixa volta sozinho em 1 min
     override fun onStop() { Quiosque.saiuDaTela(); super.onStop() }
-    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); if (!webMorta) web.saveState(outState) }
+    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); if (!webMorta && !doZero) web.saveState(outState) }
     override fun onDestroy() { Trava.aoMudar = null; try { telaThread.quitSafely() } catch (_: Throwable) {}; tts?.shutdown(); reconhecedor?.destroy(); if (!webMorta) web.destroy(); super.onDestroy() }
 
     // voz mais natural em português do Brasil instalada no tablet: só vozes que funcionam sem internet

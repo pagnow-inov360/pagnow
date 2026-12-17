@@ -129,6 +129,9 @@
 
         <receiver android:name=".AtualizacaoReceiver" android:exported="false" />
 
+        <!-- Reinício automático de madrugada (a cada 3 dias, 2h) -->
+        <receiver android:name=".ReinicioReceiver" android:exported="false" />
+
         <activity
             android:name=".MaquininhaActivity"
             android:exported="false"
