@@ -602,7 +602,7 @@ Deno.serve(async (req) => {
   const sk = d.stone_serial && stoneLigada() ? await credStone(d.empresa_id) : "";
   // ConnectTEF (Smart POS, ex.: Moderninha Smart 2): pronta com a chave do PagNow e o Smart POS ligado ao caixa
   const prontas: Record<string, boolean> = { mercadopago: temToken && !!terminal, stone: sk.length > 10 && !!d.stone_serial, connecttef: !!d.connecttef_smartpos && ctefLigada() && (await credCtef(d.empresa_id)).chave.length > 20 };
-  const ordem = ["mercadopago", "stone", "connecttef"];
+  const ordem = ["connecttef", "mercadopago", "stone"]; // ConnectTEF é a padrão (decisão de 18/12)
   const principal = prontas[d.maquininha_principal] ? d.maquininha_principal : ordem.find((k) => prontas[k]) ?? null;
   const reserva = principal ? ordem.find((k) => k !== principal && prontas[k]) ?? null : null;
 
