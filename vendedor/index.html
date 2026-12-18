@@ -29,7 +29,9 @@ svg{flex:none}
 
 /* ---------- topo ---------- */
 .topo{height:var(--top);flex:none;display:flex;align-items:center;gap:14px;padding:0 var(--g);border-bottom:1px solid var(--line);background:var(--k)}
-.marca{display:flex;align-items:center;gap:12px;min-width:0}
+.marca{display:flex;align-items:center;gap:12px;min-width:0;text-align:left;padding:6px 10px 6px 6px;margin-left:-6px;border-radius:14px}
+.marca:active{background:var(--k3)}
+.marca .seta{width:28px;height:28px;border-radius:9px;background:var(--k3);display:grid;place-items:center;color:var(--mu)}
 .marca img{width:40px;height:40px;border-radius:10px}
 .marca img.logo-loja{width:auto;height:48px;max-width:150px;border-radius:0;object-fit:contain}
 .marca img.sem-logo{display:none}
@@ -123,6 +125,10 @@ svg{flex:none}
 .forma:active{transform:scale(.98)}
 .forma:disabled{background:var(--k3);color:#666}
 .forma[hidden]{display:none}
+.formas.dois{grid-template-columns:repeat(2,1fr)!important}
+.formas.dois .forma{height:60px}
+.forma.cc{background:var(--k);color:var(--y);border:2px solid var(--y)}
+.forma.cc:disabled{border-color:var(--k3);background:var(--k3);color:#666}
 .sem-pag{display:none;text-align:center;font-size:14px;color:#ffb3b5;padding:4px 0}
 
 /* ---------- sobreposições ---------- */
@@ -145,6 +151,28 @@ svg{flex:none}
 .btn.y{background:var(--y);color:var(--yt)}.btn.g{background:var(--k3)}.btn.ok{background:var(--ok)}.btn.bad{background:var(--bad)}.btn.txt{background:none;color:var(--mu);height:48px}
 .btn:active{transform:scale(.98)}.btn:disabled{opacity:.4}
 .selo-sim{font:700 12px Inter;color:var(--yt);background:var(--y);padding:5px 11px;border-radius:999px}
+
+/* Pix copia e cola: código para mandar ao cliente */
+.cc-cod{width:100%;background:var(--k);border:1.5px dashed #3a3a3a;border-radius:16px;padding:14px 16px;font:500 13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d8d8d8;text-align:left;word-break:break-all;max-height:96px;overflow:hidden;position:relative;user-select:text;-webkit-user-select:text}
+.cc-cod::after{content:"";position:absolute;left:0;right:0;bottom:0;height:28px;background:linear-gradient(transparent,var(--k))}
+.cc-passos{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:left}
+.cc-passos div{background:var(--k);border-radius:14px;padding:10px 12px;font:500 13px/1.35 Inter;color:var(--mu)}
+.cc-passos b{display:block;font:800 15px Manrope,Inter,sans-serif;color:var(--y);margin-bottom:2px}
+.cc-tit{display:flex;flex-direction:column;gap:4px}
+.cc-tit b{font:800 20px/1.2 Manrope,Inter,sans-serif}
+.cc-tit span{font-size:14.5px;color:var(--mu)}
+.p-msg.cc-msg{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:700 16px Inter;margin-top:4px}
+.p-msg.cc-msg::before{content:"";width:16px;height:16px;border-radius:50%;border:3px solid var(--k3);border-top-color:var(--y);animation:gira 1s linear infinite;flex:none}
+.p-sub.cc-sub{font-size:13.5px;margin-top:-6px;max-width:none}
+.cc-bt{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cc-bt .btn.y{grid-column:1/-1;height:64px;font-size:18px}
+/* trocar de loja */
+.lojas-box{width:min(100%,520px);align-items:stretch;text-align:left}
+.lojas-box .p-cab{justify-content:space-between}
+.lojas-lista{display:flex;flex-direction:column;gap:8px;max-height:min(52vh,460px);overflow:auto}
+.lojas-lista .opcao small{font:600 12px Inter;color:var(--mu);white-space:nowrap}
+.lojas-box .msg:empty{display:none}
+.lojas-lista .opcao.on small{color:var(--y)}
 
 /* resultado */
 #fim{background:var(--ok);z-index:40;flex-direction:column;gap:14px;text-align:center}
@@ -197,7 +225,9 @@ svg{flex:none}
  .v-total b{font-size:34px}
  .forma{height:64px}
 }
-@media (max-width:560px){.marca small{display:none}.relogio{display:none}.grade{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}}
+@media (max-width:560px){.relogio{display:none}#rede span{display:none}#rede{padding:0 11px}.marca small{font-size:12px}.grade{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
+ .caixa{padding:22px 18px;border-radius:22px}.cc-passos{grid-template-columns:1fr}.cc-passos div{display:flex;gap:8px;align-items:baseline}.cc-passos b{margin:0}
+ .v-cab{height:54px}.v-pe{padding-top:10px;gap:10px}.v-total b{font-size:30px}.formas.dois .forma{height:52px;font-size:16px}.l-qtd button,.l-qtd .qv{height:40px}.linha{padding:10px var(--g);gap:8px 12px}}
 @media (prefers-reduced-motion:reduce){.anel{animation-duration:3s}.card,.linha.nova{transition:none;animation:none}}
 /* tema claro (cores.tema='claro' da empresa): fundo branco, destaque na cor da empresa */
 html.claro{--k:#f5f5f3;--k2:#ffffff;--k3:#ebebe8;--k4:#e2e2de;--w:#141414;--mu:#6b6b70;--line:#e0e0dc}
@@ -210,6 +240,8 @@ html.claro .c-foto.sem{background:linear-gradient(145deg,#f0f0ed,#e6e6e2)}
 html.claro .toast{background:#141414;color:#fff}
 html.claro .pill.off{background:#fdecec;color:#a3181d}
 html.claro .aviso18{background:#fdecec;border-color:#f3c9cb;color:#7a1216}
+html.claro .cc-cod{border-color:#cfcfca;color:#2a2a2a}
+html.claro .forma.cc{background:#fff}
 </style>
 </head>
 <body>
@@ -239,7 +271,7 @@ html.claro .aviso18{background:#fdecec;border-color:#f3c9cb;color:#7a1216}
 <!-- PDV -->
 <section class="tela" id="pdv">
   <header class="topo">
-    <div class="marca"><img id="marcaImg" class="sem-logo" alt=""><div><b id="lojaNome">—</b><small id="apNome">PDV do vendedor</small></div></div>
+    <button class="marca" id="btnLoja" aria-label="Trocar de loja"><img id="marcaImg" class="sem-logo" alt=""><div><b id="lojaNome">—</b><small id="apNome">PDV do vendedor</small></div><span class="seta" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
     <span class="esp"></span>
     <span class="pill teste" id="pillTeste" style="display:none">Loja de teste</span>
     <span class="pill" id="rede"><i></i><span>Online</span></span>
@@ -264,6 +296,7 @@ html.claro .aviso18{background:#fdecec;border-color:#f3c9cb;color:#7a1216}
         <div class="v-total"><span>Total</span><b class="num" id="vTotal">R$ 0,00</b></div>
         <div class="formas" id="formas">
           <button class="forma" data-f="pix">Pix<small>QR na tela</small></button>
+          <button class="forma cc" data-f="pixcc">Copia e cola<small>Pix para enviar</small></button>
           <button class="forma" data-f="debito">Débito<small>Maquininha</small></button>
           <button class="forma" data-f="credito">Crédito<small>Maquininha</small></button>
         </div>
@@ -276,6 +309,17 @@ html.claro .aviso18{background:#fdecec;border-color:#f3c9cb;color:#7a1216}
 <!-- cobrança -->
 <div class="sob" id="pag" role="dialog" aria-modal="true" aria-labelledby="pMsg">
   <div class="caixa" id="pCaixa"></div>
+</div>
+
+<!-- trocar de loja (o vendedor entra em qualquer loja da empresa) -->
+<div class="sob" id="lojaSob" role="dialog" aria-modal="true" aria-labelledby="lojaTit">
+  <div class="caixa lojas-box">
+    <div class="p-cab"><h2 id="lojaTit" style="font-size:22px">Em qual loja você está?</h2><button class="pill" id="lojaFechar">Fechar</button></div>
+    <p class="mu" style="font-size:14px">Preços, estoque e vendas passam a ser desta loja.</p>
+    <input class="campo" id="lojaBusca" type="search" placeholder="Buscar loja" autocomplete="off" aria-label="Buscar loja">
+    <div class="lojas-lista" id="lojaLista"></div>
+    <div class="msg" id="lojaMsg"></div>
+  </div>
 </div>
 
 <!-- quantidade -->
@@ -355,7 +399,8 @@ function novaVenda(){return {id:uuid(),iniciada:null,itens:[],m18em:null}}
 function salvarVenda(){ls.set('pv-venda',venda)}
 
 async function chamar(url,acao,corpo){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({acao,...corpo})});const j=await r.json().catch(()=>({erro:'Resposta inválida do servidor'}));if(r.status===401&&token){desativar(true);throw new Error(j.erro||'Aparelho desativado')}if(!r.ok){const e=new Error(j.erro||'Erro');e.status=r.status;throw e}return j}
-const api=(a,c={})=>chamar(API,a,c),apiCartao=(a,c={})=>chamar(API_CARTAO,a,c);
+// app:'vendedor' marca o aparelho no servidor como PDV do vendedor (troca de loja; não conta como caixa da loja)
+const api=(a,c={})=>chamar(API,a,{app:'vendedor',...c}),apiCartao=(a,c={})=>chamar(API_CARTAO,a,c);
 
 function mostrar(id){document.querySelectorAll('.tela').forEach(t=>t.classList.toggle('on',t.id===id))}
 
@@ -482,53 +527,72 @@ $('#qtdFechar').onclick=fecharQtd;
 async function carregarMp(){if(!token)return;try{mpCfg=await apiCartao('config');ls.set('pv-mp',mpCfg)}catch(e){}ajustarFormas()}
 const cartaoReal=()=>!!(mpCfg&&mpCfg.pronto),pixReal=()=>!!(mpCfg&&mpCfg.pix),simulado=()=>!!cat?.loja_teste;
 function ajustarFormas(){const real=cartaoReal(),px=pixReal(),sim=simulado(),vazio=!venda.itens.length;
- const fp=$('.forma[data-f="pix"]'),cartoes=document.querySelectorAll('.forma[data-f="debito"],.forma[data-f="credito"]');
- fp.hidden=!(px||sim);cartoes.forEach(b=>b.hidden=!(real||sim));
- fp.querySelector('small').textContent=px?'QR na tela':'Simulado';cartoes.forEach(b=>b.querySelector('small').textContent=real?'Maquininha':'Simulado');
+ const fp=$('.forma[data-f="pix"]'),fc=$('.forma[data-f="pixcc"]'),cartoes=document.querySelectorAll('.forma[data-f="debito"],.forma[data-f="credito"]');
+ fp.hidden=fc.hidden=!(px||sim);cartoes.forEach(b=>b.hidden=!(real||sim));
+ fp.querySelector('small').textContent=px?'QR na tela':'Simulado';fc.querySelector('small').textContent=px?'Pix para enviar':'Simulado';cartoes.forEach(b=>b.querySelector('small').textContent=real?'Maquininha':'Simulado');
  const nada=fp.hidden&&!(real||sim);$('#semPag').style.display=nada?'block':'none';$('#formas').style.display=nada?'none':'';
  document.querySelectorAll('.forma').forEach(b=>b.disabled=vazio);
- const vis=[...document.querySelectorAll('.forma')].filter(b=>!b.hidden).length;$('#formas').style.gridTemplateColumns=`repeat(${Math.max(1,vis)},1fr)`}
+ const vis=[...document.querySelectorAll('.forma')].filter(b=>!b.hidden).length;$('#formas').style.gridTemplateColumns=`repeat(${Math.max(1,vis)},1fr)`;$('#formas').classList.toggle('dois',vis===2||vis===4)}
 $('#formas').onclick=e=>{const b=e.target.closest('.forma');if(!b||b.disabled)return;const f=b.dataset.f;
  if(!venda.itens.length)return;
  if(venda.itens.some(i=>i.m18)&&!venda.m18em){const a=$('#aviso18');a.classList.remove('treme');void a.offsetWidth;a.classList.add('treme');vibra([60,40,60]);toast('Confira o documento do cliente antes de cobrar');return}
- if(f==='pix'?pixReal():cartaoReal())cobrar(f);else if(simulado())cobrarSimulado(f)};
+ if(ehPix(f)?pixReal():cartaoReal())cobrar(f);else if(simulado())cobrarSimulado(f)};
 
 // ---------- cobrança real: Mercado Pago (cartão na Point ou Pix com QR) ----------
-const nomeForma=f=>f==='pix'?'Pix':f==='debito'?'Débito':'Crédito à vista';
+// "pixcc" é o Pix copia e cola: no servidor é o mesmo Pix (forma 'pix'); só a tela muda
+const ehPix=f=>f==='pix'||f==='pixcc',formaServ=f=>f==='pixcc'?'pix':f;
+const nomeForma=f=>f==='pix'?'Pix':f==='pixcc'?'Pix copia e cola':f==='debito'?'Débito':'Crédito à vista';
+const CC_MIN=29; // o Pix vale 30 min no Mercado Pago; o PDV espera 29 e depois cancela
 const SVG_X='<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#fff" stroke-width="2.6" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 function telaPag({forma,valor,msg,sub,corpo='',botoes='',anel=true,teste=false}){
  $('#pCaixa').innerHTML=`<div class="p-cab"><span class="pill">${esc(nomeForma(forma))}</span>${teste?'<span class="selo-sim">PAGAMENTO SIMULADO</span>':''}</div><div class="p-valor num">${brl(valor)}</div>${corpo||(anel?'<div class="anel" aria-hidden="true"></div>':'')}<p class="p-msg" id="pMsg">${msg}</p><p class="p-sub" id="pSub">${sub||''}</p>${botoes?`<div class="p-botoes">${botoes}</div>`:''}`;
  $('#toast').style.display='none';$('#pag').classList.add('on')}
-function fecharPag(){$('#pag').classList.remove('on');setTimeout(focarLeitor,50)}
+function fecharPag(){clearTimeout(tempoCC._t);$('#pag').classList.remove('on');setTimeout(focarLeitor,50)}
 const itensServidor=()=>venda.itens.map(i=>({produto_id:i.id,quantidade:i.q}));
 async function cobrar(f){if(pag)return;
  pag={forma:f,cobranca:null,total:totalV(),inicio:Date.now(),cancelando:false};
  telaPag({forma:f,valor:pag.total,msg:'Preparando a cobrança…',sub:'Aguarde um instante'});
- let r;try{r=await apiCartao('iniciar',{venda_id:venda.id,iniciada_em:venda.iniciada,maior18_em:venda.m18em,forma:f,itens:itensServidor()})}
+ let r;try{r=await apiCartao('iniciar',{venda_id:venda.id,iniciada_em:venda.iniciada,maior18_em:venda.m18em,forma:formaServ(f),itens:itensServidor()})}
  catch(e){const f0=f;pag=null;falha('Não foi possível iniciar a cobrança',navigator.onLine?e.message:'Sem internet no tablet.',f0);return}
- pag.cobranca=r.cobranca;pag.total=r.total;ls.set('pv-pag',{cobranca:r.cobranca,forma:f,total:r.total,venda:venda.id});
+ pag.cobranca=r.cobranca;pag.total=r.total;pag.copia=typeof r.pix_qr==='string'?r.pix_qr:'';
+ ls.set('pv-pag',{cobranca:r.cobranca,forma:f,total:r.total,venda:venda.id,copia:f==='pixcc'?pag.copia:'',inicio:pag.inicio});
  if(r.total!==totalV())toast('Total conferido pelo servidor: '+brl(r.total));
  if(tratar(r))return;
- if(f==='pix')telaPix(r);else telaCartao();
+ if(f==='pix')telaPix(r);else if(f==='pixcc')telaCopiaCola();else telaCartao();
  acompanhar()}
 function telaCartao(){telaPag({forma:pag.forma,valor:pag.total,msg:'Cliente paga na maquininha',sub:'Peça para inserir ou aproximar o cartão na Point.',botoes:'<button class="btn bad" id="pCancelar">Cancelar cobrança</button>'});$('#pCancelar').onclick=cancelarCobranca}
 function telaPix(r){const img=typeof r.pix_qr_img==='string'&&/^[A-Za-z0-9+/=]+$/.test(r.pix_qr_img)?r.pix_qr_img:'';pag.copia=typeof r.pix_qr==='string'?r.pix_qr:'';
  telaPag({forma:'pix',valor:pag.total,msg:'Vire o tablet para o cliente',sub:'O cliente abre o app do banco, escolhe Pix e lê o QR. A tela fica verde quando o Pix cair.',corpo:`<div class="qr">${img?`<img alt="QR do Pix" src="data:image/png;base64,${img}">`:'<span class="mu">QR indisponível. Use o código copia e cola.</span>'}</div>`,
   botoes:(pag.copia?'<button class="btn g" id="pCopiar">Copiar código Pix</button>':'')+'<button class="btn bad" id="pCancelar">Cancelar cobrança</button>'});
  $('#pCancelar').onclick=cancelarCobranca;const c=$('#pCopiar');if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText(pag.copia);toast('Código Pix copiado')}catch(e){toast('Não deu para copiar neste aparelho')}}}
+// Pix copia e cola: o vendedor manda o código ao cliente (WhatsApp, SMS...) e a venda fecha sozinha quando o Pix cair
+function telaCopiaCola(){const p=pag;if(!p)return;
+ if(!p.copia){telaPag({forma:'pixcc',valor:p.total,anel:false,msg:'Pix aguardando pagamento',sub:'O código não está mais neste aparelho. Se o cliente já recebeu, aguarde. Para mandar outro, cancele e cobre de novo.',botoes:'<button class="btn bad" id="pCancelar">Cancelar cobrança</button>'});$('#pCancelar').onclick=cancelarCobranca;return}
+ telaPag({forma:'pixcc',valor:p.total,anel:false,msg:'Aguardando o pagamento',sub:'',
+  corpo:`<div class="cc-tit"><b>Mande o código para o cliente</b><span>No app do banco: Pix › Pix copia e cola › colar.</span></div><div class="cc-cod" aria-label="Código Pix copia e cola">${esc(p.copia)}</div><div class="cc-bt"><button class="btn y" id="ccEnviar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M12 3v12M7.5 7.5L12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Enviar para o cliente</button><button class="btn g" id="ccCopiar">Copiar código</button><button class="btn g" id="ccZap">WhatsApp</button></div>`,
+  botoes:'<button class="btn txt" id="pCancelar">Cancelar cobrança</button>'});
+ $('#pMsg').className='p-msg cc-msg';$('#pSub').className='p-sub cc-sub';$('#pCancelar').onclick=cancelarCobranca;
+ // só o código vai na mensagem: o cliente copia a mensagem inteira e cola no banco sem precisar apagar nada
+ $('#ccEnviar').onclick=async()=>{if(navigator.share){try{await navigator.share({text:p.copia});return}catch(e){if(e&&e.name==='AbortError')return}}abrirZap(p.copia)};
+ $('#ccCopiar').onclick=async()=>{try{await navigator.clipboard.writeText(p.copia);toast('Código copiado. Cole na conversa com o cliente.')}catch(e){toast('Não deu para copiar neste aparelho. Use Enviar.')}};
+ $('#ccZap').onclick=()=>abrirZap(p.copia);
+ tempoCC()}
+function abrirZap(t){const u='https://wa.me/?text='+encodeURIComponent(t);const w=window.open(u,'_blank','noopener');if(!w)location.href=u}
+function tempoCC(){const p=pag,e=$('#pSub');if(!p||p.forma!=='pixcc'||!e||!$('#ccEnviar'))return;const fim=p.inicio+CC_MIN*60000;
+ const h=new Date(fim);e.textContent=`O código vale até ${String(h.getHours()).padStart(2,'0')}:${String(h.getMinutes()).padStart(2,'0')}. A venda fecha sozinha quando o Pix cair.`;clearTimeout(tempoCC._t);tempoCC._t=setTimeout(tempoCC,20000)}
 async function cancelarCobranca(){if(!pag||pag.cancelando)return;pag.cancelando=true;const b=$('#pCancelar');if(b)b.disabled=true;$('#pMsg').textContent='Cancelando…';
- try{const c=await apiCartao('cancelar',{cobranca:pag.cobranca});if(!tratar(c)&&c.pedido==='nao_cancelou')voltaCancel(pag.forma==='pix'?'Não consegui cancelar. Tente de novo.':'Não consegui cancelar. Cancele na maquininha.')}
+ try{const c=await apiCartao('cancelar',{cobranca:pag.cobranca});if(!tratar(c)&&c.pedido==='nao_cancelou')voltaCancel(ehPix(pag.forma)?'Não consegui cancelar. Tente de novo.':'Não consegui cancelar. Cancele na maquininha.')}
  catch(e){voltaCancel(navigator.onLine?'Não consegui cancelar agora. Tente de novo.':'Sem internet. Cancele na maquininha.')}}
 function voltaCancel(m){if(!pag)return;pag.cancelando=false;$('#pMsg').textContent=m;const b=$('#pCancelar');if(b)b.disabled=false}
 async function acompanhar(){const p=pag;if(!p||!p.cobranca)return;let falhasRede=0;
- while(pag===p){await new Promise(z=>setTimeout(z,2000));if(pag!==p)return;
+ while(pag===p){await new Promise(z=>setTimeout(z,p.forma==='pixcc'&&Date.now()-p.inicio>120000?4000:2000));if(pag!==p)return;
   try{const c=await apiCartao('status',{cobranca:p.cobranca});falhasRede=0;if(tratar(c))return}
   catch(e){if(++falhasRede>2){const s=$('#pSub');if(s)s.textContent='Sem internet no tablet. Se o pagamento for aprovado, a venda é registrada mesmo assim.'}}
-  if(Date.now()-p.inicio>(p.forma==='pix'?5:4)*60000){await desistir(p);return}}}
+  if(Date.now()-p.inicio>(p.forma==='pixcc'?CC_MIN:p.forma==='pix'?5:4)*60000){await desistir(p);return}}}
 // passou do tempo: cancela no servidor antes de liberar outra forma, para o cliente nunca pagar duas vezes
 async function desistir(p){let c=null;try{c=await apiCartao('cancelar',{cobranca:p.cobranca})}catch(e){}
  if(pag!==p)return;if(c&&tratar(c))return;
- telaPag({forma:p.forma,valor:p.total,anel:false,corpo:'',msg:'Não deu para confirmar o pagamento',sub:p.forma==='pix'?'Se o cliente já pagou, a venda é registrada sozinha. Consulte de novo em instantes.':'Confira a tela da maquininha. Se aprovou, a venda é registrada sozinha.',botoes:'<button class="btn ok" id="pDeNovo">Consultar de novo</button>'});
+ telaPag({forma:p.forma,valor:p.total,anel:false,corpo:'',msg:'Não deu para confirmar o pagamento',sub:ehPix(p.forma)?'Se o cliente já pagou, a venda é registrada sozinha. Consulte de novo em instantes.':'Confira a tela da maquininha. Se aprovou, a venda é registrada sozinha.',botoes:'<button class="btn ok" id="pDeNovo">Consultar de novo</button>'});
  $('#pDeNovo').onclick=()=>{p.inicio=Date.now();$('#pMsg').textContent='Consultando…';acompanhar()}}
 function tratar(c){const p=pag;if(!p)return true;const st=c.status;
  if(st==='aprovado'&&c.venda_gravada){finalizar(c.total??p.total,p.forma,c.bandeira);return true}
@@ -540,19 +604,19 @@ function tratar(c){const p=pag;if(!p)return true;const st=c.status;
  return false}
 function falha(tit,sub,f,valor){vibra([200,80,200]);
  telaPag({forma:f,valor:valor??totalV(),anel:false,corpo:`<div style="width:72px;height:72px;border-radius:50%;background:var(--bad);display:grid;place-items:center">${SVG_X}</div>`,msg:esc(tit),sub:esc(sub),botoes:'<button class="btn g" id="pOutra">Outra forma</button><button class="btn y" id="pDeNovo">Tentar de novo</button>'});
- $('#pOutra').onclick=fecharPag;$('#pDeNovo').onclick=()=>{fecharPag();if(f==='pix'?pixReal():cartaoReal())cobrar(f);else cobrarSimulado(f)}}
+ $('#pOutra').onclick=fecharPag;$('#pDeNovo').onclick=()=>{fecharPag();if(ehPix(f)?pixReal():cartaoReal())cobrar(f);else cobrarSimulado(f)}}
 
 // ---------- loja de teste: pagamento simulado (o servidor recusa nas outras lojas) ----------
 function cobrarSimulado(f){if(pag)return;const tot=totalV();
  telaPag({forma:f,valor:tot,teste:true,anel:false,msg:'Nada será cobrado',sub:'Loja de teste. Escolha o resultado do pagamento.',botoes:'<button class="btn bad" id="sNeg">Recusado</button><button class="btn ok" id="sOk">Aprovado</button>'});
  $('#sNeg').onclick=()=>{api('evento',{tipo:'pagamento_negado',venda_id:venda.id,itens:venda.itens.map(i=>({id:i.id,nome:i.nome,q:i.q}))}).catch(()=>{});falha('Pagamento não aprovado','Simulação de recusa.',f,tot)};
  $('#sOk').onclick=async()=>{const b=$('#sOk');b.disabled=true;$('#pMsg').textContent='Registrando…';
-  try{const r=await api('venda',{id:venda.id,iniciada_em:venda.iniciada,itens:itensServidor(),forma:f,simulado:true,maior18_confirmado_em:venda.m18em});finalizar(r.total??tot,f)}
+  try{const r=await api('venda',{id:venda.id,iniciada_em:venda.iniciada,itens:itensServidor(),forma:formaServ(f),simulado:true,maior18_confirmado_em:venda.m18em});finalizar(r.total??tot,f)}
   catch(e){b.disabled=false;$('#pMsg').textContent='Não foi possível registrar';$('#pSub').textContent=navigator.onLine?e.message:'Sem internet no tablet. Tente de novo.'}}}
 
 // ---------- venda finalizada ----------
 let fimT=null;
-function finalizar(total,f,bandeira){pag=null;ls.del('pv-pag');
+function finalizar(total,f,bandeira){pag=null;ls.del('pv-pag');clearTimeout(tempoCC._t);
  venda.itens.forEach(i=>freq[i.id]=(freq[i.id]||0)+i.q);ls.set('pv-freq',freq);
  venda=novaVenda();salvarVenda();
  $('#fimTx').textContent=brl(total)+' · '+nomeForma(f)+(bandeira?' · '+String(bandeira).toUpperCase():'');
@@ -561,6 +625,30 @@ function finalizar(total,f,bandeira){pag=null;ls.del('pv-pag');
  clearTimeout(fimT);fimT=setTimeout(fecharFim,4500)}
 function fecharFim(){clearTimeout(fimT);$('#fim').classList.remove('on');setTimeout(focarLeitor,50)}
 $('#fimNova').onclick=fecharFim;$('#fim').addEventListener('pointerdown',e=>{if(e.target===$('#fim'))fecharFim()});
+
+// ---------- trocar de loja: o vendedor entra em qualquer loja da empresa, sem nova ativação ----------
+let lojasV=[];
+$('#btnLoja').onclick=abrirLojas;
+async function abrirLojas(){if(pag){toast('Termine a cobrança antes de trocar de loja');return}
+ if(venda.itens.length){toast('Finalize ou cancele a venda antes de trocar de loja');return}
+ $('#lojaMsg').textContent='';$('#lojaBusca').value='';$('#lojaLista').innerHTML='<p class="mu" style="padding:8px 2px">Carregando lojas…</p>';$('#lojaSob').classList.add('on');
+ try{const r=await api('lojas_vendedor');lojasV=r.lojas||[];desenharLojas(r.atual);$('#lojaBusca').style.display=lojasV.length>6?'':'none'}
+ catch(e){$('#lojaLista').innerHTML='';$('#lojaMsg').textContent=navigator.onLine?e.message:'Sem internet. Para trocar de loja o aparelho precisa estar conectado.'}}
+function desenharLojas(atual){atual=atual||loja?.id;const q=semAc($('#lojaBusca').value).trim();
+ const ls2=lojasV.filter(l=>!q||semAc(l.nome).includes(q));
+ $('#lojaLista').innerHTML=ls2.map(l=>`<button class="opcao${l.id===atual?' on':''}" data-id="${esc(l.id)}"><span>${esc(l.nome)}</span><small>${l.id===atual?'Você está aqui':l.teste?'Loja de teste':''}</small></button>`).join('')||'<p class="mu" style="padding:8px 2px">Nenhuma loja encontrada.</p>'}
+$('#lojaBusca').addEventListener('input',()=>desenharLojas());
+$('#lojaFechar').onclick=()=>{$('#lojaSob').classList.remove('on');setTimeout(focarLeitor,50)};
+$('#lojaLista').onclick=async e=>{const b=e.target.closest('.opcao[data-id]');if(!b)return;const id=b.dataset.id;
+ if(id===loja?.id){$('#lojaSob').classList.remove('on');setTimeout(focarLeitor,50);return}
+ if(pag||venda.itens.length){$('#lojaMsg').textContent='Finalize ou cancele a venda antes de trocar de loja.';return}
+ document.querySelectorAll('#lojaLista .opcao').forEach(x=>x.disabled=true);b.querySelector('small').textContent='Entrando…';$('#lojaMsg').textContent='';
+ try{const r=await api('trocar_loja',{local_id:id});loja=r.loja;ls.set('pv-loja',loja);
+  // catálogo da loja nova (preços e estoque dela); a lista antiga sai para não vender com preço errado
+  cat=null;ls.del('pv-cat');filtro=null;pintarTopo();buscar();
+  const ok=await sincronizar(true);$('#lojaSob').classList.remove('on');setTimeout(focarLeitor,50);
+  toast(ok?'Você está na '+loja.nome:'Loja trocada. Toque em ≡ › Atualizar produtos quando a internet voltar.')}
+ catch(err){$('#lojaMsg').textContent=navigator.onLine?err.message:'Sem internet. Tente de novo.';document.querySelectorAll('#lojaLista .opcao').forEach(x=>x.disabled=false);desenharLojas()}};
 
 // ---------- PIN e menu do gerente ----------
 const hashPin=async p=>{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('beep:'+p));return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')};
@@ -622,8 +710,8 @@ let iniciado=false;
 function iniciar(){mostrar('pdv');pintarTopo();desenharChips();buscar();desenharVenda();pintarRede();relogio();
  if(iniciado)return;iniciado=true;setInterval(relogio,15000);sinal();setInterval(sinal,30000);setInterval(()=>sincronizar(true),5*60000);telaAcesa();setTimeout(focarLeitor,100);
  // cobrança em andamento quando o app fechou: volta a acompanhar (nunca cobra duas vezes)
- const p=ls.get('pv-pag',null);if(p&&p.cobranca&&p.venda===venda.id){pag={forma:p.forma,cobranca:p.cobranca,total:p.total,inicio:Date.now(),cancelando:false};telaPag({forma:p.forma,valor:p.total,msg:'Consultando a cobrança em andamento…',sub:'O app foi reaberto no meio de um pagamento.'});
-  apiCartao('status',{cobranca:p.cobranca}).then(c=>{if(tratar(c))return;if(p.forma==='pix'){telaPag({forma:'pix',valor:p.total,msg:'Pix aguardando pagamento',sub:'Se o cliente já leu o QR, aguarde. Para gerar outro QR, cancele e cobre de novo.',botoes:'<button class="btn bad" id="pCancelar">Cancelar cobrança</button>'});$('#pCancelar').onclick=cancelarCobranca}else telaCartao();acompanhar()}).catch(()=>{telaCartao();acompanhar()})}
+ const p=ls.get('pv-pag',null);if(p&&p.cobranca&&p.venda===venda.id){pag={forma:p.forma,cobranca:p.cobranca,total:p.total,copia:p.copia||'',inicio:p.forma==='pixcc'&&p.inicio>Date.now()-CC_MIN*60000?p.inicio:Date.now(),cancelando:false};telaPag({forma:p.forma,valor:p.total,msg:'Consultando a cobrança em andamento…',sub:'O app foi reaberto no meio de um pagamento.'});
+  apiCartao('status',{cobranca:p.cobranca}).then(c=>{if(tratar(c))return;if(p.forma==='pixcc')telaCopiaCola();else if(p.forma==='pix'){telaPag({forma:'pix',valor:p.total,msg:'Pix aguardando pagamento',sub:'Se o cliente já leu o QR, aguarde. Para gerar outro QR, cancele e cobre de novo.',botoes:'<button class="btn bad" id="pCancelar">Cancelar cobrança</button>'});$('#pCancelar').onclick=cancelarCobranca}else telaCartao();acompanhar()}).catch(()=>{p.forma==='pixcc'?telaCopiaCola():telaCartao();acompanhar()})}
  else ls.del('pv-pag')}
 
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>setInterval(()=>r.update().catch(()=>{}),10*60000)).catch(()=>{});
