@@ -210,6 +210,7 @@ class MainActivity : AppCompatActivity() {
         Quiosque.religarSeHora()
         Quiosque.garantir(this)
         Reinicio.caixa = { motivo -> runOnUiThread { reiniciarSeParado(motivo) } }
+        Atualizacao.parado = perguntaParado
         js("window.beepNativoVoltou&&window.beepNativoVoltou()")
     }
 
@@ -219,17 +220,9 @@ class MainActivity : AppCompatActivity() {
      */
     private fun reiniciarSeParado(motivo: String) {
         if (isFinishing || webMorta) { Reinicio.tentarDeNovo(); return }
-        val trava = try { Trava.estadoJson().optString("estado", "normal") } catch (_: Throwable) { "normal" }
-        if (Pagamento.cobrando || trava == "alarme" || trava == "pre") {
-            Diag.log("reinício: caixa ocupado (maquininha ou trava), tento de novo em 5 min"); Reinicio.tentarDeNovo(); return
-        }
-        // página antiga (aberta antes desta versão, sem beepOcioso): só na tela de espera, sem a pergunta de 18+
-        val conferir = "(function(){try{if(typeof window.beepOcioso==='function')return !!window.beepOcioso();" +
-            "var t=document.querySelector('.tela.on'),i=document.getElementById('idade');" +
-            "return !!t&&['espera','contT','ativar'].indexOf(t.id)>=0&&!(i&&i.classList.contains('on'))}catch(e){return false}})()"
-        web.evaluateJavascript(conferir) { r ->
-            if (r != "true" || isFinishing || webMorta) {
-                Diag.log("reinício: venda em andamento, tento de novo em 5 min"); Reinicio.tentarDeNovo(); return@evaluateJavascript
+        caixaParado { livre ->
+            if (!livre || isFinishing || webMorta) {
+                Diag.log("reinício: caixa em uso (venda, maquininha ou trava), tento de novo em 5 min"); Reinicio.tentarDeNovo(); return@caixaParado
             }
             if (Reinicio.podeReiniciarTablet()) {
                 Reinicio.registrar("tablet")
@@ -242,6 +235,23 @@ class MainActivity : AppCompatActivity() {
                 reabrirDoZero()
             }
         }
+    }
+
+    /**
+     * Caixa parado: sem compra na tela, sem maquininha cobrando e trava sem alarme.
+     * Usado pelo reinício de madrugada e pela atualização pedida pelo Painel.
+     */
+    private val perguntaParado: ((Boolean) -> Unit) -> Unit = { volta -> runOnUiThread { caixaParado(volta) } }
+    private fun caixaParado(volta: (Boolean) -> Unit) {
+        // fora da tela (Administração, ajustes do Android): não está parado
+        if (isFinishing || webMorta || !Quiosque.naTela) { volta(false); return }
+        val trava = try { Trava.estadoJson().optString("estado", "normal") } catch (_: Throwable) { "normal" }
+        if (Pagamento.cobrando || trava == "alarme" || trava == "pre") { volta(false); return }
+        // página antiga (aberta antes desta versão, sem beepOcioso): só na tela de espera, sem a pergunta de 18+
+        val conferir = "(function(){try{if(typeof window.beepOcioso==='function')return !!window.beepOcioso();" +
+            "var t=document.querySelector('.tela.on'),i=document.getElementById('idade');" +
+            "return !!t&&['espera','contT','ativar'].indexOf(t.id)>=0&&!(i&&i.classList.contains('on'))}catch(e){return false}})()"
+        try { web.evaluateJavascript(conferir) { r -> volta(r == "true" && !isFinishing && !webMorta) } } catch (_: Throwable) { volta(false) }
     }
 
     /** Fecha e abre o caixa de novo na mesma tarefa: o quiosque continua fixado e a memória do motor da página é liberada. */
@@ -286,7 +296,7 @@ class MainActivity : AppCompatActivity() {
     // fora da tela (Início, outro app, app fechado): com o quiosque ligado, o caixa volta sozinho em 1 min
     override fun onStop() { Quiosque.saiuDaTela(); super.onStop() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); if (!webMorta && !doZero) web.saveState(outState) }
-    override fun onDestroy() { Trava.aoMudar = null; try { telaThread.quitSafely() } catch (_: Throwable) {}; tts?.shutdown(); reconhecedor?.destroy(); if (!webMorta) web.destroy(); super.onDestroy() }
+    override fun onDestroy() { Trava.aoMudar = null; if (Atualizacao.parado === perguntaParado) Atualizacao.parado = null; try { telaThread.quitSafely() } catch (_: Throwable) {}; tts?.shutdown(); reconhecedor?.destroy(); if (!webMorta) web.destroy(); super.onDestroy() }
 
     // voz mais natural em português do Brasil instalada no tablet: só vozes que funcionam sem internet
     // (a internet da loja é instável), maior qualidade e menor atraso; se nada servir, fica a voz padrão
@@ -457,6 +467,9 @@ class MainActivity : AppCompatActivity() {
         /** Versão da tela (service worker) que a página está usando; aparece na tela de versão. */
         @JavascriptInterface fun informarTela(v: String) { Atualizacao.guardarTela(this@MainActivity, v) }
         /** Tela "Versão do app" com o botão Atualizar (aberta pela Administração, já com o PIN do gerente). */
+        /** Painel › Caixas › Atualizar app: versão pedida (número, ex. 41). Devolve a situação para o caixa contar ao Painel. */
+        @JavascriptInterface fun atualizarPara(alvo: Int): String { runOnUiThread { Atualizacao.pedidaPeloPainel(this@MainActivity, alvo) }; return Atualizacao.estadoAuto(this@MainActivity) }
+        @JavascriptInterface fun atualizacaoEstado(): String = Atualizacao.estadoAuto(this@MainActivity)
         @JavascriptInterface fun abrirAtualizacao() { runOnUiThread { startActivity(Intent(this@MainActivity, AtualizacaoActivity::class.java)) } }
 
         /** Voz do caixa (o WebView do Android não fala sozinho). */

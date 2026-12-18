@@ -1642,11 +1642,17 @@ const emContingencia=()=>semRede&&contUsa&&!carrinho.length&&!!loja?.id;
 // o QR leva também o código deste caixa: se ele cair, o app libera a compra para quem veio por ele
 const linkApp=()=>{if(!loja?.id)return '';const cx=ls.get('bp-caixa-id','');return location.origin+location.pathname.replace(/[^/]*$/,'')+'cliente/#l='+loja.id+(cx?'&c='+cx:'')};
 // versões deste caixa (Painel › Caixas mostra qual app e tela cada tablet usa): ao abrir e de hora em hora. Falha não atrapalha nada.
-async function enviarVersao(){if(!token||!navigator.onLine)return;try{const t=await lerTelaV();await fetch(SB_URL+'/rest/v1/rpc/caixa_versao',{method:'POST',headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token,p_versao:{app:appV()||'navegador',tela:t||''}})})}catch(e){}}
+async function enviarVersao(){if(!token||!navigator.onLine)return;try{const t=await lerTelaV();await fetch(SB_URL+'/rest/v1/rpc/caixa_versao',{method:'POST',headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token,p_versao:{app:appV()||'navegador',tela:t||'',auto:autoSit||''}})})}catch(e){}}
+// Painel › Caixas › Atualizar app: o Painel marca a versão (número, ex. 41 = 0.1.41) e o caixa recebe no sinal de 30 s.
+// O app Android baixa e instala sozinho com o caixa parado; a situação (baixando, instalando, falta tocar…) volta ao Painel.
+let autoSit='';
+function appAlvo(alvo){const v=appV(),cod=+((String(v||'').match(/\d+\.\d+\.(\d+)/)||[])[1]||0);let st='';
+ if(alvo&&cod&&cod<alvo){if(typeof NATIVO.atualizarPara==='function'){try{st=String(NATIVO.atualizarPara(alvo)||'')}catch(e){}}else st='app '+v+' não se atualiza sozinho: instale a versão nova uma vez pelo link'}
+ if(st!==autoSit){autoSit=st;enviarVersao()}}
 async function sinal(){if(!token)return;if(!navigator.onLine){marcarRede(false);return}
  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),15000);
  try{const r=await fetch(SB_URL+'/rest/v1/rpc/caixa_sinal',{method:'POST',headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token}),signal:ac.signal});
-  falhasSinal=0;if(r.ok){const j=await r.json().catch(()=>null);if(j&&j.ok&&!!j.contingencia!==contUsa){contUsa=!!j.contingencia;ls.set('bp-cont',contUsa)}if(j?.ok&&j.caixa&&j.caixa!==ls.get('bp-caixa-id',''))ls.set('bp-caixa-id',j.caixa);if(j?.ok){estoqueVersao(j);rostoVersao(j.rosto_em)}}
+  falhasSinal=0;if(r.ok){const j=await r.json().catch(()=>null);if(j&&j.ok&&!!j.contingencia!==contUsa){contUsa=!!j.contingencia;ls.set('bp-cont',contUsa)}if(j?.ok&&j.caixa&&j.caixa!==ls.get('bp-caixa-id',''))ls.set('bp-caixa-id',j.caixa);if(j?.ok){estoqueVersao(j);rostoVersao(j.rosto_em);if(NATIVO&&'app_alvo' in j)appAlvo(j.app_alvo)}}
   marcarRede(true);prepararQr()}
  catch(e){if(++falhasSinal>=3)marcarRede(false)}finally{clearTimeout(t)}}
 // Estoque na hora: abastecimento, entrada ou contagem da loja avisam o caixa pelo Realtime (canal pn-loja-<loja>).

@@ -1543,12 +1543,14 @@ function abLote(L){const F=AB.ctl?AB.ctl.aplicar():L;if(!F.length)return toast('
 
 // ---------- tela: caixas ----------
 async function telaCx(){const M=$('#main');
- M.innerHTML=`<div class="head"><div><h1>Caixas</h1><p>Aparelhos ativados em cada loja. Gere um código para ativar um caixa novo.</p></div><button class="btn pri" id="novoCx">+ Ativar caixa novo</button></div><div id="cCorpo"><p class="vazio">Carregando…</p></div><div id="cxFab"></div>`;
+ M.innerHTML=`<div class="head"><div><h1>Caixas</h1><p>Aparelhos ativados em cada loja. Gere um código para ativar um caixa novo.</p></div><div class="row" style="gap:8px;flex-wrap:nowrap">${S.papel==='dono'?'<button class="btn" id="cxAtuApp">Atualizar app dos tablets</button>':''}<button class="btn pri" id="novoCx">+ Ativar caixa novo</button></div></div><div id="cCorpo"><p class="vazio">Carregando…</p></div><div id="cxFab"></div>`;
  $('#novoCx').onclick=gerarCodigo;import('./kit.js?v=5').then(m=>m.cartaoFabrica({sb,$,esc,toast,modal,fechar,SB_URL},$('#cxFab'))).catch(()=>{});
  const lerCx=c=>sb.from('dispositivos').select(c).eq('empresa_id',S.emp.id).order('ativo',{ascending:false}).order('ultimo_sinal',{ascending:false,nullsFirst:false});
  // se o banco ainda não tem a coluna do quiosque, a lista de caixas continua abrindo
  const colCx='id,nome,local_id,ultimo_sinal,ativo,ativado_em,tipo,qlig:quiosque->ligado,qpin:quiosque->tem_pin,qpag:quiosque->>pagina,qem:quiosque->>atualizado,qtrava:trava->ligada,mp_terminal_id,stone_serial,connecttef_smartpos,maquininha_principal';
- let {data,error}=await lerCx(colCx+',vapp:versao->>app,vtela:versao->>tela,vem:versao->>em');
+ const colVer=',vapp:versao->>app,vtela:versao->>tela,vem:versao->>em';
+ let {data,error}=await lerCx(colCx+colVer+',vauto:versao->>auto,app_alvo,app_alvo_em');
+ if(error)({data,error}=await lerCx(colCx+colVer));
  if(error)({data,error}=await lerCx(colCx));
  if(error)({data,error}=await lerCx('id,nome,local_id,ultimo_sinal,ativo,ativado_em,tipo'));const C=$('#cCorpo');if(!C)return;if(error){C.innerHTML=`<p class="vazio">${esc(error.message)}</p>`;return}
  const agora=Date.now(),nome=id=>S.locais.find(l=>l.id===id)?.nome||'—',dono=S.papel==='dono';
@@ -1561,8 +1563,36 @@ async function telaCx(){const M=$('#main');
  listaContingencias();vozLojas();cartaoMascote();semEstLojas();
  // versão do app e da tela de cada tablet (o caixa informa ao abrir e de hora em hora); a mais nova vem do release android-teste
  const numV=v=>{const m=String(v||'').match(/(\d+)\.(\d+)\.(\d+)/);return m?(+m[1])*1e6+(+m[2])*1e3+(+m[3]):0};
+ // Atualizar app pelo Painel: o número da versão (0.1.41 → 41) vai para o tablet, que baixa e instala sozinho com o caixa livre
+ const codV=v=>{const m=String(v||'').match(/\d+\.\d+\.(\d+)/);return m?+m[1]:0};
+ const autoTxt=d=>{const a=String(d.vauto||'');if(!a)return 'Aguardando o caixa ficar livre';
+  if(a==='baixando')return 'Baixando a versão nova';if(a==='instalando')return 'Instalando. O caixa fecha e abre sozinho';if(a==='instalada')return 'Instalada, reabrindo o caixa';
+  if(a.startsWith('falta tocar'))return 'Falta tocar em "Instalar" no tablet';
+  if(a.startsWith('app '))return 'App antigo: instale uma vez pelo link';
+  if(a.startsWith('caixa em uso'))return 'Caixa em uso. Tenta de novo em 30 min';
+  if(a.startsWith('falhou'))return 'Não instalou ('+a.slice(8)+'). Tenta de novo em 30 min';return a};
+ const pedirApp=async(ids,cod)=>{const r=await sb.from('dispositivos').update({app_alvo:cod,app_alvo_em:new Date().toISOString()}).in('id',ids).select('id');
+  if(r.error||!r.data?.length){toast('Não foi possível pedir a atualização'+(r.error?': '+r.error.message:''));return false}return r.data.length};
+ const btnAtu=$('#cxAtuApp');if(btnAtu)btnAtu.onclick=()=>modalAtuApp();
+ function modalAtuApp(){if(!S.apkNovo)return toast('Conferindo a versão mais nova. Tente em alguns segundos.');const cod=codV(S.apkNovo);
+  const apps=data.filter(d=>d.ativo&&d.vapp&&d.vapp!=='navegador'),lojas=[...new Set(apps.map(d=>d.local_id))].sort((a,b)=>nome(a).localeCompare(nome(b)));
+  modal(`<h2>Atualizar app dos tablets</h2><p class="mu">Versão mais nova: <b>${esc(S.apkNovo)}</b>. O tablet recebe o pedido em até 1 minuto, espera o caixa ficar livre (sem compra nem cobrança na maquininha), baixa e instala sozinho. O caixa fecha e abre de novo em cerca de 1 minuto.</p>
+   <label class="f" style="margin-top:12px">Loja<select id="aaLoja"><option value="">Todas as lojas</option>${lojas.map(l=>`<option value="${esc(l)}">${esc(nome(l))}</option>`).join('')}</select></label>
+   <div id="aaLista" style="margin-top:12px;display:grid;gap:8px"></div>
+   <p class="mu sm" style="margin-top:12px">Tablet com proteção total instala sem ninguém tocar. Nos outros, o Android pode pedir um toque em "Instalar" na primeira vez; o PagNow não abre essa tela sozinho para não deixar a loja sem caixa, e mostra aqui "Falta tocar". Tablets com app anterior a esta função precisam instalar a versão nova uma vez pelo link.</p>
+   <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn" data-close>Cancelar</button><button class="btn pri" id="aaOk">Atualizar</button></div>`);
+  const pintar=()=>{const lj=$('#aaLoja').value,L=apps.filter(d=>!lj||d.local_id===lj);
+   $('#aaLista').innerHTML=L.length?L.map(d=>{const em=codV(d.vapp)>=cod;return `<label class="opt"><input type="checkbox" data-aa="${d.id}" ${em?'disabled':'checked'}><span><b>${esc(d.nome)}</b><small>${esc(nome(d.local_id))} · ${em?'já está na '+esc(d.vapp):'app '+esc(d.vapp)+' → '+esc(S.apkNovo)}</small></span></label>`}).join(''):'<p class="vazio">Nenhum tablet com o app nesta loja.</p>';
+   const n=()=>$('#aaLista').querySelectorAll('input[data-aa]:checked').length,bt=()=>{const k=n();$('#aaOk').textContent=k?`Atualizar ${k} ${k===1?'tablet':'tablets'}`:'Atualizar';$('#aaOk').disabled=!k};
+   $('#aaLista').onchange=bt;bt()};
+  $('#aaLoja').onchange=pintar;pintar();
+  $('#aaOk').onclick=async()=>{const ids=[...$('#aaLista').querySelectorAll('input[data-aa]:checked')].map(i=>i.dataset.aa);if(!ids.length)return;const b=$('#aaOk');b.disabled=true;
+   const k=await pedirApp(ids,cod);b.disabled=false;if(!k)return;fechar();toast(`Pedido enviado a ${k} ${k===1?'tablet':'tablets'}. Acompanhe na coluna Versão.`);telaCx()}}
  const verCx=d=>{if(!d.vapp&&!d.vtela)return '<span class="mu">—</span>';const ap=d.vapp==='navegador'?'Navegador':d.vapp?'App '+esc(d.vapp):'';const velho=S.apkNovo&&d.vapp&&d.vapp!=='navegador'&&numV(d.vapp)<numV(S.apkNovo);
-  return `${ap?`<span class="num">${ap}</span>`:''}${velho?` <span class="pill warn" title="Mais nova: ${esc(S.apkNovo)}. No tablet: Administração › Atualizar o app">Atualizar</span>`:''}${d.vtela?`<br><span class="mu sm">Tela ${esc(d.vtela)}</span>`:''}`};
+  const pedido=d.app_alvo&&d.vapp&&d.vapp!=='navegador'&&codV(d.vapp)<d.app_alvo;
+  const sit=pedido?`<br><span class="pill warn" title="${esc(d.vauto||'')}">Atualizando para 0.1.${d.app_alvo}</span><br><span class="mu sm" title="${esc(d.vauto||'')}">${esc(autoTxt(d))}</span>${dono?`<br><button class="btn sm" style="margin-top:6px" data-atucan="${d.id}">Cancelar pedido</button>`:''}`
+   :velho?(dono&&d.ativo?` <button class="btn sm" data-atu="${d.id}" title="O tablet baixa e instala sozinho quando o caixa estiver livre">Atualizar</button>`:` <span class="pill warn" title="Mais nova: ${esc(S.apkNovo)}">Atualizar</span>`):'';
+  return `${ap?`<span class="num">${ap}</span>`:''}${sit}${d.vtela?`<br><span class="mu sm">Tela ${esc(d.vtela)}</span>`:''}`};
  if(!S.apkNovo)fetch('https://api.github.com/repos/pagnow-inov360/pagnow/releases/tags/android-teste').then(r=>r.ok?r.json():null).then(j=>{const m=String(j?.body||'').match(/Vers[aã]o (\d+\.\d+\.\d+)/);if(m&&S.tela==='cx'){S.apkNovo=m[1];telaCx()}}).catch(()=>{});
  const sitCx=d=>{if(!d.ativo)return 'des';const m=d.ultimo_sinal?(agora-new Date(d.ultimo_sinal))/6e4:1e9;return m<3?'on':m<1440?'sem':'off'};
  lista($('#cxLista'),{id:'cx',itens:data,ph:'Buscar por nome do aparelho ou loja',unidade:'caixas',nome:d=>d.nome,busca:d=>d.nome+' '+nome(d.local_id)+' '+(d.tipo||''),
@@ -1573,7 +1603,9 @@ async function telaCx(){const M=$('#main');
  box.querySelectorAll('[data-off]').forEach(b=>b.onclick=()=>{const d=data.find(x=>x.id===b.dataset.off);modal(`<h2>Desativar ${esc(d.nome)}?</h2><p class="mu">O caixa da ${esc(nome(d.local_id))} para de vender na hora e precisa de um código novo para voltar.</p><div class="row"><span class="sp"></span><button class="btn" data-close>Cancelar</button><button class="btn pri" id="okOff">Desativar</button></div>`);
   $('#okOff').onclick=async()=>{const r=await sb.from('dispositivos').update({ativo:false}).eq('id',d.id).select('id');if(r.error||!r.data?.length)return toast('Não foi possível desativar'+(r.error?': '+r.error.message:''));fechar();toast('Caixa desativado');telaCx()}})
  box.querySelectorAll('[data-qsq]').forEach(b=>b.onclick=()=>modalQuiosque(data.find(x=>x.id===b.dataset.qsq)))
- box.querySelectorAll('[data-maq]').forEach(b=>b.onclick=()=>modalMaquininha(data.find(x=>x.id===b.dataset.maq)))}})}
+ box.querySelectorAll('[data-maq]').forEach(b=>b.onclick=()=>modalMaquininha(data.find(x=>x.id===b.dataset.maq)))
+ box.querySelectorAll('[data-atu]').forEach(b=>b.onclick=async()=>{const cod=codV(S.apkNovo);if(!cod)return;b.disabled=true;if(await pedirApp([b.dataset.atu],cod)){toast('Pedido enviado. O tablet instala quando o caixa estiver livre.');telaCx()}else b.disabled=false})
+ box.querySelectorAll('[data-atucan]').forEach(a=>a.onclick=async()=>{const r=await sb.from('dispositivos').update({app_alvo:null,app_alvo_em:null}).eq('id',a.dataset.atucan).select('id');if(r.error||!r.data?.length)return toast('Não foi possível cancelar');toast('Pedido cancelado. Se já estava instalando, termina.');telaCx()})}})}
 // ---------- maquininhas do caixa: o contratante escolhe por caixa (Point do Mercado Pago, Moderninha Pro 2 do PagBank ou Stone) ----------
 const MAQ_NOME={mercadopago:'Point',stone:'Stone',pagbank:'Moderninha · PagBank',connecttef:'Moderninha Smart · ConnectTEF'};
 function maqResumo(d){if(!('stone_serial' in d))return '<span class="mu">—</span>';if(d.maquininha_principal==='pagbank')return '<b>Moderninha · PagBank</b><br><span class="mu sm">Bluetooth no tablet</span>';
