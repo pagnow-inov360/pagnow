@@ -33,7 +33,7 @@ async function ativacao(codigo: string) {
 async function aparelho(req: Request) {
   const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (tok.length < 40) return null;
-  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, nome, ativo, maquininha_principal").eq("token_hash", await sha256(tok)).maybeSingle();
+  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, nome, ativo, maquininha_principal, vendedor").eq("token_hash", await sha256(tok)).maybeSingle();
   return data && data.ativo ? data : null;
 }
 
@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
     const bytes = crypto.getRandomValues(new Uint8Array(32));
     const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") + "." + crypto.randomUUID();
     const nome = String(b.nome ?? "Telefone").slice(0, 40);
-    const { data: disp, error } = await db.from("dispositivos").insert({ empresa_id: a.empresa_id, local_id: loja.id, nome, tipo: "telefone", token_hash: await sha256(token), ativado_em: new Date().toISOString(), ultimo_sinal: new Date().toISOString() }).select("id").single();
+    const { data: disp, error } = await db.from("dispositivos").insert({ empresa_id: a.empresa_id, local_id: loja.id, nome, tipo: "telefone", vendedor: b.app === "vendedor", token_hash: await sha256(token), ativado_em: new Date().toISOString(), ultimo_sinal: new Date().toISOString() }).select("id").single();
     if (error) return erro("Não foi possível ativar", 500);
     // uso único: só marca se ainda não foi usado (evita dois aparelhos com o mesmo código)
     const { data: marcou } = await db.from("dispositivo_ativacoes").update({ usado_em: new Date().toISOString(), dispositivo_id: disp.id }).eq("id", a.id).is("usado_em", null).select("id");
@@ -121,6 +121,35 @@ Deno.serve(async (req) => {
 
   const d = await aparelho(req);
   if (!d) return erro("Aparelho não autorizado. Ative de novo.", 401);
+
+  // PDV do vendedor: o mesmo aparelho atende qualquer loja da empresa (pedido de Tom 18/12).
+  // O app do vendedor se identifica; o sinal dele deixa de contar como "caixa da loja" (contingência e avisos).
+  if (b.app === "vendedor" && !d.vendedor) {
+    const { error } = await db.from("dispositivos").update({ vendedor: true }).eq("id", d.id);
+    if (!error) d.vendedor = true; else console.error("vendedor: marcar", error.message);
+  }
+
+  // lojas em que o vendedor pode entrar: todas as lojas ativas da própria empresa
+  if (acao === "lojas_vendedor") {
+    if (!d.vendedor) return erro("Só o PDV do vendedor troca de loja", 403);
+    const { data: lojas } = await db.from("locais").select("id, nome, teste").eq("empresa_id", d.empresa_id).eq("tipo", "loja").eq("ativo", true).order("nome");
+    return json({ atual: d.local_id, lojas: lojas ?? [] });
+  }
+
+  // troca a loja do aparelho do vendedor (sem nova ativação). Venda e cobrança gravam a loja do momento.
+  if (acao === "trocar_loja") {
+    if (!d.vendedor) return erro("Só o PDV do vendedor troca de loja", 403);
+    if (!uuidOk(b.local_id)) return erro("Escolha a loja");
+    const { data: loja } = await db.from("locais").select("id, nome").eq("id", b.local_id).eq("empresa_id", d.empresa_id).eq("tipo", "loja").eq("ativo", true).maybeSingle();
+    if (!loja) return erro("Loja inválida", 403);
+    if (loja.id === d.local_id) return json({ loja });
+    const { data: abertas } = await db.from("cobrancas_cartao").select("id").eq("dispositivo_id", d.id).in("status", ["criando", "aguardando", "na_maquininha", "verificar"]).limit(1);
+    if (abertas?.length) return erro("Há uma cobrança em andamento neste aparelho. Termine ou cancele antes de trocar de loja.", 409);
+    const { error } = await db.from("dispositivos").update({ local_id: loja.id, alerta_tipo: null, alerta_fora_desde: null }).eq("id", d.id).eq("empresa_id", d.empresa_id);
+    if (error) return erro("Não foi possível trocar de loja", 500);
+    await db.from("contingencias").update({ fim: new Date().toISOString() }).eq("dispositivo_id", d.id).is("fim", null);
+    return json({ loja });
+  }
 
   if (acao === "catalogo") {
     const [{ data: precos }, { data: emp }, { data: loja }, { data: saldos }] = await Promise.all([
@@ -199,14 +228,14 @@ Deno.serve(async (req) => {
     const itens = Array.isArray(itensIn) ? itensIn.slice(0, 100) : [];
     if (!itens.length) return { erro: "Carrinho vazio" };
     const ids = itens.map((i: any) => i.produto_id).filter(uuidOk);
-    const { data: precos } = await db.from("precos_local").select("produto_id, preco, produtos!inner(custo, empresa_id)").eq("local_id", d.local_id).in("produto_id", ids);
+    const { data: precos } = await db.from("precos_local").select("produto_id, preco, produtos!inner(custo, empresa_id)").eq("local_id", d!.local_id).in("produto_id", ids);
     const mapa = new Map((precos ?? []).map((p: any) => [p.produto_id, p]));
     let total = 0;
     const linhas: any[] = [];
     for (const [k, i] of itens.entries()) {
       const p: any = mapa.get(i.produto_id);
       const q = Number(i.quantidade);
-      if (!p || p.produtos.empresa_id !== d.empresa_id) return { erro: "Produto sem preço nesta loja" };
+      if (!p || p.produtos.empresa_id !== d!.empresa_id) return { erro: "Produto sem preço nesta loja" };
       if (!Number.isInteger(q) || q <= 0 || q > 99) return { erro: "Quantidade inválida" };
       total += p.preco * q;
       linhas.push({ seq: k + 1, produto_id: i.produto_id, quantidade: q, preco_unit: p.preco, custo_unit: p.produtos.custo });
