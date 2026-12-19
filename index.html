@@ -924,14 +924,13 @@ setInterval(async()=>{if(!rostoCfg.ligado||!window.PagNowRosto||!rostoPronto||ro
  catch(e){}finally{rostoLendo=false}},700);
 // Regra de quem se esconde: com produto no carrinho, mexendo no caixa e nenhum rosto na câmera (câmera funcionando):
 //  - 8 s sem rosto e tocou/bipou nos últimos 5 s → aviso "Por favor, posicione-se à frente do caixa" (some quando o rosto aparece);
-//  - depois do aviso, mais 15 s sem rosto e mais 2 toques/bipes → mesma tela de bloqueio.
+//  - não bloqueia mais (Tom, 19/12): quem sai para pegar outro produto e volta ficava bloqueado. A tela vermelha de
+//    "Compra não autorizada" fica só para o leitor facial (pessoa da lista de bloqueados reconhecida).
 // Qualquer rosto (até de lado, de boné, longe ou com pouca luz: detector com nota 0,35) zera a contagem. Não vale na
 // tela de pagamento (o cliente olha a maquininha) nem com a câmera travada ou sem imagem (aí não dá para saber).
 function rostoEscondido(){const a=Date.now();if(!carrinho.length||!telaEscondido()){rostoVisto=a;return}
  if(!rostoVisto)rostoVisto=a;const sem=a-rostoVisto;
- if(!rostoEscAviso){if(sem>=8000&&rostoToques.some(t=>a-t<5000)){rostoEscAviso=a;rostoEscAvisos++;escAviso(true);falar('Por favor, posicione-se à frente do caixa.')}return}
- const depois=rostoToques.filter(t=>t>rostoEscAviso).length;
- if(a-rostoEscAviso>=15000&&depois>=2){rostoEscBloq++;bloquearTela(null)}}
+ if(!rostoEscAviso&&sem>=8000&&rostoToques.some(t=>a-t<5000)){rostoEscAviso=a;rostoEscAvisos++;escAviso(true);falar('Por favor, posicione-se à frente do caixa.')}}
 function fotoDoRosto(){return new Promise(res=>{try{const v=$('#vRosto'),c=document.createElement('canvas');c.width=v.videoWidth||320;c.height=v.videoHeight||240;c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(b=>res(b),'image/jpeg',.82)}catch(e){res(null)}})}
 // aviso sonoro do bloqueio: 2 toques de alerta (saem sempre, sem depender da voz) e a fala em frases curtas.
 // Frases curtas ficam guardadas na memória desde que o caixa abre (preCarregarFala), então a voz sai na hora;
