@@ -2090,7 +2090,7 @@ function telaCfg(){try{const a=sessionStorage.getItem('cfgAba');if(a){CFG_ABA=a;
   pe.textContent=st.ligada?'Ligada':'Desligada';pe.className='pill '+(st.ligada?'ok':'warn');
   co.innerHTML=st.ligada?`<p class="mu sm">${st.nesteAparelho?'Este aparelho já confirmou o código.':'Este aparelho ainda não confirmou o código.'} Trocou de celular ou perdeu o aplicativo? Fale com o suporte PagNow para liberar um novo.</p>`:`<div class="row"><span class="sp"></span><button class="btn pri" id="mfaLigar">Ligar verificação em duas etapas</button></div>`;
   if($('#mfaLigar'))$('#mfaLigar').onclick=()=>mf.ligar(()=>location.reload(),false)}).catch(()=>{const pe=$('#mfaEstado');if(pe)pe.textContent='Indisponível'});
- import('./suporte.js?v=2').then(m=>{const el=$('#cfgSuporte');if(el)return m.cfgSuporte({...ctxBeep(),mostrar:cfgMostrar},el)}).catch(()=>{});
+ import('./suporte.js?v=3').then(m=>{const el=$('#cfgSuporte');if(el)return m.cfgSuporte({...ctxBeep(),mostrar:cfgMostrar},el)}).catch(()=>{});
  import('./avisos.js?v=31').then(m=>{const el=$('#cfgAvisos');if(el)return m.cfgAvisos(ctxBeep(),el)}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
  M.querySelectorAll('[data-ca]').forEach(b=>b.onclick=()=>{CFG_ABA=b.dataset.ca;M.querySelectorAll('[data-ca]').forEach(x=>x.classList.toggle('on',x===b));cfgMostrar()});cfgMostrar();
  $('#cartazCam').onclick=async()=>{const dias=S.emp.dias_video||3,g=S.emp.gravacao||'intercorrencias';$('#modal').classList.add('wide');
