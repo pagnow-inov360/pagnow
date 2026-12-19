@@ -3,7 +3,8 @@
 const SB_URL = 'https://gdnvjpmpfgautrmtkjmx.supabase.co';
 const URL_SUPORTE = SB_URL + '/functions/v1/suporte';
 const H = { chaveNova: null, adm: null };
-const ACAO = { quem: 'Identificou o contato', lojas: 'Lojas e caixas', vendas: 'Vendas', produto: 'Produto', notas: 'Notas fiscais', pagamentos: 'Pagamentos', chamado: 'Chamado para a equipe', ocorrencia: 'Aviso da Bia (cliente na loja)', ocorrencias: 'Viu ocorrências abertas', resolver_ocorrencia: 'Resolveu ocorrência', pedir_ajuda: 'Pediu ajuda à equipe' };
+const ACAO = { quem: 'Identificou o contato', lojas: 'Lojas e caixas', vendas: 'Vendas', produto: 'Produto', notas: 'Notas fiscais', pagamentos: 'Pagamentos', chamado: 'Chamado para a equipe', ocorrencia: 'Aviso da Bia (cliente na loja)', ocorrencias: 'Viu ocorrências abertas', resolver_ocorrencia: 'Resolveu ocorrência', pedir_ajuda: 'Pediu ajuda à equipe', planejar: 'Montou um plano', executar: 'Fez o plano autorizado', desfazer: 'Desfez um plano', cancelar_plano: 'Cancelou um plano', planos: 'Viu os planos' };
+const SIT = { aguardando: ['Esperando o SIM', 'warn'], executado: ['Feito', 'ok'], desfeito: ['Desfeito', ''], cancelado: ['Cancelado', ''], expirado: ['Venceu sem resposta', ''], falhou: ['Não foi feito', 'bad'] };
 const TIPO = { erro_sistema: 'Erro do sistema', dinheiro: 'Dinheiro', loja_parada: 'Loja parada', pessoa: 'Pediu uma pessoa', comercial: 'Comercial', ocorrencia_loja: 'Ocorrência na loja', outro: 'Outro' };
 const quando = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const telBonito = t => { const d = String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : t; };
@@ -13,10 +14,11 @@ export async function cfgSuporte(C, el) {
   const { S } = C;
   if (H.adm === null) { const { data: u } = await C.sb.auth.getUser(); const { data } = u?.user ? await C.sb.from('kit_admins').select('user_id').eq('user_id', u.user.id).maybeSingle() : { data: null }; H.adm = !!data; }
   el.innerHTML = `<div class="card" id="supContatos" style="display:grid;gap:14px;max-width:760px;margin-top:16px"><h2 style="font-size:18px">Contatos do suporte</h2><p class="mu sm">Carregando…</p></div>
+    <div class="card" id="supPlanos" style="display:grid;gap:12px;max-width:760px;margin-top:16px"><h2 style="font-size:18px">Mudanças feitas pelo suporte</h2><p class="mu sm">Carregando…</p></div>
     <div class="card" id="supHist" style="display:grid;gap:12px;max-width:760px;margin-top:16px"><h2 style="font-size:18px">Atendimentos do suporte</h2><p class="mu sm">Carregando…</p></div>
     ${H.adm ? `<div class="card" id="supChaves" style="display:grid;gap:14px;max-width:760px;margin-top:16px"><h2 style="font-size:18px">Chaves do suporte · equipe PagNow</h2><p class="mu sm">Carregando…</p></div>
     <div class="card" id="supChamados" style="display:grid;gap:12px;max-width:760px;margin-top:16px"><h2 style="font-size:18px">Chamados do suporte · todas as empresas</h2><p class="mu sm">Carregando…</p></div>` : ''}`;
-  await Promise.all([contatos(C), historico(C), H.adm ? chaves(C) : null, H.adm ? chamados(C) : null]);
+  await Promise.all([contatos(C), planosSup(C), historico(C), H.adm ? chaves(C) : null, H.adm ? chamados(C) : null]);
   C.mostrar?.();
 }
 
@@ -54,11 +56,40 @@ async function contatos(C) {
   C.mostrar?.();
 }
 
+// planos do suporte: o que foi pedido, quem autorizou, o que foi feito e o botão Desfazer (7 dias)
+async function planosSup(C) {
+  const { $, esc, S } = C, box = $('#supPlanos'); if (!box) return;
+  const { data, error } = await C.sb.from('suporte_planos').select('id,atendente,contato_nome,telefone,resumo,status,autorizacao,criado_em,executado_em,desfeito_em,desfeito_por,expira_em,erro,resultado').eq('empresa_id', S.emp.id).order('criado_em', { ascending: false }).limit(30);
+  if (!$('#supPlanos')) return;
+  const topo = `<h2 style="font-size:18px">Mudanças feitas pelo suporte</h2><p class="mu sm">Caio e Téo só mudam algo depois de mandar o plano no WhatsApp e o dono ou gerente responder SIM com o código. Tudo é feito de uma vez e dá para desfazer por 7 dias.</p>`;
+  if (error) { box.innerHTML = topo + `<p class="mu sm">${faltaTabela(error) ? 'Esta parte está sendo ligada no servidor.' : esc(error.message)}</p>`; return; }
+  const passos = r => String(r.resumo || '').split('\n').filter(l => /^\d+\. /.test(l));
+  const sit = r => r.status === 'aguardando' && new Date(r.expira_em) < new Date() ? 'expirado' : r.status;
+  const pode = r => r.status === 'executado' && Date.now() - new Date(r.executado_em) < 7 * 864e5;
+  box.innerHTML = topo + (data.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Quando</th><th>Pedido por</th><th>Plano</th><th></th></tr></thead><tbody>${data.map(r => { const [t, c] = SIT[sit(r)] || [sit(r), '']; return `<tr>
+    <td class="num"><small>${quando(r.criado_em)}</small></td>
+    <td>${esc(r.contato_nome || '')}<br><small class="mu">${esc(r.atendente || '')}</small></td>
+    <td><span class="pill ${c}">${esc(t)}</span><ol style="margin:6px 0 0 18px;padding:0">${passos(r).map(l => `<li><small>${esc(l.replace(/^\d+\. /, ''))}</small></li>`).join('')}</ol>`
+      + (r.autorizacao ? `<small class="mu">Autorização: “${esc(r.autorizacao)}”</small>` : '')
+      + (r.desfeito_em ? `<br><small class="mu">Desfeito em ${quando(r.desfeito_em)} por ${esc(r.desfeito_por || '')}</small>` : '')
+      + (r.erro && r.status !== 'desfeito' ? `<br><small class="mu">${esc(r.erro)}</small>` : '') + `</td>
+    <td style="text-align:right">${pode(r) ? `<button class="btn sm" data-desfaz="${r.id}">Desfazer</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`
+    : '<p class="vazio">Nenhuma mudança feita pelo suporte ainda.</p>');
+  box.querySelectorAll('[data-desfaz]').forEach(b => b.onclick = async () => {
+    if (!confirm('Desfazer este plano? Tudo o que ele mudou volta como era antes.')) return;
+    b.disabled = true;
+    const { data: r, error: e } = await C.sb.rpc('suporte_plano_desfazer', { p_id: b.dataset.desfaz });
+    if (e) { C.toast(e.message); b.disabled = false; return; }
+    C.toast((r?.avisos || []).length ? 'Desfeito, com avisos: ' + r.avisos.join(' ') : 'Desfeito: tudo voltou como era'); planosSup(C);
+  });
+  C.mostrar?.();
+}
+
 async function historico(C) {
   const { $, esc, S } = C, box = $('#supHist'); if (!box) return;
   const { data, error } = await C.sb.from('suporte_registros').select('id,atendente,telefone,acao,entrada,ok,chamado,tipo_chamado,resolvido_em,criado_em').eq('empresa_id', S.emp.id).order('criado_em', { ascending: false }).limit(60);
   if (!$('#supHist')) return;
-  const topo = `<h2 style="font-size:18px">Atendimentos do suporte</h2><p class="mu sm">Tudo o que o suporte consultou ou registrou para a sua empresa, do mais novo para o mais antigo. Nesta fase o suporte só consulta: nada da empresa é alterado.</p>`;
+  const topo = `<h2 style="font-size:18px">Atendimentos do suporte</h2><p class="mu sm">Tudo o que o suporte consultou ou registrou para a sua empresa, do mais novo para o mais antigo. Mudanças só acontecem com plano autorizado pelo WhatsApp (veja acima).</p>`;
   if (error) { box.innerHTML = topo + `<p class="mu sm">${faltaTabela(error) ? 'O suporte está sendo ligado no servidor.' : esc(error.message)}</p>`; return; }
   const ver = r => r.acao === 'chamado' ? esc(r.entrada?.resumo || '') : esc([r.entrada?.loja, r.entrada?.busca, r.entrada?.status].filter(Boolean).join(' · '));
   box.innerHTML = topo + (data.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Quando</th><th>Atendente</th><th>O quê</th><th>Detalhe</th></tr></thead><tbody>${data.map(r => `<tr>

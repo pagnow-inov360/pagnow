@@ -1,5 +1,6 @@
 // Suporte automatizado do PagNow: Caio e Téo (INOV Chat) consultam o sistema do cliente que está no WhatsApp.
-// Etapa 1: só consultas (nível 0) e abrir chamado para a equipe PagNow. Nada aqui altera dados do cliente.
+// Etapa 1: consultas (nível 0) e chamado para a equipe PagNow.
+// Etapas 2 e 3 (19/12): planejar → cliente responde "SIM <código>" no WhatsApp → executar → desfazer (planos.ts).
 //
 // Como o robô chama: POST .../functions/v1/suporte, cabeçalho "x-pagnow-chave: pns_..." (ou "chave" no corpo),
 // corpo JSON com "acao" e "telefone" (o WhatsApp de quem está conversando, vindo do INOV Chat).
@@ -14,6 +15,7 @@
 // consultam a empresa da ocorrência mandando ocorrencia_id (sem telefone de dono) e fecham com
 // "resolver_ocorrencia" (escrevem a resolução) ou "pedir_ajuda" (vai para Tom).
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { PASSOS_ACEITOS, cancelar, desfazer, executar, planejar, planos } from "./planos.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info, x-pagnow-chave", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -393,16 +395,38 @@ Deno.serve(async (req) => {
     if (escolhida) c = escolhida;
   }
 
+  // ---------- fazer pelo cliente: plano com autorização pelo WhatsApp ----------
+  if (["planejar", "executar", "desfazer", "cancelar_plano", "planos"].includes(acao)) {
+    const ctx = { db, emp: c.empresa_id, empresaNome: c.empresa_nome, papel: c.papel ?? "gerente" };
+    const base = { chave_id: k.id, atendente: k.nome, contato_nome: c.nome, contato_papel: c.papel, telefone: mascara(telefone), tel_chave: tel! };
+    let out: { status: number; r: any };
+    try {
+      out = acao === "planejar" ? await planejar(ctx, base, b)
+        : acao === "executar" ? await executar(ctx, tel!, b, k.nome)
+        : acao === "desfazer" ? await desfazer(ctx, b, `${k.nome} a pedido de ${c.nome}`)
+        : acao === "cancelar_plano" ? await cancelar(ctx, b)
+        : await planos(ctx, hora);
+    } catch (e) {
+      await registrar(k, c.empresa_id, telefone, acao, entrada, { erro: String((e as Error).message ?? e) }, false);
+      return json({ erro: "Não consegui agora. Nada foi alterado. Tente de novo em instantes; se repetir, abra chamado tipo erro_sistema." }, 500);
+    }
+    const ok = out.status < 300;
+    const res = acao === "planos" ? { planos: out.r.planos?.length ?? 0 } : { ok, plano_id: out.r.plano_id ?? b.plano_id ?? null, erro: out.r.erro, erros: out.r.erros };
+    await registrar(k, c.empresa_id, telefone, acao, entrada, res, ok, { nivel: acao === "planos" ? 0 : 1 });
+    return json({ empresa: c.empresa_nome, ...out.r }, out.status);
+  }
+
   let r: any;
   try {
     switch (acao) {
-      case "quem": r = { conhecido: true, nome: c.nome, papel: c.papel, empresas: contatos.map((x) => ({ empresa_id: x.empresa_id, nome: x.empresa_nome, papel: x.papel })), atendente: k.nome, pode: "consultar (etapa 1)" }; break;
+      case "quem": r = { conhecido: true, nome: c.nome, papel: c.papel, empresas: contatos.map((x) => ({ empresa_id: x.empresa_id, nome: x.empresa_nome, papel: x.papel })), atendente: k.nome,
+        pode: "consultar; e fazer mudanças com plano autorizado pelo cliente (planejar → SIM + código → executar → desfazer)", passos_aceitos: PASSOS_ACEITOS }; break;
       case "lojas": r = await acLojas(c.empresa_id); break;
       case "vendas": r = await acVendas(c.empresa_id, b); break;
       case "produto": r = await acProduto(c.empresa_id, b); break;
       case "notas": r = await acNotas(c.empresa_id, b); break;
       case "pagamentos": r = await acPagamentos(c.empresa_id, b); break;
-      default: return json({ erro: "Ação desconhecida", acoes: ["quem", "lojas", "vendas", "produto", "notas", "pagamentos", "chamado", "ocorrencias", "resolver_ocorrencia", "pedir_ajuda"] }, 400);
+      default: return json({ erro: "Ação desconhecida", acoes: ["quem", "lojas", "vendas", "produto", "notas", "pagamentos", "chamado", "ocorrencias", "resolver_ocorrencia", "pedir_ajuda", "planejar", "executar", "desfazer", "cancelar_plano", "planos"] }, 400);
     }
   } catch (e) {
     await registrar(k, c.empresa_id, telefone, acao, entrada, { erro: String((e as Error).message ?? e) }, false);
