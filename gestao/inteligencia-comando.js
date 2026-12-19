@@ -470,7 +470,7 @@ export function responder(pergunta, A, X, M, V, brl, bonito) {
     if (mg?.margem != null && mr != null) an.push(`Margem ${mg.margem >= mr ? 'acima' : 'abaixo'} da média da rede (${nf(mr * 100, 1)}%).`);
     return { tipo: 'loja', titulo: loja.nome, analise: an, linhas: [['Hoje', m?.aoVivo ? `${brl(m.hoje)} (meta ${brl(m.meta)})` : 'sem venda no PagNow hoje'], ['Últimos 7 dias', brl(m?.sem7 || 0) + (m?.aoVivo && m?.semAnt ? ` (${m.sem7 >= m.semAnt ? '+' : ''}${nf((m.sem7 / m.semAnt - 1) * 100)}% vs semana anterior)` : '')], ['Em falta', String(f), f ? 'bad' : ''], ['Margem 90 dias', mg?.margem != null ? nf(mg.margem * 100, 1) + '%' : '—'], ['Ocorrências 7 dias', String(s?.tot7 || 0)]], nota: fonte(loja) ? 'Esta loja ainda vende pelo sistema antigo' + fonte(loja) + '.' : '', ir: { aba: 'loja', loja: loja.id } };
   }
-  return { tipo: 'nada', titulo: 'Não entendi a pergunta', linhas: [], nota: 'Pergunte sobre vendas, metas, faltas, quando um produto acaba, o que levar ou comprar, margem, parados, caixas, ocorrências ou contas. Pode citar a loja e o período (hoje, ontem, semana, mês).', sugestoes: true };
+  return { tipo: 'nada', titulo: 'Não entendi a pergunta', linhas: [], nota: 'Pergunte sobre vendas, metas, faltas, quando um produto acaba, o que levar ou comprar, margem, parados, caixas, ocorrências ou contas. Para dúvidas de uso, comece com "como" (ex.: como estorno uma venda?). Pode citar a loja e o período (hoje, ontem, semana, mês).', sugestoes: true };
 }
 
 // ---------------- bate-papo: a conversa lembra a loja, o produto, o período e o assunto da pergunta anterior ----------------

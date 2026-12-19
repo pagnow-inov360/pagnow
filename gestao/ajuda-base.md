@@ -584,9 +584,13 @@ Ao lançar, o pedido daquele fornecedor na Logística fica "recebido" sozinho.
 
 ## 12.3 Pergunte
 
-Caixa de pergunta no topo da Inteligência. Aceita texto ou **voz** ("Conversar por voz", precisa de Chrome ou Edge e do microfone liberado no navegador). Responde por regras, com os números do motor interno: vendas, faltas, metas, margem, o que levar, o que comprar, "inativar X" / "reativar X".
+Caixa de pergunta no topo da Inteligência. Aceita texto ou **voz** ("Conversar por voz", precisa de Chrome ou Edge e do microfone liberado no navegador). Funciona **sem IA**: responde com os números do motor interno (vendas, faltas, metas, margem, o que levar, o que comprar, "inativar X" / "reativar X") e tira **dúvidas de uso** lendo este manual.
 
-**IA opcional ("Responder com IA"):** o dono pode conectar a **própria conta de IA** em Configurações › Avisos da inteligência › **Conexão com IA**. A chave fica guardada só no servidor e nunca aparece de novo no Painel. O uso é cobrado pelo provedor na conta do cliente. Sem a conexão, tudo funciona normalmente sem IA.
+- Dúvida de uso: comece com "como", "onde" ou "não consigo". Exemplos: "como estorno uma venda?", "onde ligo a maquininha no caixa?", "não consigo entrar no Painel".
+- A resposta mostra o trecho do manual e botões "Ajuda: …" com assuntos parecidos.
+- Pergunta de números: cite a loja e o período ("quanto vendeu ontem na Tríade?").
+
+**IA externa (opcional):** o dono pode conectar a própria conta de IA em Inteligência › IA externa. Sem a conexão, tudo funciona normalmente sem IA.
 
 ## 12.4 Ajustes da inteligência
 
@@ -607,7 +611,7 @@ As datas da **Logística** (dias de pedido e de entrega por fornecedor, dias em 
 - **"A lista está estranha / pede quantidade enorme":** conferir mínimo e máximo da loja, fator de embalagem do produto (caixa cadastrada como unidade distorce), e se o estoque do CD e das lojas está correto (notas lançadas, abastecimentos registrados).
 - **"Diz que está em falta, mas tem na prateleira":** o estoque do sistema está diferente do físico. Registrar o abastecimento que não foi registrado, ou ajustar o estoque.
 - **"Não recebo a notificação das 8h":** ativar em cada aparelho (Configurações › Avisos da inteligência › Notificação neste aparelho) com o Painel instalado, e o dono marcar a pessoa em "Quem recebe".
-- **"O botão de IA não aparece":** a conexão com IA não está cadastrada (é opcional).
+- **"O botão de IA não aparece":** a conexão com IA não está cadastrada (é opcional). O Pergunte funciona sem ela.
 
 # Parte 14 · Solução de problemas (FAQ com casos reais)
 
@@ -750,3 +754,115 @@ Venda sem entrada lançada (nota não lançada ou abastecimento não registrado)
 
 **Notificação no celular não chega**
 → Configurações › Avisos da inteligência › Notificação neste aparelho › Ativar, com o Painel instalado no celular; o dono marca a pessoa em "Quem recebe"; "Mandar um teste".
+
+# Parte 15 · Novidades de dezembro de 2026
+
+> Funções que entraram depois da primeira versão deste manual. Conferido em 19/12/2026.
+
+## Maquininha Moderninha Smart pela ConnectTEF (padrão)
+
+Desde 18/12/2026 a maquininha padrão do PagNow é a **Moderninha Smart 2** (PagBank) ligada pela **ConnectTEF**. A Point do Mercado Pago continua aceita.
+- **Ligar a conta:** Painel › Configurações › cartão **ConnectTEF**: o dono cola a chave da API do portal ConnectTEF e salva. O Painel mostra uma vez o token do aviso; ele vai no portal ConnectTEF em Webhook (endereço terminado em cartao?wh=connecttef).
+- **Ligar a maquininha a um caixa:** Painel › Caixas e segurança › Aparelhos › escolher o caixa › Maquininha › ConnectTEF › número de série da Moderninha (está na etiqueta de trás). Cada série fica em um caixa só.
+- A maquininha precisa estar **ligada, no Wi-Fi e com o app da ConnectTEF aberto**. Cobrança que não chega na maquininha quase sempre é Wi-Fi desligado.
+- O valor vai sozinho para a maquininha: ninguém digita valor.
+- Para trocar de maquininha num caixa, mude a série no mesmo lugar. A maquininha antiga fica de reserva.
+
+## Promoções
+
+Painel › **Promoções** › Promoções. Tipos: **De/Por** (preço fixo), **% de desconto**, **A partir de** (preço menor a partir de X unidades), **Leve e pague** (ex.: leve 3 pague 2), **Kit/Combo** e **Perto de vencer** (usa os vencimentos registrados).
+- Escolha produtos, lojas e datas. Vale no caixa, no PDV do vendedor e no app do cliente.
+- Se um produto cair em duas promoções, vale a de **maior desconto**. Cupom vale por cima do preço da promoção.
+- O desconto é calculado no servidor (o tablet não consegue mudar o preço).
+- "Perto de vencer" aparece para o cliente só como "Promoção", com o selo de desconto.
+
+## Cupons de desconto
+
+Painel › **Promoções** › Cupons de desconto. O cliente toca **"Tenho um cupom"** no caixa ou no app e digita o código.
+- Cada cupom tem desconto (percentual ou em reais), lojas, validade e um **beneficiário** (síndico, unidade, colaborador, parceiro…) com bonificação opcional sobre o que foi comprado com o cupom. O Painel mostra a bonificação a pagar (o pagamento é feito por fora).
+- Cupom de 100%: a compra termina sem pagamento e sem nota fiscal.
+- Muitos códigos errados seguidos bloqueiam o aparelho por 15 minutos.
+
+## Bloqueio facial
+
+Painel › **Prevenção** › Bloqueio facial. Impede que uma pessoa com ocorrência registrada compre no caixa.
+- Só entra quem tem **ocorrência** (relato com data, hora, loja e vídeo). O cadastro vence em **12 meses**.
+- Cadastre pelo **vídeo da ocorrência**: o Painel tira vários rostos no mesmo formato da câmera do caixa (o ideal é 8 ou mais).
+- A comparação é feita no próprio tablet. Quem não está na lista não é guardado.
+- Quando bate, o caixa mostra "Compra não autorizada!", pede para devolver os produtos e avisa o dono e o gerente.
+- **Liberar** (ex.: a pessoa regularizou): dono, gerente ou suporte, na mesma tela. "Foi engano" tira a leitura errada.
+- Liga e desliga por loja. O caixa mostra o aviso "Caixa equipado com reconhecimento facial".
+
+## Vencimentos
+
+Painel › **Estoque** › Vencimentos.
+- No app do abastecedor, cada item abastecido pede a data de vencimento (foto da embalagem ou digitada) ou "sem vencimento".
+- A lista mostra o que vence primeiro, por loja, com filtros. Marque **Vendido** ou **Retirado** quando resolver; "Reabrir" desfaz.
+- Produtos perto de vencer podem virar promoção automática (Promoções › Perto de vencer).
+
+## Quebras e conferência de estoque
+
+- **Quebras:** Painel › Estoque › Quebras. Mostra as perdas registradas pelo app do abastecedor (Movimentação de produto) com motivo: vencido, avariado, quebra, furto ou sumiço, consumo. Mostra valor de custo por loja e por produto.
+- **Consumo a descontar:** o que colaboradores consumiram, para descontar (com o desconto de cada colaborador).
+- **Conferência de estoque:** pelo app do abastecedor, conta-se o produto na prateleira. A diferença vira perda ou sobra, com produto, loja e data. Não é preciso contar a loja inteira.
+
+## Atualizar o app dos tablets
+
+- Painel › Caixas e segurança › Aparelhos: coluna **Versão** de cada caixa. Botão **Atualizar app dos tablets** (por loja) ou **Atualizar** (por caixa).
+- O tablet baixa e instala **só com o caixa parado**. Se o Android pedir um toque para instalar, o Painel avisa e o tablet tenta de novo em 6 horas.
+- Funciona a partir do app 0.1.42. Tablet com versão mais antiga precisa instalar o app novo **uma vez à mão** (link direto do arquivo pagnow.apk).
+- No tablet: menu do gerente › Administração mostra a versão do app e da tela, com o botão **Atualizar o app**.
+
+## Reinício automático de madrugada
+
+O caixa se reinicia sozinho **a cada 3 dias, às 2h**, só se estiver parado (sem compra, sem cobrança, sem alarme). Se estiver ocupado, tenta a cada 5 minutos até as 4h. Volta direto na tela do caixa. Precisa do app 0.1.40 ou mais novo.
+
+## Trava antifurto do tablet
+
+Liga em Caixas e segurança › Aparelhos › caixa › Quiosque › **Trava antifurto** (precisa do quiosque ligado).
+- Dispara a sirene quando o tablet sai do carregador e se mexe, perde o Wi-Fi da loja depois de sair do carregador, ou é desligado sem PIN.
+- Durante o alarme grava vídeo e áudio (até 3 minutos, guardados 30 dias, só dono e gerente veem) e avisa no celular.
+- **Desarmar ou fazer manutenção:** PIN do gerente no tablet (30 minutos de manutenção) ou pelo Painel.
+- Bloquear o botão de desligar só funciona com o tablet em **proteção total** (tablet preparado do zero pelo QR de preparação).
+
+## Produtos sem estoque no caixa
+
+Painel › Caixas e segurança › opção **Produtos sem estoque**, por loja:
+- **Mostrar apagado:** aparece com "Produto em falta", sem poder tocar.
+- **Tirar da prateleira:** some do caixa e do app até o estoque voltar.
+- **Só o que tem estoque:** mostra só os produtos com saldo.
+- Bipar o código de barras vende sempre, mesmo sem saldo.
+- **Últimas unidades** (App do cliente): mostra o aviso quando o saldo chega ao número escolhido (padrão 3; 0 desliga).
+- Produto marcado como **"Não controla estoque"** (ex.: pão entregue direto na loja) aparece sempre e não baixa estoque.
+
+## Caixa só Pix e só toque
+
+Opções por loja em Caixas e segurança:
+- **Só Pix:** débito e crédito somem; o botão Pagar já gera o QR do Pix.
+- **Só toque:** o caixa abre direto na lista de produtos por mais vendidos, sem pedir código de barras.
+- **Mais vendidos:** categoria automática com os campeões de cada loja.
+
+## Etiquetas com código de barras e QR
+
+Painel › **Produtos** › Etiquetas. Para produtos sem código de fábrica (ex.: artesanato).
+- Gera código interno em lote e imprime em A4 (21 por folha) ou rolo (60×40 ou 50×30).
+- O QR abre a ficha do produto no celular do cliente, com preço e a marca da loja, sem cadastro.
+
+## PDV do vendedor: trocar de loja e Pix copia e cola
+
+- Toque no nome da loja no topo para trocar de loja, sem ativar de novo. Não troca com venda ou cobrança aberta.
+- **Pix copia e cola:** mostra o código com Copiar, Enviar e WhatsApp. Vale 29 minutos. Uma cobrança aberta por aparelho.
+
+## Verificação em duas etapas no Painel
+
+O **dono** entra no Painel com e-mail, senha e o código de 6 números do app autenticador (Google Authenticator, Microsoft Authenticator ou similar).
+- Primeiro acesso: o Painel mostra um QR para ler no app autenticador.
+- **Perdeu o celular do autenticador:** peça ao suporte PagNow para zerar a verificação; depois cadastre de novo.
+- Trocar credenciais de pagamento exige a verificação feita.
+
+## Licença, teste grátis e pausa
+
+- Teste grátis de 15 dias em app.pagnow.com.br/teste/ (com a loja do cliente ou com dados de demonstração).
+- O Painel mostra quantos dias faltam. No fim do teste sem assinatura, os caixas e o app do cliente **pausam sozinhos** (os dados ficam guardados).
+- Para assinar ou prorrogar, fale com o suporte PagNow. A assinatura é liberada na hora.
+
