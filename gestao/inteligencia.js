@@ -3,15 +3,16 @@ import { fuso, hojeNoFuso, inicioDoDia } from './fuso.js?v=1';
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
 import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=14';
-import { montarDiario, metas, vigilancia, plano, conversar, pedidoItens, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=13';
+import { montarDiario, metas, vigilancia, plano, conversar, pedidoItens, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=14';
 import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor, fatorDaNota, raizCnpj } from './logistica-agenda.js?v=5';
 import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=2';
 import { pacoteDados } from './inteligencia-ia.js?v=2';
 import { montarLista, lojasDeHoje } from './lista-abs.js?v=5';
+import { carregarAjuda, responderAjuda, PEDE_AJUDA } from './ajuda-local.js?v=1';
 
 // listas para executar moram em telas próprias do menu Mercadoria (abrem pela mesma análise)
 // a IA externa (ChatGPT ou Claude), quando conectada: análises prontas dentro de cada tela
-const iaX = () => import('./ia-externa.js?v=5');
+const iaX = () => import('./ia-externa.js?v=6');
 const IA_CHIPS = ['resumo', 'comparar', 'demanda', 'preco', 'vencer', 'mes', 'planograma', 'alerta'];
 const TELA_DE = { abs: 'abs', compra: 'comp', minmax: 'mm', seg: 'seg' };
 const AREAS2 = { ...AREAS, sis: 'Sistema e fiscal' };
@@ -479,6 +480,7 @@ async function marcarFeito(C, id, feito) {
 // ---------------- tela ----------------
 export async function telaInteligencia(C) {
   estilo();
+  carregarAjuda();
   const { $, esc } = C, M = $('#main');
   clearInterval(G.timer);
   try { const a = sessionStorage.getItem('igAba'); if (a) { G.aba = a; G.det = true; sessionStorage.removeItem('igAba'); } } catch (e) { /* sem sessionStorage */ }
@@ -849,6 +851,14 @@ function perguntar(C, texto, porVoz) {
   let r;
   try { r = conversar(q, G.ctx, G.A, G.X, G.M, G.V, C.brl, C.bonito); }
   catch (e) { r = { titulo: 'Não consegui responder', linhas: [], nota: 'Erro ao montar a resposta: ' + e.message }; }
+  // "como faço…", "onde fica…", "não funciona…": o manual do sistema responde (sem IA)
+  try {
+    const qa = q.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), pede = PEDE_AJUDA.test(qa);
+    if (pede || !r || r.tipo === 'nada') {
+      const a = responderAjuda(q, /^ajuda\s*:/.test(qa) ? 0 : pede ? 2.2 : 3);
+      if (a) r = a;
+    }
+  } catch (e) { /* sem manual: segue a resposta do motor */ }
   if (!r) return null;
   G.ctx = r.ctx || null;
   const ent = { ...r, q, em: new Date() };
@@ -949,7 +959,7 @@ function estadoMic(C, st) {
   const b = C.$('#igMic'), i = C.$('#igQ'); if (!b) return;
   b.classList.toggle('on', st === 'ouvindo'); b.classList.toggle('vivo', !!G.voz);
   b.title = G.voz ? 'Parar a conversa por voz' : 'Conversar por voz';
-  if (i) i.placeholder = st === 'ouvindo' ? 'Ouvindo… fale à vontade, eu espero você terminar' : st === 'falando' ? 'Respondendo…' : 'Pergunte sobre vendas, faltas, metas, margem…';
+  if (i) i.placeholder = st === 'ouvindo' ? 'Ouvindo… fale à vontade, eu espero você terminar' : st === 'falando' ? 'Respondendo…' : 'Pergunte sobre vendas, faltas, metas ou como usar o sistema…';
 }
 function iniciarVoz(C) {
   if (!RecVoz) { C.toast('Este navegador não ouve voz. Use o Chrome ou o Edge.'); return; }
@@ -1593,7 +1603,7 @@ async function abaCompraForn(C) {
   };
   $('#igGerar').onclick = gerar;
   const cf = $('#igCadForn');
-  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=18'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
+  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=20'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
   // orçamento: produtos com mais de um fornecedor nas notas e sem escolha; uma cotação por fornecedor
   const orc = $('#igOrc');
   if (orc) orc.onclick = () => {
