@@ -428,6 +428,16 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun bateriaLivre(): Boolean =
             (getSystemService(POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(packageName)
 
+        /** Carga do tablet para a tela inicial e o Painel: {"pct":79,"carregando":true}. */
+        @JavascriptInterface fun bateria(): String = try {
+            val i = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val nivel = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val escala = i?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+            val ligado = (i?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+            val pct = if (nivel >= 0 && escala > 0) Math.round(nivel * 100f / escala) else -1
+            JSONObject().put("pct", pct).put("carregando", ligado).toString()
+        } catch (_: Throwable) { "{}" }
+
         @JavascriptInterface fun status(): String {
             val o = JSONObject()
             o.put("app", BuildConfig.VERSION_NAME)
