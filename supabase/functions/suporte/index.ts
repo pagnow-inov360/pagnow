@@ -20,7 +20,7 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const uuidOk = (s: unknown) => typeof s === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const brl = (c: number) => "R$ " + (Number(c || 0) / 100).toFixed(2).replace(".", ",");
-const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const hora = (t: string | null) => t ? new Date(t).toLocaleString("pt-BR", { timeZone: "America/Fortaleza", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : null;
 const ONLINE_S = 90; // mesmo prazo da contingência: 90 s sem sinal = caixa fora do ar
 
@@ -74,16 +74,45 @@ async function lojaDe(emp: string, valor: unknown) {
   return { lojas: exato.length ? exato : lojas.filter((l) => q.split(" ").every((t) => norm(l.nome).includes(t))) };
 }
 
+// Maquininhas do caixa (19/12): ConnectTEF (Moderninha Smart) é a padrão; Point e Stone podem ser principal ou reserva.
+// Mesma regra da função cartao: a principal só vale se estiver ligada; senão a cobrança vai para a primeira ligada.
+const NOME_MAQ: Record<string, string> = { connecttef: "Moderninha Smart (ConnectTEF)", mercadopago: "Mercado Pago Point", stone: "Stone" };
+function maquininhasDo(d: any) {
+  const ligadas: Record<string, string | null> = {
+    connecttef: d.connecttef_smartpos ? String(d.connecttef_smartpos) : null,
+    mercadopago: d.mp_terminal_id ? String(d.mp_terminal_id) : null,
+    stone: d.stone_serial ? String(d.stone_serial) : null,
+  };
+  const escolhida: string | null = d.maquininha_principal || null;
+  const ordem = ["mercadopago", "stone", "connecttef"];
+  const usada = escolhida && ligadas[escolhida] ? escolhida : ordem.find((k) => ligadas[k]) ?? null;
+  return {
+    maquininha: usada ? NOME_MAQ[usada] : "nenhuma ligada (só Pix)",
+    maquininha_serie: usada ? ligadas[usada] : null,
+    maquininha_escolhida_no_painel: escolhida ? NOME_MAQ[escolhida] ?? escolhida : "nenhuma",
+    maquininha_ligada: !!usada,
+    maquininha_reserva: ordem.filter((k) => k !== usada && ligadas[k]).map((k) => `${NOME_MAQ[k]} ${ligadas[k]}`),
+    ...(escolhida && usada && usada !== escolhida ? { aviso_maquininha: `A escolhida no Painel (${NOME_MAQ[escolhida] ?? escolhida}) não está ligada a este caixa; as cobranças de cartão vão para a reserva.` } : {}),
+  };
+}
+
 // ---------- ações (todas só leem) ----------
 async function acLojas(emp: string) {
   const lojas = await lojasDa(emp);
   const ids = lojas.map((l) => l.id);
   const [{ data: disp }, { data: cont }] = await Promise.all([
-    db.from("dispositivos").select("id, nome, local_id, tipo, ultimo_sinal, alerta_fora_desde, maquininha_principal, mp_terminal_id, stone_serial").eq("empresa_id", emp).eq("ativo", true),
+    db.from("dispositivos").select("id, nome, local_id, tipo, ativo, pausado_licenca, ultimo_sinal, alerta_fora_desde, maquininha_principal, mp_terminal_id, stone_serial, connecttef_smartpos").eq("empresa_id", emp).or("ativo.eq.true,pausado_licenca.eq.true"),
     ids.length ? db.from("contingencias").select("local_id, inicio").in("local_id", ids).is("fim", null) : Promise.resolve({ data: [] }),
   ]);
+  const { data: e } = await db.from("empresas").select("licenca, teste_ate").eq("id", emp).maybeSingle();
   const agora = Date.now();
+  const lic = e?.licenca ?? "ativa";
+  const assinatura = lic === "ativa" ? { situacao: "ativa" }
+    : lic === "teste" && e?.teste_ate && Date.parse(e.teste_ate) > agora ? { situacao: "teste grátis", teste_ate: hora(e.teste_ate) }
+    : { situacao: lic === "bloqueada" ? "bloqueada" : "vencida", teste_ate: hora(e?.teste_ate ?? null),
+        leia: "Assinatura vencida ou bloqueada: caixas e app do cliente ficam pausados até a equipe ativar. Não é problema de internet: abra chamado tipo comercial." };
   return {
+    assinatura,
     lojas: lojas.map((l) => ({
       loja_id: l.id, nome: l.nome, tipo: l.tipo === "cd" ? "centro de distribuição" : "loja", loja_de_teste: !!l.teste,
       aceita_venda_sem_sistema: !!l.contingencia_auto, caixa_so_pix: !!l.caixa_so_pix,
@@ -93,7 +122,8 @@ async function acLojas(emp: string) {
         return {
           nome: d.nome, aparelho: d.tipo === "vendedor" ? "PDV do vendedor" : "caixa de autoatendimento",
           no_ar: seg !== null && seg <= ONLINE_S, ultimo_sinal: hora(d.ultimo_sinal), sem_sinal_ha_minutos: seg !== null && seg > ONLINE_S ? Math.round(seg / 60) : 0,
-          maquininha: d.maquininha_principal || "mercadopago", maquininha_ligada: !!(d.mp_terminal_id || d.stone_serial),
+          pausado_pela_assinatura: !d.ativo && !!d.pausado_licenca,
+          ...maquininhasDo(d),
         };
       }),
     })),
