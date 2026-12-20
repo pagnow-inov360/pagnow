@@ -157,7 +157,7 @@ function cmpVersao(a: string, b: string) {
 
 // Conferência dos caixas (todo dia às 8h): sinal, modo quiosque, bateria do Android, maquininha e app atualizado.
 async function conferirCaixas(empId: string): Promise<Aviso | null> {
-  const { data: ds } = await db.from("dispositivos").select("id,nome,ultimo_sinal,mp_terminal_id,tela,locais!inner(nome,ativo,tipo,teste)")
+  const { data: ds } = await db.from("dispositivos").select("id,nome,ultimo_sinal,mp_terminal_id,connecttef_smartpos,maquininha_principal,tela,locais!inner(nome,ativo,tipo,teste)")
     .eq("empresa_id", empId).eq("ativo", true).gt("ultimo_sinal", new Date(Date.now() - 7 * 86400000).toISOString());
   const caixas = (ds || []).filter((d: any) => d.locais?.ativo && d.locais?.tipo === "loja" && !d.locais?.teste);
   if (!caixas.length) return null;
@@ -175,15 +175,20 @@ async function conferirCaixas(empId: string): Promise<Aviso | null> {
       if (!info.q.ligado) p.push("modo quiosque desligado");
       else if (info.q.protecao !== "total") p.push("quiosque só na proteção básica");
       if (info.q.pausa) p.push("quiosque pausado");
+      // sem estes ajustes o caixa não volta sozinho quando o Android fecha o app (atualização do WebView de madrugada) ou reinicia
+      if (info.q.pin_android === true) p.push("tablet com PIN do Android (para na tela do PIN se reiniciar)");
+      if (info.q.protecao !== "total" && info.q.abre_sozinho === false) p.push("falta a permissão \"sobrepor a outros apps\" (não volta sozinho)");
+      if (info.q.protecao !== "total" && info.q.inicio_padrao === false) p.push("PagNow não é o app de início do tablet");
     }
     if (info && info.bat === false) p.push("bateria do Android com restrição (pode fechar o app)");
     if (info?.v && ult.app && cmpVersao(info.v, ult.app) < 0) p.push(`app desatualizado (${info.v}, a atual é ${ult.app})`);
     if (info?.sw && ult.sw && info.sw < ult.sw && Date.now() - Date.parse(d.tela?.info_em || 0) < 2 * 3600000) p.push("sistema do caixa desatualizado (não recarregou a versão nova)");
-    if (!d.mp_terminal_id) p.push("sem maquininha ligada");
+    const temMaq = d.maquininha_principal === "connecttef" ? !!d.connecttef_smartpos : !!d.mp_terminal_id;
+    if (!temMaq) p.push("sem maquininha ligada");
     const falhas = (sinais || []).filter((x: any) => x.dispositivo_id === d.id && !x.chegou).length;
     if (falhas) p.push(`maquininha não respondeu ${falhas} ${falhas === 1 ? "vez" : "vezes"} nas últimas 24 h`);
     const semR = (semResp || []).filter((x: any) => x.dispositivo_id === d.id).length;
-    if (semR) p.push(`maquininha não pegou ${semR} ${semR === 1 ? "compra" : "compras"} em 20 s nas últimas 24 h`);
+    if (semR) p.push(`maquininha não pegou ${semR} ${semR === 1 ? "compra" : "compras"} a tempo nas últimas 24 h`);
     if (p.length) linhas.push(`${d.locais.nome}: ${p.join(", ")}.`);
   }
   return linhas.length
@@ -217,6 +222,8 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
   if (evento === "internet") av = { titulo: `Loja sem internet: ${nome}`, texto: `O caixa parou de mandar sinal às ${quando}. Confira a internet da loja e se o tablet está ligado.`, tela: "cx", chave };
   // a maquininha cancelou sozinha o teste de conexão (ação "acordar" da função cartao): do jeito que está, ela recusa as compras no cartão
   else if (evento === "maquininha" && tipoIn === "recusa") av = { titulo: `Maquininha recusando cartão: ${nome}`, texto: `Às ${quando} a maquininha da ${nome} cancelou sozinha o teste de conexão, como faz quando recusa as compras no cartão. Peça para alguém tocar em Atualizar na tela dela. Até lá, o caixa orienta o cliente a tocar em Atualizar ou pagar com Pix.`, tela: "cx", chave: "maquininha-recusa-" + d.id };
+  // Moderninha pelo ConnectTEF: a cobrança não teve resposta em 30 s (app ConnectTEF fechado, sem Wi-Fi ou tela apagada)
+  else if (evento === "maquininha" && tipoIn === "connecttef") av = { titulo: `Maquininha sem receber o cartão: ${nome}`, texto: `Uma compra no cartão às ${quando} ficou 30 s sem resposta da maquininha. O caixa ofereceu Pix ao cliente. Na maquininha: abra o app ConnectTEF e deixe ele na tela, confira o Wi-Fi e se ela está na tomada.`, tela: "cx", chave: "maquininha-" + d.id };
   else if (evento === "maquininha") av = { titulo: `Maquininha não respondeu: ${nome}`, texto: `Uma compra no cartão às ${quando} não chegou na maquininha em 20 s. O cliente foi orientado a apertar o botão do lado dela ou pagar com Pix. Confira se a maquininha está ligada, acesa e com internet.`, tela: "cx", chave: "maquininha-" + d.id };
   else if (evento === "alarme") {
     // trava antifurto do tablet: tipo = "fase:motivo"; reaberto = o aviso chegou atrasado (tablet estava sem internet)

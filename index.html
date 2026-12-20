@@ -1202,7 +1202,10 @@ function ctef(p){return !!(mpCfg&&(p&&p.reserva?mpCfg.reserva:mpCfg.principal)==
 function avisoCtef(p){if(pagReal!==p||p.cancelando||p.parado||p.forma==='pix'||$('#pagCtef'))return;const sb=$('#pagSub');if(!sb)return;
  sb.insertAdjacentHTML('afterend','<div class="pag-ctef" id="pagCtef" role="note"><span class="pag-ctef-logo" role="img" aria-label="ConnectTEF"></span><p>Por favor, clique no <b>ConnectTEF</b> e siga o fluxo na maquininha</p></div>');
  // o botão Cancelar nunca fica fora da tela: rola até ele aparecer logo abaixo do aviso
- requestAnimationFrame(()=>($('#pagCancelar')||$('#pagCtef'))?.scrollIntoView({block:'end',behavior:'smooth'}));falar(FALA_CTEF);navigator.vibrate?.([120,60,120])}
+ oferecerPix(p);
+ // 30 s sem resposta da Moderninha (app ConnectTEF fechado, sem Wi-Fi, tela apagada): avisa o dono no celular na hora
+ if(p.cobranca)apiCartao('sem_resposta',{cobranca:p.cobranca}).catch(()=>{});
+ requestAnimationFrame(()=>($('#pagCancelar')||$('#pagCtef'))?.scrollIntoView({block:'end',behavior:'smooth'}));falar(FALA_CTEF+(pixReal()?' Ou pague com Pix.':''));navigator.vibrate?.([120,60,120])}
 const ANT_Q92='<p class="pag-q92-ant" id="pagAntQ92">Se aparecer a compra anterior, clique no <b>botão vermelho (X)</b> da maquininha para cancelar a impressão anterior.</p>';
 const CANCELA_Q92='Para cancelar, aperte o botão vermelho (X) da maquininha.';
 // maquininha não pegou a cobrança em 20 s (tela apagada/suspensa, desligada ou sem internet): avisa e oferece Pix
@@ -1217,7 +1220,9 @@ function mpSemResposta(p,st){if(p.forma==='pix')return;if(st&&st!=='aguardando'&
  const m=$('#pagMsg'),sb=$('#pagSub');if(m){m.textContent='A maquininha está desligada';m.style.fontSize='26px';m.style.fontWeight='800'}if(sb){sb.style.fontSize='17px';sb.textContent='Para pagar no cartão, siga os 2 passos.'+(pixReal()?' Se não ligar, pague com Pix.':'')};
  $('.pag-anel')?.remove();sb?.insertAdjacentHTML('afterend',GUIA_POINT);
  falar('A maquininha está desligada. Para pagar no cartão, aperte o botão do lado esquerdo dela e toque em Vendas vinculadas na tela.'+(pixReal()?' Se não ligar, pague com Pix.':''))}
- const b=$('#pagCancelar');if(pixReal()&&b&&!$('#pagParaPix')){b.insertAdjacentHTML('beforebegin','<button class="btn ok" id="pagParaPix" style="margin-top:12px">Pagar com Pix</button>');
+ oferecerPix(p)}
+// botão "Pagar com Pix" acima do Cancelar: cancela a cobrança do cartão antes (nunca cobra duas vezes) e abre o QR do Pix
+function oferecerPix(p){const b=$('#pagCancelar');if(pixReal()&&b&&!$('#pagParaPix')){b.insertAdjacentHTML('beforebegin','<button class="btn ok" id="pagParaPix" style="margin-top:12px">Pagar com Pix</button>');
   $('#pagParaPix').onclick=async()=>{if(pagReal!==p||p.cancelando)return;p.cancelando=true;p.paraPix=true;$('#pagMsg').textContent='Trocando para Pix…';$('#pagParaPix').disabled=true;$('#pagCancelar').disabled=true;
    try{const c=await apiCartao('cancelar',{cobranca:p.cobranca});if(!mpTratar(c)&&c.pedido==='nao_cancelou'){p.paraPix=false;cancelVolta(p.q92?CANCELA_Q92:'Não consegui cancelar. Confira a maquininha.');$('#pagParaPix').disabled=false}}
    catch(e){p.paraPix=false;cancelVolta(navigator.onLine?'Não consegui trocar agora. Tente de novo.':'Sem internet no caixa.');$('#pagParaPix').disabled=false}}}

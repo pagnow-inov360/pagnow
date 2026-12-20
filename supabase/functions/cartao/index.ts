@@ -805,8 +805,11 @@ Deno.serve(async (req) => {
   // aqui marca a cobrança e avisa o dono/gerente no celular, no máximo 1 aviso por caixa a cada 30 min
   if (acao === "sem_resposta") {
     if (!uuidOk(b.cobranca)) return erro("cobrança inválida");
-    const { data: c } = await db.from("cobrancas_cartao").select("id, status, forma, criado_em, erro").eq("id", b.cobranca).eq("dispositivo_id", d.id).maybeSingle();
-    if (!c || c.forma === "pix" || !["criando", "aguardando"].includes(c.status) || Date.now() - Date.parse(c.criado_em) < 15_000) return json({ ok: false });
+    const { data: c } = await db.from("cobrancas_cartao").select("id, status, forma, criado_em, erro, provedor").eq("id", b.cobranca).eq("dispositivo_id", d.id).maybeSingle();
+    // ConnectTEF não avisa quando a cobrança chega na maquininha: fica "na_maquininha" desde o pedido. O caixa só chama aos 30 s sem resposta.
+    const ctef = c?.provedor === "connecttef";
+    const pendente = ctef ? ["criando", "aguardando", "na_maquininha"] : ["criando", "aguardando"];
+    if (!c || c.forma === "pix" || !pendente.includes(c.status) || Date.now() - Date.parse(c.criado_em) < (ctef ? 25_000 : 15_000)) return json({ ok: false });
     if (String(c.erro ?? "").startsWith(SEM_RESPOSTA)) return json({ ok: true, repetido: true });
     const { count } = await db.from("cobrancas_cartao").select("id", { count: "exact", head: true }).eq("dispositivo_id", d.id)
       .like("erro", SEM_RESPOSTA + "%").gte("criado_em", new Date(Date.now() - 30 * 60_000).toISOString());
@@ -818,7 +821,7 @@ Deno.serve(async (req) => {
         const r = await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/avisos", {
           method: "POST", signal: AbortSignal.timeout(15_000),
           headers: { "Content-Type": "application/json", "x-beep-interno": String(chave ?? "") },
-          body: JSON.stringify({ acao: "caixa", dispositivo: d.id, evento: "maquininha", desde: c.criado_em }),
+          body: JSON.stringify({ acao: "caixa", dispositivo: d.id, evento: "maquininha", desde: c.criado_em, ...(ctef ? { tipo: "connecttef" } : {}) }),
         });
         avisou = r.ok;
       } catch { /* aviso é extra: nunca atrapalha a venda */ }
