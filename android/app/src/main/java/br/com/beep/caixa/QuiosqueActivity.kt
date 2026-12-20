@@ -260,7 +260,7 @@ class QuiosqueActivity : AppCompatActivity() {
         b1.addView(linhaInfo(
             if (total) "Proteção total" else "Proteção básica",
             if (total) "Este tablet foi preparado para o PagNow: a barra do Android some e não há como sair sem o PIN."
-            else "Neste tablet o Android pede para fixar o app. Para travar de verdade, prepare o tablet como mostra o guia de instalação.",
+            else "Neste tablet o Android pede para fixar o app. Para travar de verdade, veja a proteção total em \"Preparar este tablet\".",
             if (total) verde else amarelo))
         // o que impede o caixa de voltar sozinho (Android fechou o app, faltou energia, tablet reiniciou): tela própria, passo a passo
         val faltam = Quiosque.ajustesFaltando().size + (if (ligado) 0 else 1)

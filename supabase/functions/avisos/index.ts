@@ -177,7 +177,7 @@ async function conferirCaixas(empId: string): Promise<Aviso | null> {
       if (info.q.pausa) p.push("quiosque pausado");
       // sem estes ajustes o caixa não volta sozinho quando o Android fecha o app (atualização do WebView de madrugada) ou reinicia
       if (info.q.pin_android === true) p.push("tablet com PIN do Android (para na tela do PIN se reiniciar)");
-      if (info.q.protecao !== "total" && info.q.abre_sozinho === false) p.push("falta a permissão \"sobrepor a outros apps\" (não volta sozinho)");
+      if (info.q.protecao !== "total" && info.q.abre_sozinho === false && info.q.sem_sobrepor !== true) p.push("falta a permissão \"sobrepor a outros apps\" (não volta sozinho)");
       if (info.q.protecao !== "total" && info.q.inicio_padrao === false) p.push("PagNow não é o app de início do tablet");
     }
     if (info && info.bat === false) p.push("bateria do Android com restrição (pode fechar o app)");

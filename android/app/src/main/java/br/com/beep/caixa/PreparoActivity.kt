@@ -19,6 +19,7 @@ class PreparoActivity : Activity() {
             }
             DevicePolicyManager.ACTION_ADMIN_POLICY_COMPLIANCE -> {
                 Diag.log("quiosque: tablet preparado (PagNow administrador do aparelho)")
+                Quiosque.iniciar(this); Quiosque.ajustarDono()
                 setResult(RESULT_OK)
             }
             else -> setResult(RESULT_CANCELED)
