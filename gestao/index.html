@@ -1600,10 +1600,12 @@ async function telaCx(){const M=$('#main');
  // o tablet volta sozinho para o caixa quando o Android fecha o app (atualização de madrugada) ou reinicia? (app 0.1.44 informa o app de início)
  const prontoCx=d=>{const q=d.tq;if(!d.ativo||!q||typeof q!=='object')return '';const f=[];
   if(q.pin_android===true)f.push('tirar o PIN do Android');
-  if(q.protecao!=='total'&&q.abre_sozinho===false)f.push('permitir "sobrepor a outros apps"');
+  // Android Go (app 0.1.46+ manda sem_sobrepor): a chave não existe; o app de início é quem traz o caixa de volta
+  if(q.protecao!=='total'&&q.abre_sozinho===false&&q.sem_sobrepor!==true)f.push('permitir "sobrepor a outros apps"');
   if(q.protecao!=='total'&&q.inicio_padrao===false)f.push('PagNow como app de início');
-  if(!f.length)return q.pin_android===false&&(q.protecao==='total'||q.abre_sozinho===true)?'<br><span class="sm" style="color:var(--ok,#16a34a);font-weight:600;white-space:nowrap">Volta sozinho</span>':'';
-  return `<br><span class="sm" style="color:var(--bad,#e5262d);font-weight:700">Não volta sozinho</span><br><span class="mu sm">Falta: ${esc(f.join(', '))}. No tablet: área do responsável › Preparar este tablet.</span>`};
+  const prot=q.protecao==='total'?'<br><span class="sm" style="color:var(--ok,#16a34a);font-weight:600;white-space:nowrap">Proteção total</span>':'';
+  if(!f.length)return prot+(q.pin_android===false&&(q.protecao==='total'||q.abre_sozinho===true||(q.sem_sobrepor===true&&q.inicio_padrao===true))?'<br><span class="sm" style="color:var(--ok,#16a34a);font-weight:600;white-space:nowrap">Volta sozinho</span>':'');
+  return `${prot}<br><span class="sm" style="color:var(--bad,#e5262d);font-weight:700">Não volta sozinho</span><br><span class="mu sm">Falta: ${esc(f.join(', '))}. No tablet: área do responsável › Preparar este tablet.</span>`};
  const sitCx=d=>{if(!d.ativo)return 'des';const m=d.ultimo_sinal?(agora-new Date(d.ultimo_sinal))/6e4:1e9;return m<3?'on':m<1440?'sem':'off'};
  lista($('#cxLista'),{id:'cx',itens:data,ph:'Buscar por nome do aparelho ou loja',unidade:'caixas',nome:d=>d.nome,busca:d=>d.nome+' '+nome(d.local_id)+' '+(d.tipo||''),
   chips:[{v:'todos',t:'Todos'},{v:'on',t:'Online',f:d=>sitCx(d)==='on'},{v:'sem',t:'Sem sinal',f:d=>sitCx(d)==='sem'||sitCx(d)==='off'},{v:'des',t:'Desativados',f:d=>!d.ativo,ocultarVazio:true}],

@@ -81,8 +81,10 @@ class PrepararActivity : AppCompatActivity() {
         val total = Quiosque.protecaoTotal()
         val quiosque = Quiosque.ligado
         val semPin = !Quiosque.temPinAndroid()
-        val sobrepor = total || Quiosque.podeAbrirSozinho()
+        // Android Go: a chave "sobrepor" não existe; o app de início faz o caixa voltar
+        val semChave = !total && Quiosque.semSobreposicao()
         val inicio = total || Quiosque.inicioPadrao()
+        val sobrepor = total || Quiosque.podeAbrirSozinho() || (semChave && inicio)
         val bateria = Quiosque.bateriaLivre()
         val feitos = listOf(quiosque, semPin, sobrepor, inicio, bateria).count { it }
         val pronto = feitos == 5
@@ -104,14 +106,19 @@ class PrepararActivity : AppCompatActivity() {
             "Com PIN, senha ou desenho no Android, o tablet para na tela de desbloqueio depois de reiniciar e o caixa não abre. O PIN do quiosque já protege o caixa. Em Bloqueio de tela, escolha \"Nenhum\".",
             "Abrir bloqueio de tela") { abrir(Intent(Settings.ACTION_SECURITY_SETTINGS), Intent(Settings.ACTION_SETTINGS)) }
 
+        if (total) cartaoTotal(col, true)
+
         if (!total) {
-            val p3 = passo(col, 3, "Caixa volta sozinho", sobrepor,
+            val p3 = if (semChave) passo(col, 3, "Caixa volta sozinho", sobrepor,
+                "Este tablet é Android Go e não tem a chave \"sobrepor a outros apps\". Aqui quem traz o caixa de volta é o PagNow como app de início: faça o passo 4 e este fica pronto junto. Para travar de verdade, use a proteção total (abaixo).",
+                null, null)
+            else passo(col, 3, "Caixa volta sozinho", sobrepor,
                 "Ligue \"Permitir sobreposição a outros apps\" para o PagNow. Se a chave estiver cinza (Android 13 ou mais novo): toque em \"Liberar a chave cinza\", depois no ⋮ do canto e em \"Permitir configurações restritas\", e volte aqui.",
                 "Permitir sobreposição") {
                 abrir(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             }
             // APK instalado fora da Play Store: no Android 13+ a chave fica cinza até liberar nas informações do app
-            if (!sobrepor && Build.VERSION.SDK_INT >= 33) p3.addView(botao("Liberar a chave cinza", false) {
+            if (!sobrepor && !semChave && Build.VERSION.SDK_INT >= 33) p3.addView(botao("Liberar a chave cinza", false) {
                 abrir(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             })
 
@@ -128,6 +135,8 @@ class PrepararActivity : AppCompatActivity() {
                 Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
 
+        if (!total) cartaoTotal(col, false)
+
         col.addView(texto(
             "Instalação física: tablet ligado direto no carregador original, sem hub, e leitor de código de barras por Bluetooth.",
             13, cinza).apply { setPadding(0, dp(18), 0, 0) })
@@ -135,6 +144,33 @@ class PrepararActivity : AppCompatActivity() {
             .also { (it.layoutParams as LinearLayout.LayoutParams).topMargin = dp(20) })
         col.addView(texto("PagNow ${BuildConfig.VERSION_NAME}", 12, Color.parseColor("#52525B")).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0) },
             LinearLayout.LayoutParams(-1, -2))
+    }
+
+    /**
+     * As duas opções ficam lado a lado (pedido de Tom 20/12): a preparação acima (proteção básica, qualquer tablet) e a
+     * proteção total (o PagNow vira dono do tablet). A total não se liga pelo app: o Android só aceita com o tablet zerado
+     * (QR) ou pelo computador (cabo USB), sem conta Google. Aqui o tablet diz se aceita e como fazer.
+     */
+    private fun cartaoTotal(col: LinearLayout, ligada: Boolean) {
+        val aceita = Quiosque.aceitaTotal()
+        val b = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = caixa(cartao, if (ligada) Color.parseColor("#1F4D2E") else linha, 18)
+        }
+        val topo = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        topo.addView(texto("Proteção total", 18, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+        topo.addView(pilula(if (ligada) "Ligada" else if (aceita) "Opcional" else "Não aceita", if (ligada) verde else cinza))
+        b.addView(topo)
+        val txt = when {
+            ligada -> "O PagNow é o dono deste tablet: a barra do Android some, o botão de desligar não abre o menu, ninguém zera o tablet pelos Ajustes, o app atualiza sozinho e o caixa volta sozinho depois de qualquer queda."
+            !aceita -> "O fabricante tirou este recurso do Android deste tablet. Ele fica na proteção básica, com os ajustes acima."
+            else -> "Mais segura que a básica: a barra do Android some, o botão de desligar não abre o menu, o app atualiza sozinho e o caixa volta sozinho (também em tablet Android Go). O Android só deixa ligar de dois jeitos, sempre com o tablet sem conta Google:\n\n" +
+                "1. Pelo computador, sem zerar: ligue o tablet no computador com o cabo USB e rode o arquivo \"PagNow-protecao-total\".\n" +
+                "2. Com o tablet zerado: na tela de boas-vindas, toque 6 vezes no mesmo lugar e leia o QR de preparo do PagNow.\n\n" +
+                "Depois de ligada, esta tela mostra \"Ligada\"."
+        }
+        b.addView(texto(txt, 14, cinza).apply { setPadding(0, dp(8), 0, 0) })
+        col.addView(b, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
     }
 
     /** Android 10+: a janela do próprio Android "Usar o PagNow como app de início?". Antes disso, a tela de apps padrão. */

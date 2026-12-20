@@ -7,6 +7,8 @@ import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.app.admin.DeviceAdminReceiver
 import android.app.admin.DevicePolicyManager
+import android.app.admin.SystemUpdatePolicy
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -179,6 +181,43 @@ object Quiosque {
         alarme(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + VIGIA_MS, VOLTAR, 9, exato = true)
     }
 
+    /** Tablet Android Go (ex.: Positivo Vision Tab 7): o Android Go não tem a chave "sobrepor a outros apps". */
+    fun androidGo(): Boolean = try { (app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice } catch (_: Throwable) { false }
+
+    /** Neste tablet a chave "sobrepor a outros apps" não existe (Android Go): quem traz o caixa de volta é o app de início. */
+    fun semSobreposicao(): Boolean = androidGo() && Build.VERSION.SDK_INT >= 29 && !Settings.canDrawOverlays(app)
+
+    /** O fabricante deixou o recurso de "administrador do aparelho" no Android? Sem ele não há proteção total. */
+    fun aceitaTotal(): Boolean = try { app.packageManager.hasSystemFeature(PackageManager.FEATURE_DEVICE_ADMIN) } catch (_: Throwable) { false }
+
+    /**
+     * Proteção total: o que o dono do aparelho pode deixar pronto sozinho, sem ninguém tocar.
+     * - Permissões do caixa (câmera, microfone, Bluetooth) liberadas sem janela de pergunta.
+     * - Atualização do Android só de madrugada (2h às 5h): o tablet não reinicia no meio do dia.
+     * Roda uma vez por abertura do app; se o Android recusar algo, fica no registro e o resto segue.
+     */
+    @Volatile private var donoAjustado = false
+    fun ajustarDono() {
+        if (donoAjustado || !protecaoTotal()) return
+        donoAjustado = true
+        val d = dpm; val c = admin
+        val perms = mutableListOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_PHONE_STATE)
+        if (Build.VERSION.SDK_INT >= 31) { perms += Manifest.permission.BLUETOOTH_CONNECT; perms += Manifest.permission.BLUETOOTH_SCAN }
+        else perms += Manifest.permission.ACCESS_FINE_LOCATION
+        if (Build.VERSION.SDK_INT >= 33) perms += Manifest.permission.READ_MEDIA_AUDIO
+        val recusadas = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 23) for (p in perms) {
+            val ok = try {
+                app.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED ||
+                    d.setPermissionGrantState(c, app.packageName, p, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+            } catch (_: Throwable) { false }
+            if (!ok) recusadas += p.substringAfterLast('.')
+        }
+        try { if (Build.VERSION.SDK_INT >= 23) d.setSystemUpdatePolicy(c, SystemUpdatePolicy.createWindowedInstallPolicy(120, 300)) }
+        catch (e: Throwable) { recusadas += "atualização do Android de madrugada" }
+        Diag.log("proteção total: ajustes do dono aplicados${if (recusadas.isEmpty()) "" else " (o Android recusou: ${recusadas.joinToString()})"}")
+    }
+
     /** O Android deixa o app abrir sozinho (vindo de um alarme) só com proteção total ou com a permissão "sobrepor a outros apps". */
     fun podeAbrirSozinho(): Boolean = protecaoTotal() || (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(app))
 
@@ -206,7 +245,8 @@ object Quiosque {
         val f = mutableListOf<String>()
         if (temPinAndroid()) f += "pin"
         if (!protecaoTotal()) {
-            if (!podeAbrirSozinho()) f += "sobrepor"
+            // Android Go: a chave não existe; o app de início (abaixo) é quem traz o caixa de volta
+            if (!podeAbrirSozinho() && !semSobreposicao()) f += "sobrepor"
             if (!inicioPadrao()) f += "inicio"
         }
         if (!bateriaLivre()) f += "bateria"
@@ -259,11 +299,13 @@ object Quiosque {
         .put("painel", doPainelEm ?: JSONObject.NULL)
         .put("pin_android", temPinAndroid()).put("abre_sozinho", podeAbrirSozinho())
         .put("inicio_padrao", inicioPadrao()).put("bateria_livre", bateriaLivre())
+        .put("go", androidGo()).put("sem_sobrepor", semSobreposicao()).put("aceita_total", aceitaTotal())
         .put("reinicio_em", if (Reinicio.ultimoEm > 0L) Reinicio.ultimoEm else JSONObject.NULL).put("reinicio_tipo", Reinicio.ultimoTipo ?: JSONObject.NULL)
 
     // ---------- travar e soltar ----------
     /** Chamado sempre que o caixa volta para a frente: se o quiosque está ligado, trava. */
     fun garantir(a: Activity) {
+        ajustarDono()
         habilitarInicio(ligado)
         if (!ligado || emPausa()) return
         val total = protecaoTotal()
@@ -400,7 +442,14 @@ object Quiosque {
 }
 
 /** Recebe o papel de "administrador do aparelho" (proteção total). Não pede nenhuma permissão extra. */
-class AdminQuiosque : DeviceAdminReceiver()
+class AdminQuiosque : DeviceAdminReceiver() {
+    // virou dono do aparelho (QR do tablet zerado ou arquivo do computador): deixa as permissões e a atualização prontas
+    override fun onEnabled(context: Context, intent: Intent) {
+        Quiosque.iniciar(context)
+        Diag.log("proteção total: PagNow virou administrador do tablet (${if (Quiosque.protecaoTotal()) "dono do aparelho" else "só administrador"})")
+        Quiosque.ajustarDono()
+    }
+}
 
 /** Tablet ligou (ou o app foi atualizado): com o quiosque ligado, abre o caixa sozinho. */
 class InicioReceiver : BroadcastReceiver() {
