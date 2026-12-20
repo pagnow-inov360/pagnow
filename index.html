@@ -1195,8 +1195,8 @@ const GUIA_Q92=`<div class="pag-q92" id="pagGuia" role="img" aria-label="Maquini
 function guiaQ92(p){const m=$('#pagMsg'),sb=$('#pagSub');if(m){m.textContent='Operação na maquininha, clique em atualizar e realize seu pagamento';m.style.fontSize='24px';m.style.fontWeight='800'}
  if(sb){sb.style.fontSize='17px';sb.textContent=(p.forma==='debito'?'Débito':'Crédito à vista')+' · '+brl(p.total)}
  $('.pag-anel')?.remove();if(!$('#pagGuia'))sb?.insertAdjacentHTML('afterend',GUIA_Q92+ANT_Q92);requestAnimationFrame(()=>$('#pagCancelar')?.scrollIntoView({block:'end',behavior:'smooth'}))}
-// Moderninha pelo ConnectTEF: se a cobrança não abriu sozinha em 5 s, o cliente abre o app ConnectTEF na maquininha
-const CTEF_MS=5000,FALA_CTEF='Por favor, clique no Connect TEF e siga o fluxo na maquininha.';
+// Moderninha pelo ConnectTEF: se a compra não terminou em 30 s (maquininha parada/pensando), o cliente abre o app ConnectTEF na maquininha
+const CTEF_MS=30000,FALA_CTEF='Por favor, clique no Connect TEF e siga o fluxo na maquininha.';
 function ctef(p){return !!(mpCfg&&(p&&p.reserva?mpCfg.reserva:mpCfg.principal)==='connecttef')}
 function avisoCtef(p){if(pagReal!==p||p.cancelando||p.parado||p.forma==='pix'||$('#pagCtef'))return;const sb=$('#pagSub');if(!sb)return;
  sb.insertAdjacentHTML('afterend','<div class="pag-ctef" id="pagCtef" role="note"><span class="pag-ctef-logo" role="img" aria-label="ConnectTEF"></span><p>Por favor, clique no <b>ConnectTEF</b> e siga o fluxo na maquininha</p></div>');
