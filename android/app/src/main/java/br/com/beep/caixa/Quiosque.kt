@@ -187,6 +187,32 @@ object Quiosque {
         Build.VERSION.SDK_INT >= 23 && (app.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure
     } catch (_: Throwable) { false }
 
+    /** O PagNow é o app de início do tablet? Se o Android fechar o app, ele mesmo reabre a tela inicial, que é o caixa. */
+    fun inicioPadrao(): Boolean = try {
+        val r = app.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
+        r?.activityInfo?.packageName == app.packageName
+    } catch (_: Throwable) { false }
+
+    /** O Android não restringe a bateria do PagNow (não fecha o app em segundo plano). */
+    fun bateriaLivre(): Boolean = try {
+        Build.VERSION.SDK_INT < 23 || (app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(app.packageName)
+    } catch (_: Throwable) { false }
+
+    /**
+     * Ajustes do Android que faltam para o caixa voltar sozinho numa loja sem funcionário (tela "Preparar este tablet").
+     * Com proteção total o PagNow já é administrador do aparelho e só o PIN do Android ainda atrapalha.
+     */
+    fun ajustesFaltando(): List<String> {
+        val f = mutableListOf<String>()
+        if (temPinAndroid()) f += "pin"
+        if (!protecaoTotal()) {
+            if (!podeAbrirSozinho()) f += "sobrepor"
+            if (!inicioPadrao()) f += "inicio"
+        }
+        if (!bateriaLivre()) f += "bateria"
+        return f
+    }
+
     private fun intencao(acao: String, cod: Int): PendingIntent = PendingIntent.getBroadcast(app, cod,
         Intent(app, InicioReceiver::class.java).setAction(acao), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun alarme(tipo: Int, quando: Long, acao: String, cod: Int, exato: Boolean = false) {
@@ -232,6 +258,7 @@ object Quiosque {
         .put("religa", religarEm > 0L)
         .put("painel", doPainelEm ?: JSONObject.NULL)
         .put("pin_android", temPinAndroid()).put("abre_sozinho", podeAbrirSozinho())
+        .put("inicio_padrao", inicioPadrao()).put("bateria_livre", bateriaLivre())
         .put("reinicio_em", if (Reinicio.ultimoEm > 0L) Reinicio.ultimoEm else JSONObject.NULL).put("reinicio_tipo", Reinicio.ultimoTipo ?: JSONObject.NULL)
 
     // ---------- travar e soltar ----------
@@ -322,7 +349,7 @@ object Quiosque {
     }
 
     /** O PagNow como tela inicial do tablet: o botão Início e o ligar do tablet caem nele. */
-    private fun habilitarInicio(sim: Boolean) {
+    fun habilitarInicio(sim: Boolean) {
         val st = if (sim) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         try {
             if (app.packageManager.getComponentEnabledSetting(inicio) != st)

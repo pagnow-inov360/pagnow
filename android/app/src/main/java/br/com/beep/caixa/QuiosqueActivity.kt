@@ -87,6 +87,12 @@ class QuiosqueActivity : AppCompatActivity() {
     private val mao = android.os.Handler(android.os.Looper.getMainLooper())
     private fun horaBr(ms: Long) = java.text.SimpleDateFormat("HH:mm", java.util.Locale("pt", "BR")).format(java.util.Date(ms))
 
+    /** Quiosque recém-ligado: se ainda falta ajuste do Android, segue direto para "Preparar este tablet". */
+    private fun depoisDeLigar() {
+        if (Quiosque.ajustesFaltando().isEmpty()) voltarAoCaixa()
+        else { startActivity(Intent(this, PrepararActivity::class.java)); finish() }
+    }
+
     private fun voltarAoCaixa(recarregar: Boolean = false) {
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT).putExtra("recarregar", recarregar))
         finish()
@@ -137,7 +143,7 @@ class QuiosqueActivity : AppCompatActivity() {
     }
 
     private fun subtitulo() = when (modo) {
-        Modo.ENTRAR -> "Digite o PIN para mexer no quiosque."
+        Modo.ENTRAR -> if (intent.getBooleanExtra(PREPARAR, false)) "Faltam ajustes para o caixa voltar sozinho. Digite o PIN para preparar este tablet." else "Digite o PIN para mexer no quiosque."
         Modo.CRIAR -> "De 4 a 6 números. Guarde bem: sem ele, ninguém sai do quiosque."
         Modo.CONFIRMAR -> "Digite o mesmo PIN de novo para confirmar."
     }
@@ -204,7 +210,7 @@ class QuiosqueActivity : AppCompatActivity() {
             Modo.ENTRAR -> {
                 if (Quiosque.esperaRestante() > 0) { mostrarEspera(); return }
                 if (pin.length < 4) return erro("O PIN tem pelo menos 4 números.")
-                if (Quiosque.conferirPin(pin)) { Trava.manutencao(); telaOpcoes() }
+                if (Quiosque.conferirPin(pin)) { Trava.manutencao(); if (intent.getBooleanExtra(PREPARAR, false)) { startActivity(Intent(this, PrepararActivity::class.java)); finish() } else telaOpcoes() }
                 else if (Quiosque.esperaRestante() > 0) { digitado.clear(); desenharPontos(); mostrarEspera() }
                 else erro("PIN errado. Tente de novo.")
             }
@@ -248,35 +254,22 @@ class QuiosqueActivity : AppCompatActivity() {
         val b1 = bloco(col, "Quiosque")
         b1.addView(botao(if (ligado) "Desligar o quiosque" else "Ligar o quiosque", !ligado) {
             if (ligado) { Quiosque.desligar(this); telaOpcoes("Quiosque desligado. Ele liga de novo sozinho em ${Quiosque.VOLTA_MIN} minutos.") }
-            else if (!Quiosque.temPin) { depoisDeCriar = { Quiosque.ligar(); voltarAoCaixa() }; telaPin(Modo.CRIAR) }
-            else { Quiosque.ligar(); voltarAoCaixa() }
+            else if (!Quiosque.temPin) { depoisDeCriar = { Quiosque.ligar(); depoisDeLigar() }; telaPin(Modo.CRIAR) }
+            else { Quiosque.ligar(); depoisDeLigar() }
         })
         b1.addView(linhaInfo(
             if (total) "Proteção total" else "Proteção básica",
             if (total) "Este tablet foi preparado para o PagNow: a barra do Android some e não há como sair sem o PIN."
             else "Neste tablet o Android pede para fixar o app. Para travar de verdade, prepare o tablet como mostra o guia de instalação.",
             if (total) verde else amarelo))
-        // o que impede o caixa de voltar sozinho depois de fechar ou de o tablet reiniciar
-        if (!Quiosque.podeAbrirSozinho()) {
-            b1.addView(linhaInfo("Falta permitir que o caixa volte sozinho",
-                "Se o app fechar (atualização do Android, falta de memória), o caixa só volta sozinho com esta permissão. Toque abaixo e ligue \"Permitir sobreposição\" para o PagNow.",
-                amarelo))
-            b1.addView(botao("Permitir que o caixa volte sozinho", true) {
-                if (ligado) Quiosque.pausar(this)
-                try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Throwable) {}
-                finish()
-            })
-        }
-        if (Quiosque.temPinAndroid()) {
-            b1.addView(linhaInfo("Tablet com PIN do Android",
-                "Se o tablet reiniciar, ele para na tela \"Insira o PIN\" e o caixa não abre até alguém digitar. O PIN do quiosque já protege o caixa: tire o do Android em Segurança › Bloqueio de tela › Nenhum.",
-                amarelo))
-            b1.addView(botao("Abrir o bloqueio de tela do Android", false) {
-                if (ligado) Quiosque.pausar(this)
-                try { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Throwable) {}
-                finish()
-            })
-        }
+        // o que impede o caixa de voltar sozinho (Android fechou o app, faltou energia, tablet reiniciou): tela própria, passo a passo
+        val faltam = Quiosque.ajustesFaltando().size + (if (ligado) 0 else 1)
+        b1.addView(linhaInfo(
+            if (faltam == 0) "Tablet preparado" else "Falta preparar este tablet",
+            if (faltam == 0) "O caixa volta sozinho se o Android fechar o app, faltar energia ou o tablet reiniciar."
+            else "$faltam ${if (faltam == 1) "ajuste do Android falta" else "ajustes do Android faltam"} para o caixa voltar sozinho numa loja sem funcionário.",
+            if (faltam == 0) verde else amarelo))
+        b1.addView(botao("Preparar este tablet", faltam > 0) { startActivity(Intent(this, PrepararActivity::class.java)); finish() })
         Quiosque.doPainelEm?.let { quando ->
             b1.addView(texto("Última configuração vinda do Painel: ${dataBr(quando)}.", 13, cinza).apply { setPadding(0, dp(12), 0, 0) })
         }
@@ -437,4 +430,9 @@ class QuiosqueActivity : AppCompatActivity() {
         val ent = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
         SimpleDateFormat("dd/MM 'às' HH:mm", Locale("pt", "BR")).format(ent.parse(iso.take(19))!!)
     } catch (e: Throwable) { iso.take(16).replace('T', ' ') }
+
+    companion object {
+        /** Aberta pelo caixa depois que o Painel ligou o quiosque: o PIN leva direto a "Preparar este tablet". */
+        const val PREPARAR = "preparar"
+    }
 }

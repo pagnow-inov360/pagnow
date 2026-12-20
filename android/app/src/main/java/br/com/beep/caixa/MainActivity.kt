@@ -212,6 +212,19 @@ class MainActivity : AppCompatActivity() {
         Reinicio.caixa = { motivo -> runOnUiThread { reiniciarSeParado(motivo) } }
         Atualizacao.parado = perguntaParado
         js("window.beepNativoVoltou&&window.beepNativoVoltou()")
+        prepararSeNovo()
+    }
+
+    /**
+     * Tablet novo (quiosque nunca configurado, quem está na frente é quem instala): abre "Preparar este tablet"
+     * uma vez por versão do app. Com o quiosque configurado nunca abre sozinha (o cliente não vê); fica na área do responsável.
+     */
+    private fun prepararSeNovo() {
+        if (Quiosque.ligado || Quiosque.temPin) return
+        val p = getSharedPreferences("pagnow_preparar", MODE_PRIVATE)
+        if (p.getString("mostrada", null) == BuildConfig.VERSION_NAME) return
+        p.edit().putString("mostrada", BuildConfig.VERSION_NAME).apply()
+        startActivity(Intent(this, PrepararActivity::class.java))
     }
 
     /**
@@ -463,7 +476,15 @@ class MainActivity : AppCompatActivity() {
 
         /** Configuração do quiosque que veio do Painel (junto com o catálogo). */
         @JavascriptInterface fun quiosque(json: String?) {
-            runOnUiThread { if (Quiosque.aplicarDoPainel(json, this@MainActivity)) abrirPaginaCerta() }
+            runOnUiThread {
+                if (Quiosque.aplicarDoPainel(json, this@MainActivity)) {
+                    abrirPaginaCerta()
+                    // quiosque ligado pelo Painel com ajuste do Android faltando: pede o PIN e segue para "Preparar este tablet"
+                    // (fecha sozinha em 60 s se ninguém estiver no tablet)
+                    if (Quiosque.ligado && Quiosque.ajustesFaltando().isNotEmpty())
+                        startActivity(Intent(this@MainActivity, QuiosqueActivity::class.java).putExtra(QuiosqueActivity.PREPARAR, true))
+                }
+            }
         }
         @JavascriptInterface fun quiosqueEstado(): String = Quiosque.estado().toString()
         /** Trava antifurto: {"estado":"normal|pre|alarme","motivo":…,"ligada":…,"armada":…}. */
