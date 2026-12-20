@@ -1200,7 +1200,8 @@ const CTEF_MS=30000,FALA_CTEF='Por favor, clique no Connect TEF e siga o fluxo n
 function ctef(p){return !!(mpCfg&&(p&&p.reserva?mpCfg.reserva:mpCfg.principal)==='connecttef')}
 function avisoCtef(p){if(pagReal!==p||p.cancelando||p.parado||p.forma==='pix'||$('#pagCtef'))return;const sb=$('#pagSub');if(!sb)return;
  sb.insertAdjacentHTML('afterend','<div class="pag-ctef" id="pagCtef" role="note"><span class="pag-ctef-logo" role="img" aria-label="ConnectTEF"></span><p>Por favor, clique no <b>ConnectTEF</b> e siga o fluxo na maquininha</p></div>');
- falar(FALA_CTEF);navigator.vibrate?.([120,60,120])}
+ // o botão Cancelar nunca fica fora da tela: rola até ele aparecer logo abaixo do aviso
+ requestAnimationFrame(()=>($('#pagCancelar')||$('#pagCtef'))?.scrollIntoView({block:'end',behavior:'smooth'}));falar(FALA_CTEF);navigator.vibrate?.([120,60,120])}
 const ANT_Q92='<p class="pag-q92-ant" id="pagAntQ92">Se aparecer a compra anterior, clique no <b>botão vermelho (X)</b> da maquininha para cancelar a impressão anterior.</p>';
 const CANCELA_Q92='Para cancelar, aperte o botão vermelho (X) da maquininha.';
 // maquininha não pegou a cobrança em 20 s (tela apagada/suspensa, desligada ou sem internet): avisa e oferece Pix
