@@ -10,7 +10,7 @@ const TIPOS = [['estrategico', 'Estratégicos', 'Produtos em falta ou que parara
   ['abastecimento', 'Abastecimento e compras', 'O que levar às lojas e o que comprar para o CD.'],
   ['fotos', 'Produto sem foto', 'Quando um produto ativo fica sem foto. Antes de avisar, o sistema procura a foto pelo código de barras e, se achar, já coloca.'],
   ['prevencao', 'Alertas de desvio', 'Às 22h, o resumo do dia das câmeras: quem saiu da loja sem compra aprovada, por loja. Só para lojas com câmeras ligadas em Prevenção.'],
-  ['caixa', 'Loja sem internet e sistema fora do ar', 'Na hora, quando o caixa da loja fica 3 minutos sem sinal, quando o PagNow sai da tela do tablet e quando cada um volta.']];
+  ['caixa', 'Caixas: tablet, internet e pagamento', 'Na hora: tablet desligado ou religado, caixa 3 minutos sem sinal, PagNow fora da tela, maquininha sem resposta e falha do sistema no pagamento (recusa normal do banco não avisa). E quando cada um volta.']];
 const V = { lista: [], timer: null, aberto: false };
 const IC = {
   sino: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -65,6 +65,14 @@ const recebe = (cfg, papel) => cfg.ativo && cfg.papeis[papel] !== false;
 // ---------------- lista de avisos ----------------
 async function montar(C, cfg) {
   const out = [];
+  // sem nenhum celular inscrito, tablet desligado, loja sem internet e falha no pagamento não chegam a ninguém.
+  // A inscrição pode cair sozinha (bloqueio no aviso, limpeza do Chrome): o servidor apaga e aqui o Painel avisa.
+  if (cfg.tipos.caixa && ['dono', 'gerente'].includes(C.S.papel)) {
+    try {
+      const { count, error } = await C.sb.from('push_assinaturas').select('id', { count: 'exact', head: true }).eq('empresa_id', C.S.emp.id);
+      if (!error && !count) out.push({ id: 'push-zero-' + new Date().toISOString().slice(0, 13), tipo: 'caixa', nivel: 'bad', titulo: 'Seu celular não está recebendo os avisos', texto: 'Se um tablet desligar, a loja ficar sem internet ou o pagamento falhar, ninguém fica sabendo. No celular, abra o Painel › Configurações › Avisos e IA › Ativar neste aparelho.', tela: 'cfg' });
+    } catch (e) { /* sem acesso: segue */ }
+  }
   if (cfg.tipos.caixa) {
     try {
       const { data } = await C.sb.from('dispositivos').select('id,nome,alerta_fora_desde,alerta_tipo,locais(nome)').eq('empresa_id', C.S.emp.id).eq('ativo', true).not('alerta_fora_desde', 'is', null);

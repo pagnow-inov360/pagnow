@@ -33,6 +33,7 @@ function igual(a: string, b: string) {
 }
 const hojeFortaleza = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
 const somaDias = (d: string, n: number) => new Date(new Date(d + "T12:00:00Z").getTime() + n * 86400000).toISOString().slice(0, 10);
+const brlC = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
 type Aviso = { chave: string; tipo: "estrategico" | "vencimentos" | "validade" | "abastecimento" | "caixa" | "fotos"; titulo: string; texto: string; tela: string };
@@ -208,7 +209,7 @@ function duracao(ms: number) {
 async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: string, reaberto: boolean) {
   const evento = eventoIn === "fora" ? "internet" : eventoIn;
   const tipo = tipoIn === "sistema" ? "sistema" : "internet";
-  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou", "maquininha", "alarme", "rosto", "bateria"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
+  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou", "maquininha", "alarme", "rosto", "bateria", "cartao"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
   const { data: d } = await db.from("dispositivos").select("id,nome,empresa_id,local_id").eq("id", dispId).maybeSingle();
   if (!d) return { enviados: 0 };
   const { data: emp } = await db.from("empresas").select("id,inteligencia").eq("id", d.empresa_id).maybeSingle();
@@ -242,6 +243,14 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
   else if (evento === "bateria") {
     const pct = Number(tipoIn.split(":")[1]);
     av = { titulo: `Tablet com bateria baixa: ${nome}`, texto: `O tablet do caixa está com ${Number.isFinite(pct) ? pct + "%" : "pouca bateria"} e não está carregando (${quando}). Confira o carregador e o hub: sem carga ele desliga e o caixa para.`, tela: "cx", chave: "bateria-" + d.id };
+  }
+  // falha do sistema no pagamento: a função cartao chama (avisarFalha), no máximo 1 por caixa a cada 30 min
+  else if (evento === "cartao") {
+    // falha do SISTEMA no pagamento (não é recusa do banco): forma:valor:provedor:cobrança:motivo
+    const [forma, valor, prov, cob, ...resto] = tipoIn.split(":");
+    const v = Number(valor), qual = forma === "pix" ? "Pix" : forma === "debito" ? "débito" : forma === "credito" ? "crédito" : "cartão";
+    const onde = prov === "connecttef" ? "Na maquininha: abra o app ConnectTEF e deixe ele na tela, confira o Wi-Fi e a tomada." : prov === "mercadopago" && forma !== "pix" ? "Confira se a maquininha está ligada, acesa e com internet." : "Se repetir, confira a internet da loja e o Painel › Caixas.";
+    av = { titulo: `Falha no pagamento: ${nome}`, texto: `Uma compra${Number.isFinite(v) && v > 0 ? ` de ${brlC(v)}` : ""} no ${qual} às ${quando} não foi concluída por falha do sistema: ${resto.join(":") || "erro sem detalhe"}. O caixa pediu ao cliente para tentar de novo. ${onde}`, tela: "cx", chave: "cartao-" + (cob || d.id) };
   }
   else if (evento === "sistema") av = { titulo: `Sistema fora do ar: ${nome}`, texto: `O PagNow saiu da tela às ${quando} e o tablet está liberado. Confira a câmera da loja e volte o PagNow para a tela.`, tela: "cx", chave };
   else av = {
