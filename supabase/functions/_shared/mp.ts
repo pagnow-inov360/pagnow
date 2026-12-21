@@ -64,8 +64,19 @@ export const MOTIVOS: Record<string, string> = {
   waiting_transfer: "Aguardando o Pix",
   waiting_payment: "Aguardando o Pix",
 };
+// recusas do cartão online (app do cliente): o Mercado Pago manda variações do mesmo motivo
+const MOTIVOS_PARECIDOS: [RegExp, string][] = [
+  [/security_code/, "Código de segurança incorreto"],
+  [/insufficient/, "Saldo ou limite insuficiente"],
+  [/call_for_auth/, "O banco pediu autorização: libere a compra no app do banco e tente de novo"],
+  [/high_risk|fraud|blacklist/, "Pagamento recusado pela análise de segurança. Tente outro cartão ou o Pix."],
+  [/bad_filled|invalid_card|card_number/, "Confira os dados do cartão"],
+  [/card_disabled|disabled/, "Cartão bloqueado ou desativado: fale com o banco"],
+  [/duplicated/, "Pagamento repetido: confira o histórico antes de tentar de novo"],
+  [/max_attempts/, "Muitas tentativas com este cartão. Use outro cartão ou o Pix."],
+];
 export function motivo(det: string | null, st: string) {
-  return (det && MOTIVOS[det]) ||
+  return (det && MOTIVOS[det]) || (det && st === "recusado" && MOTIVOS_PARECIDOS.find(([re]) => re.test(det))?.[1]) ||
     ({ recusado: "Pagamento recusado", cancelado: "Pagamento cancelado", expirado: "Tempo esgotado na maquininha", verificar: "Confira a maquininha", estornado: "Pagamento estornado", falhou: "A maquininha não recebeu a cobrança" } as Record<string, string>)[st] || "";
 }
 
@@ -162,4 +173,54 @@ export function pagadorLoja(loja: unknown): { first_name: string; last_name: str
 export function descricaoLoja(loja: unknown): string {
   const t = textoMp(loja, 50);
   return t ? `Compra ${t}` : "Compra";
+}
+
+// ---------- cartão salvo no app do cliente (Checkout Transparente, API Orders "online") ----------
+// O número do cartão nunca passa pelo PagNow: o celular gera um token no Mercado Pago (campos seguros do SDK)
+// e aqui só circulam o token, o id do cartão salvo no Mercado Pago e os 4 últimos dígitos.
+
+// e-mail do cliente no Mercado Pago: único por cliente do app, nunca digitado (assim ninguém "puxa" o cadastro de outro pelo e-mail)
+export const emailClienteMp = (clienteId: string) => `cliente.${clienteId.replace(/-/g, "")}@app.pagnow.com.br`;
+
+export const metodoOk = (s: unknown) => typeof s === "string" && /^[a-z][a-z0-9_]{1,24}$/.test(s);
+export const tipoCartaoOk = (s: unknown): s is "credit_card" | "debit_card" => s === "credit_card" || s === "debit_card";
+export const tokenCartaoOk = (s: unknown) => typeof s === "string" && /^[A-Za-z0-9]{16,64}$/.test(s);
+export const idMpOk = (s: unknown) => typeof s === "string" && /^[A-Za-z0-9-]{1,40}$/.test(s);
+export function cpfOk(c: unknown): string | null {
+  const d = String(c ?? "").replace(/\D/g, "");
+  if (d.length !== 11 || /^(\d)\1+$/.test(d)) return null;
+  for (const n of [9, 10]) {
+    let s = 0;
+    for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i);
+    if (((s * 10) % 11) % 10 !== Number(d[n])) return null;
+  }
+  return d;
+}
+
+// cartão salvo, só o que o app pode mostrar
+export function lerCartaoSalvo(c: any) {
+  const pm = c?.payment_method ?? {};
+  return {
+    id: String(c?.id ?? ""),
+    final: String(c?.last_four_digits ?? "").slice(-4),
+    bandeira: String(pm.id ?? ""),
+    nome_bandeira: String(pm.name ?? pm.id ?? "Cartão"),
+    tipo: tipoCartaoOk(pm.payment_type_id) ? pm.payment_type_id : "credit_card",
+    validade: c?.expiration_month && c?.expiration_year ? `${String(c.expiration_month).padStart(2, "0")}/${String(c.expiration_year).slice(-2)}` : "",
+    vencido: !!(c?.expiration_month && c?.expiration_year) && new Date(Number(c.expiration_year), Number(c.expiration_month), 1) <= new Date(),
+    imagem: typeof pm.secure_thumbnail === "string" && /^https:\/\//.test(pm.secure_thumbnail) ? pm.secure_thumbnail : null,
+  };
+}
+
+// pedido de pagamento online com cartão (à vista, 1x; o vendedor não oferece parcelas)
+export function corpoCartaoOnline(c: { id: string; valor: number }, o: { token: string; metodo: string; tipo: "credit_card" | "debit_card"; email: string; customerId?: string | null; cpf?: string | null; loja?: string }) {
+  return JSON.stringify({
+    type: "online",
+    processing_mode: "automatic",
+    external_reference: referencia(c.id),
+    description: o.loja ? descricaoLoja(o.loja) : "Compra",
+    total_amount: reais(c.valor),
+    payer: { email: o.email, ...(o.customerId ? { customer_id: o.customerId } : {}), ...(o.cpf ? { identification: { type: "CPF", number: o.cpf } } : {}) },
+    transactions: { payments: [{ amount: reais(c.valor), payment_method: { id: o.metodo, type: o.tipo, token: o.token, installments: 1 } }] },
+  });
 }

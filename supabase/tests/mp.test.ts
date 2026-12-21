@@ -108,3 +108,42 @@ test("nome da loja no Mercado Pago: sem acento, curto e nunca vazio", async () =
   const p = pagadorLoja("A".repeat(40) + " " + "B".repeat(40))!;
   assert.ok(p.first_name.length <= 30 && p.last_name.length <= 30);
 });
+
+// ---------- cartão salvo no app do cliente ----------
+import { corpoCartaoOnline, cpfOk, emailClienteMp, lerCartaoSalvo, metodoOk, tokenCartaoOk } from "../functions/_shared/mp.ts";
+
+test("corpoCartaoOnline: à vista, valor do servidor, cliente e CPF", () => {
+  const b = JSON.parse(corpoCartaoOnline({ id: "11111111-2222-3333-4444-555555555555", valor: 1290 }, { token: "abc123def456ghi789", metodo: "master", tipo: "credit_card", email: "x@y.com", customerId: "123-abc", cpf: "52998224725", loja: "Benvinda Club" }));
+  assert.equal(b.type, "online");
+  assert.equal(b.total_amount, "12.90");
+  assert.equal(b.external_reference, "beep11111111222233334444555555555555");
+  assert.deepEqual(b.transactions.payments[0].payment_method, { id: "master", type: "credit_card", token: "abc123def456ghi789", installments: 1 });
+  assert.equal(b.payer.customer_id, "123-abc");
+  assert.deepEqual(b.payer.identification, { type: "CPF", number: "52998224725" });
+  assert.equal(b.description, "Compra Benvinda Club");
+  const s = JSON.parse(corpoCartaoOnline({ id: "11111111-2222-3333-4444-555555555555", valor: 100 }, { token: "abc123def456ghi789", metodo: "visa", tipo: "debit_card", email: "x@y.com" }));
+  assert.equal(s.payer.customer_id, undefined);
+  assert.equal(s.payer.identification, undefined);
+});
+
+test("cartão: validações", () => {
+  assert.equal(cpfOk("529.982.247-25"), "52998224725");
+  assert.equal(cpfOk("111.111.111-11"), null);
+  assert.equal(cpfOk("52998224724"), null);
+  assert.ok(metodoOk("master") && metodoOk("debelo") && !metodoOk("Master") && !metodoOk("x"));
+  assert.ok(tokenCartaoOk("a".repeat(32)) && !tokenCartaoOk("abc") && !tokenCartaoOk("a b".repeat(10)));
+  assert.equal(emailClienteMp("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), "cliente.aaaaaaaabbbbccccddddeeeeeeeeeeee@app.pagnow.com.br");
+});
+
+test("lerCartaoSalvo: só o que o app mostra", () => {
+  const c = lerCartaoSalvo({ id: "999", last_four_digits: "4242", expiration_month: 3, expiration_year: 2030, payment_method: { id: "visa", name: "Visa", payment_type_id: "credit_card", secure_thumbnail: "https://x/visa.png" }, first_six_digits: "424242", cardholder: { identification: { number: "52998224725" } } });
+  assert.deepEqual(c, { id: "999", final: "4242", bandeira: "visa", nome_bandeira: "Visa", tipo: "credit_card", validade: "03/30", vencido: false, imagem: "https://x/visa.png" });
+  assert.equal(lerCartaoSalvo({ id: "1", expiration_month: 1, expiration_year: 2020 }).vencido, true);
+});
+
+test("motivo: recusas do cartão online", () => {
+  assert.equal(motivo("bad_filled_security_code", "recusado"), "Código de segurança incorreto");
+  assert.equal(motivo("cc_rejected_insufficient_amount", "recusado"), "Saldo ou limite insuficiente");
+  assert.equal(motivo("rejected_high_risk", "recusado"), "Pagamento recusado pela análise de segurança. Tente outro cartão ou o Pix.");
+  assert.equal(motivo("coisa_nova", "recusado"), "Pagamento recusado");
+});

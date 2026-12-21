@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
   if (!emp) return erro("Sem permissão", 403);
 
   const atual = async () => {
-    const d = (await db.from("integracoes_pagamento_dados").select("conta_nome, conta_id, atualizado_em").eq("empresa_id", emp).eq("provedor", "mercadopago").maybeSingle()).data;
+    const d = (await db.from("integracoes_pagamento_dados").select("conta_nome, conta_id, atualizado_em, public_key").eq("empresa_id", emp).eq("provedor", "mercadopago").maybeSingle()).data;
     return d ? { ...d, ...(await segredosPagamento(db, emp, "mercadopago")) } : null;
   };
 
@@ -44,6 +44,7 @@ Deno.serve(async (req) => {
       connecttef: { configurado: !!ct?.access_token, token_final: fim4(ct?.access_token), webhook: !!ct?.webhook_secret, atualizado_em: ct?.atualizado_em ?? null, url_webhook: URL_WH_CTEF },
       stone: { configurado: !!st?.access_token, token_final: fim4(st?.access_token), conta: st?.conta_nome ?? null, atualizado_em: st?.atualizado_em ?? null },
       configurado: !!c?.access_token, token_final: fim4(c?.access_token), webhook: !!c?.webhook_secret,
+      cartao_app: !!c?.public_key, public_key_final: fim4(c?.public_key),
       conta: c?.conta_nome ?? null, atualizado_em: c?.atualizado_em ?? null, caixas_com_maquininha: count ?? 0, pode_editar: papel === "dono",
     });
   }
@@ -117,11 +118,20 @@ Deno.serve(async (req) => {
       if (!/^[A-Za-z0-9]{16,128}$/.test(segredo)) return erro("A assinatura secreta do webhook parece incompleta. Copie de novo na página de Webhooks.");
       upd.webhook_secret = segredo;
     }
-    if (!token && !segredo) return erro("Cole o Access Token e/ou a assinatura secreta");
+    // Public Key: só serve para o app do cliente gerar o token do cartão no Mercado Pago (não é segredo)
+    const pk = typeof b.public_key === "string" ? b.public_key.trim() : "";
+    if (pk) {
+      if (!/^APP_USR-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pk)) return erro("Use a Public Key de produção (começa com APP_USR- e não é o Access Token).");
+      const r = await fetch("https://api.mercadopago.com/v1/identification_types?public_key=" + encodeURIComponent(pk), { signal: AbortSignal.timeout(8000) }).catch(() => null);
+      if (r && (r.status === 401 || r.status === 403 || r.status === 404)) return erro("O Mercado Pago não reconheceu essa Public Key. Copie de novo em Credenciais de produção.");
+      upd.public_key = pk;
+    }
+    if (b.remover_public_key === true) upd.public_key = null;
+    if (!token && !segredo && !pk && b.remover_public_key !== true) return erro("Cole o Access Token, a Public Key e/ou a assinatura secreta");
     const { error } = await db.from("integracoes_pagamento_dados").upsert(upd, { onConflict: "empresa_id,provedor" });
     if (error) return erro("Não foi possível salvar", 500);
     const c = await atual();
-    return json({ ok: true, configurado: !!c?.access_token, token_final: fim4(c?.access_token), webhook: !!c?.webhook_secret, conta: c?.conta_nome ?? null });
+    return json({ ok: true, configurado: !!c?.access_token, token_final: fim4(c?.access_token), webhook: !!c?.webhook_secret, cartao_app: !!c?.public_key, conta: c?.conta_nome ?? null });
   }
 
   // estorno total de uma venda paga no cartão da maquininha (devolve o dinheiro ao cliente e o produto ao estoque)
