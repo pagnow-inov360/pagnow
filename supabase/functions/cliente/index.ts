@@ -200,46 +200,6 @@ Deno.serve(async (req) => {
     return json({ token: await novaSessao(c.id) });
   }
 
-  // "Esqueci minha senha": avisa o Painel. A resposta é sempre a mesma, para não revelar quem tem cadastro.
-  if (acao === "esqueci_senha") {
-    if (!uuidOk(b.loja)) return erro("Link da loja inválido");
-    const l = await lojaInfo(b.loja);
-    if (!l) return erro("Loja não encontrada", 404);
-    const cpf = soDig(b.cpf);
-    if (!cpfValido(cpf)) return erro("CPF inválido");
-    const { error } = await db.from("clientes_app").update({ senha_pedida_em: new Date().toISOString() }).eq("empresa_id", l.empresa_id).eq("cpf_hash", await cpfHash(cpf)).eq("ativo", true);
-    if (error) return erro("Não foi possível enviar o pedido. Tente de novo.", 500);
-    return json({ ok: true });
-  }
-
-  // cria a nova senha com o código que o responsável pela loja gerou no Painel (24 h, uso único)
-  if (acao === "nova_senha") {
-    if (!uuidOk(b.loja)) return erro("Link da loja inválido");
-    const l = await lojaInfo(b.loja);
-    if (!l) return erro("Loja não encontrada", 404);
-    const cpf = soDig(b.cpf), codigo = soDig(b.codigo), pin = String(b.pin ?? "");
-    if (!cpfValido(cpf)) return erro("CPF inválido");
-    if (!/^\d{4}$/.test(pin)) return erro("A senha deve ter 4 números");
-    const NAO = "Código incorreto ou vencido. Confira os números ou peça outro à loja.";
-    const { data: c } = await db.from("clientes_app").select("id, tentativas, bloqueado_ate, ativo, senha_cod_hash, senha_cod_expira").eq("empresa_id", l.empresa_id).eq("cpf_hash", await cpfHash(cpf)).maybeSingle();
-    if (!c || !c.ativo) return erro(NAO, 401);
-    if (c.bloqueado_ate && new Date(c.bloqueado_ate) > new Date()) return erro(`Muitas tentativas. Tente de novo em ${Math.ceil((+new Date(c.bloqueado_ate) - Date.now()) / 60000)} min.`, 429);
-    const h = await sha256(`beep-nova-senha:${c.id}:${codigo}`);
-    const vale = codigo.length === 6 && c.senha_cod_hash === h && c.senha_cod_expira && new Date(c.senha_cod_expira) > new Date();
-    if (!vale) {
-      const n = (c.bloqueado_ate ? 0 : c.tentativas) + 1;
-      await db.from("clientes_app").update(n >= MAX_TENT ? { tentativas: 0, bloqueado_ate: new Date(Date.now() + BLOQ_MIN * 60000).toISOString() } : { tentativas: n, bloqueado_ate: null }).eq("id", c.id);
-      return erro(n >= MAX_TENT ? `Muitas tentativas. Tente de novo em ${BLOQ_MIN} min.` : NAO, n >= MAX_TENT ? 429 : 401);
-    }
-    const salt = crypto.randomUUID();
-    // o hash no filtro garante uso único mesmo com dois envios ao mesmo tempo
-    const { data: ok } = await db.from("clientes_app").update({ pin_hash: await pinHash(pin, salt), pin_salt: salt, tentativas: 0, bloqueado_ate: null, senha_pedida_em: null, senha_cod_hash: null, senha_cod_expira: null }).eq("id", c.id).eq("senha_cod_hash", h).select("id");
-    if (!ok?.length) return erro(NAO, 401);
-    // sai de todos os celulares onde a senha antiga estava aberta
-    await db.from("sessoes_cliente").delete().eq("cliente_id", c.id);
-    return json({ token: await novaSessao(c.id) });
-  }
-
   // relatório público do anunciante (link com código secreto da campanha)
   if (acao === "relatorio") {
     if (!uuidOk(b.t)) return erro("Relatório não encontrado", 404);
