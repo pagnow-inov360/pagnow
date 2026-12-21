@@ -100,6 +100,14 @@ const CENARIOS = [
   ['Caixa religa sem internet (lista salva)', () => { const c = { off: false }; c.semInternet = () => c.off; return c; },
     async (pg, reg, cen) => { cen.off = true; await pg.reload(); await pg.waitForTimeout(3000); const t = await tela(pg); await bipar(pg, CHOCO); const t2 = await tela(pg);
       return [t === 'espera' && t2 === 'carrinho', `abriu em ${t}, bipou → ${t2}`]; }],
+  // sem campo focado o Google Teclado não mostra a barra flutuante; o leitor continua valendo (com e sem Enter)
+  ['Leitor sem campo focado (sem a barra do teclado)', () => ({ catalogo: () => ({ ...CAT, loja: 'Villa Solis' }) }),
+    async pg => { const foco = () => pg.evaluate(() => document.activeElement.tagName), itens = () => pg.evaluate(() => document.querySelector('#contItens').textContent);
+      const f1 = await foco(); await bipar(pg, AGUA); const f2 = await foco();
+      await pg.keyboard.type(CHOCO, { delay: 15 }); await pg.waitForTimeout(700); const semEnter = await itens();
+      // último botão tocado continua com o foco: o Enter do leitor não pode apertá-lo
+      await pg.focus('#btnBusca'); await bipar(pg, AGUA); const t = await tela(pg), tot = await itens(), f3 = await foco();
+      return [[f1, f2, f3].every(x => x !== 'INPUT') && /^2 /.test(semEnter) && t === 'carrinho' && /^3 /.test(tot), `foco ${f1}/${f2}/${f3} | sem Enter: ${semEnter} | com botão focado: ${t}, ${tot}`]; }],
   ['Cada bipe renova o tempo de inatividade', () => ({ inatividadeCurta: true }),
     async pg => { for (let i = 0; i < 5; i++) { await bipar(pg, i % 2 ? CHOCO : AGUA); await pg.waitForTimeout(2500); } const passando = await tela(pg), itens = await pg.evaluate(() => document.querySelector('#contItens').textContent); await pg.waitForTimeout(5500); const parado = await tela(pg);
       return [passando === 'carrinho' && /^5 /.test(itens) && parado === 'ruim', `passando produtos: ${passando} com ${itens} | parado: ${parado}`]; }],
