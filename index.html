@@ -816,6 +816,8 @@ if(NATIVO){setTimeout(ajustarFormas,0);const vv=window.beepNativoVoltou;window.b
 $('#descanso').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fecharDescanso();armarDescanso('espera');if(dicaLeitor())falar(FALA_LEITOR);setTimeout(()=>$('#leitor').focus({preventScroll:true}),60)});
 document.addEventListener('keydown',()=>{if($('#descanso').classList.contains('on'))fecharDescanso();const t=document.querySelector('.tela.on');if(t?.id==='espera')armarDescanso('espera')},true);
 function armarInatividade(id){clearTimeout(inativo);if(['carrinho','pagamento','buscaT','vozT'].includes(id))inativo=setTimeout(()=>{if(carrinho.length)cancelar('Tempo esgotado: compra não finalizada');else mostrar('espera')},120000)}
+// cada bipe (leitor ou câmera) renova o tempo parado, igual a um toque: quem só passa produtos não perde a compra
+function renovarTempo(){const t=document.querySelector('.tela.on');if(t&&!pagReal)armarInatividade(t.id)}
 document.addEventListener('pointerdown',()=>{const t=document.querySelector('.tela.on');if(t){armarInatividade(t.id);if(t.id==='espera')armarDescanso('espera')}},{passive:true});
 
 // ---------- ativação ----------
@@ -972,7 +974,7 @@ async function ligarRosto(){let st=null;try{st=await navigator.mediaDevices.getU
 const codDoQr=t=>/[a-z]/i.test(t||'')?((String(t).match(/(\d{8,14})\W*$/)||[])[1]||''):'';
 const leitor=$('#leitor');let buf='',bufTxt='',leitorT=0;const leitorFim=()=>{clearTimeout(leitorT);const q=codDoQr(leitor.value)||codDoQr(bufTxt),v=leitor.value.replace(/\D/g,''),c=q||(v.length>=buf.length?v:buf);buf='';bufTxt='';leitor.value='';if(c.length>=6)lido(c)};leitor.addEventListener('keydown',e=>{if(e.key==='Enter'||e.keyCode===13){e.preventDefault();leitorFim()}else{if(e.key.length===1)bufTxt+=e.key;if(/^\d$/.test(e.key))buf+=e.key}});leitor.addEventListener('input',()=>{clearTimeout(leitorT);if(leitor.value.replace(/\D/g,'').length>=8)leitorT=setTimeout(leitorFim,/[a-z]/i.test(leitor.value)?400:150)});
 document.addEventListener('keydown',e=>{if(document.activeElement===leitor||/INPUT/.test(document.activeElement?.tagName||''))return;if(e.key.length===1)bufTxt=(bufTxt+e.key).slice(-200);if(/^\d$/.test(e.key)){buf+=e.key}else if(e.key==='Enter'&&buf.length>=6){const q=codDoQr(bufTxt);lido(q||buf);buf='';bufTxt=''}else if(e.key==='Enter'){bufTxt=''}});
-function lido(cod){if(toque())return;if(document.querySelector('.tela.on')?.id==='contT'){avisoCont();return}cod=String(cod).replace(/\D/g,'');const t=Date.now();if(cod===ultimoCod&&t-ultimoT<1500)return;ultimoCod=cod;ultimoT=t;const p=porCodigo(cod);if(!p){navigator.vibrate?.(200);toast('Produto não encontrado: '+cod);falar('Produto não encontrado');return}adicionar(p)}
+function lido(cod){if(toque())return;if(document.querySelector('.tela.on')?.id==='contT'){avisoCont();return}cod=String(cod).replace(/\D/g,'');const t=Date.now();if(cod===ultimoCod&&t-ultimoT<1500)return;ultimoCod=cod;ultimoT=t;renovarTempo();const p=porCodigo(cod);if(!p){navigator.vibrate?.(200);toast('Produto não encontrado: '+cod);falar('Produto não encontrado');return}adicionar(p)}
 
 // ---------- leitor de código pela câmera frontal (opção por loja no Painel) ----------
 // O tablet é fixo: o cliente mostra o código do produto para a câmera da frente, a mesma que já filma a compra.
