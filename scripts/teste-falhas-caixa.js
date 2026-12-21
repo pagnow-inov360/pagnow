@@ -43,6 +43,8 @@ async function abrirCaixa(b, base, cen) {
     localStorage.setItem('bp-loja', JSON.stringify({ id: 'teste', nome: 'Loja Teste' }));
     localStorage.setItem('bp-voz', 'false');
   });
+  // encurta os 2 min de inatividade para 6 s neste cenário
+  if (cen.inatividadeCurta) await ctx.addInitScript(() => { const st = window.setTimeout; window.setTimeout = (fn, ms, ...a) => st(fn, ms === 120000 ? 6000 : ms, ...a); });
   await ctx.route(/supabase\.co|openai|googleapis/, async route => {
     const url = route.request().url();
     let corpo = {}; try { corpo = JSON.parse(route.request().postData() || '{}'); } catch (e) {}
@@ -98,6 +100,9 @@ const CENARIOS = [
   ['Caixa religa sem internet (lista salva)', () => { const c = { off: false }; c.semInternet = () => c.off; return c; },
     async (pg, reg, cen) => { cen.off = true; await pg.reload(); await pg.waitForTimeout(3000); const t = await tela(pg); await bipar(pg, CHOCO); const t2 = await tela(pg);
       return [t === 'espera' && t2 === 'carrinho', `abriu em ${t}, bipou → ${t2}`]; }],
+  ['Cada bipe renova o tempo de inatividade', () => ({ inatividadeCurta: true }),
+    async pg => { for (let i = 0; i < 5; i++) { await bipar(pg, i % 2 ? CHOCO : AGUA); await pg.waitForTimeout(2500); } const passando = await tela(pg), itens = await pg.evaluate(() => document.querySelector('#contItens').textContent); await pg.waitForTimeout(5500); const parado = await tela(pg);
+      return [passando === 'carrinho' && /^5 /.test(itens) && parado === 'ruim', `passando produtos: ${passando} com ${itens} | parado: ${parado}`]; }],
   ['Servidor lento (20 s) ao abrir', () => ({ catalogo: () => new Promise(ok => setTimeout(() => ok(CAT), 20000)) }),
     async pg => [await tela(pg) === 'espera', `tela ${await tela(pg)}`]],
 ];
