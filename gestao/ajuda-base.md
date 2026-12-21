@@ -820,7 +820,7 @@ O caixa se reinicia sozinho **a cada 3 dias, às 2h**, só se estiver parado (se
 ## Trava antifurto do tablet
 
 Liga em Caixas e segurança › Aparelhos › caixa › Quiosque › **Trava antifurto** (precisa do quiosque ligado).
-- Dispara a sirene quando o tablet sai do carregador e se mexe, perde o Wi-Fi da loja depois de sair do carregador, ou é desligado sem PIN.
+- Dispara a sirene quando o tablet sai do carregador e se mexe, perde o Wi-Fi da loja depois de sair do carregador, ou é desligado sem PIN e religado fora do carregador. Desligar e religar no carregador (reiniciar no lugar) não toca a sirene: só manda o aviso ao dono na hora em que desliga.
 - Durante o alarme grava vídeo e áudio (até 3 minutos, guardados 30 dias, só dono e gerente veem) e avisa no celular.
 - **Desarmar ou fazer manutenção:** PIN do gerente no tablet (30 minutos de manutenção) ou pelo Painel.
 - Bloquear o botão de desligar só funciona com o tablet em **proteção total** (tablet preparado do zero pelo QR de preparação).
