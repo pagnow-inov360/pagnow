@@ -1125,7 +1125,8 @@ async function aprovar(){const v={id:vendaId,iniciada_em:iniciada,itens:carrinho
 // ---------- cartão na maquininha Mercado Pago Point (cobrança pelo servidor, sem Bluetooth) ----------
 const API_CARTAO=API.replace(/\/pdv$/,'/cartao');
 let mpCfg=null;
-async function apiCartao(acao,corpo={}){const r=await fetch(API_CARTAO,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({acao,...corpo})});const j=await r.json().catch(()=>({erro:'Resposta inválida'}));if(r.status===401){desativar(true);throw new Error(j.erro)}if(!r.ok){const e=new Error(j.erro||'Erro');e.status=r.status;throw e}return j}
+// ms: tempo máximo de espera (servidor travado não prende o cliente na tela)
+async function apiCartao(acao,corpo={},ms=0){const ctl=ms&&typeof AbortController==='function'?new AbortController():null;const tm=ctl?setTimeout(()=>ctl.abort(),ms):0;let r;try{r=await fetch(API_CARTAO,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({acao,...corpo}),...(ctl?{signal:ctl.signal}:{})})}catch(e){if(ctl&&ctl.signal.aborted)throw new Error('O sistema demorou para responder. Toque em Tentar de novo.');throw e}finally{clearTimeout(tm)}const j=await r.json().catch(()=>({erro:'Resposta inválida'}));if(r.status===401){desativar(true);throw new Error(j.erro)}if(!r.ok){const e=new Error(j.erro||'Erro');e.status=r.status;throw e}return j}
 // mantém a maquininha acordada: com o caixa parado (tela inicial, carrinho vazio, ninguém mexendo há 2 min),
 // pergunta ao servidor a cada 5 min (o servidor decide o intervalo, hoje 15 min) e ele manda um "teste de conexão" para a Point e cancela na hora (nunca vira venda)
 let ultToque=Date.now(),ultSinalPoint=0;
@@ -1154,7 +1155,8 @@ function maqModo(t){if(t.virtual)return 'modo caixa (PDV)';if(t.modo==='PDV')ret
 async function cobrarMP(f,maq){if(pagReal)return;clearTimeout(inativo);
  pagReal={mp:true,forma:f,cobranca:null,cancelando:false,inicio:Date.now(),reserva:maq==='reserva'};
  telaCobranca('Preparando o pagamento…','Aguarde um instante');
- let r;try{r=await apiCartao('iniciar',{venda_id:vendaId,iniciada_em:iniciada,maior18_em:maior18Em,forma:f,maquininha:maq==='reserva'?'reserva':'principal',cupom:cupom?.codigo||null,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))})}
+ let r;try{r=await apiCartao('iniciar',{venda_id:vendaId,iniciada_em:iniciada,maior18_em:maior18Em,forma:f,maquininha:maq==='reserva'?'reserva':'principal',cupom:cupom?.codigo||null,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))},25000)}
+ // 25 s sem resposta: libera a tela. Tentar de novo é seguro: o servidor reaproveita a cobrança desta venda (nunca cobra duas vezes)
  catch(e){pagReal=null;if(cupom)refrescarCupom();telaCobranca('Não foi possível iniciar o pagamento',navigator.onLine?e.message:'Sem internet no caixa.',btnsFalha());ligarFalha(f);falar('Não foi possível iniciar o pagamento.');return}
  pagReal.cobranca=r.cobranca;pagReal.total=r.total;$('#totalPag').textContent=brl(r.total);
  if(mpTratar(r))return;
