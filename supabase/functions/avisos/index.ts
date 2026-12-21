@@ -230,7 +230,7 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
     const [fase, motivo] = tipoIn.split(":");
     const atraso = reaberto ? " Este aviso chegou atrasado: o tablet estava sem internet." : "";
     const ch = "alarme-" + d.id + "-" + fase;
-    if (fase === "desligando") av = { titulo: `Tablet desligado sem PIN: ${nome}`, texto: `Desligaram o tablet do caixa às ${quando} sem o PIN. Confira a câmera da loja. Quando ele ligar de novo, a sirene toca e a câmera grava.${atraso}`, tela: "cx", chave: ch };
+    if (fase === "desligando") av = { titulo: `Tablet desligado sem PIN: ${nome}`, texto: `Desligaram o tablet do caixa às ${quando} sem o PIN. Confira a câmera da loja. Se ele religar fora do carregador, a sirene toca e a câmera grava.${atraso}`, tela: "cx", chave: ch };
     else if (fase === "desarmado") av = { titulo: `Alarme desarmado: ${nome}`, texto: `O alarme do tablet foi desarmado com o PIN às ${hora(new Date().toISOString())}. A trava volta sozinha em 30 minutos.`, tela: "vid", chave: ch };
     else if (motivo === "teste") av = { titulo: `Teste do alarme: ${nome}`, texto: `O alarme antifurto foi testado às ${quando}. Se você recebeu este aviso, está funcionando. O vídeo do teste fica em Vídeos de segurança.`, tela: "vid", chave: ch };
     else if (motivo === "religou") av = { titulo: `ALARME: tablet religado sem PIN em ${nome}`, texto: `O tablet do caixa foi desligado sem o PIN e ligou de novo às ${quando}. A sirene está tocando e a câmera grava vídeo e áudio. Veja em Vídeos de segurança.${atraso}`, tela: "vid", chave: ch };

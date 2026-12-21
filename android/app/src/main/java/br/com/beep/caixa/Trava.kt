@@ -34,7 +34,8 @@ import kotlin.math.sqrt
  * - Saiu do carregador: aviso na tela "recoloque no carregador" (fase "pre") e o sensor de movimento passa a vigiar.
  * - Saiu do carregador E foi mexido/levantado: ALARME (sirene no máximo, tela vermelha, o caixa grava vídeo e áudio
  *   e avisa o dono). Só tirar da tomada (queda de energia) não dispara a sirene.
- * - Desligado ou reiniciado sem o PIN: avisa na hora (se ainda houver internet) e, quando religar, dispara o alarme.
+ * - Desligado ou reiniciado sem o PIN: avisa na hora (se ainda houver internet) e, quando religar, dispara o alarme,
+ *   menos quando desligou e religou no carregador (reiniciado no lugar, sem sair da loja): aí só o aviso.
  * - Desarma com o PIN do quiosque: fica 30 min em manutenção (o abastecedor pode mexer no tablet).
  *
  * A gravação, o envio do vídeo e o aviso ao dono são feitos pelo site do caixa (window.beepTrava).
@@ -79,10 +80,18 @@ object Trava : SensorEventListener {
         // estava em alarme quando o app fechou: continua em alarme
         val salvo = prefs.getString("estado", "normal") ?: "normal"
         if (salvo == "alarme") ui.postDelayed({ disparar(prefs.getString("motivo", "movimento") ?: "movimento", reaviso = true) }, 4000)
-        // desligaram o tablet sem o PIN: ao religar, alarme
+        // desligaram o tablet sem o PIN: ao religar, alarme, a não ser que ele nunca tenha saído do carregador
         else if (prefs.getBoolean("desligou", false)) {
-            prefs.edit().remove("desligou").apply()
-            if (ligada && Quiosque.ligado) ui.postDelayed({ disparar("religou") }, 6000)
+            val estavaNaTomada = prefs.getBoolean("desligou_na_tomada", false)
+            prefs.edit().remove("desligou").remove("desligou_na_tomada").apply()
+            when {
+                !ligada || !Quiosque.ligado -> {}
+                emManutencao() -> Diag.log("trava: religou em manutenção (PIN), sem alarme")
+                // desligou e religou no carregador: alguém reiniciou o tablet no lugar (teste, travamento). O dono
+                // já foi avisado na hora de desligar; sirene só se ele religar fora do carregador.
+                estavaNaTomada && naTomada() -> Diag.log("trava: religou no carregador (não saiu do lugar), sem alarme")
+                else -> ui.postDelayed({ disparar("religou") }, 6000)
+            }
         } else if (!naTomada() && armada()) ui.postDelayed({ saiuDaTomada() }, 2000)
     }
 
@@ -156,8 +165,9 @@ object Trava : SensorEventListener {
         if (!ligada || !Quiosque.ligado || emManutencao() || Quiosque.emPausa()) return
         // bateria acabando (queda de energia longa): o Android desliga sozinho, não é furto
         if (!naTomada() && bateria() <= 3) { Diag.log("trava: desligou por bateria"); return }
-        prefs.edit().putBoolean("desligou", true).commit()
-        Diag.log("trava: tablet desligando sem PIN")
+        val tomada = naTomada()
+        prefs.edit().putBoolean("desligou", true).putBoolean("desligou_na_tomada", tomada).commit()
+        Diag.log("trava: tablet desligando sem PIN (${if (tomada) "no carregador" else "fora do carregador"})")
         try { aoMudar?.invoke("desligando", "desligou") } catch (_: Throwable) {}
     }
 
