@@ -244,12 +244,13 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
     const pct = Number(tipoIn.split(":")[1]);
     av = { titulo: `Tablet com bateria baixa: ${nome}`, texto: `O tablet do caixa está com ${Number.isFinite(pct) ? pct + "%" : "pouca bateria"} e não está carregando (${quando}). Confira o carregador e o hub: sem carga ele desliga e o caixa para.`, tela: "cx", chave: "bateria-" + d.id };
   }
-  // compra no cartão (ou Pix) sem aprovação: gatilho cartao_nao_aprovado em cobrancas_cartao; tipo = "status:valor:forma:cobranca"
+  // falha do sistema no pagamento: a função cartao chama (avisarFalha), no máximo 1 por caixa a cada 30 min
   else if (evento === "cartao") {
-    const [st, valor, forma, cob] = tipoIn.split(":");
+    // falha do SISTEMA no pagamento (não é recusa do banco): forma:valor:provedor:cobrança:motivo
+    const [forma, valor, prov, cob, ...resto] = tipoIn.split(":");
     const v = Number(valor), qual = forma === "pix" ? "Pix" : forma === "debito" ? "débito" : forma === "credito" ? "crédito" : "cartão";
-    const motivo = st === "recusado" ? "foi recusada pelo banco ou pela maquininha" : st === "expirado" ? "não foi paga a tempo (tempo esgotado)" : "falhou no sistema de pagamento";
-    av = { titulo: `${forma === "pix" ? "Pix" : "Cartão"} não aprovado: ${nome}`, texto: `Uma compra de ${Number.isFinite(v) ? brlC(v) : "valor não informado"} no ${qual} às ${quando} ${motivo}. Se acontecer de novo, confira a maquininha e o Painel › Caixas.`, tela: "cx", chave: "cartao-" + (cob || d.id) };
+    const onde = prov === "connecttef" ? "Na maquininha: abra o app ConnectTEF e deixe ele na tela, confira o Wi-Fi e a tomada." : prov === "mercadopago" && forma !== "pix" ? "Confira se a maquininha está ligada, acesa e com internet." : "Se repetir, confira a internet da loja e o Painel › Caixas.";
+    av = { titulo: `Falha no pagamento: ${nome}`, texto: `Uma compra${Number.isFinite(v) && v > 0 ? ` de ${brlC(v)}` : ""} no ${qual} às ${quando} não foi concluída por falha do sistema: ${resto.join(":") || "erro sem detalhe"}. O caixa pediu ao cliente para tentar de novo. ${onde}`, tela: "cx", chave: "cartao-" + (cob || d.id) };
   }
   else if (evento === "sistema") av = { titulo: `Sistema fora do ar: ${nome}`, texto: `O PagNow saiu da tela às ${quando} e o tablet está liberado. Confira a câmera da loja e volte o PagNow para a tela.`, tela: "cx", chave };
   else av = {

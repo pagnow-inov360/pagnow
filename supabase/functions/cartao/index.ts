@@ -43,6 +43,34 @@ const erro = (m: string, s = 400, extra: Record<string, unknown> = {}) => json({
 const uuidOk = (s: unknown) => typeof s === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const agora = () => new Date().toISOString();
 
+// falha do SISTEMA no pagamento (maquininha/Mercado Pago/ConnectTEF/Stone sem resposta ou com erro, Pix sem QR):
+// avisa o dono/gerente no celular, no máximo 1 aviso por caixa a cada 30 min. Recusa normal do banco NÃO avisa (Tom, 21/12).
+const FALHA_AVISO_MIN = 30;
+const FALHA_MARCA = " [falha do sistema]";
+async function avisarFalha(d: any, cob: any, prov: string, motivoTxt: string) {
+  try {
+    const desde = new Date(Date.now() - FALHA_AVISO_MIN * 60_000).toISOString();
+    let q = db.from("cobrancas_cartao").select("id", { count: "exact", head: true }).eq("dispositivo_id", d.id)
+      .like("erro", "%" + FALHA_MARCA).gte("atualizado_em", desde);
+    if (cob?.id) q = q.neq("id", cob.id);
+    const { count } = await q;
+    if (cob?.id) await db.from("cobrancas_cartao").update({ erro: motivoTxt.slice(0, 300) + FALHA_MARCA }).eq("id", cob.id);
+    if (count) return false;
+    const { data: chave } = await db.rpc("fiscal_chave_interna");
+    const tipo = [cob?.forma ?? "", cob?.valor ?? 0, prov, cob?.id ?? "", motivoTxt.replace(/\s+/g, " ").slice(0, 160)].join(":");
+    const r = await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/avisos", {
+      method: "POST", signal: AbortSignal.timeout(15_000),
+      headers: { "Content-Type": "application/json", "x-beep-interno": String(chave ?? "") },
+      body: JSON.stringify({ acao: "caixa", dispositivo: d.id, evento: "cartao", tipo, desde: agora() }),
+    });
+    return r.ok;
+  } catch { return false; /* aviso é extra: nunca atrapalha a venda */ }
+}
+// roda depois de responder ao caixa: o aviso nunca atrasa a resposta do pagamento
+function noFundo(p: Promise<unknown>) {
+  const er = (globalThis as any).EdgeRuntime;
+  if (er?.waitUntil) er.waitUntil(p); else p.catch(() => {});
+}
 // ---------- credencial de cada empresa ----------
 const credCache = new Map<string, { token: string; segredo: string; t: number }>();
 async function credencial(empresaId: string) {
@@ -774,18 +802,23 @@ Deno.serve(async (req) => {
       iniciada_em: dataOk(b.iniciada_em), maior18_em: dataOk(b.maior18_em), terminal_id: term, provedor: prov, status: "criando",
     }).select("*").single();
     if (error?.code === "23505") return erro("Já há um pagamento em andamento neste caixa", 409);
-    if (error || !cob) return erro("Não foi possível registrar a cobrança", 500);
+    if (error || !cob) {
+      noFundo(avisarFalha(d, { forma, valor: cp ? cp.total : c0.total }, prov, "o servidor do PagNow não conseguiu registrar a cobrança"));
+      return erro("Não foi possível registrar a cobrança", 500);
+    }
 
     const r = await enviarOrdem(cob, tk);
     const marca = prov === "stone" ? "da Stone" : prov === "connecttef" ? "do ConnectTEF" : "do Mercado Pago";
     if (r.status === 0) {
       // não sabemos se a maquininha recebeu: a cobrança fica "criando" e a próxima tentativa reencontra o pedido pela mesma chave
       await db.from("cobrancas_cartao").update({ erro: msgMp(r), atualizado_em: agora() }).eq("id", cob.id);
+      noFundo(avisarFalha(d, cob, prov, `sem resposta ${marca} ao enviar a cobrança (${msgMp(r)})`));
       return erro(`Sem resposta ${marca}. Tente de novo.`, 504, { cobranca: cob.id });
     }
     if (!r.ok || !r.corpo?.id) {
       const m = prov === "stone" ? msgStone(r) : prov === "connecttef" ? msgCtef(r) : msgMp(r);
       await db.from("cobrancas_cartao").update({ status: "falhou", erro: m, atualizado_em: agora() }).eq("id", cob.id);
+      noFundo(avisarFalha(d, cob, prov, `${forma === "pix" ? "o Mercado Pago não gerou o Pix" : "a maquininha não recebeu a cobrança"} (${m})`));
       return erro((forma === "pix" ? "O Mercado Pago não gerou o Pix: " : "A maquininha não recebeu a cobrança: ") + m, 502);
     }
     const { data: c1 } = await db.from("cobrancas_cartao").update({ mp_order_id: String(r.corpo.id), erro: null, atualizado_em: agora() }).eq("id", cob.id).select("*").single();
@@ -796,6 +829,7 @@ Deno.serve(async (req) => {
       // sem QR não há como pagar: cancela para não deixar um Pix aberto
       await cancelarNoMp(fim, tk);
       await atualizar(fim, tk, true);
+      noFundo(avisarFalha(d, fim, "mercadopago", "o Mercado Pago não devolveu o QR do Pix"));
       return erro("O Mercado Pago não devolveu o QR do Pix. Tente de novo.", 502);
     }
     return json({ ...resposta(fim), pix_qr: pix.qr, pix_qr_img: pix.img });
