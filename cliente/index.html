@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src * data: blob: 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src * data: blob: 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://sdk.mercadopago.com https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -97,6 +97,20 @@ h1,h2,h3{font-family:Manrope,Inter,sans-serif;letter-spacing:-.015em}
 .ads-pontos{display:flex;justify-content:center;gap:6px;margin-top:10px}.ads-pontos i{width:6px;height:6px;border-radius:3px;background:var(--k3);transition:.25s}.ads-pontos i.on{width:18px;background:var(--y)}
 .ad-grade{grid-column:1/-1;aspect-ratio:2/1}
 .ad-ok{margin-top:22px;aspect-ratio:16/9;width:100%}
+.formas{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.forma{display:grid;justify-items:center;gap:4px;padding:14px 10px 12px;border-radius:16px;border:2px solid var(--line);background:var(--k1);text-align:center}.forma svg{color:var(--mu);margin-bottom:2px}.forma b{font-size:16px}.forma small{color:var(--mu);font-size:12.5px}
+.forma.on{border-color:var(--y);background:rgba(var(--yr),.07)}.forma.on svg{color:var(--y)}
+.cartao-box{display:grid;gap:12px;margin-bottom:14px;padding:14px;border-radius:18px;background:var(--k1);border:1px solid var(--line)}
+.ccs{display:grid;gap:8px}.cc{display:grid;grid-template-columns:44px minmax(0,1fr) 22px;gap:12px;align-items:center;min-height:60px;padding:8px 14px 8px 10px;border-radius:14px;border:1.5px solid var(--line);background:var(--k2);text-align:left}
+.cc.on{border-color:var(--y)}.cc i{width:22px;height:22px;border-radius:50%;border:2px solid var(--k3)}.cc.on i{border:6px solid var(--y)}
+.cc-b{width:44px;height:30px;border-radius:7px;background:#fff;display:grid;place-items:center;color:#18181b;overflow:hidden;flex:none}.cc-b img{max-width:34px;max-height:22px}.cc-b svg{width:24px;height:24px}.cc-mais{background:var(--k3);color:var(--y);font:800 22px Manrope,Inter,sans-serif}
+.cc-t{min-width:0}.cc-t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cc-t small{color:var(--mu);font-size:13px}
+.cc-novo{display:grid;gap:12px}.cc-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mpf{height:54px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--k2);display:flex;align-items:center}.mpf iframe{width:100%!important;height:30px!important;border:0}
+.mpf-cvv{max-width:180px}.campo .dica{font-size:12.5px;color:var(--mu);font-weight:400;min-height:0}
+.cc-seg{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;color:var(--mu);line-height:1.45;margin:0}.cc-seg svg{width:16px;height:16px;flex:none;margin-top:1px}
+.cc-item{grid-template-columns:44px minmax(0,1fr) auto}.cc-item .n small{display:block;color:var(--mu);font-size:13px;font-weight:400}
+.cc-rem{min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);color:var(--mu);font-weight:600;font-size:14px}.cc-rem.conf{border-color:#ff8a80;color:#ff8a80}
 /* contingência, Pix e 18+ */
 .cont{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,rgba(var(--yr),.16),rgba(var(--yr),.05));border:1px solid rgba(var(--yr),.4);margin-bottom:14px}
 .cont .ic{width:36px;height:36px;border-radius:11px;background:var(--y);color:var(--yt);display:grid;place-items:center;flex:none}.cont .ic svg{width:20px;height:20px}
@@ -104,7 +118,7 @@ h1,h2,h3{font-family:Manrope,Inter,sans-serif;letter-spacing:-.015em}
 .cont.on{background:linear-gradient(135deg,rgba(34,197,94,.16),rgba(34,197,94,.05));border-color:rgba(34,197,94,.4);align-items:flex-start}.cont.on .ic{background:var(--ok);color:#06240f}
 .cont .x{margin-left:auto;color:var(--mu);font-size:22px;line-height:1;padding:0 2px 0 8px;align-self:flex-start}
 .forma-pix{display:flex;gap:14px;align-items:center;padding:14px 16px;border-radius:16px;border:2px solid var(--y);background:rgba(var(--yr),.07);margin-bottom:12px}
-.cupom{margin:0 0 12px}.cupom-abrir{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;border-radius:16px;border:2px dashed rgba(var(--yr),.5);color:var(--y);font-weight:700;font-size:16px}
+#cupomBox.cupom{display:block;width:auto;margin:0 0 12px;padding:0;background:none;border:0;border-radius:0;font:inherit;letter-spacing:normal;color:inherit}#ccErr:empty{display:none}.cupom-abrir{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;border-radius:16px;border:2px dashed rgba(var(--yr),.5);color:var(--y);font-weight:700;font-size:16px}
 .cupom-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}.cupom-form input{min-height:54px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--k2);font:800 19px Manrope,Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);outline:none;width:100%}.cupom-form input:focus{border-color:var(--y)}.cupom-form .btn{width:auto;padding:0 20px;min-height:54px}
 .cupom-err{color:#fca5a5;font-size:14px;font-weight:600;margin-top:8px;min-height:0}
 .cupom-ok{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:16px;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.4)}.cupom-ok svg{flex:none;color:var(--ok)}.cupom-ok span{flex:1;min-width:0}.cupom-ok b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cupom-ok small{color:var(--mu);font-size:13px}.cupom-ok .num{font:800 18px Manrope,Inter,sans-serif;color:var(--ok);white-space:nowrap}.cupom-ok button{flex:none;min-height:40px;padding:0 12px;border-radius:10px;background:var(--k3);font-size:13px;font-weight:600}
@@ -186,7 +200,7 @@ async function api(acao,dados={}){const r=await fetch(API,{method:'POST',headers
  if(!r.ok)throw new Error(j.erro||'Não foi possível concluir');return j}
 async function apiPag(acao,dados={}){const r=await fetch(API_PAG,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({acao,caixa:caixaQr(),...dados})});let j={};try{j=await r.json()}catch(e){}
  if(r.status===401){token=null;ls.del('bc-token');telaEntrada('entrar','Sua sessão expirou. Entre de novo.');throw new Error('sessão')}
- if(!r.ok){const e=new Error(j.erro||'Não foi possível concluir');e.status=r.status;throw e}return j}
+ if(!r.ok){const e=new Error(j.erro||'Não foi possível concluir');e.status=r.status;e.dados=j;throw e}return j}
 // termos e privacidade da empresa que opera esta loja (white label)
 const termosUrl=(h='')=>'../termos/'+(loja?.id?'?l='+encodeURIComponent(loja.id):'')+h;
 const ICON={cadeado:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',coracao:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>',sino:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',prod:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>',
@@ -265,7 +279,7 @@ async function telaFicha(cod){fichaCod=null;$('#nav').style.display='none';
 async function iniciar(){if(!token){telaEntrada(ls.get('bc-ja',false)?'entrar':'cadastrar');return}
  try{me=await api('me');ls.set('bc-ja',true);loja={...loja,id:me.loja.id,nome:me.loja.nome,logo:me.loja.logo||null,cor:me.loja.cor??loja.cor??null,tema:me.loja.tema??loja.tema??null,empresa:me.loja.empresa||loja.empresa};ls.set('bc-loja',loja);marcaDoApp()}catch(e){if(e.message!=='sessão')telaErro(e.message);return}
  if(!me.termos_ok){telaTermos();return}
- if(me.perm.contingencia)aba='ler';const px=ls.get('bc-pix',null);if(px){await carregarCat();telaPix(px);return}if(cat)render();await Promise.all([carregarCat(),carregarPend(),carregarAds()]);render()}
+ if(me.perm.contingencia)aba='ler';const px=ls.get('bc-pix',null);if(px){await carregarCat();telaPix(px);return}if(cat)render();await Promise.all([carregarCat(),carregarPend(),carregarAds(),carregarCartao()]);render()}
 function telaTermos(){$('#nav').style.display='none';$('#app').innerHTML=`${logoImg()}<div class="card" style="margin-top:24px;display:grid;gap:14px"><h1 style="font-size:22px">Atualizamos nossos termos</h1><p class="mu">Para continuar usando o app, confira e aceite os Termos de uso e a Política de privacidade. Em resumo: usamos só o necessário para suas compras, não vendemos seus dados, a câmera e a voz do caixa servem só para a compra e a segurança, e agora você mesmo pode baixar ou excluir seus dados em Minha conta.</p>
   <a class="btn" href="${termosUrl()}" target="_blank">Ler os termos completos</a><label class="aceite"><input type="checkbox" id="acT"><span>Li e aceito os Termos de uso e a Política de privacidade.</span></label><button class="btn y" id="okT" disabled>Continuar</button></div>`;
  $('#acT').onchange=e=>$('#okT').disabled=!e.target.checked;$('#okT').onclick=async()=>{$('#okT').disabled=true;try{await api('aceitar_termos');me.termos_ok=true;iniciar()}catch(e){toast(e.message);$('#okT').disabled=false}}}
@@ -302,7 +316,7 @@ const qtdCar=()=>carrinho.reduce((s,i)=>s+i.q,0),brutoCar=()=>carrinho.reduce((s
 function nav(){const it=[['produtos','Produtos',ICON.prod],['ler','Ler código',ICON.ler]];if(me.perm.pendente)it.push(['pendentes','A pagar',ICON.pend,pend.length]);if(me.perm.compra)it.push(['carrinho','Carrinho',ICON.car,qtdCar()]);it.push(['conta','Conta',ICON.conta]);
  const n=$('#nav');n.style.display='flex';n.innerHTML=it.map(([k,t,ic,b])=>`<button class="${aba===k?'on':''}" data-a="${k}">${ic}${t}${b?`<span class="badge">${b}</span>`:''}</button>`).join('');
  n.querySelectorAll('button').forEach(b=>b.onclick=()=>{pararCam();aba=b.dataset.a;render();window.scrollTo(0,0)})}
-function render(){if(!me)return;emPix=false;clearTimeout(pixLoop);nav();({produtos:telaProdutos,ler:telaLer,pendentes:telaPend,carrinho:telaCarrinho,conta:telaConta})[aba]();
+function render(){if(!me)return;desmontarCampos();emPix=false;clearTimeout(pixLoop);nav();({produtos:telaProdutos,ler:telaLer,pendentes:telaPend,carrinho:telaCarrinho,conta:telaConta})[aba]();
  const xo=$('#xOnline');if(xo)xo.onclick=()=>{ls.del('bc-cont-visto');xo.parentNode.remove()}}
 const hora=d=>new Date(d).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 // depois da contingência: avisa que a loja voltou a ficar online (só para quem viu a compra liberada, por até 3 h)
@@ -400,7 +414,7 @@ function telaCarrinho(){const itens=carrinho.map(i=>({...i,p:cat.find(x=>x.id===
  $('#app').innerHTML=cabeca('Carrinho','Pague aqui mesmo, antes de sair da loja')+faixaCont()+(itens.length?`<div class="lista">${itens.map(i=>`<div class="item">${foto(i.p,'th')}<span class="n">${esc(bonito(i.p.nome))}<small class="num">${dPr(i.id).desconto?`<s>${brl(i.p.preco*i.q)}</s> ${brl(i.p.preco*i.q-dPr(i.id).desconto)} <em class="i-pr">${esc(cpr.aplicadas.find(a=>a.id===dPr(i.id).promocao_id)?.nome||'Promoção')}</em>`:brl(i.p.preco*i.q)}</small></span><span class="qtd"><button data-d="-1" data-id="${i.id}" aria-label="Menos">−</button><b class="num">${i.q}</b><button data-d="1" data-id="${i.id}" aria-label="Mais">+</button></span></div>`).join('')}</div>
   ${cpr.desconto?`<div class="economia"><span>Economia nas promoções</span><b class="num">− ${brl(cpr.desconto)}</b></div>`:''}<div class="total"><span class="mu">Total</span><span>${cupomApp?`<s class="num">${brl(totCar())}</s>`:''}<b class="num">${brl(tot)}</b></span></div><div class="cupom" id="cupomBox">${cupomHtml()}</div>${zero?'':blocoPagar()}<button class="btn y" id="pagar">${zero?'Finalizar compra':'Pagar '+brl(tot)}</button>`:'<p class="vazio">Seu carrinho está vazio.<br>Adicione produtos pela lista ou lendo o código.</p>');
  document.querySelectorAll('.qtd button').forEach(b=>b.onclick=()=>{const x=carrinho.find(i=>i.id===b.dataset.id);x.q+= +b.dataset.d;if(x.q<=0)carrinho=carrinho.filter(i=>i!==x);if(!carrinho.some(i=>cat.find(p=>p.id===i.id)?.maior18))ls.del('bc-18em');salvarCar();if(!carrinho.length)cupomApp=null;render();if(cupomApp)conferirCupom(cupomApp.codigo,true)});
- ligarFormas();ligarCupom();const bp=$('#pagar');if(bp)bp.onclick=()=>zero?finalizarCupom():pagar(null)}
+ ligarFormas();ligarCupom();const bp=$('#pagar');if(bp)bp.onclick=()=>zero?finalizarCupom():pagarForma(null)}
 // ---------- cupom de desconto: o app guarda só o código; o desconto é conferido no servidor ----------
 let cupomApp=null,cupomAberto=false;
 const ICO_CUPOM='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5V9a3 3 0 0 0 0 6v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V15a3 3 0 0 0 0-6z"/><path d="M15 5v2.5M15 10.75v2.5M15 16.5V19" stroke-linecap="round"/></svg>';
@@ -425,8 +439,83 @@ async function finalizarCupom(){const bt=$('#pagar');if(!cupomApp||!me.perm.comp
   const r=await apiPag('app_finalizar_cupom',{pedido,maior18_em:m18,cupom:cupomApp.codigo,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))});
   pago(r.total,null,'Cupom '+cupomApp.codigo)}
  catch(e){if(e.status===428)ls.del('bc-18em');if(e.message!=='sessão'){toast(e.message);if(e.status===409)conferirCupom(cupomApp?.codigo,true)}if(bt){bt.disabled=false;bt.textContent='Finalizar compra'}}}
-function blocoPagar(){return `<div class="forma-pix">${ICON.pix}<span><b>Pix</b><small>Pague pelo app do seu banco. A confirmação chega aqui na hora.</small></span></div>`}
-function ligarFormas(){}
+// ---------- cartão (crédito ou débito) pelo Mercado Pago ----------
+// O número do cartão é digitado em campos do próprio Mercado Pago (iframes): nunca passa pelo app nem pelo servidor da loja.
+// O cartão salvo fica no Mercado Pago; aqui só aparecem bandeira e 4 últimos dígitos. O código de segurança é pedido a cada compra.
+let cartaoCfg=null,cartaoSel=null,mpSdk=null,mpCampos=[],mpBin=null,mpMetodo=null,cartaoCarregando=null;
+const ICO_CARTAO='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>';
+const nomeBand=b=>({master:'Mastercard',visa:'Visa',elo:'Elo',amex:'Amex',hipercard:'Hipercard',debmaster:'Mastercard Débito',debvisa:'Visa Débito',debelo:'Elo Débito',cabal:'Cabal'})[b]||(b?b.charAt(0).toUpperCase()+b.slice(1):'Cartão');
+async function carregarCartao(forcar){if(cartaoCfg&&!forcar)return cartaoCfg;if(cartaoCarregando)return cartaoCarregando;
+ cartaoCarregando=apiPag('app_cartao_info').then(r=>{cartaoCfg=r;if(cartaoSel&&cartaoSel!=='novo'&&!(r.cartoes||[]).some(c=>c.id===cartaoSel))cartaoSel=null;return r}).catch(()=>cartaoCfg||{disponivel:false}).finally(()=>{cartaoCarregando=null});return cartaoCarregando}
+function sdkMp(){if(mpSdk)return Promise.resolve(mpSdk);return new Promise((res,rej)=>{const fim=()=>{try{mpSdk=new window.MercadoPago(cartaoCfg.public_key,{locale:'pt-BR'});res(mpSdk)}catch(e){rej(e)}};
+ if(window.MercadoPago)return fim();const s=document.createElement('script');s.src='https://sdk.mercadopago.com/js/v2';s.onload=fim;s.onerror=()=>rej(new Error('sdk'));document.head.appendChild(s)})}
+function desmontarCampos(){for(const f of mpCampos){try{f.unmount()}catch(e){}}mpCampos=[]}
+const estiloCampo={color:'#f5f5f5',placeholderColor:'#71717a',fontSize:'17px',fontFamily:'Inter, system-ui, sans-serif',fontWeight:'500'};
+function blocoPagar(){const card=!!cartaoCfg?.disponivel;
+ if(!card)return `<div class="forma-pix">${ICON.pix}<span><b>Pix</b><small>Pague pelo app do seu banco. A confirmação chega aqui na hora.</small></span></div>`;
+ if(formaSel!=='cartao')formaSel='pix';
+ return `<div class="formas" role="radiogroup" aria-label="Forma de pagamento"><button class="forma${formaSel==='pix'?' on':''}" role="radio" aria-checked="${formaSel==='pix'}" data-forma="pix">${ICON.pix}<b>Pix</b><small>App do banco</small></button><button class="forma${formaSel==='cartao'?' on':''}" role="radio" aria-checked="${formaSel==='cartao'}" data-forma="cartao">${ICO_CARTAO}<b>Cartão</b><small>Crédito ou débito</small></button></div>${formaSel==='cartao'?`<div id="cartaoBox" class="cartao-box">${cartaoHtml()}</div>`:''}`}
+function cartaoHtml(){const cs=(cartaoCfg?.cartoes||[]).filter(c=>!c.vencido);if(!cartaoSel)cartaoSel=cs[0]?.id||'novo';if(cartaoSel!=='novo'&&!cs.some(c=>c.id===cartaoSel))cartaoSel=cs[0]?.id||'novo';
+ const lista=cs.length?`<div class="ccs">${cs.map(c=>`<button class="cc${cartaoSel===c.id?' on':''}" data-cc="${esc(c.id)}" role="radio" aria-checked="${cartaoSel===c.id}"><span class="cc-b">${c.imagem?`<img src="${esc(c.imagem)}" alt="">`:ICO_CARTAO}</span><span class="cc-t"><b>${esc(nomeBand(c.bandeira))} •••• ${esc(c.final)}</b><small>${c.tipo==='debit_card'?'Débito':'Crédito'}${c.validade?' · vence '+esc(c.validade):''}</small></span><i aria-hidden="true"></i></button>`).join('')}<button class="cc${cartaoSel==='novo'?' on':''}" data-cc="novo" role="radio" aria-checked="${cartaoSel==='novo'}"><span class="cc-b cc-mais">+</span><span class="cc-t"><b>Usar outro cartão</b></span><i aria-hidden="true"></i></button></div>`:'';
+ const cvv=`<label class="campo">Código de segurança<div class="mpf mpf-cvv" id="mpCvv"></div><small class="dica">3 ou 4 números no verso do cartão. Pedimos a cada compra, por segurança.</small></label>`;
+ const novo=`<div class="cc-novo"><label class="campo">Número do cartão<div class="mpf" id="mpNum"></div><small class="dica" id="mpBand"></small></label><div class="cc-2"><label class="campo">Validade<div class="mpf" id="mpVal"></div></label><label class="campo">Código de segurança<div class="mpf" id="mpCvv"></div></label></div>
+  <label class="campo">Nome impresso no cartão<input id="ccNome" autocomplete="cc-name" autocapitalize="characters" spellcheck="false" maxlength="60"></label><label class="campo">CPF do titular do cartão<input id="ccCpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00"></label>
+  <label class="aceite"><input type="checkbox" id="ccSalvar" checked><span>Salvar este cartão para as próximas compras</span></label></div>`;
+ return lista+(cartaoSel==='novo'?novo:cvv)+`<p class="cc-seg">${ICON.cadeado}<span>Pagamento processado pelo Mercado Pago. O número do cartão não fica guardado na loja nem no app.</span></p><p class="cupom-err" id="ccErr" role="alert"></p>`}
+async function montarCampos(){desmontarCampos();if(formaSel!=='cartao'||!$('#cartaoBox'))return;
+ let mp;try{mp=await sdkMp()}catch(e){const er=$('#ccErr');if(er)er.textContent='Não consegui abrir o pagamento com cartão. Confira a internet ou use o Pix.';return}
+ if(formaSel!=='cartao'||!$('#mpCvv'))return;const cria=(tipo,id,ph)=>{const f=mp.fields.create(tipo,{placeholder:ph,style:estiloCampo}).mount(id);mpCampos.push(f);return f};
+ if(cartaoSel==='novo'){mpBin=null;mpMetodo=null;const n=cria('cardNumber','mpNum','0000 0000 0000 0000');cria('expirationDate','mpVal','MM/AA');cria('securityCode','mpCvv','CVV');
+  n.on('binChange',async({bin})=>{mpBin=bin||null;const b=$('#mpBand');if(!bin){mpMetodo=null;if(b)b.textContent='';return}
+   try{const r=await mp.getPaymentMethods({bin});const m=(r.results||[])[0];mpMetodo=m?{id:m.id,tipo:m.payment_type_id,nome:m.name}:null;if(b)b.textContent=m?(m.name+(m.payment_type_id==='debit_card'?' · débito':' · crédito')):'Bandeira não reconhecida'}catch(e){mpMetodo=null}});
+  const cpf=$('#ccCpf');if(cpf)cpf.oninput=()=>{const d=soNum(cpf.value).slice(0,11);cpf.value=d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/(\d{3})-?(\d{1,2})$/,'$1-$2').replace(/^(\d{3}\.\d{3}\.\d{3})(\d)/,'$1-$2')}}
+ else cria('securityCode','mpCvv','CVV')}
+function ligarFormas(){document.querySelectorAll('[data-forma]').forEach(b=>b.onclick=()=>{if(formaSel===b.dataset.forma)return;formaSel=b.dataset.forma;trocarForma()});
+ document.querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>{if(cartaoSel===b.dataset.cc)return;cartaoSel=b.dataset.cc;const x=$('#cartaoBox');if(x){x.innerHTML=cartaoHtml();ligarFormas();montarCampos()}});
+ if(formaSel==='cartao'&&$('#cartaoBox')&&!mpCampos.length)montarCampos();
+ if(!cartaoCfg&&token)carregarCartao().then(r=>{if(r?.disponivel&&(aba==='carrinho'||aba==='pendentes')&&!emPix&&!document.querySelector('.verde'))render()})}
+function trocarForma(){desmontarCampos();const zona=document.querySelector('.formas');if(!zona){render();return}const box=$('#cartaoBox');const wrap=document.createElement('div');wrap.innerHTML=blocoPagar();zona.replaceWith(...wrap.childNodes);if(box)box.remove();ligarFormas()}
+function cpfValido(c){c=soNum(c);if(c.length!==11||/^(\d)\1+$/.test(c))return false;for(const n of[9,10]){let s=0;for(let i=0;i<n;i++)s+=+c[i]*(n+1-i);if((s*10)%11%10!==+c[n])return false}return true}
+const pagarForma=vendaId=>formaSel==='cartao'&&cartaoCfg?.disponivel?pagarCartao(vendaId):pagar(vendaId);
+function erroToken(e){const l=Array.isArray(e)?e:[e];const f=l.map(x=>String(x?.field||x?.cause||'')).join(' ');return /cardNumber/i.test(f)?'Confira o número do cartão':/expiration/i.test(f)?'Confira a validade do cartão':/securityCode/i.test(f)?'Confira o código de segurança':/identification/i.test(f)?'Confira o CPF do titular':/cardholder/i.test(f)?'Confira o nome impresso no cartão':'Confira os dados do cartão'}
+async function pagarCartao(vendaId){const bt=vendaId?document.querySelector(`[data-pagar="${vendaId}"]`):$('#pagar'),txt=bt?.textContent,er=$('#ccErr');if(er)er.textContent='';
+ const v=vendaId?pend.find(x=>x.id===vendaId):null;const msg=m=>{if(er){er.textContent=m;er.scrollIntoView({block:'center',behavior:'smooth'})}else toast(m)};
+ if(!vendaId&&!me.perm.compra){toast('A compra pelo celular não está liberada agora. Pague no caixa da loja.');render();return}
+ if(!mpSdk||!mpCampos.length){msg('Aguarde o formulário do cartão carregar');montarCampos();return}
+ const novo=cartaoSel==='novo';let nome='',cpf='';
+ if(novo){nome=($('#ccNome')?.value||'').trim().replace(/\s+/g,' ');cpf=soNum($('#ccCpf')?.value||'');
+  if(!mpBin)return msg('Digite o número do cartão');if(!mpMetodo)return msg('Não reconheci a bandeira deste cartão. Confira o número ou use outro cartão.');
+  if(nome.length<3)return msg('Digite o nome como está impresso no cartão');if(!cpfValido(cpf))return msg('Digite o CPF do titular do cartão')}
+ const tem18=vendaId?!!v?.maior18:carrinho.some(i=>cat.find(p=>p.id===i.id)?.maior18);
+ let m18=vendaId?null:ls.get('bc-18em',null);
+ if(tem18&&!m18){if(!await pedir18(null))return;m18=new Date().toISOString();if(!vendaId)ls.set('bc-18em',m18)}
+ const passo=t=>{if(bt){bt.disabled=true;bt.textContent=t}};const volta=()=>{if(bt){bt.disabled=false;bt.textContent=txt}};
+ passo('Conferindo o cartão…');
+ try{let cartaoId=novo?null:cartaoSel,tk;const dados={cardholderName:nome,identificationType:'CPF',identificationNumber:cpf};
+  if(novo){try{tk=await mpSdk.fields.createCardToken(dados)}catch(e){volta();return msg(erroToken(e))}
+   if($('#ccSalvar')?.checked){passo('Salvando o cartão…');try{const r=await apiPag('app_cartao_salvar',{token:tk.id});cartaoId=r.cartao.id;cartaoCfg={...cartaoCfg,cartoes:[r.cartao,...(cartaoCfg.cartoes||[]).filter(c=>c.id!==r.cartao.id)]};
+     try{tk=await mpSdk.fields.createCardToken(dados)}catch(e){cartaoSel=cartaoId;const x=$('#cartaoBox');if(x){x.innerHTML=cartaoHtml();ligarFormas();montarCampos()}volta();return msg('Cartão salvo. Digite o código de segurança de novo para pagar.')}}
+    catch(e){if(e.message==='sessão')return;volta();return msg(e.message)}}}
+  else{try{tk=await mpSdk.fields.createCardToken({cardId:cartaoSel})}catch(e){volta();return msg(erroToken(e))}}
+  passo('Pagando…');
+  let pedido=null;if(!vendaId){pedido=ls.get('bc-pedido',null);if(!pedido){pedido=uuid();ls.set('bc-pedido',pedido)}}
+  const base=vendaId?{venda_id:vendaId,maior18_em:m18}:{pedido,maior18_em:m18,cupom:cupomApp?.codigo||null,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))};
+  let r;try{r=await apiPag('app_cartao_pagar',{...base,token:tk.id,...(cartaoId?{cartao_id:cartaoId}:{metodo:mpMetodo.id,tipo:mpMetodo.tipo,cpf})})}
+  catch(e){if(e.status!==504||!e.dados?.cobranca)throw e;r={status:'aguardando',cobranca:e.dados.cobranca}}
+  const fimTxt=()=>{const c=(cartaoCfg?.cartoes||[]).find(x=>x.id===cartaoId);const b=c?nomeBand(c.bandeira):mpMetodo?nomeBand(mpMetodo.id):'Cartão';return b+(c?' •••• '+c.final:'')};
+  if(r.status==='aprovado'){desmontarCampos();pago(r.total,vendaId,fimTxt());return}
+  if(['aguardando','verificar','criando'].includes(r.status)){passo('Confirmando com o banco…');const ok=await acompanharCartao(r.cobranca);if(ok){desmontarCampos();pago(ok.total,vendaId,fimTxt());return}volta();return msg('Não recebemos a confirmação do banco. Se a cobrança aparecer no seu cartão, a compra fica registrada sozinha. Se não, tente de novo ou use o Pix.')}
+  volta();msg(r.mensagem||'Pagamento não aprovado. Confira os dados do cartão ou use o Pix.');if(!novo)montarCampos()}
+ catch(e){if(e.status===428)ls.del('bc-18em');if(e.status===403)checarStatus();if(e.message==='sessão')return;volta();msg(e.message);if(!vendaId&&e.status===409&&cupomApp)conferirCupom(cupomApp.codigo,true);if(!novo)montarCampos()}}
+// sem resposta final na hora: confere por até 1 minuto (a venda só é gravada se o pagamento passou); depois cancela
+async function acompanharCartao(cob){if(!cob)return null;const t0=Date.now();while(Date.now()-t0<60000){await new Promise(r=>setTimeout(r,3000));try{const r=await apiPag('app_status',{cobranca:cob});if(r.status==='aprovado'&&r.venda_gravada)return r;if(['recusado','cancelado','expirado','estornado','falhou'].includes(r.status))return null}catch(e){if(e.status===404)return null}}
+ try{const r=await apiPag('app_cancelar',{cobranca:cob});if(r.status==='aprovado'&&r.venda_gravada)return r}catch(e){}return null}
+// Conta › Meus cartões
+async function telaCartoes(c){c.innerHTML='<p class="vazio" style="padding:20px">Carregando…</p>';const r=await carregarCartao(true);if(c.hidden)return;
+ if(!r.disponivel){c.innerHTML='<p class="vazio" style="padding:20px">O pagamento com cartão não está disponível nesta loja.</p>';return}
+ const cs=r.cartoes||[];c.innerHTML=(cs.length?`<div class="lista">${cs.map(x=>`<div class="item cc-item"><span class="cc-b">${x.imagem?`<img src="${esc(x.imagem)}" alt="">`:ICO_CARTAO}</span><span class="n">${esc(nomeBand(x.bandeira))} •••• ${esc(x.final)}<small>${x.tipo==='debit_card'?'Débito':'Crédito'}${x.validade?' · vence '+esc(x.validade):''}${x.vencido?' · vencido':''}</small></span><button class="cc-rem" data-rem="${esc(x.id)}">Remover</button></div>`).join('')}</div>`:'<p class="vazio" style="padding:20px 20px 8px">Nenhum cartão salvo.</p>')+'<p class="mu sm" style="padding:8px 4px 4px">Para salvar um cartão, escolha Cartão na hora de pagar. Os dados ficam no Mercado Pago, não na loja.</p>';
+ c.querySelectorAll('[data-rem]').forEach(b=>b.onclick=async()=>{if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Confirmar';b.classList.add('conf');return}b.disabled=true;b.textContent='Removendo…';
+  try{const x=await apiPag('app_cartao_remover',{cartao_id:b.dataset.rem});cartaoCfg={...cartaoCfg,cartoes:x.cartoes};if(cartaoSel===b.dataset.rem)cartaoSel=null;toast('Cartão removido');telaCartoes(c)}catch(e){if(e.message!=='sessão'){toast(e.message);b.disabled=false;b.textContent='Remover';b.dataset.ok=''}}})}
 let pixLoop=null,emPix=false;
 async function pagar(vendaId){const bt=vendaId?document.querySelector(`[data-pagar="${vendaId}"]`):$('#pagar'),txt=bt?.textContent;
  const v=vendaId?pend.find(x=>x.id===vendaId):null;
@@ -467,19 +556,21 @@ function pago(total,vendaId,formaTxt){emPix=false;clearTimeout(pixLoop);ls.del('
 
 // ---------- vendas travadas ----------
 async function telaPend(){$('#app').innerHTML=cabeca('A pagar','Compras que a loja registrou para você')+(pend.length?`<div class="lista">${pend.map(v=>`<div class="card pend"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Compra de ${new Date(v.criada_em).toLocaleDateString('pt-BR')}</b><b class="num" style="color:var(--y);font:800 20px Manrope,Inter,sans-serif">${brl(v.total)}</b></div><div class="mu sm" style="margin:8px 0 12px">${v.itens.map(i=>`${i.quantidade}× ${esc(bonito(i.nome))}`).join('<br>')}</div><button class="btn y" data-pagar="${v.id}">Pagar ${brl(v.total)}</button></div>`).join('')}</div><div style="margin-top:14px">${blocoPagar()}</div>`:'<p class="vazio">Nada para pagar. Tudo certo!</p>');
- ligarFormas();document.querySelectorAll('[data-pagar]').forEach(b=>b.onclick=()=>pagar(b.dataset.pagar))}
+ ligarFormas();document.querySelectorAll('[data-pagar]').forEach(b=>b.onclick=()=>pagarForma(b.dataset.pagar))}
 
 // ---------- conta ----------
 async function telaConta(){$('#app').innerHTML=cabeca('Minha conta','Loja '+esc(me.loja.nome))+`<div class="card" style="display:flex;align-items:center;gap:14px"><span class="avatar">${esc((me.cliente.nome||'?').trim().charAt(0).toUpperCase())}</span><span style="min-width:0"><b style="font-size:18px;display:block">${esc((me.cliente.nome||'').split(' ')[0])}</b><span class="mu sm">${esc(me.cliente.unidade)}</span></span></div>
   <div class="dobras"><button class="dobra" data-dobra="dados" aria-expanded="false"><span>${ICON.conta}Dados do cadastro</span><i>›</i></button><div class="dobra-c" id="dc-dados" hidden></div>
   <button class="dobra" data-dobra="hist" aria-expanded="false"><span>${ICON.pend}Histórico de compras</span><i>›</i></button><div class="dobra-c" id="dc-hist" hidden></div>
+  ${cartaoCfg?.disponivel?`<button class="dobra" data-dobra="cartoes" aria-expanded="false"><span>${ICO_CARTAO}Meus cartões</span><i>›</i></button><div class="dobra-c" id="dc-cartoes" hidden></div>`:''}
   <button class="dobra" data-dobra="priv" aria-expanded="false"><span>${ICON.cadeado}Privacidade e meus dados</span><i>›</i></button><div class="dobra-c" id="dc-priv" hidden></div></div>
   <button class="btn" style="margin-top:22px" id="sair">Sair deste celular</button>
   <p class="mu sm" style="text-align:center;margin-top:16px"><a class="lnk" href="${termosUrl()}" target="_blank">Termos de uso e privacidade</a></p>`;
- $('#sair').onclick=async()=>{try{await api('sair')}catch(e){}token=null;me=null;ls.del('bc-token');ls.del('bc-cat');ls.del('bc-carrinho');cat=null;carrinho=[];telaEntrada('entrar')};
+ $('#sair').onclick=async()=>{try{await api('sair')}catch(e){}token=null;me=null;cartaoCfg=null;cartaoSel=null;ls.del('bc-token');ls.del('bc-cat');ls.del('bc-carrinho');cat=null;carrinho=[];telaEntrada('entrar')};
  document.querySelectorAll('[data-dobra]').forEach(b=>b.onclick=()=>{const k=b.dataset.dobra,c=$('#dc-'+k),abrir=c.hidden;c.hidden=!abrir;b.setAttribute('aria-expanded',abrir);if(!abrir){c.innerHTML='';return}
   if(k==='dados'){c.innerHTML=`<div class="linha-d"><span>Nome</span><b>${esc(me.cliente.nome)}</b></div><div class="linha-d"><span>Unidade</span><b>${esc(me.cliente.unidade)}</b></div><div class="linha-d"><span>CPF</span><b>${esc(me.cliente.cpf)}</b></div><div class="linha-d"><span>Compra pelo celular</span><b>${me.perm.contingencia?'Liberada (caixa sem internet)':me.perm.compra?'Liberada':'No caixa da loja'}</b></div>`;return}
   if(k==='priv'){telaPriv(c);return}
+  if(k==='cartoes'){telaCartoes(c);return}
   carregarHist(c)})}
 // LGPD: o próprio cliente baixa os dados dele ou exclui o cadastro (pede a senha de novo para excluir)
 function telaPriv(c){c.innerHTML=`<div class="card" style="display:grid;gap:12px"><p class="mu sm" style="margin:0">Você pode baixar uma cópia de tudo o que a loja guarda sobre você ou excluir o seu cadastro. Compras pagas e notas fiscais ficam guardadas pelo prazo da lei, sem o seu nome.</p>
@@ -491,7 +582,7 @@ function telaPriv(c){c.innerHTML=`<div class="card" style="display:grid;gap:12px
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" id="pvVolta">Cancelar</button><button class="btn" id="pvOk" style="background:#c62828;border-color:#c62828;color:#fff">Excluir</button></div></div>`;
   $('#pvVolta').onclick=()=>telaPriv(c);
   $('#pvOk').onclick=async()=>{const pin=$('#pvPin').value.trim();if(!/^\d{4}$/.test(pin)){$('#pvMsg').textContent='Digite a senha de 4 números';return}const b=$('#pvOk');b.disabled=true;b.textContent='Excluindo…';
-   try{await api('excluir_conta',{pin,confirmar:true});token=null;me=null;['bc-token','bc-cat','bc-carrinho','bc-pedido','bc-18em','bc-pix','bc-ja'].forEach(k=>ls.del(k));cat=null;carrinho=[];$('#nav').style.display='none';
+   try{await api('excluir_conta',{pin,confirmar:true});token=null;me=null;cartaoCfg=null;cartaoSel=null;['bc-token','bc-cat','bc-carrinho','bc-pedido','bc-18em','bc-pix','bc-ja'].forEach(k=>ls.del(k));cat=null;carrinho=[];$('#nav').style.display='none';
     $('#app').innerHTML=`<div class="ok-tela"><div><h1 style="font-size:22px">Cadastro excluído</h1><p class="mu" style="margin-top:8px">Seus dados pessoais foram apagados. Obrigado por usar a loja.</p></div></div>`}
    catch(e){$('#pvMsg').textContent=e.message;b.disabled=false;b.textContent='Excluir'}}}}
 async function carregarHist(c){c.innerHTML='<p class="vazio" style="padding:20px">Carregando…</p>';

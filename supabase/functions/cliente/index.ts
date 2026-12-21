@@ -5,6 +5,7 @@
 // (caixa da loja sem internet). O pagamento é Pix de verdade, feito pela função "cartao" (ações app_*).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { promocoesDaLoja } from "../_shared/promocoes.ts";
+import { segredosPagamento } from "../_shared/segredos.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 // logo da empresa (marca própria, bucket privado "marca"): link assinado de 30 dias
@@ -281,7 +282,13 @@ Deno.serve(async (req) => {
     const { count: abertas } = await db.from("vendas").select("id", { count: "exact", head: true }).eq("cliente_app_id", s.c.id).eq("status", "aberta").eq("origem", "pendente_app");
     if ((abertas ?? 0) > 0) return erro("Você tem compras a pagar. Pague pelo app ou fale com a loja antes de excluir o cadastro.", 409);
     const sal = crypto.randomUUID();
-    const { error } = await db.from("clientes_app").update({ nome: "Cliente excluído", unidade: "-", cpf_hash: "excluido:" + s.c.id, cpf_mascara: "***", pin_hash: await sha256(crypto.randomUUID()), pin_salt: sal,
+    // cartões salvos no Mercado Pago: apaga o cliente lá (e os cartões junto). Sem resposta, segue: o id some daqui de qualquer jeito.
+    const { data: mpc } = await db.from("clientes_app").select("mp_customer_id").eq("id", s.c.id).maybeSingle();
+    if (mpc?.mp_customer_id) {
+      const tk = String((await segredosPagamento(db, s.c.empresa_id, "mercadopago").catch(() => null))?.access_token ?? "").trim();
+      if (tk) await fetch(`https://api.mercadopago.com/v1/customers/${encodeURIComponent(mpc.mp_customer_id)}`, { method: "DELETE", headers: { Authorization: `Bearer ${tk}` }, signal: AbortSignal.timeout(8000) }).catch(() => null);
+    }
+    const { error } = await db.from("clientes_app").update({ mp_customer_id: null, nome: "Cliente excluído", unidade: "-", cpf_hash: "excluido:" + s.c.id, cpf_mascara: "***", pin_hash: await sha256(crypto.randomUUID()), pin_salt: sal,
       ativo: false, compra_liberada: false, tentativas: 0, bloqueado_ate: null }).eq("id", s.c.id);
     if (error) return erro("Não foi possível excluir agora. Tente de novo.", 500);
     await Promise.all([

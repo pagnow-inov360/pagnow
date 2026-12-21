@@ -9,7 +9,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { aplicarCupom, codigoCupom } from "../_shared/desconto.ts";
 import { aplicarPromocoes } from "../_shared/promocoes.ts";
 import { atendente, qrImagem } from "./atendente.ts";
-import { ABERTOS, FINAIS, assinaturaValida, cobrancaDaReferencia, dataOk, descricaoLoja, lerOrdem, lerPix, motivo, pagadorLoja, reais, referencia } from "../_shared/mp.ts";
+import { ABERTOS, FINAIS, assinaturaValida, cobrancaDaReferencia, corpoCartaoOnline, cpfOk, dataOk, descricaoLoja, emailClienteMp, idMpOk, lerCartaoSalvo, lerOrdem, lerPix, metodoOk, motivo, pagadorLoja, reais, referencia, tipoCartaoOk, tokenCartaoOk } from "../_shared/mp.ts";
 import { corpoStone, lerStone, msgStone, stone } from "../_shared/stone.ts";
 import { segredosPagamento } from "../_shared/segredos.ts";
 import { corpoCtef, ctef, ctefLigada, lerCtef, msgCtef, tokenValido } from "../_shared/connecttef.ts";
@@ -283,7 +283,10 @@ async function criarOrdem(c: any, tk: string, loja: string, chave: string) {
   if (r.status === 0 || r.status >= 500) r = await mp(tk, "/v1/orders", { method: "POST", body: corpoOrdem(c, loja) }, chave); // repetir é seguro
   return r;
 }
+// cartão digitado no app do cliente: o token do cartão vale uma vez só e não é guardado, então o pedido não pode ser reenviado depois
+const cartaoOnline = (c: any) => (c.provedor ?? "mercadopago") === "mercadopago" && c.forma !== "pix" && !c.terminal_id && !c.dispositivo_id && !!c.cliente_app_id;
 async function enviarOrdem(c: any, tk: string) {
+  if (cartaoOnline(c)) return { ok: false, status: 409, corpo: { message: "pagamento com cartão no app não é reenviado" } };
   if (c.provedor === "connecttef") {
     const cnpj = await cnpjEmpresa(c.empresa_id);
     if (!cnpj) return { ok: false, status: 400, corpo: { mensagem: "CNPJ da empresa não cadastrado" } };
@@ -475,6 +478,77 @@ async function calcularApp(c: any, itensIn: any[]) {
   return { total, linhas: pr.linhas, maior18 };
 }
 
+// compra do app (carrinho novo ou venda que a loja deixou para o cliente pagar): confere tudo no servidor.
+// Devolve { r } com a resposta de erro, ou os dados da compra. Vale para o Pix e para o cartão.
+async function prepararCompraApp(s: any, b: Record<string, any>): Promise<{ r: Response } | { vendaId: string; calc: any; maior18: string | null }> {
+  const erroR = (m: string, st = 400, extra: Record<string, unknown> = {}) => ({ r: erro(m, st, extra) });
+  const okR = (j: unknown) => ({ r: json(j) });
+  const travada = uuidOk(b.venda_id);
+  const vendaId = travada ? b.venda_id : b.pedido;
+  if (!uuidOk(vendaId)) return erroR("Pedido inválido");
+  let calc: any;
+  if (travada) {
+    if (!s.perm.pendente) return erroR("Venda não encontrada", 404);
+    const { data: v } = await db.from("vendas").select("id, total, status").eq("id", vendaId).eq("cliente_app_id", s.c.id).eq("origem", "pendente_app").maybeSingle();
+    if (!v) return erroR("Venda não encontrada", 404);
+    if (v.status === "paga") return okR({ status: "aprovado", venda_gravada: true, total: v.total, repetida: true });
+    if (v.status !== "aberta") return erroR("Esta venda foi cancelada pela loja");
+    const { data: its } = await db.from("venda_itens").select("seq, produto_id, quantidade, preco_unit, custo_unit, produtos(idade_minima)").eq("venda_id", v.id).order("seq");
+    calc = { total: v.total, maior18: (its ?? []).some((i: any) => (i.produtos?.idade_minima ?? 0) >= 18),
+      linhas: (its ?? []).map((i: any) => ({ seq: i.seq, produto_id: i.produto_id, quantidade: Number(i.quantidade), preco_unit: i.preco_unit, custo_unit: i.custo_unit })) };
+  } else {
+    if (!s.perm.compra) return erroR("A compra pelo celular não está liberada agora. Pague no caixa da loja.", 403);
+    const { data: ja } = await db.from("vendas").select("id, total, cliente_app_id").eq("id", vendaId).maybeSingle();
+    if (ja) return ja.cliente_app_id === s.c.id ? okR({ status: "aprovado", venda_gravada: true, total: ja.total, repetida: true }) : erroR("Pedido inválido");
+    calc = await calcularApp(s.c, b.itens);
+    if (calc.erro) return erroR(calc.erro);
+    const cp = await aplicarCupom(db, s.c.empresa_id, s.c.local_id, b.cupom, calc.linhas, "app:" + s.c.id);
+    if (cp && "erro" in cp) return erroR(cp.erro, 409, { cupom_invalido: true });
+    if (cp && cp.total <= 0) return erroR("Com este cupom a compra fica sem valor: toque em Finalizar com cupom.", 409, { cupom_zera: true });
+    if (cp) calc = { ...calc, total: cp.total, linhas: cp.linhas, cupom_id: cp.cupom_id, desconto: cp.desconto };
+  }
+  // bebida alcoólica: no celular vale a declaração de 18 anos ou mais, feita na hora da compra
+  const maior18 = dataOk(b.maior18_em);
+  if (calc.maior18 && !maior18) return erroR("Confirme que você tem 18 anos ou mais para comprar este produto.", 428, { maior18: true });
+  return { vendaId, calc, maior18 };
+}
+
+// ---------- cartão no app do cliente: cliente e cartões guardados no Mercado Pago ----------
+// O PagNow guarda só o id do cliente no Mercado Pago (clientes_app.mp_customer_id). Número, validade e nome
+// do cartão ficam no Mercado Pago; o código de segurança não fica em lugar nenhum e é pedido a cada compra.
+const CARTAO_DESLIGADO = () => Deno.env.get("MP_CARTAO_APP_DESLIGADO") === "true";
+const chaveCache = new Map<string, { pk: string; t: number }>();
+async function chavePublica(empresaId: string) {
+  const c = chaveCache.get(empresaId);
+  if (c && Date.now() - c.t < 60_000) return c.pk;
+  const { data } = await db.from("integracoes_pagamento_dados").select("public_key").eq("empresa_id", empresaId).eq("provedor", "mercadopago").maybeSingle();
+  const pk = String(data?.public_key ?? "").trim();
+  chaveCache.set(empresaId, { pk, t: Date.now() });
+  return pk;
+}
+async function clienteMp(s: any, tk: string, criar: boolean): Promise<string | null> {
+  const { data: c } = await db.from("clientes_app").select("mp_customer_id").eq("id", s.c.id).maybeSingle();
+  if (c?.mp_customer_id) return c.mp_customer_id;
+  if (!criar) return null;
+  const email = emailClienteMp(s.c.id);
+  let r = await mp(tk, "/v1/customers", { method: "POST", body: JSON.stringify({ email, description: "Cliente do app PagNow" }) }, `beep-cliente-${s.c.id}`);
+  let id = r.ok && r.corpo?.id ? String(r.corpo.id) : null;
+  if (!id) {
+    // já existe (criado antes, mas a resposta se perdeu): o e-mail é único deste cliente, então é ele mesmo
+    r = await mp(tk, `/v1/customers/search?email=${encodeURIComponent(email)}`);
+    const achado = r.ok ? (r.corpo?.results ?? []).find((x: any) => String(x?.email ?? "").toLowerCase() === email) : null;
+    id = achado?.id ? String(achado.id) : null;
+  }
+  if (!id || !idMpOk(id)) return null;
+  const { data: up } = await db.from("clientes_app").update({ mp_customer_id: id }).eq("id", s.c.id).is("mp_customer_id", null).select("mp_customer_id").maybeSingle();
+  return up?.mp_customer_id ?? id;
+}
+async function cartoesDo(cid: string, tk: string) {
+  const r = await mp(tk, `/v1/customers/${encodeURIComponent(cid)}/cards`);
+  if (!r.ok || !Array.isArray(r.corpo)) return null;
+  return r.corpo.map(lerCartaoSalvo).filter((c: any) => c.id && c.final);
+}
+
 async function appCliente(req: Request, b: Record<string, any>) {
   const s = await clienteSessao(req, b.caixa);
   if (!s) return erro("Entre de novo no app", 401);
@@ -484,33 +558,9 @@ async function appCliente(req: Request, b: Record<string, any>) {
 
   if (b.acao === "app_pix") {
     if (Deno.env.get("MP_PIX_DESLIGADO") === "true") return erro("Pix desligado no momento", 409);
-    const travada = uuidOk(b.venda_id);
-    const vendaId = travada ? b.venda_id : b.pedido;
-    if (!uuidOk(vendaId)) return erro("Pedido inválido");
-    let calc: any;
-    if (travada) {
-      if (!s.perm.pendente) return erro("Venda não encontrada", 404);
-      const { data: v } = await db.from("vendas").select("id, total, status").eq("id", vendaId).eq("cliente_app_id", s.c.id).eq("origem", "pendente_app").maybeSingle();
-      if (!v) return erro("Venda não encontrada", 404);
-      if (v.status === "paga") return json({ status: "aprovado", venda_gravada: true, total: v.total, repetida: true });
-      if (v.status !== "aberta") return erro("Esta venda foi cancelada pela loja");
-      const { data: its } = await db.from("venda_itens").select("seq, produto_id, quantidade, preco_unit, custo_unit, produtos(idade_minima)").eq("venda_id", v.id).order("seq");
-      calc = { total: v.total, maior18: (its ?? []).some((i: any) => (i.produtos?.idade_minima ?? 0) >= 18),
-        linhas: (its ?? []).map((i: any) => ({ seq: i.seq, produto_id: i.produto_id, quantidade: Number(i.quantidade), preco_unit: i.preco_unit, custo_unit: i.custo_unit })) };
-    } else {
-      if (!s.perm.compra) return erro("A compra pelo celular não está liberada agora. Pague no caixa da loja.", 403);
-      const { data: ja } = await db.from("vendas").select("id, total, cliente_app_id").eq("id", vendaId).maybeSingle();
-      if (ja) return ja.cliente_app_id === s.c.id ? json({ status: "aprovado", venda_gravada: true, total: ja.total, repetida: true }) : erro("Pedido inválido");
-      calc = await calcularApp(s.c, b.itens);
-      if (calc.erro) return erro(calc.erro);
-      const cp = await aplicarCupom(db, s.c.empresa_id, s.c.local_id, b.cupom, calc.linhas, "app:" + s.c.id);
-      if (cp && "erro" in cp) return erro(cp.erro, 409, { cupom_invalido: true });
-      if (cp && cp.total <= 0) return erro("Com este cupom a compra fica sem valor: toque em Finalizar com cupom.", 409, { cupom_zera: true });
-      if (cp) calc = { ...calc, total: cp.total, linhas: cp.linhas, cupom_id: cp.cupom_id, desconto: cp.desconto };
-    }
-    // bebida alcoólica: no celular vale a declaração de 18 anos ou mais, feita na hora da compra
-    const maior18 = dataOk(b.maior18_em);
-    if (calc.maior18 && !maior18) return erro("Confirme que você tem 18 anos ou mais para comprar este produto.", 428, { maior18: true });
+    const pc = await prepararCompraApp(s, b);
+    if ("r" in pc) return pc.r;
+    const { vendaId, calc, maior18 } = pc;
 
     const { data: aprovada } = await db.from("cobrancas_cartao").select("*").eq("venda_id", vendaId).eq("status", "aprovado").maybeSingle();
     if (aprovada) return json(resposta(await atualizar(aprovada, tk)));
@@ -597,6 +647,108 @@ async function appCliente(req: Request, b: Record<string, any>) {
     if (r.ok && r.corpo?.status) c = await aplicarOrdem(c, r.corpo);
     if (!FINAIS.has(c.status)) c = await atualizar(c, tk);
     return json(resposta(c));
+  }
+
+  // ---------- cartão (crédito ou débito online) ----------
+  if (b.acao === "app_cartao_info") {
+    const pk = await chavePublica(s.c.empresa_id);
+    const disponivel = !CARTAO_DESLIGADO() && /^APP_USR-[A-Za-z0-9-]{20,}$/.test(pk) && (s.perm.compra || s.perm.pendente);
+    if (!disponivel) return json({ disponivel: false });
+    const cid = await clienteMp(s, tk, false);
+    return json({ disponivel: true, public_key: pk, cartoes: cid ? (await cartoesDo(cid, tk)) ?? [] : [] });
+  }
+
+  if (b.acao === "app_cartao_salvar") {
+    if (CARTAO_DESLIGADO()) return erro("Pagamento com cartão desligado no momento. Use o Pix.", 409);
+    if (!tokenCartaoOk(b.token)) return erro("Confira os dados do cartão");
+    const cid = await clienteMp(s, tk, true);
+    if (!cid) return erro("O Mercado Pago não respondeu. Tente de novo.", 502);
+    const atuais = (await cartoesDo(cid, tk)) ?? [];
+    if (atuais.length >= 5) return erro("Você já tem 5 cartões salvos. Remova um em Conta › Meus cartões.", 409);
+    const r = await mp(tk, `/v1/customers/${encodeURIComponent(cid)}/cards`, { method: "POST", body: JSON.stringify({ token: b.token }) });
+    if (!r.ok || !r.corpo?.id) return erro(r.status === 0 ? "O Mercado Pago não respondeu. Tente de novo." : "O Mercado Pago não aceitou este cartão. Confira os dados.", r.status === 0 ? 504 : 400);
+    return json({ ok: true, cartao: lerCartaoSalvo(r.corpo) });
+  }
+
+  if (b.acao === "app_cartao_remover") {
+    if (!idMpOk(b.cartao_id)) return erro("Cartão inválido");
+    const cid = await clienteMp(s, tk, false);
+    if (!cid) return erro("Cartão não encontrado", 404);
+    const r = await mp(tk, `/v1/customers/${encodeURIComponent(cid)}/cards/${encodeURIComponent(b.cartao_id)}`, { method: "DELETE" });
+    if (!r.ok && r.status !== 404) return erro("Não consegui remover agora. Tente de novo.", 502);
+    return json({ ok: true, cartoes: (await cartoesDo(cid, tk)) ?? [] });
+  }
+
+  if (b.acao === "app_cartao_pagar") {
+    if (CARTAO_DESLIGADO()) return erro("Pagamento com cartão desligado no momento. Use o Pix.", 409);
+    if (!tokenCartaoOk(b.token)) return erro("Confira os dados do cartão");
+    const pk = await chavePublica(s.c.empresa_id);
+    if (!pk) return erro("O cartão pelo app ainda não está disponível nesta loja. Use o Pix.", 409);
+    // cartão salvo: bandeira, tipo e CPF do titular vêm do Mercado Pago (e só vale cartão deste cliente)
+    let metodo: string, tipo: "credit_card" | "debit_card", cpf: string | null, cid: string | null = null;
+    if (b.cartao_id != null) {
+      if (!idMpOk(b.cartao_id)) return erro("Cartão inválido");
+      cid = await clienteMp(s, tk, false);
+      const r = cid ? await mp(tk, `/v1/customers/${encodeURIComponent(cid)}/cards/${encodeURIComponent(b.cartao_id)}`) : null;
+      if (!r?.ok || String(r.corpo?.id ?? "") !== String(b.cartao_id)) return erro("Cartão não encontrado. Cadastre de novo.", 404);
+      const pm = r.corpo.payment_method ?? {};
+      metodo = String(pm.id ?? ""); tipo = tipoCartaoOk(pm.payment_type_id) ? pm.payment_type_id : "credit_card";
+      cpf = cpfOk(r.corpo.cardholder?.identification?.number);
+    } else {
+      if (!metodoOk(b.metodo) || !tipoCartaoOk(b.tipo)) return erro("Confira os dados do cartão");
+      metodo = b.metodo; tipo = b.tipo; cpf = cpfOk(b.cpf);
+      cid = await clienteMp(s, tk, false);
+    }
+    if (!metodoOk(metodo)) return erro("Bandeira do cartão não aceita. Use outro cartão ou o Pix.");
+
+    const pc = await prepararCompraApp(s, b);
+    if ("r" in pc) return pc.r;
+    const { vendaId, calc, maior18 } = pc;
+    if (calc.total < 100) return erro("Valor mínimo no cartão: R$ 1,00. Use o Pix.", 409);
+
+    const { data: aprovada } = await db.from("cobrancas_cartao").select("*").eq("venda_id", vendaId).eq("status", "aprovado").maybeSingle();
+    if (aprovada) return json(resposta(await atualizar(aprovada, tk)));
+    const { data: abertas } = await db.from("cobrancas_cartao").select("*").eq("cliente_app_id", s.c.id).in("status", ABERTOS);
+    for (const a0 of abertas ?? []) {
+      // um cartão sendo cobrado agora mesmo (toque duplo): espera em vez de abrir outro
+      if (cartaoOnline(a0) && !a0.mp_order_id && Date.now() - new Date(a0.criado_em).getTime() < 45_000) return erro("Seu pagamento ainda está sendo processado. Aguarde um instante.", 409);
+      const a = await encerrarAnterior(a0, tk);
+      if (a.status === "aprovado") {
+        if (a.venda_id === vendaId) return json(resposta(a));
+        return erro("Seu pagamento anterior foi aprovado e já está registrado. Confira o histórico de compras.", 409);
+      }
+      if (!FINAIS.has(a.status)) return erro("Ainda há um pagamento seu em andamento. Aguarde um instante e tente de novo.", 409);
+    }
+
+    const { data: cob, error } = await db.from("cobrancas_cartao").insert({
+      empresa_id: s.c.empresa_id, local_id: s.c.local_id, dispositivo_id: null, cliente_app_id: s.c.id, venda_id: vendaId, forma: tipo === "debit_card" ? "debito" : "credito",
+      valor: calc.total, itens: calc.linhas, iniciada_em: agora(), maior18_em: maior18, terminal_id: null, status: "criando", contingencia: !!s.perm.contingencia,
+      cupom_id: calc.cupom_id ?? null, desconto: calc.desconto ?? 0, bandeira: metodo,
+    }).select("*").single();
+    if (error?.code === "23505") return erro("Ainda há um pagamento seu em andamento. Aguarde um instante e tente de novo.", 409);
+    if (error || !cob) return erro("Não foi possível registrar o pagamento", 500);
+
+    const loja = await nomeLoja(s.c.local_id).catch(() => "");
+    const corpo = corpoCartaoOnline(cob, { token: b.token, metodo, tipo, email: emailClienteMp(s.c.id), customerId: cid, cpf, loja });
+    let r = await mp(tk, "/v1/orders", { method: "POST", body: corpo }, `beep-criar-${cob.id}`);
+    if (r.status === 0 || r.status >= 500) r = await mp(tk, "/v1/orders", { method: "POST", body: corpo }, `beep-criar-${cob.id}`); // mesma chave: não cobra duas vezes
+    if (r.status === 0) {
+      // não sabemos se cobrou: fica aberta; o aviso do Mercado Pago (webhook) acha pela referência e grava a venda se aprovou
+      await db.from("cobrancas_cartao").update({ erro: msgMp(r), atualizado_em: agora() }).eq("id", cob.id);
+      return erro("O Mercado Pago demorou para responder. Aguarde: se o pagamento passar, a compra aparece aprovada.", 504, { cobranca: cob.id, pendente: true });
+    }
+    // recusa do cartão vem como 4xx com o pedido junto (status failed) ou só com o erro
+    const ordem = r.corpo?.id ? r.corpo : r.corpo?.data?.id ? r.corpo.data : null;
+    if (!ordem) {
+      const det = String(r.corpo?.errors?.[0]?.code ?? r.corpo?.errors?.[0]?.details?.[0] ?? "").slice(0, 80) || null;
+      const { data: f } = await db.from("cobrancas_cartao").update({ status: "recusado", status_detail: det, erro: msgMp(r), atualizado_em: agora() }).eq("id", cob.id).select("*").single();
+      const m = motivo(det, "recusado");
+      return erro(m && m !== "Pagamento recusado" ? m : "Pagamento não aprovado. Confira os dados do cartão ou use o Pix.", 402, { cobranca: cob.id, status: f?.status ?? "recusado" });
+    }
+    const { data: c1 } = await db.from("cobrancas_cartao").update({ mp_order_id: String(ordem.id), erro: null, atualizado_em: agora() }).eq("id", cob.id).select("*").single();
+    let fim = await aplicarOrdem(c1 ?? { ...cob, mp_order_id: String(ordem.id) }, ordem);
+    if (fim.status === "aprovado") fim = await atualizar(fim, tk);
+    return json(resposta(fim));
   }
 
   return erro("Ação desconhecida");
