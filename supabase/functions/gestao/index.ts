@@ -95,5 +95,19 @@ Deno.serve(async (req) => {
     return json({ codigo: codigo.slice(0, 4) + "-" + codigo.slice(4), expira_em: new Date(Date.now() + 72 * 3600 * 1000).toISOString() });
   }
 
+  // código para o cliente do app criar uma nova senha (6 números, 24 h, uso único); o banco guarda só o hash
+  if (b.acao === "cliente_nova_senha") {
+    // lê com o login de quem pediu: as regras do banco garantem que é cliente de uma loja que ele acessa
+    const meu = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${tok}` } } });
+    const { data: c } = await meu.from("clientes_app").select("id, ativo").eq("id", String(b.cliente_id ?? "")).maybeSingle();
+    if (!c) return erro("Cliente não encontrado", 404);
+    if (!c.ativo) return erro("Cliente desativado. Reative antes de gerar o código.");
+    const codigo = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+    const expira_em = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    const { error } = await db.from("clientes_app").update({ senha_cod_hash: await sha256(`beep-nova-senha:${c.id}:${codigo}`), senha_cod_expira: expira_em, senha_pedida_em: null, tentativas: 0, bloqueado_ate: null }).eq("id", c.id);
+    if (error) return erro("Não foi possível gerar o código", 500);
+    return json({ codigo, expira_em });
+  }
+
   return erro("Ação desconhecida");
 });
