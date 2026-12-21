@@ -33,6 +33,7 @@ function igual(a: string, b: string) {
 }
 const hojeFortaleza = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
 const somaDias = (d: string, n: number) => new Date(new Date(d + "T12:00:00Z").getTime() + n * 86400000).toISOString().slice(0, 10);
+const brlC = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
 type Aviso = { chave: string; tipo: "estrategico" | "vencimentos" | "validade" | "abastecimento" | "caixa" | "fotos"; titulo: string; texto: string; tela: string };
@@ -208,7 +209,7 @@ function duracao(ms: number) {
 async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: string, reaberto: boolean) {
   const evento = eventoIn === "fora" ? "internet" : eventoIn;
   const tipo = tipoIn === "sistema" ? "sistema" : "internet";
-  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou", "maquininha", "alarme", "rosto", "bateria"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
+  if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou", "maquininha", "alarme", "rosto", "bateria", "cartao"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
   const { data: d } = await db.from("dispositivos").select("id,nome,empresa_id,local_id").eq("id", dispId).maybeSingle();
   if (!d) return { enviados: 0 };
   const { data: emp } = await db.from("empresas").select("id,inteligencia").eq("id", d.empresa_id).maybeSingle();
@@ -230,7 +231,7 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
     const [fase, motivo] = tipoIn.split(":");
     const atraso = reaberto ? " Este aviso chegou atrasado: o tablet estava sem internet." : "";
     const ch = "alarme-" + d.id + "-" + fase;
-    if (fase === "desligando") av = { titulo: `Tablet desligado sem PIN: ${nome}`, texto: `Desligaram o tablet do caixa às ${quando} sem o PIN. Confira a câmera da loja. Quando ele ligar de novo, a sirene toca e a câmera grava.${atraso}`, tela: "cx", chave: ch };
+    if (fase === "desligando") av = { titulo: `Tablet desligado sem PIN: ${nome}`, texto: `Desligaram o tablet do caixa às ${quando} sem o PIN. Confira a câmera da loja. Se ele religar fora do carregador, a sirene toca e a câmera grava.${atraso}`, tela: "cx", chave: ch };
     else if (fase === "desarmado") av = { titulo: `Alarme desarmado: ${nome}`, texto: `O alarme do tablet foi desarmado com o PIN às ${hora(new Date().toISOString())}. A trava volta sozinha em 30 minutos.`, tela: "vid", chave: ch };
     else if (motivo === "teste") av = { titulo: `Teste do alarme: ${nome}`, texto: `O alarme antifurto foi testado às ${quando}. Se você recebeu este aviso, está funcionando. O vídeo do teste fica em Vídeos de segurança.`, tela: "vid", chave: ch };
     else if (motivo === "religou") av = { titulo: `ALARME: tablet religado sem PIN em ${nome}`, texto: `O tablet do caixa foi desligado sem o PIN e ligou de novo às ${quando}. A sirene está tocando e a câmera grava vídeo e áudio. Veja em Vídeos de segurança.${atraso}`, tela: "vid", chave: ch };
@@ -242,6 +243,13 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
   else if (evento === "bateria") {
     const pct = Number(tipoIn.split(":")[1]);
     av = { titulo: `Tablet com bateria baixa: ${nome}`, texto: `O tablet do caixa está com ${Number.isFinite(pct) ? pct + "%" : "pouca bateria"} e não está carregando (${quando}). Confira o carregador e o hub: sem carga ele desliga e o caixa para.`, tela: "cx", chave: "bateria-" + d.id };
+  }
+  // compra no cartão (ou Pix) sem aprovação: gatilho cartao_nao_aprovado em cobrancas_cartao; tipo = "status:valor:forma:cobranca"
+  else if (evento === "cartao") {
+    const [st, valor, forma, cob] = tipoIn.split(":");
+    const v = Number(valor), qual = forma === "pix" ? "Pix" : forma === "debito" ? "débito" : forma === "credito" ? "crédito" : "cartão";
+    const motivo = st === "recusado" ? "foi recusada pelo banco ou pela maquininha" : st === "expirado" ? "não foi paga a tempo (tempo esgotado)" : "falhou no sistema de pagamento";
+    av = { titulo: `${forma === "pix" ? "Pix" : "Cartão"} não aprovado: ${nome}`, texto: `Uma compra de ${Number.isFinite(v) ? brlC(v) : "valor não informado"} no ${qual} às ${quando} ${motivo}. Se acontecer de novo, confira a maquininha e o Painel › Caixas.`, tela: "cx", chave: "cartao-" + (cob || d.id) };
   }
   else if (evento === "sistema") av = { titulo: `Sistema fora do ar: ${nome}`, texto: `O PagNow saiu da tela às ${quando} e o tablet está liberado. Confira a câmera da loja e volte o PagNow para a tela.`, tela: "cx", chave };
   else av = {
