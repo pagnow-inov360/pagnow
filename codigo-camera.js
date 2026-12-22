@@ -4,7 +4,7 @@
 // e a imagem não sai do tablet.
 //
 // A câmera frontal não tem foco automático e o cliente segura o produto perto: o código chega meio borrado.
-// Por isso cada quadro é lido duas vezes: como veio e, se nada aparecer, com o contraste das barras
+// Por isso os quadros são lidos alternando: um como veio, o seguinte com o contraste das barras
 // reforçado (máscara de nitidez em tons de cinza), o que dobra a leitura de código borrado nos testes.
 /* global BarcodeDetectionAPI */
 importScripts('cliente/vendor/barcode-detector.js');
@@ -12,7 +12,7 @@ const A = self.BarcodeDetectionAPI;
 A.prepareZXingModule({ overrides: { locateFile: (f, pre) => f.endsWith('.wasm') ? new URL('cliente/vendor/zxing_reader.wasm', self.location.href).href : pre + f }, fireImmediately: true });
 const det = new A.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'qr_code'] });
 
-let cv = null, cx = null;
+let cv = null, cx = null, vez = 2;
 function pixels(img) {
   const w = img.width, h = img.height;
   if (!cv || cv.width !== w || cv.height !== h) { cv = new OffscreenCanvas(w, h); cx = cv.getContext('2d', { willReadFrequently: true }); }
@@ -41,10 +41,10 @@ const achados = (r) => r.map((x) => ({ v: x.rawValue, f: x.format })).filter((x)
 self.onmessage = async (e) => {
   const { id, img } = e.data || {};
   const t0 = performance.now();
-  let cods = [], passo = 1;
+  // um passo por quadro, alternando (como veio / com nitidez): a resposta chega na metade do tempo num tablet simples
+  let cods = [], passo = (vez = vez === 1 ? 2 : 1);
   try {
-    cods = achados(await det.detect(img));
-    if (!cods.length) { passo = 2; cods = achados(await det.detect(nitido(pixels(img)))); }
+    cods = achados(await det.detect(passo === 1 ? img : nitido(pixels(img))));
   } catch (err) { /* quadro ruim: segue para o próximo */ }
   try { img && img.close && img.close(); } catch (_) {}
   self.postMessage({ id, cods, passo, ms: Math.round(performance.now() - t0) });
