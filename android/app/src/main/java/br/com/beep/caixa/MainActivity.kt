@@ -451,6 +451,17 @@ class MainActivity : AppCompatActivity() {
             JSONObject().put("pct", pct).put("carregando", ligado).toString()
         } catch (_: Throwable) { "{}" }
 
+        /** Brilho só da tela do caixa (0.01 a 1). Valor negativo devolve o brilho do Android. Usado para escurecer o caixa parado. */
+        @JavascriptInterface fun brilho(nivel: Float) {
+            runOnUiThread {
+                try {
+                    val a = window.attributes
+                    a.screenBrightness = if (nivel < 0f) android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else nivel.coerceIn(0.01f, 1f)
+                    window.attributes = a
+                } catch (_: Throwable) {}
+            }
+        }
+
         @JavascriptInterface fun status(): String {
             val o = JSONObject()
             o.put("app", BuildConfig.VERSION_NAME)
