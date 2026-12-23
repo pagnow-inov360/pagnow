@@ -13,6 +13,7 @@ import { ABERTOS, FINAIS, assinaturaValida, cobrancaDaReferencia, corpoCartaoOnl
 import { corpoStone, lerStone, msgStone, stone } from "../_shared/stone.ts";
 import { segredosPagamento } from "../_shared/segredos.ts";
 import { corpoCtef, ctef, ctefLigada, lerCtef, msgCtef, tokenValido } from "../_shared/connecttef.ts";
+import { conferirLocal, type RegraLocal } from "../_shared/local.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const MP = "https://api.mercadopago.com";
@@ -598,6 +599,13 @@ async function maquininhasDaLoja(s: any, temToken: boolean) {
   return l;
 }
 
+// loja que só manda para a maquininha se o celular do cliente estiver nela (Painel › App do cliente). null = não confere.
+async function regraLocal(localId: string): Promise<RegraLocal | null | "erro"> {
+  const { data, error } = await db.from("locais").select("latitude, longitude, app_raio_m, app_exige_local").eq("id", localId).maybeSingle();
+  if (error || !data) return "erro";
+  return data.app_exige_local && data.latitude != null ? { latitude: data.latitude, longitude: data.longitude, raio: data.app_raio_m } : null;
+}
+
 async function appMaquininhaPagar(s: any, b: Record<string, any>, tk: string) {
   const forma = b.forma === "debito" ? "debito" : b.forma === "credito" ? "credito" : null;
   if (!forma) return erro("Escolha crédito ou débito");
@@ -618,6 +626,12 @@ async function appMaquininhaPagar(s: any, b: Record<string, any>, tk: string) {
 
   const { data: aprovada } = await db.from("cobrancas_cartao").select("*").eq("venda_id", vendaId).eq("status", "aprovado").maybeSingle();
   if (aprovada) return responder(await atualizar(aprovada, tk));
+
+  // o cliente está na loja? A posição só é comparada aqui; não é gravada
+  const regra = await regraLocal(s.c.local_id);
+  if (regra === "erro") return erro("Não consegui conferir a loja agora. Tente de novo.", 503);
+  const fora = regra && conferirLocal(regra, b.posicao);
+  if (fora) return erro(fora.local === "longe" ? "Você não parece estar na loja." : fora.local === "impreciso" ? "A localização do celular está imprecisa." : "Permita a localização para pagar na maquininha.", 409, fora);
 
   const { count: desistencias } = await db.from("cobrancas_cartao").select("id", { count: "exact", head: true }).eq("cliente_app_id", s.c.id)
     .not("terminal_id", "is", null).in("status", ["cancelado", "expirado"]).gte("criado_em", new Date(Date.now() - 15 * 60_000).toISOString());
@@ -675,7 +689,10 @@ async function appCliente(req: Request, b: Record<string, any>) {
   if (!s) return erro("Entre de novo no app", 401);
   const tk = (await credencial(s.c.empresa_id)).token;
   // a maquininha da loja pode ser de outra adquirente: essas ações não dependem do Mercado Pago
-  if (b.acao === "app_maquininha_info") return json({ maquinas: (await maquininhasDaLoja(s, tk.length > 20)).map((m) => ({ id: m.d.id, nome: m.d.nome })) });
+  if (b.acao === "app_maquininha_info") {
+    const [ms, regra] = await Promise.all([maquininhasDaLoja(s, tk.length > 20), regraLocal(s.c.local_id)]);
+    return json({ maquinas: ms.map((m) => ({ id: m.d.id, nome: m.d.nome })), exige_local: !!regra && regra !== "erro" });
+  }
   if (b.acao === "app_maquininha_pagar") return appMaquininhaPagar(s, b, tk);
   if (tk.length <= 20 && !["app_status", "app_cancelar", "app_cupom"].includes(b.acao)) return erro("O Pix pelo app ainda não está disponível nesta loja. Pague no caixa.", 503);
   const minha = async (id: unknown) => uuidOk(id) ? (await db.from("cobrancas_cartao").select("*").eq("id", id).eq("cliente_app_id", s.c.id).maybeSingle()).data : null;

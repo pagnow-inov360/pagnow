@@ -102,7 +102,7 @@ h1,h2,h3{font-family:Manrope,Inter,sans-serif;letter-spacing:-.015em}
 .forma.on{border-color:var(--y);background:rgba(var(--yr),.07)}.forma.on svg{color:var(--y)}
 .formas.tres{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.formas.tres .forma{padding:14px 4px 12px}.formas.tres .forma b{font-size:15px}.formas.tres .forma small{font-size:12px}
 button.loja-b{grid-template-columns:28px minmax(0,1fr) 14px;min-height:68px;padding:10px 16px}.loja-i{color:var(--y)}.loja-s{color:var(--mu);font-size:24px;line-height:1}p.loja-qr{margin:18px 0 0;padding:0 4px;font-size:14px}p.loja-qr svg{width:22px;height:22px}.trocar{color:var(--y);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:6px 2px;margin:-6px 0}
-.maq-t{margin:0;font-weight:700;font-size:15px}.maq-op{display:grid;grid-template-columns:1fr 1fr;gap:10px}button.maq-f{grid-template-columns:minmax(0,1fr) 22px;padding:10px 14px}button.maq-f .cc-t{display:block}#maqErr:empty{display:none}
+.maq-t{margin:0;font-weight:700;font-size:15px}.maq-op{display:grid;grid-template-columns:1fr 1fr;gap:10px}button.maq-f{grid-template-columns:minmax(0,1fr) 22px;padding:10px 14px}button.maq-f .cc-t{display:block}#maqErr:empty,#maqLocal:empty{display:none}#maqLocal{display:grid;gap:10px}#maqLocal .cont{margin:0}#maqLocal .maq-op .btn:only-child{grid-column:1/-1}
 .maq-valor{display:grid;justify-items:center;gap:4px;padding:20px 16px 18px;text-align:center}.maq-valor>b{font:800 34px/1.15 Manrope,Inter,sans-serif;color:var(--y)}.maq-fig{width:104px;height:114px;margin-bottom:8px}
 .maq-ondas path{animation:maqOnda 1.8s infinite}.maq-ondas path:nth-child(2){animation-delay:.2s}.maq-ondas path:nth-child(3){animation-delay:.4s}@keyframes maqOnda{0%,100%{opacity:.25}40%{opacity:1}}@media (prefers-reduced-motion:reduce){.maq-ondas path{animation:none}}
 .maq .cont{margin:0}.cont b.i{display:inline;font-size:inherit}.maq #maqAjuda[hidden]{display:none}
@@ -572,18 +572,34 @@ async function acompanharCartao(cob){if(!cob)return null;const t0=Date.now();whi
 // ---------- maquininha da loja ----------
 // O cliente monta a compra no celular e passa o cartão na maquininha do caixa. O servidor manda uma cobrança por vez:
 // se o caixa ou outro cliente estiver usando, o app avisa e o cliente tenta de novo.
-let maqs=null,maqForma=null,maqSel=null,maqLoop=null;
+let maqs=null,maqExige=false,maqForma=null,maqSel=null,maqLoop=null;
 const ICO_MAQ='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9 6h6v4H9zM9.5 14h.01M12 14h.01M14.5 14h.01M9.5 17.5h.01M12 17.5h.01M14.5 17.5h.01"/></svg>';
-async function carregarMaqs(){if(!me?.perm?.maquininha){maqs=[];return maqs}try{maqs=(await apiPag('app_maquininha_info')).maquinas||[]}catch(e){}return maqs}
+async function carregarMaqs(){if(!me?.perm?.maquininha){maqs=[];return maqs}try{const r=await apiPag('app_maquininha_info');maqs=r.maquinas||[];maqExige=!!r.exige_local}catch(e){}return maqs}
 function maqHtml(){const l=maqs||[];if(l.length>1&&!l.some(m=>m.id===maqSel))maqSel=l.find(m=>m.id===caixaQr())?.id||null;
  return `<p class="maq-t">Como você vai passar o cartão?</p><div class="maq-op" role="radiogroup" aria-label="Crédito ou débito">${[['credito','Crédito','À vista'],['debito','Débito','Na hora']].map(([k,t,d])=>`<button class="cc maq-f${maqForma===k?' on':''}" role="radio" aria-checked="${maqForma===k}" data-mf="${k}"><span class="cc-t"><b>${t}</b><small>${d}</small></span><i></i></button>`).join('')}</div>
  ${l.length>1?`<p class="maq-t">Em qual caixa você está?</p><div class="ccs" role="radiogroup" aria-label="Caixa">${l.map(m=>`<button class="cc maq-f${maqSel===m.id?' on':''}" role="radio" aria-checked="${maqSel===m.id}" data-mm="${esc(m.id)}"><span class="cc-t"><b>${esc(m.nome)}</b></span><i></i></button>`).join('')}</div>`:''}
- <p class="cc-seg">${ICO_MAQ}<span>A cobrança vai para a maquininha da loja <b>${esc(me.loja.nome)}</b>. Pague quando estiver em frente a ela.</span></p><p class="cupom-err" id="maqErr" role="alert"></p>`}
+ <p class="cc-seg">${ICO_MAQ}<span>A cobrança vai para a maquininha da loja <b>${esc(me.loja.nome)}</b>. Pague quando estiver em frente a ela.</span></p>${maqExige?`<p class="cc-seg">${ICO_PONTO}<span>Ao pagar, o app confere se você está na loja. Sua localização não fica guardada.</span></p>`:''}<div id="maqLocal" role="alert"></div><p class="cupom-err" id="maqErr" role="alert"></p>`}
+const ICO_PONTO='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s7-6.2 7-11.5a7 7 0 0 0-14 0c0 5.3 7 11.5 7 11.5z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+// onde o celular está: espera uma leitura boa por alguns segundos e fica com a melhor. Só é pedida na hora de pagar.
+function pegarPosicao(){return new Promise(res=>{const g=navigator.geolocation;if(!g)return res({falha:'negado'});let melhor=null,id=null,t1,t2;
+ const fim=r=>{clearTimeout(t1);clearTimeout(t2);if(id!=null)g.clearWatch(id);res(r)},doMelhor=()=>fim(melhor||{falha:'impreciso'});
+ t2=setTimeout(doMelhor,20000);
+ id=g.watchPosition(p=>{const c=p.coords;if(!melhor||c.accuracy<melhor.precisao)melhor={latitude:c.latitude,longitude:c.longitude,precisao:c.accuracy};
+  if(melhor.precisao<=50)return setTimeout(doMelhor,0);t1=t1||setTimeout(doMelhor,6000)},
+  e=>{if(e.code===1)fim({falha:'negado'});else if(!melhor&&e.code===2)fim({falha:'impreciso'})},{enableHighAccuracy:true,timeout:18000,maximumAge:0})})}
+const distTxt=m=>m<1000?Math.max(50,Math.round(m/50)*50)+' metros':(m/1000).toLocaleString('pt-BR',{maximumFractionDigits:m<10000?1:0})+' km';
+// não deu para confirmar que o cliente está na loja: explica e oferece o Pix, quando a loja aceita
+function avisoLocal(tipo,dist,vendaId){const x=$('#maqLocal');if(!x)return;const pix=formasPag().some(f=>f[0]==='pix'),loja=esc(me.loja.nome),saida=pix?'ou pague com Pix.':'ou pague no caixa da loja.';
+ const [t,d]=tipo==='longe'?['Você não parece estar na loja',`O celular mostra você a cerca de ${distTxt(dist||0)} da loja ${loja}. Tente de novo quando chegar, ${saida}`]
+  :tipo==='negado'?['Localização não permitida',`Para pagar na maquininha, libere a localização para este app nas configurações do celular, ${saida}`]
+  :['Não consegui confirmar onde você está',`Ligue a localização precisa do celular e tente de novo, ${saida}`];
+ x.innerHTML=`<div class="cont maq-local"><span class="ic">${ICO_PONTO}</span><span><b>${t}</b><span>${d}</span></span></div><div class="maq-op"><button class="btn" id="mlDeNovo">Tentar de novo</button>${pix?'<button class="btn y" id="mlPix">Pagar com Pix</button>':''}</div>`;
+ $('#mlDeNovo').onclick=()=>pagarMaq(vendaId);const p=$('#mlPix');if(p)p.onclick=()=>{formaSel='pix';trocarForma()};x.scrollIntoView({block:'center',behavior:'smooth'})}
 function ligarMaq(){const x=$('#maqBox');if(!x)return;const re=()=>{x.innerHTML=maqHtml();ligarMaq()};
  x.querySelectorAll('[data-mf]').forEach(b=>b.onclick=()=>{maqForma=b.dataset.mf;re()});x.querySelectorAll('[data-mm]').forEach(b=>b.onclick=()=>{maqSel=b.dataset.mm;re()});
- if(!maqs)carregarMaqs().then(l=>{if(l?.length>1&&$('#maqBox')===x)re()})}
+ if(!maqs)carregarMaqs().then(l=>{if((l?.length>1||maqExige)&&$('#maqBox')===x)re()})}
 async function pagarMaq(vendaId){const bt=vendaId?document.querySelector(`[data-pagar="${vendaId}"]`):$('#pagar'),txt=bt?.textContent;
- const msg=t=>{const e=$('#maqErr');if(e){e.textContent=t;e.scrollIntoView({block:'center',behavior:'smooth'})}else toast(t)};msg('');
+ const msg=t=>{const e=$('#maqErr');if(e){e.textContent=t;e.scrollIntoView({block:'center',behavior:'smooth'})}else toast(t)};msg('');const ml=$('#maqLocal');if(ml)ml.innerHTML='';
  if(!me.perm.maquininha){toast('A maquininha não está disponível agora. Pague no caixa da loja.');render();return}
  if(!maqForma)return msg('Escolha crédito ou débito');
  if(!lojaConfirmada()){telaLojas({aba,seguir:()=>pagarMaq(vendaId)});return}
@@ -591,13 +607,19 @@ async function pagarMaq(vendaId){const bt=vendaId?document.querySelector(`[data-
  const v=vendaId?pend.find(x=>x.id===vendaId):null,tem18=vendaId?!!v?.maior18:carrinho.some(i=>cat.find(p=>p.id===i.id)?.maior18);
  let m18=vendaId?null:ls.get('bc-18em',null);
  if(tem18&&!m18){if(!await pedir18(null))return;m18=new Date().toISOString();if(!vendaId)ls.set('bc-18em',m18)}
+ let posicao=null;const localizar=async()=>{if(bt){bt.disabled=true;bt.textContent='Conferindo se você está na loja…'}const p=await pegarPosicao();if(!p.falha){posicao=p;return true}
+  if(bt){bt.disabled=false;bt.textContent=txt}avisoLocal(p.falha,0,vendaId);return false};
+ if(maqExige&&!await localizar())return;
  if(bt){bt.disabled=true;bt.textContent='Enviando para a maquininha…'}
  try{let pedido=null;if(!vendaId){pedido=ls.get('bc-pedido',null);if(!pedido){pedido=uuid();ls.set('bc-pedido',pedido)}}
-  const r=await apiPag('app_maquininha_pagar',{loja:me.loja.id,forma:maqForma,maquina:(maqs||[]).length>1?maqSel:null,...(vendaId?{venda_id:vendaId,maior18_em:m18}:{pedido,maior18_em:m18,cupom:cupomApp?.codigo||null,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))})});
+  const enviar=()=>apiPag('app_maquininha_pagar',{loja:me.loja.id,forma:maqForma,posicao,maquina:(maqs||[]).length>1?maqSel:null,...(vendaId?{venda_id:vendaId,maior18_em:m18}:{pedido,maior18_em:m18,cupom:cupomApp?.codigo||null,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))})});
+  // a loja ligou a conferência com o app já aberto: pega a localização e manda de novo
+  let r;try{r=await enviar()}catch(e){if(e.dados?.local!=='sem_local'||posicao)throw e;maqExige=true;if(!await localizar())return;if(bt)bt.textContent='Enviando para a maquininha…';r=await enviar()}
   if(r.status==='aprovado'&&r.venda_gravada!==false){pago(r.total,vendaId,'Maquininha');return}
   if(['recusado','cancelado','expirado','estornado','falhou'].includes(r.status))throw new Error(r.mensagem||'A maquininha não recebeu a cobrança. Tente de novo.');
   const mq={cobranca:r.cobranca,total:r.total,forma:maqForma,maquina:r.maquina||'',loja:r.loja||me.loja.nome,varias:(maqs||[]).length>1,guia:r.guia||null,venda:vendaId||null,desde:Date.now()};ls.set('bc-maq',mq);telaMaq(mq)}
  catch(e){if(e.status===428)ls.del('bc-18em');if(e.status===403)checarStatus();if(e.message==='sessão')return;if(bt){bt.disabled=false;bt.textContent=txt}
+  if(e.dados?.local){avisoLocal(e.dados.local==='longe'?'longe':'impreciso',e.dados.distancia,vendaId);return}
   if(e.dados?.loja_mudou){ls.del('bc-loja-qr');if((me.lojas||[]).length>1){telaLojas({aba,seguir:()=>pagarMaq(vendaId)});return}}
   if(e.dados?.escolher)carregarMaqs().then(()=>{const x=$('#maqBox');if(x){x.innerHTML=maqHtml();ligarMaq()}});msg(e.message);if(!vendaId&&e.status===409&&cupomApp&&e.dados?.cupom_invalido)conferirCupom(cupomApp.codigo,true)}}
 const MAQ_LIMITE=3*60000,MAQ_AJUDA=25000;
