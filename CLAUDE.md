@@ -6,7 +6,7 @@ Sistema próprio de autoatendimento dos mercadinhos Beep. Roda primeiro nas loja
 ## Estrutura do repositório
 - `index.html` — caixa (PWA) usado no tablet/celular da loja. `sw.js` e `manifest.webmanifest` cuidam do modo app e offline.
 - `gestao/` — painel de gestão (cadastros, estoque, lojas).
-- `cliente/` — app do cliente, instalável pelo QR da loja.
+- `cliente/` — app do cliente, instalável pelo QR da loja. As categorias são as mesmas do caixa, na mesma ordem (`gruposCat` no app, `listaCats` no caixa): mudou em um, mudar no outro.
 - `abastecedor/` — app de quem abastece as lojas (cards: Abastecer loja, Movimentação de produto, Histórico). Tudo grava pela rpc `registrar_movimentacao` (tabela `movimentacoes` + `estoque_mov` com referencia = id); sem internet guarda no aparelho e reenvia. Painel › Movimentações mostra, desfaz, controla consumo a descontar e cadastra colaboradores (desconto 0 a 100%).
 - `relatorio/` — relatórios.
 - `termos/` — termos de uso.

@@ -309,12 +309,15 @@ Deno.serve(async (req) => {
   if (acao === "sair") { await db.from("sessoes_cliente").delete().eq("token_hash", s.tokHash); return json({ ok: true }); }
 
   if (acao === "catalogo") {
-    const [{ data: precos }, { data: mov }, { data: mv }] = await Promise.all([
+    const [{ data: precos }, { data: mov }, { data: mv }, { data: cats, error: eCats }] = await Promise.all([
       db.from("precos_local").select("preco, produtos!inner(id, nome, ean, ativo, idade_minima, categoria_id, nao_controla_estoque, produto_codigos(ean, quantidade))").eq("local_id", s.l.id).eq("ativo_no_mix", true),
       db.from("saldos_estoque").select("produto_id, saldo").eq("local_id", s.l.id),
       // mesmo ranking do caixa (últimos 30 dias, por dias com venda): a lista do app vai do mais vendido da loja para baixo
       db.rpc("mais_vendidos_loja", { p_empresa: s.c.empresa_id, p_local: s.l.id, p_dias: 30, p_limite: 2000 }),
+      // categorias iguais às do caixa: mesma lista e mesma ordem
+      db.from("categorias").select("id, nome").eq("empresa_id", s.c.empresa_id).is("pai_id", null).order("ordem", { ascending: true, nullsFirst: false }).order("nome"),
     ]);
+    if (eCats) console.error("catalogo: categorias", eCats.message);
     const rank = new Map<string, number>((mv ?? []).map((m: any, i: number) => [m.produto_id, i]));
     const saldo = new Map<string, number>();
     for (const m of mov ?? []) saldo.set(m.produto_id, Number(m.saldo));
@@ -340,7 +343,7 @@ Deno.serve(async (req) => {
     const poucos = Number.isInteger(s.l.ultimas_unidades) ? s.l.ultimas_unidades : 3;
     const produtos = ativos.map((p: any) => {
       const q = saldo.get(p.produtos.id) ?? 0;
-      return { id: p.produtos.id, nome: p.produtos.nome, preco: p.preco, foto: fotos.get(p.produtos.id) ?? null, maior18: (p.produtos.idade_minima ?? 0) >= 18,
+      return { id: p.produtos.id, nome: p.produtos.nome, preco: p.preco, foto: fotos.get(p.produtos.id) ?? null, maior18: (p.produtos.idade_minima ?? 0) >= 18, categoria: p.produtos.categoria_id ?? null,
         // código de caixa/pack (quantidade > 1) é só de compra: não vende 1 unidade no bip
         codigos: [...new Set([p.produtos.ean, ...(p.produtos.produto_codigos ?? []).filter((c: any) => !(Number(c.quantidade) > 1)).map((c: any) => c.ean)].filter(Boolean))],
         // produto que não controla estoque (ex.: pão entregue direto na loja): sem selo de esgotado, nunca some
@@ -356,7 +359,7 @@ Deno.serve(async (req) => {
     const chegaram = voltou.map((a: any) => produtos.find((p: any) => p.id === a.produto_id)).filter(Boolean).map((p: any) => ({ id: p.id, nome: p.nome }));
     // promoções da loja: selos, aba Promoções e a mesma conta do servidor no carrinho
     const promo = await promocoesDaLoja(db, s.l.id);
-    return json({ produtos, promocoes: promo.promocoes, fuso: promo.fuso, sem_estoque: esconde ? "esconder" : "apagado", perm: s.perm, avisos: (avs ?? []).filter((a: any) => !voltou.includes(a)).map((a: any) => a.produto_id), chegaram });
+    return json({ produtos, categorias: (cats ?? []).map((c: any) => ({ id: c.id, nome: c.nome })), mais_vendidos: produtos.filter((p: any) => rank.has(p.id)).slice(0, 60).map((p: any) => p.id), promocoes: promo.promocoes, fuso: promo.fuso, sem_estoque: esconde ? "esconder" : "apagado", perm: s.perm, avisos: (avs ?? []).filter((a: any) => !voltou.includes(a)).map((a: any) => a.produto_id), chegaram });
   }
 
   if (acao === "pendentes") {

@@ -1122,9 +1122,8 @@ $('#gLimpa').onclick=()=>{$('#qBusca').value='';$('#gBusca').classList.remove('t
 // saldo negativo = vendeu mais do que entrou (entrada não lançada, como o pão que chega todo dia): o produto está na loja, então continua na tela
 const semEst=p=>p.estoque!=null&&p.estoque<=0;const escondeSem=()=>cat?.sem_estoque==='esconder';const naTela=p=>!(escondeSem()&&semEst(p));
 // loja com poucos itens (Painel › Caixas › Tela de produtos): sem categorias, só a lista na ordem dos mais vendidos
-// "Só toque" normalmente é lista única; nestas lojas ele mostra os cards de categoria (pedido de Tom, 23/12/2026). Voltar à lista única: tirar o nome
-const TOQUE_COM_CATS=['Villa Solis'];
-const semCats=()=>toque()?!TOQUE_COM_CATS.includes(cat?.loja||loja?.nome):!!cat?.sem_categorias;
+// "Só toque" também mostra as categorias (pedido de Tom, 23/12/2026: todos os tablets iguais); só a "Lista única" do Painel fica sem elas
+const semCats=()=>!!cat?.sem_categorias&&!toque();
 // loja só no toque (Painel › Caixas): sem leitor de código de barras, a tela inicial já abre todos os produtos na ordem dos mais vendidos
 function toque(){return !!cat?.toque}function soPix(){return !!cat?.so_pix}
 // loja com instrução do leitor na tela inicial (Painel › Caixas › Tela inicial do caixa): desenho da pistola lendo o código e fala
