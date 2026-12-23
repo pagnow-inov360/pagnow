@@ -50,8 +50,9 @@ const FALHA_MARCA = " [falha do sistema]";
 async function avisarFalha(d: any, cob: any, prov: string, motivoTxt: string) {
   try {
     const desde = new Date(Date.now() - FALHA_AVISO_MIN * 60_000).toISOString();
-    let q = db.from("cobrancas_cartao").select("id", { count: "exact", head: true }).eq("dispositivo_id", d.id)
-      .like("erro", "%" + FALHA_MARCA).gte("atualizado_em", desde);
+    let q = db.from("cobrancas_cartao").select("id", { count: "exact", head: true });
+    q = cob?.cliente_app_id && cob?.terminal_id ? q.eq("terminal_id", cob.terminal_id) : q.eq("dispositivo_id", d.id);
+    q = q.like("erro", "%" + FALHA_MARCA).gte("atualizado_em", desde);
     if (cob?.id) q = q.neq("id", cob.id);
     const { count } = await q;
     if (cob?.id) await db.from("cobrancas_cartao").update({ erro: motivoTxt.slice(0, 300) + FALHA_MARCA }).eq("id", cob.id);
@@ -451,7 +452,7 @@ async function clienteSessao(req: Request, caixa?: unknown) {
   if (!c || !c.ativo) return null;
   const { data: perm, error } = await db.rpc("app_perm", { p_cliente: c.id, p_caixa: uuidOk(caixa) ? caixa : null });
   if (error || !perm) return null;
-  return { c, perm: perm as { compra: boolean; pendente: boolean; contingencia: boolean } };
+  return { c, perm: perm as { compra: boolean; pendente: boolean; contingencia: boolean; maquininha?: boolean } };
 }
 
 // preços sempre do servidor, só produtos à venda nesta loja
@@ -479,8 +480,9 @@ async function calcularApp(c: any, itensIn: any[]) {
 }
 
 // compra do app (carrinho novo ou venda que a loja deixou para o cliente pagar): confere tudo no servidor.
-// Devolve { r } com a resposta de erro, ou os dados da compra. Vale para o Pix e para o cartão.
-async function prepararCompraApp(s: any, b: Record<string, any>): Promise<{ r: Response } | { vendaId: string; calc: any; maior18: string | null }> {
+// Devolve { r } com a resposta de erro, ou os dados da compra. Vale para o Pix, o cartão e a maquininha da loja
+// (podeComprar: a maquininha tem liberação própria, perm.maquininha).
+async function prepararCompraApp(s: any, b: Record<string, any>, podeComprar = !!s.perm.compra): Promise<{ r: Response } | { vendaId: string; calc: any; maior18: string | null }> {
   const erroR = (m: string, st = 400, extra: Record<string, unknown> = {}) => ({ r: erro(m, st, extra) });
   const okR = (j: unknown) => ({ r: json(j) });
   const travada = uuidOk(b.venda_id);
@@ -497,7 +499,7 @@ async function prepararCompraApp(s: any, b: Record<string, any>): Promise<{ r: R
     calc = { total: v.total, maior18: (its ?? []).some((i: any) => (i.produtos?.idade_minima ?? 0) >= 18),
       linhas: (its ?? []).map((i: any) => ({ seq: i.seq, produto_id: i.produto_id, quantidade: Number(i.quantidade), preco_unit: i.preco_unit, custo_unit: i.custo_unit })) };
   } else {
-    if (!s.perm.compra) return erroR("A compra pelo celular não está liberada agora. Pague no caixa da loja.", 403);
+    if (!podeComprar) return erroR("A compra pelo celular não está liberada agora. Pague no caixa da loja.", 403);
     const { data: ja } = await db.from("vendas").select("id, total, cliente_app_id").eq("id", vendaId).maybeSingle();
     if (ja) return ja.cliente_app_id === s.c.id ? okR({ status: "aprovado", venda_gravada: true, total: ja.total, repetida: true }) : erroR("Pedido inválido");
     calc = await calcularApp(s.c, b.itens);
@@ -549,11 +551,133 @@ async function cartoesDo(cid: string, tk: string) {
   return r.corpo.map(lerCartaoSalvo).filter((c: any) => c.id && c.final);
 }
 
+// ---------- maquininhas de um caixa (usadas pelo caixa e pelo "pagar na maquininha" do app) ----------
+// Mercado Pago Point, Stone Smart (Stone Connect) e ConnectTEF (Smart POS, ex.: Moderninha Smart 2).
+// A principal cobra primeiro; a outra é a reserva (o caixa troca sozinho se a principal não responder).
+// Para integrar outra adquirente direto (ex.: PagBank), basta acrescentar aqui e em enviarOrdem/cancelarNoMp/aplicarOrdem.
+async function maquininhasDoCaixa(d: any, temToken: boolean) {
+  const terminal = d.mp_terminal_id || (TESTE() ? TERMINAL_VIRTUAL : null);
+  const sk = d.stone_serial && stoneLigada() ? await credStone(d.empresa_id) : "";
+  const prontas: Record<string, boolean> = { mercadopago: temToken && !!terminal, stone: sk.length > 10 && !!d.stone_serial, connecttef: !!d.connecttef_smartpos && ctefLigada() && (await credCtef(d.empresa_id)).chave.length > 20 };
+  const ordem = ["mercadopago", "stone", "connecttef"];
+  const principal = prontas[d.maquininha_principal] ? d.maquininha_principal as string : ordem.find((k) => prontas[k]) ?? null;
+  const reserva = principal ? ordem.find((k) => k !== principal && prontas[k]) ?? null : null;
+  const serie = (prov: string | null): string | null => prov === "stone" ? String(d.stone_serial) : prov === "connecttef" ? String(d.connecttef_smartpos) : terminal;
+  return { prontas, principal, reserva, terminal, serie };
+}
+
+// uma maquininha faz uma cobrança por vez. Enquanto a cobrança de outro (do caixa ou de um celular) for recente, ela está ocupada;
+// depois deste tempo a cobrança foi abandonada (celular fechado, tablet desligado) e quem chega encerra e assume.
+const OCUPADA_APP_MS = 3 * 60_000 + 15_000; // o app desiste em 3 min
+const OCUPADA_CAIXA_MS = 5 * 60_000; // o caixa desiste em 4 min
+async function liberarMaquininha(serie: string, minha: (a: any) => boolean, tk: string): Promise<"livre" | "ocupada"> {
+  const { data: abertas } = await db.from("cobrancas_cartao").select("*").eq("terminal_id", serie).in("status", ABERTOS);
+  for (const a of (abertas ?? []).filter((x: any) => !minha(x))) {
+    if (Date.now() - Date.parse(a.criado_em) < (a.cliente_app_id ? OCUPADA_APP_MS : OCUPADA_CAIXA_MS)) return "ocupada";
+    if (!FINAIS.has((await encerrarAnterior(a, tk)).status)) return "ocupada"; // se foi paga, a venda dela é gravada aqui
+  }
+  return "livre";
+}
+
+// ---------- app do cliente: pagar na maquininha da loja ----------
+// O cliente monta a compra no celular e passa o cartão na maquininha do caixa. A cobrança fica no nome do cliente (cliente_app_id),
+// sem caixa (dispositivo_id nulo), com a série da maquininha em terminal_id. A venda entra como "app_cliente".
+const DESISTENCIAS_MAX = 4; // cobranças abandonadas por um cliente em 15 min: protege a maquininha de quem brinca com ela à distância
+async function maquininhasDaLoja(s: any, temToken: boolean) {
+  if (!s.perm.maquininha) return [];
+  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, nome, ativo, mp_terminal_id, stone_serial, connecttef_smartpos, maquininha_principal")
+    .eq("local_id", s.c.local_id).eq("empresa_id", s.c.empresa_id).eq("ativo", true).order("nome");
+  const l: { d: any; prov: string; serie: string; guia: string | null }[] = [];
+  for (const d of data ?? []) {
+    if (!d.mp_terminal_id && !d.stone_serial && !d.connecttef_smartpos) continue;
+    const m = await maquininhasDoCaixa(d, temToken);
+    const serie = m.principal ? m.serie(m.principal) : null;
+    if (!m.principal || !serie || l.some((x) => x.serie === serie)) continue;
+    l.push({ d, prov: m.principal, serie, guia: m.principal === "connecttef" ? "connecttef" : /^PAX_Q92__/i.test(serie) ? "q92" : null });
+  }
+  return l;
+}
+
+async function appMaquininhaPagar(s: any, b: Record<string, any>, tk: string) {
+  const forma = b.forma === "debito" ? "debito" : b.forma === "credito" ? "credito" : null;
+  if (!forma) return erro("Escolha crédito ou débito");
+  // loja certa: o app manda a loja que o cliente confirmou (QR lido ou escolhida na lista). Se não for a mesma do servidor,
+  // nada é cobrado. E só entram maquininhas de caixas desta loja (maquininhasDaLoja).
+  if (!uuidOk(b.loja) || b.loja !== s.c.local_id) return erro("Confirme em qual loja você está antes de pagar.", 409, { loja_mudou: true });
+  const maqs = await maquininhasDaLoja(s, tk.length > 20);
+  if (!maqs.length) return erro("O pagamento na maquininha pelo celular não está disponível agora. Pague no caixa da loja.", 409);
+  const m = maqs.length === 1 && !b.maquina ? maqs[0] : maqs.find((x) => x.d.id === b.maquina);
+  if (!m) return erro("Escolha a maquininha", 409, { escolher: true });
+
+  const pc = await prepararCompraApp(s, b, true);
+  if ("r" in pc) return pc.r;
+  const { vendaId, calc, maior18 } = pc;
+  if (calc.total < 100) return erro("Valor mínimo no cartão: R$ 1,00.", 409);
+  const nome = await nomeLoja(s.c.local_id).catch(() => "");
+  const responder = (c: any) => json({ ...resposta(c), maquina: m.d.nome, guia: m.guia, loja: nome });
+
+  const { data: aprovada } = await db.from("cobrancas_cartao").select("*").eq("venda_id", vendaId).eq("status", "aprovado").maybeSingle();
+  if (aprovada) return responder(await atualizar(aprovada, tk));
+
+  const { count: desistencias } = await db.from("cobrancas_cartao").select("id", { count: "exact", head: true }).eq("cliente_app_id", s.c.id)
+    .not("terminal_id", "is", null).in("status", ["cancelado", "expirado"]).gte("criado_em", new Date(Date.now() - 15 * 60_000).toISOString());
+  if ((desistencias ?? 0) >= DESISTENCIAS_MAX) return erro("Muitas cobranças canceladas em pouco tempo. Aguarde 15 minutos ou pague no caixa da loja.", 429);
+
+  // outro pagamento deste cliente em aberto: encerra antes (nunca cobra duas vezes)
+  const { data: abertas } = await db.from("cobrancas_cartao").select("*").eq("cliente_app_id", s.c.id).in("status", ABERTOS);
+  for (const a0 of abertas ?? []) {
+    // toque duplo ou app reaberto: a mesma cobrança já está na maquininha
+    if (a0.venda_id === vendaId && a0.terminal_id === m.serie && a0.forma === forma && a0.valor === calc.total && Date.now() - Date.parse(a0.criado_em) < OCUPADA_APP_MS) return responder(await atualizar(a0, tk));
+    if (cartaoOnline(a0) && !a0.mp_order_id && Date.now() - Date.parse(a0.criado_em) < 45_000) return erro("Seu pagamento ainda está sendo processado. Aguarde um instante.", 409);
+    const a = await encerrarAnterior(a0, tk);
+    if (a.status === "aprovado") {
+      if (a.venda_id === vendaId) return responder(a);
+      return erro("Seu pagamento anterior foi aprovado e já está registrado. Confira o histórico de compras.", 409);
+    }
+    if (!FINAIS.has(a.status)) return erro("A maquininha ainda está com a sua cobrança anterior. Cancele na maquininha e tente de novo.", 409);
+  }
+
+  const OCUPADA = "A maquininha está em uso por outro cliente. Aguarde um instante e tente de novo.";
+  if (await liberarMaquininha(m.serie, (a) => a.cliente_app_id === s.c.id, tk) === "ocupada") return erro(OCUPADA, 409, { ocupada: true });
+  // o sinal que mantém a Point acordada leva alguns segundos com um teste na tela dela
+  if (m.prov === "mercadopago") {
+    const { data: sinal } = await db.from("point_sinais").select("id").eq("terminal_id", m.serie).is("status_final", null).is("erro", null).gte("criado_em", new Date(Date.now() - 30_000).toISOString()).limit(1);
+    if (sinal?.length) return erro(OCUPADA, 409, { ocupada: true });
+  }
+
+  const { data: cob, error } = await db.from("cobrancas_cartao").insert({
+    empresa_id: s.c.empresa_id, local_id: s.c.local_id, dispositivo_id: null, cliente_app_id: s.c.id, venda_id: vendaId, forma,
+    valor: calc.total, itens: calc.linhas, iniciada_em: agora(), maior18_em: maior18, terminal_id: m.serie, provedor: m.prov, status: "criando",
+    cupom_id: calc.cupom_id ?? null, desconto: calc.desconto ?? 0,
+  }).select("*").single();
+  if (error?.code === "23505") return erro(OCUPADA, 409, { ocupada: true }); // o caixa chegou no mesmo instante
+  if (error || !cob) return erro("Não foi possível registrar o pagamento", 500);
+
+  const r = await enviarOrdem(cob, tk);
+  if (r.status === 0) {
+    // não sabemos se chegou na maquininha: o app acompanha esta cobrança e, se cancelar, o servidor confere antes
+    noFundo(avisarFalha(m.d, cob, m.prov, `compra pelo app: sem resposta ao enviar a cobrança (${msgMp(r)})`));
+    const { data: c0 } = await db.from("cobrancas_cartao").update({ erro: msgMp(r), atualizado_em: agora() }).eq("id", cob.id).select("*").single();
+    return responder(c0 ?? cob);
+  }
+  if (!r.ok || !r.corpo?.id) {
+    const t = m.prov === "stone" ? msgStone(r) : m.prov === "connecttef" ? msgCtef(r) : msgMp(r);
+    await db.from("cobrancas_cartao").update({ status: "falhou", erro: t, atualizado_em: agora() }).eq("id", cob.id);
+    noFundo(avisarFalha(m.d, cob, m.prov, `compra pelo app: a maquininha não recebeu a cobrança (${t})`));
+    return erro("A maquininha não recebeu a cobrança. Tente de novo ou pague no caixa da loja.", 502);
+  }
+  const { data: c1 } = await db.from("cobrancas_cartao").update({ mp_order_id: String(r.corpo.id), erro: null, atualizado_em: agora() }).eq("id", cob.id).select("*").single();
+  return responder(await aplicarOrdem(c1 ?? { ...cob, mp_order_id: String(r.corpo.id) }, r.corpo));
+}
+
 async function appCliente(req: Request, b: Record<string, any>) {
   const s = await clienteSessao(req, b.caixa);
   if (!s) return erro("Entre de novo no app", 401);
   const tk = (await credencial(s.c.empresa_id)).token;
-  if (tk.length <= 20) return erro("O Pix pelo app ainda não está disponível nesta loja. Pague no caixa.", 503);
+  // a maquininha da loja pode ser de outra adquirente: essas ações não dependem do Mercado Pago
+  if (b.acao === "app_maquininha_info") return json({ maquinas: (await maquininhasDaLoja(s, tk.length > 20)).map((m) => ({ id: m.d.id, nome: m.d.nome })) });
+  if (b.acao === "app_maquininha_pagar") return appMaquininhaPagar(s, b, tk);
+  if (tk.length <= 20 && !["app_status", "app_cancelar", "app_cupom"].includes(b.acao)) return erro("O Pix pelo app ainda não está disponível nesta loja. Pague no caixa.", 503);
   const minha = async (id: unknown) => uuidOk(id) ? (await db.from("cobrancas_cartao").select("*").eq("id", id).eq("cliente_app_id", s.c.id).maybeSingle()).data : null;
 
   if (b.acao === "app_pix") {
@@ -639,6 +763,8 @@ async function appCliente(req: Request, b: Record<string, any>) {
     if (!c0) return erro("Pagamento não encontrado", 404);
     let c = await atualizar(c0, tk);
     if (FINAIS.has(c.status)) return json(resposta(c));
+    // maquininha: confere se a cobrança chegou nela antes de dar como cancelada
+    if (c.terminal_id) return json(resposta(await encerrarAnterior(c, tk)));
     if (!c.mp_order_id) {
       const { data } = await db.from("cobrancas_cartao").update({ status: "cancelado", status_detail: "canceled_by_api", atualizado_em: agora() }).eq("id", c.id).eq("status", "criando").is("mp_order_id", null).select("*").maybeSingle();
       return json(resposta(data ?? c));
@@ -775,16 +901,7 @@ Deno.serve(async (req) => {
   const acao = b.acao;
   const tk = (await credencial(d.empresa_id)).token; // token desta empresa, só nesta requisição
   const temToken = tk.length > 20;
-  const terminal = d.mp_terminal_id || (TESTE() ? TERMINAL_VIRTUAL : null);
-
-  // maquininhas deste caixa: Mercado Pago Point e/ou Stone Smart (Stone Connect). A principal cobra primeiro;
-  // a outra é a reserva (o caixa troca sozinho se a principal não responder).
-  const sk = d.stone_serial && stoneLigada() ? await credStone(d.empresa_id) : "";
-  // ConnectTEF (Smart POS, ex.: Moderninha Smart 2): pronta com a chave do PagNow e o Smart POS ligado ao caixa
-  const prontas: Record<string, boolean> = { mercadopago: temToken && !!terminal, stone: sk.length > 10 && !!d.stone_serial, connecttef: !!d.connecttef_smartpos && ctefLigada() && (await credCtef(d.empresa_id)).chave.length > 20 };
-  const ordem = ["mercadopago", "stone", "connecttef"];
-  const principal = prontas[d.maquininha_principal] ? d.maquininha_principal : ordem.find((k) => prontas[k]) ?? null;
-  const reserva = principal ? ordem.find((k) => k !== principal && prontas[k]) ?? null : null;
+  const { prontas, principal, reserva, terminal, serie } = await maquininhasDoCaixa(d, temToken);
 
   // o caixa pergunta se já pode cobrar no cartão
   if (acao === "config") return json({ provedor: principal ?? "mercadopago", pronto: !!principal, principal, reserva, mp_pronto: prontas.mercadopago, stone_pronto: prontas.stone, stone_serial: d.stone_serial ?? null, connecttef_pronto: prontas.connecttef, connecttef_smartpos: d.connecttef_smartpos ?? null, pix: temToken && Deno.env.get("MP_PIX_DESLIGADO") !== "true", credencial: temToken, terminal, teste: TESTE() || terminal === TERMINAL_VIRTUAL });
@@ -826,7 +943,7 @@ Deno.serve(async (req) => {
   // Nunca vira venda; se alguém pagar por engano nesses segundos, estorna na hora.
   if (acao === "acordar") {
     if (!terminal || terminal === TERMINAL_VIRTUAL) return json({ ok: false, motivo: "sem_maquininha" });
-    const { data: aberta } = await db.from("cobrancas_cartao").select("id").eq("dispositivo_id", d.id).in("status", ABERTOS).limit(1);
+    const { data: aberta } = await db.from("cobrancas_cartao").select("id").or(`dispositivo_id.eq.${d.id},terminal_id.eq.${terminal}`).in("status", ABERTOS).limit(1);
     if (aberta?.length) return json({ ok: false, motivo: "cobranca_aberta" });
     // intervalo: PASSO_SINAL min (o caixa pergunta a cada 5 min e o servidor decide)
     const agoraMs = Date.now();
@@ -924,7 +1041,7 @@ Deno.serve(async (req) => {
     if (forma === "pix" && Deno.env.get("MP_PIX_DESLIGADO") === "true") return erro("Pix desligado no momento", 409);
     const prov = forma === "pix" ? "mercadopago" : (b.maquininha === "reserva" ? reserva : principal);
     if (forma !== "pix" && !prov) return erro("Nenhuma maquininha ligada a este caixa", 409);
-    const term = forma === "pix" ? null : prov === "stone" ? String(d.stone_serial) : prov === "connecttef" ? String(d.connecttef_smartpos) : terminal;
+    const term = forma === "pix" ? null : serie(prov);
     const { data: vendida } = await db.from("vendas").select("id").eq("id", b.venda_id).maybeSingle();
     if (vendida) return erro("Esta venda já foi paga", 409);
     const { data: aprovada } = await db.from("cobrancas_cartao").select("*").eq("venda_id", b.venda_id).eq("status", "aprovado").maybeSingle();
@@ -941,6 +1058,10 @@ Deno.serve(async (req) => {
       if (!FINAIS.has(a.status)) return erro("A maquininha ainda está com a cobrança anterior. Cancele na maquininha e tente de novo.", 409, { cobranca: a.id });
     }
 
+    // a maquininha pode estar com a compra de um cliente pelo celular: espera ela terminar
+    const OCUPADA = "A maquininha está em uso por um cliente pagando pelo celular. Aguarde um instante e tente de novo" + (temToken && Deno.env.get("MP_PIX_DESLIGADO") !== "true" ? ", ou pague com Pix." : ".");
+    if (term && await liberarMaquininha(term, (a) => a.dispositivo_id === d.id, tk) === "ocupada") return erro(OCUPADA, 409, { ocupada: true });
+
     const c0: any = await calcular(d, b.itens, forma);
     if (c0.erro) return erro(c0.erro);
     // cupom de desconto: o valor cobrado já sai com o desconto, calculado aqui
@@ -953,7 +1074,7 @@ Deno.serve(async (req) => {
       cupom_id: cp ? cp.cupom_id : null, desconto: cp ? cp.desconto : 0,
       iniciada_em: dataOk(b.iniciada_em), maior18_em: dataOk(b.maior18_em), terminal_id: term, provedor: prov, status: "criando",
     }).select("*").single();
-    if (error?.code === "23505") return erro("Já há um pagamento em andamento neste caixa", 409);
+    if (error?.code === "23505") return /maquininha/.test(error.message) ? erro(OCUPADA, 409, { ocupada: true }) : erro("Já há um pagamento em andamento neste caixa", 409);
     if (error || !cob) {
       noFundo(avisarFalha(d, { forma, valor: cp ? cp.total : c0.total }, prov, "o servidor do PagNow não conseguiu registrar a cobrança"));
       return erro("Não foi possível registrar a cobrança", 500);

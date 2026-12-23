@@ -100,6 +100,12 @@ h1,h2,h3{font-family:Manrope,Inter,sans-serif;letter-spacing:-.015em}
 .formas{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .forma{display:grid;justify-items:center;gap:4px;padding:14px 10px 12px;border-radius:16px;border:2px solid var(--line);background:var(--k1);text-align:center}.forma svg{color:var(--mu);margin-bottom:2px}.forma b{font-size:16px}.forma small{color:var(--mu);font-size:12.5px}
 .forma.on{border-color:var(--y);background:rgba(var(--yr),.07)}.forma.on svg{color:var(--y)}
+.formas.tres{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.formas.tres .forma{padding:14px 4px 12px}.formas.tres .forma b{font-size:15px}.formas.tres .forma small{font-size:12px}
+button.loja-b{grid-template-columns:28px minmax(0,1fr) 14px;min-height:68px;padding:10px 16px}.loja-i{color:var(--y)}.loja-s{color:var(--mu);font-size:24px;line-height:1}p.loja-qr{margin:18px 0 0;padding:0 4px;font-size:14px}p.loja-qr svg{width:22px;height:22px}.trocar{color:var(--y);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:6px 2px;margin:-6px 0}
+.maq-t{margin:0;font-weight:700;font-size:15px}.maq-op{display:grid;grid-template-columns:1fr 1fr;gap:10px}button.maq-f{grid-template-columns:minmax(0,1fr) 22px;padding:10px 14px}button.maq-f .cc-t{display:block}#maqErr:empty{display:none}
+.maq-valor{display:grid;justify-items:center;gap:4px;padding:20px 16px 18px;text-align:center}.maq-valor>b{font:800 34px/1.15 Manrope,Inter,sans-serif;color:var(--y)}.maq-fig{width:104px;height:114px;margin-bottom:8px}
+.maq-ondas path{animation:maqOnda 1.8s infinite}.maq-ondas path:nth-child(2){animation-delay:.2s}.maq-ondas path:nth-child(3){animation-delay:.4s}@keyframes maqOnda{0%,100%{opacity:.25}40%{opacity:1}}@media (prefers-reduced-motion:reduce){.maq-ondas path{animation:none}}
+.maq .cont{margin:0}.cont b.i{display:inline;font-size:inherit}.maq #maqAjuda[hidden]{display:none}
 .cartao-box{display:grid;gap:12px;margin-bottom:14px;padding:14px;border-radius:18px;background:var(--k1);border:1px solid var(--line)}
 .ccs{display:grid;gap:8px}.cc{display:grid;grid-template-columns:44px minmax(0,1fr) 22px;gap:12px;align-items:center;min-height:60px;padding:8px 14px 8px 10px;border-radius:14px;border:1.5px solid var(--line);background:var(--k2);text-align:left}
 .cc.on{border-color:var(--y)}.cc i{width:22px;height:22px;border-radius:50%;border:2px solid var(--k3)}.cc.on i{border:6px solid var(--y)}
@@ -195,6 +201,8 @@ let semEstoque=ls.get('bc-semest','apagado');let token=ls.get('bc-token',null),l
 const caixaQr=()=>{const c=ls.get('bc-caixa',null);return c&&Date.now()-c.em<3*3600e3?c.id:undefined};
 // loja do último QR lido (3 h): o cadastro vale em todas as lojas da empresa e a compra segue a loja onde o cliente está
 const lojaQr=()=>{const c=ls.get('bc-loja-qr',null);return c&&Date.now()-c.em<3*3600e3?c.id:undefined};
+// loja confirmada para pagar na maquininha: QR lido ou loja escolhida há até 30 min. Passou disso, pergunta de novo.
+const LOJA_VALE=30*60e3,lojaConfirmada=()=>{if((me?.lojas||[]).length<2)return true;const c=ls.get('bc-loja-qr',null);return !!c&&c.id===me.loja.id&&Date.now()-c.em<LOJA_VALE};
 async function api(acao,dados={},url=API){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({acao,caixa:caixaQr(),loja_qr:lojaQr(),...dados})});let j={};try{j=await r.json()}catch(e){}
  if(r.status===401&&token&&!['entrar','cadastrar'].includes(acao)){token=null;ls.del('bc-token');telaEntrada('entrar','Sua sessão expirou. Entre de novo.');throw new Error('sessão')}
  if(!r.ok)throw new Error(j.erro||'Não foi possível concluir');return j}
@@ -303,7 +311,25 @@ async function telaFicha(cod){fichaCod=null;$('#nav').style.display='none';
 async function iniciar(){if(!token){telaEntrada(ls.get('bc-ja',false)?'entrar':'cadastrar');return}
  try{me=await api('me');ls.set('bc-ja',true);loja={...loja,id:me.loja.id,nome:me.loja.nome,logo:me.loja.logo||null,cor:me.loja.cor??loja.cor??null,tema:me.loja.tema??loja.tema??null,empresa:me.loja.empresa||loja.empresa};ls.set('bc-loja',loja);marcaDoApp()}catch(e){if(e.message!=='sessão')telaErro(e.message);return}
  if(!me.termos_ok){telaTermos();return}
- if(me.perm.contingencia)aba='ler';const px=ls.get('bc-pix',null);if(px){await carregarCat();telaPix(px);return}if(cat)render();await Promise.all([carregarCat(),carregarPend(),carregarAds(),carregarCartao()]);render()}
+ if(me.perm.contingencia)aba='ler';const px=ls.get('bc-pix',null);if(px){await carregarCat();telaPix(px);return}const mq=ls.get('bc-maq',null);if(mq){await carregarCat();telaMaq(mq);return}if(!lojaConfirmada()){telaLojas();return}if(cat)render();await Promise.all([carregarCat(),carregarPend(),carregarAds(),carregarCartao(),carregarMaqs()]);render()}
+// ---------- em qual loja você está? ----------
+// Quem lê o QR da loja ou do caixa já entra na loja certa. Sem QR recente, o cliente escolhe antes de comprar,
+// porque os preços, o estoque e a maquininha são os da loja escolhida.
+function telaLojas(aoPagar){emPix=true;pixPasso=null;clearTimeout(pixLoop);clearTimeout(maqLoop);desmontarCampos();pararCam();$('#nav').style.display='none';window.scrollTo(0,0);
+ const l=[...me.lojas].sort((a,b)=>(b.id===me.loja.id)-(a.id===me.loja.id));
+ $('#app').innerHTML=cabeca('Em qual loja você está?',aoPagar?'Confirme antes de pagar na maquininha':'Os preços e a maquininha são os da loja escolhida')+`<div class="ccs lojas">${l.map(x=>`<button class="cc loja-b" data-loja="${esc(x.id)}">${ICO_LOJA}<span class="cc-t"><b>${esc(x.nome)}</b>${x.id===me.loja.id?'<small>Última loja que você usou</small>':''}</span><span class="loja-s" aria-hidden="true">›</span></button>`).join('')}</div>
+  <p class="cc-seg loja-qr">${ICO_QR}<span>Prefere não escolher? Leia com a câmera do celular o QR code que aparece no caixa: o app abre direto na loja certa.</span></p>`;
+ document.querySelectorAll('[data-loja]').forEach(b=>b.onclick=()=>escolherLoja(b.dataset.loja,aoPagar))}
+async function escolherLoja(id,aoPagar){const mudou=id!==me.loja.id;document.querySelectorAll('[data-loja]').forEach(b=>b.disabled=true);
+ const antes=[ls.get('bc-loja-qr',null),ls.get('bc-caixa',null)];ls.set('bc-loja-qr',{id,em:Date.now()});if(mudou)ls.del('bc-caixa');
+ if(!mudou){emPix=false;if(aoPagar){aba=aoPagar.aba;render();aoPagar.seguir();return}if(cat)render();else{$('#app').innerHTML='<p class="vazio">Carregando…</p>'}await Promise.all([carregarCat(),carregarPend(),carregarAds(),carregarCartao(),carregarMaqs()]);if(!emPix)render();return}
+ try{const novo=await api('me');if(novo.loja.id!==id)throw new Error('Não consegui trocar de loja. Tente de novo.');me=novo;loja={...loja,id:me.loja.id,nome:me.loja.nome};ls.set('bc-loja',loja);
+  const q=carrinho.length;cat=null;ls.del('bc-cat');cupomApp=null;maqs=null;maqSel=null;ads=[];await carregarCat();if(!cat)throw new Error('Não consegui abrir os produtos desta loja. Tente de novo.');await Promise.all([carregarPend(),carregarAds(),carregarCartao(true),carregarMaqs()]);
+  emPix=false;aba=q?'carrinho':'produtos';if(!podeComprar())aba='produtos';render();const f=q-carrinho.length;
+  toast(f>0?`${f} ${f>1?'produtos não são vendidos':'produto não é vendido'} nesta loja e ${f>1?'saíram':'saiu'} do carrinho`:q?'Preços da loja '+me.loja.nome+'. Confira o total antes de pagar.':'Loja '+me.loja.nome)}
+ catch(e){if(e.message==='sessão')return;antes[0]?ls.set('bc-loja-qr',antes[0]):ls.del('bc-loja-qr');if(antes[1])ls.set('bc-caixa',antes[1]);toast(e.message);document.querySelectorAll('[data-loja]').forEach(b=>b.disabled=false)}}
+const ICO_LOJA='<svg class="loja-i" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"/></svg>';
+const ICO_QR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h3v3h-3zM20 14v6M14 20h3"/></svg>';
 function telaTermos(){$('#nav').style.display='none';$('#app').innerHTML=`${logoImg()}<div class="card" style="margin-top:24px;display:grid;gap:14px"><h1 style="font-size:22px">Atualizamos nossos termos</h1><p class="mu">Para continuar usando o app, confira e aceite os Termos de uso e a Política de privacidade. Em resumo: usamos só o necessário para suas compras, não vendemos seus dados, a câmera e a voz do caixa servem só para a compra e a segurança, e agora você mesmo pode baixar ou excluir seus dados em Minha conta.</p>
   <a class="btn" href="${termosUrl()}" target="_blank">Ler os termos completos</a><label class="aceite"><input type="checkbox" id="acT"><span>Li e aceito os Termos de uso e a Política de privacidade.</span></label><button class="btn y" id="okT" disabled>Continuar</button></div>`;
  $('#acT').onchange=e=>$('#okT').disabled=!e.target.checked;$('#okT').onclick=async()=>{$('#okT').disabled=true;try{await api('aceitar_termos');me.termos_ok=true;iniciar()}catch(e){toast(e.message);$('#okT').disabled=false}}}
@@ -337,10 +363,12 @@ const PRM=()=>window.PagNowPromo&&promos.length?window.PagNowPromo:null;
 const seloPr=p=>{const P=PRM();return P?P.selo(p,promos,P.agoraEm(new Date(),fusoLoja)):null};
 function contaPr(){const P=PRM();const its=carrinho.map(i=>({i,p:cat?.find(x=>x.id===i.id)})).filter(x=>x.p);if(!P||!its.length)return{linhas:[],desconto:0,aplicadas:[],ids:its.map(x=>x.i.id)};const r=P.calcular(its.map(x=>({produto_id:x.p.id,quantidade:x.i.q,preco_unit:x.p.preco})),promos,P.agoraEm(new Date(),fusoLoja));r.ids=its.map(x=>x.i.id);return r}
 const qtdCar=()=>carrinho.reduce((s,i)=>s+i.q,0),brutoCar=()=>carrinho.reduce((s,i)=>{const p=cat?.find(x=>x.id===i.id);return s+(p?p.preco*i.q:0)},0),totCar=()=>brutoCar()-contaPr().desconto;
-function nav(){const it=[['produtos','Produtos',ICON.prod],['ler','Ler código',ICON.ler]];if(me.perm.pendente)it.push(['pendentes','A pagar',ICON.pend,pend.length]);if(me.perm.compra)it.push(['carrinho','Carrinho',ICON.car,qtdCar()]);it.push(['conta','Conta',ICON.conta]);
+// comprar no app: Pix/cartão liberados ou pagamento na maquininha da loja
+const podeComprar=()=>!!(me?.perm?.compra||me?.perm?.maquininha);
+function nav(){const it=[['produtos','Produtos',ICON.prod],['ler','Ler código',ICON.ler]];if(me.perm.pendente)it.push(['pendentes','A pagar',ICON.pend,pend.length]);if(podeComprar())it.push(['carrinho','Carrinho',ICON.car,qtdCar()]);it.push(['conta','Conta',ICON.conta]);
  const n=$('#nav');n.style.display='flex';n.innerHTML=it.map(([k,t,ic,b])=>`<button class="${aba===k?'on':''}" data-a="${k}">${ic}${t}${b?`<span class="badge">${b}</span>`:''}</button>`).join('');
  n.querySelectorAll('button').forEach(b=>b.onclick=()=>{pararCam();aba=b.dataset.a;render();window.scrollTo(0,0)})}
-function render(){if(!me)return;desmontarCampos();emPix=false;clearTimeout(pixLoop);nav();({produtos:telaProdutos,ler:telaLer,pendentes:telaPend,carrinho:telaCarrinho,conta:telaConta})[aba]();
+function render(){if(!me)return;desmontarCampos();emPix=false;clearTimeout(pixLoop);clearTimeout(maqLoop);nav();({produtos:telaProdutos,ler:telaLer,pendentes:telaPend,carrinho:telaCarrinho,conta:telaConta})[aba]();
  const xo=$('#xOnline');if(xo)xo.onclick=()=>{ls.del('bc-cont-visto');xo.parentNode.remove()}}
 const hora=d=>new Date(d).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 // depois da contingência: avisa que a loja voltou a ficar online (só para quem viu a compra liberada, por até 3 h)
@@ -352,20 +380,20 @@ function faixaCont(){if(me?.perm?.contingencia)ls.set('bc-cont-visto',Date.now()
 function cabeca(t,sub){return `<div class="topo"><div class="ola"><h1>${t}</h1><p>${sub}</p></div>${logoImg()}</div>`}
 
 function cardProd(p){const esg=p.estoque==='esgotado',sp=esg?null:seloPr(p);return `<div class="prod ${esg?'esg':''}${sp?' tem-pr':''}"><div class="foto${p.foto?'':' sem'}">${p.foto?`<img src="${esc(p.foto)}" alt="" loading="lazy">`:esc(p.nome.trim().charAt(0).toUpperCase())}${p.estoque?`<span class="est ${p.estoque}">${esg?'Produto em falta':p.estoque==='poucos'?'Últimas unidades':'Disponível'}</span>`:''}${sp?`<span class="selo-pr">${esc(sp.selo)}</span>`:''}<button class="fav ${favs.has(p.id)?'on':''}" data-fav="${p.id}" aria-label="${favs.has(p.id)?'Tirar dos favoritos':'Favoritar'}">${ICON.coracao}</button></div>
- <div class="info"><span class="nome">${esc(bonito(p.nome))}</span>${sp&&sp.cada?`<span class="oferta">${esc(sp.cada)}</span>`:''}<div class="linha">${sp&&sp.por!=null&&sp.por<p.preco?`<span class="precos"><s class="num">${brl(p.preco)}</s><span class="preco num">${brl(sp.por)}</span></span>`:`<span class="preco num">${brl(p.preco)}</span>`}${esg?`<button class="avisar ${avisos.has(p.id)?'on':''}" data-avisar="${p.id}">${ICON.sino}${avisos.has(p.id)?'Vou avisar':'Avise-me'}</button>`:me.perm.compra?`<button class="add" data-add="${p.id}" aria-label="Adicionar ao carrinho">+</button>`:''}</div></div></div>`}
+ <div class="info"><span class="nome">${esc(bonito(p.nome))}</span>${sp&&sp.cada?`<span class="oferta">${esc(sp.cada)}</span>`:''}<div class="linha">${sp&&sp.por!=null&&sp.por<p.preco?`<span class="precos"><s class="num">${brl(p.preco)}</s><span class="preco num">${brl(sp.por)}</span></span>`:`<span class="preco num">${brl(p.preco)}</span>`}${esg?`<button class="avisar ${avisos.has(p.id)?'on':''}" data-avisar="${p.id}">${ICON.sino}${avisos.has(p.id)?'Vou avisar':'Avise-me'}</button>`:podeComprar()?`<button class="add" data-add="${p.id}" aria-label="Adicionar ao carrinho">+</button>`:''}</div></div></div>`}
 function telaProdutos(){const nPr=(cat||[]).filter(p=>p.estoque!=='esgotado'&&seloPr(p)).length;if(filtro==='promo'&&!nPr)filtro='todos';const pr=(cat||[]).filter(p=>(filtro==='todos'||(filtro==='promo'?p.estoque!=='esgotado'&&!!seloPr(p):filtro==='fav'?favs.has(p.id):filtro==='disp'?p.estoque!=='esgotado':p.estoque==='esgotado'))&&(!busca||semAc(p.nome).includes(semAc(busca))||p.codigos.includes(busca.trim())));
- $('#app').innerHTML=cabeca('Olá, '+esc((me.cliente.nome||'').split(' ')[0]),'Loja '+esc(me.loja.nome)+(me.perm.compra?' · compra pelo celular liberada':''))+faixaCont()+(chegaram.length?`<div class="chegou"><span style="font-size:26px">🎉</span><span><b>Chegou na loja!</b><span class="mu sm">${chegaram.map(p=>esc(bonito(p.nome))).join(', ')} ${chegaram.length>1?'voltaram':'voltou'} ao estoque.</span></span><button class="x" id="xCheg" aria-label="Fechar">×</button></div>`:'')+(busca?'':blocoAds())+
+ $('#app').innerHTML=cabeca('Olá, '+esc((me.cliente.nome||'').split(' ')[0]),'Loja '+esc(me.loja.nome)+((me.lojas||[]).length>1?' · <button class="trocar" id="trocaLoja">Trocar</button>':'')+(podeComprar()?' · compra pelo celular liberada':''))+faixaCont()+(chegaram.length?`<div class="chegou"><span style="font-size:26px">🎉</span><span><b>Chegou na loja!</b><span class="mu sm">${chegaram.map(p=>esc(bonito(p.nome))).join(', ')} ${chegaram.length>1?'voltaram':'voltou'} ao estoque.</span></span><button class="x" id="xCheg" aria-label="Fechar">×</button></div>`:'')+(busca?'':blocoAds())+
   `<div class="busca">${ICON.lupa}<input type="search" id="q" placeholder="Buscar produto" value="${esc(busca)}"></div>
   <div class="chips"><button class="${filtro==='todos'?'on':''}" data-f="todos">Todos (${(cat||[]).length})</button>${nPr?`<button class="pr${filtro==='promo'?' on':''}" data-f="promo">Promoções (${nPr})</button>`:''}<button class="${filtro==='disp'?'on':''}" data-f="disp">Disponíveis</button><button class="${filtro==='fav'?'on':''}" data-f="fav">♥ Favoritos${favs.size?` (${favs.size})`:''}</button>${semEstoque==='esconder'?'':`<button class="${filtro==='esg'?'on':''}" data-f="esg">Em falta</button>`}</div>
   ${!cat?'<p class="vazio">Carregando produtos…</p>':pr.length?`<div class="grade">${gradeComAd(pr)}</div>`:'<p class="vazio">Nenhum produto encontrado.</p>'}
-  ${!me.perm.compra?'<p class="mu sm" style="text-align:center;margin-top:20px">Para comprar, use o caixa da loja.</p>':''}`;
+  ${!podeComprar()?'<p class="mu sm" style="text-align:center;margin-top:20px">Para comprar, use o caixa da loja.</p>':''}`;
  const q=$('#q');q.oninput=()=>{busca=q.value;clearTimeout(q._t);q._t=setTimeout(()=>{telaProdutos();const n=$('#q');n.focus();n.setSelectionRange(busca.length,busca.length)},250)};
  document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filtro=b.dataset.f;telaProdutos()});ligarAdd();ligarAds();
  const xc=$('#xCheg');if(xc)xc.onclick=()=>{chegaram=[];telaProdutos()};
  document.querySelectorAll('[data-fav]').forEach(b=>b.onclick=()=>{const id=b.dataset.fav;favs.has(id)?favs.delete(id):favs.add(id);salvarFavs();navigator.vibrate?.(20);if(filtro==='fav')telaProdutos();else{b.classList.toggle('on',favs.has(id));const c=document.querySelector('[data-f=fav]');if(c)c.textContent='♥ Favoritos'+(favs.size?` (${favs.size})`:'')}});
  document.querySelectorAll('[data-avisar]').forEach(b=>b.onclick=async()=>{const id=b.dataset.avisar,on=avisos.has(id);b.disabled=true;try{await api('avisar',{produto_id:id,cancelar:on});on?avisos.delete(id):avisos.add(id);toast(on?'Aviso cancelado':'Pronto! Avisamos aqui no app quando chegar');telaProdutos()}catch(e){toast(e.message);b.disabled=false}})}
 function gradeComAd(pr){const h=pr.map(cardProd);const extra=ads[5]?5:ads.length>1?1:-1;if(!busca&&extra>=0&&pr.length>=6)h.splice(6,0,adHtml(ads[extra],extra,'ad-grade'));return h.join('')}
-function ligarAdd(){document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>adicionar(b.dataset.add))}
+function ligarAdd(){const tl=$('#trocaLoja');if(tl)tl.onclick=()=>telaLojas();document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>adicionar(b.dataset.add))}
 function pedir18(nome){return new Promise(res=>{const d=document.createElement('div');d.className='m18';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
  d.innerHTML=`<div class="m18-box"><div class="m18-selo" aria-hidden="true">18</div><h2>Produto para maiores de 18 anos</h2>${nome?`<p class="prod18">${esc(bonito(nome))}</p>`:''}<p class="lei">Vender, fornecer ou entregar bebida alcoólica a menores de 18 anos é crime (art. 243 do Estatuto da Criança e do Adolescente). Ao confirmar, você declara ter 18 anos ou mais.</p><button class="btn y" data-r="1">Confirmo: tenho 18 anos ou mais</button><button class="btn" data-r="0">Não tenho 18 anos</button></div>`;
  document.body.appendChild(d);d.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{d.remove();const ok=b.dataset.r==='1';if(!ok)toast('Este produto não pode ser vendido para menores de 18 anos');res(ok)})})}
@@ -422,7 +450,7 @@ function semCamera(t){pararCam();const c=$('.cam');if(c)c.style.display='none';$
 async function aceitarCod(c,manual){const p=(cat||[]).find(x=>x.codigos.some(k=>nzCod(k)===nzCod(c)));
  if(!p){navigator.vibrate?.([80,60,80]);$('#res').innerHTML=`<div class="aviso">O código ${esc(c)} não foi encontrado nesta loja.${manual?' Confira o número.':' Tente de novo ou digite o número.'}</div>`;return}
  navigator.vibrate?.(40);const selo=p.estoque==='poucos'?'<span class="mu sm" style="display:block;font-weight:500">Últimas unidades</span>':'';
- if(!me.perm.compra){$('#res').innerHTML=`<div class="item">${foto(p,'th')}<span class="n">${esc(bonito(p.nome))}<small class="num">${brl(p.preco)}</small>${selo}</span></div>`;return}
+ if(!podeComprar()){$('#res').innerHTML=`<div class="item">${foto(p,'th')}<span class="n">${esc(bonito(p.nome))}<small class="num">${brl(p.preco)}</small>${selo}</span></div>`;return}
  lerOcupado=true;const antes=qtdCar();try{await adicionar(p.id)}finally{lerOcupado=false}
  if(qtdCar()===antes){$('#res').innerHTML='';return}
  const q=carrinho.find(i=>i.id===p.id)?.q||1;
@@ -475,10 +503,16 @@ function sdkMp(){if(mpSdk)return Promise.resolve(mpSdk);return new Promise((res,
  if(window.MercadoPago)return fim();const s=document.createElement('script');s.src='https://sdk.mercadopago.com/js/v2';s.onload=fim;s.onerror=()=>rej(new Error('sdk'));document.head.appendChild(s)})}
 function desmontarCampos(){for(const f of mpCampos){try{f.unmount()}catch(e){}}mpCampos=[]}
 const estiloCampo={color:'#f5f5f5',placeholderColor:'#71717a',fontSize:'17px',fontFamily:'Inter, system-ui, sans-serif',fontWeight:'500'};
-function blocoPagar(){const card=!!cartaoCfg?.disponivel;
- if(!card)return `<div class="forma-pix">${ICON.pix}<span><b>Pix</b><small>Pague pelo app do seu banco. A confirmação chega aqui na hora.</small></span></div>`;
- if(formaSel!=='cartao')formaSel='pix';
- return `<div class="formas" role="radiogroup" aria-label="Forma de pagamento"><button class="forma${formaSel==='pix'?' on':''}" role="radio" aria-checked="${formaSel==='pix'}" data-forma="pix">${ICON.pix}<b>Pix</b><small>App do banco</small></button><button class="forma${formaSel==='cartao'?' on':''}" role="radio" aria-checked="${formaSel==='cartao'}" data-forma="cartao">${ICO_CARTAO}<b>Cartão</b><small>Crédito ou débito</small></button></div>${formaSel==='cartao'?`<div id="cartaoBox" class="cartao-box">${cartaoHtml()}</div>`:''}`}
+// formas liberadas nesta compra: venda registrada pela loja (A pagar) sempre aceita Pix; no carrinho depende da loja
+function formasPag(){const pix=aba==='pendentes'||!!me?.perm?.compra,f=[];
+ if(pix)f.push(['pix',ICON.pix,'Pix','App do banco']);
+ if(pix&&cartaoCfg?.disponivel)f.push(['cartao',ICO_CARTAO,'Cartão',me?.perm?.maquininha?'Digitar aqui':'Crédito ou débito']);
+ if(me?.perm?.maquininha)f.push(['maquininha',ICO_MAQ,'Maquininha','Aqui na loja']);return f}
+function blocoPagar(){const fs=formasPag();if(!fs.length)return '';if(!fs.some(f=>f[0]===formaSel))formaSel=fs[0][0];
+ const box=formaSel==='cartao'?`<div id="cartaoBox" class="cartao-box">${cartaoHtml()}</div>`:formaSel==='maquininha'?`<div id="maqBox" class="cartao-box">${maqHtml()}</div>`:'';
+ if(fs.length===1)return (formaSel==='pix'?`<div class="forma-pix">${ICON.pix}<span><b>Pix</b><small>Pague pelo app do seu banco. A confirmação chega aqui na hora.</small></span></div>`
+  :`<div class="forma-pix">${ICO_MAQ}<span><b>Maquininha da loja</b><small>Passe o cartão na maquininha ao lado do caixa.</small></span></div>`)+box;
+ return `<div class="formas${fs.length>2?' tres':''}" role="radiogroup" aria-label="Forma de pagamento">${fs.map(([k,ic,t,d])=>`<button class="forma${formaSel===k?' on':''}" role="radio" aria-checked="${formaSel===k}" data-forma="${k}">${ic}<b>${t}</b><small>${d}</small></button>`).join('')}</div>${box}`}
 function cartaoHtml(){const cs=(cartaoCfg?.cartoes||[]).filter(c=>!c.vencido);if(!cartaoSel)cartaoSel=cs[0]?.id||'novo';if(cartaoSel!=='novo'&&!cs.some(c=>c.id===cartaoSel))cartaoSel=cs[0]?.id||'novo';
  const lista=cs.length?`<div class="ccs">${cs.map(c=>`<button class="cc${cartaoSel===c.id?' on':''}" data-cc="${esc(c.id)}" role="radio" aria-checked="${cartaoSel===c.id}"><span class="cc-b">${c.imagem?`<img src="${esc(c.imagem)}" alt="">`:ICO_CARTAO}</span><span class="cc-t"><b>${esc(nomeBand(c.bandeira))} •••• ${esc(c.final)}</b><small>${c.tipo==='debit_card'?'Débito':'Crédito'}${c.validade?' · vence '+esc(c.validade):''}</small></span><i aria-hidden="true"></i></button>`).join('')}<button class="cc${cartaoSel==='novo'?' on':''}" data-cc="novo" role="radio" aria-checked="${cartaoSel==='novo'}"><span class="cc-b cc-mais">+</span><span class="cc-t"><b>Usar outro cartão</b></span><i aria-hidden="true"></i></button></div>`:'';
  const cvv=`<label class="campo">Código de segurança<div class="mpf mpf-cvv" id="mpCvv"></div><small class="dica">3 ou 4 números no verso do cartão. Pedimos a cada compra, por segurança.</small></label>`;
@@ -496,11 +530,12 @@ async function montarCampos(){desmontarCampos();if(formaSel!=='cartao'||!$('#car
  else cria('securityCode','mpCvv','CVV')}
 function ligarFormas(){document.querySelectorAll('[data-forma]').forEach(b=>b.onclick=()=>{if(formaSel===b.dataset.forma)return;formaSel=b.dataset.forma;trocarForma()});
  document.querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>{if(cartaoSel===b.dataset.cc)return;cartaoSel=b.dataset.cc;const x=$('#cartaoBox');if(x){x.innerHTML=cartaoHtml();ligarFormas();montarCampos()}});
+ ligarMaq();
  if(formaSel==='cartao'&&$('#cartaoBox')&&!mpCampos.length)montarCampos();
  if(!cartaoCfg&&token)carregarCartao().then(r=>{if(r?.disponivel&&(aba==='carrinho'||aba==='pendentes')&&!emPix&&!document.querySelector('.verde'))render()})}
-function trocarForma(){desmontarCampos();const zona=document.querySelector('.formas');if(!zona){render();return}const box=$('#cartaoBox');const wrap=document.createElement('div');wrap.innerHTML=blocoPagar();zona.replaceWith(...wrap.childNodes);if(box)box.remove();ligarFormas()}
+function trocarForma(){desmontarCampos();const zona=document.querySelector('.formas');if(!zona){render();return}const box=$('#cartaoBox')||$('#maqBox');const wrap=document.createElement('div');wrap.innerHTML=blocoPagar();zona.replaceWith(...wrap.childNodes);if(box)box.remove();ligarFormas()}
 function cpfValido(c){c=soNum(c);if(c.length!==11||/^(\d)\1+$/.test(c))return false;for(const n of[9,10]){let s=0;for(let i=0;i<n;i++)s+=+c[i]*(n+1-i);if((s*10)%11%10!==+c[n])return false}return true}
-const pagarForma=vendaId=>formaSel==='cartao'&&cartaoCfg?.disponivel?pagarCartao(vendaId):pagar(vendaId);
+const pagarForma=vendaId=>formaSel==='maquininha'?pagarMaq(vendaId):formaSel==='cartao'&&cartaoCfg?.disponivel?pagarCartao(vendaId):pagar(vendaId);
 function erroToken(e){const l=Array.isArray(e)?e:[e];const f=l.map(x=>String(x?.field||x?.cause||'')).join(' ');return /cardNumber/i.test(f)?'Confira o número do cartão':/expiration/i.test(f)?'Confira a validade do cartão':/securityCode/i.test(f)?'Confira o código de segurança':/identification/i.test(f)?'Confira o CPF do titular':/cardholder/i.test(f)?'Confira o nome impresso no cartão':'Confira os dados do cartão'}
 async function pagarCartao(vendaId){const bt=vendaId?document.querySelector(`[data-pagar="${vendaId}"]`):$('#pagar'),txt=bt?.textContent,er=$('#ccErr');if(er)er.textContent='';
  const v=vendaId?pend.find(x=>x.id===vendaId):null;const msg=m=>{if(er){er.textContent=m;er.scrollIntoView({block:'center',behavior:'smooth'})}else toast(m)};
@@ -534,6 +569,70 @@ async function pagarCartao(vendaId){const bt=vendaId?document.querySelector(`[da
 // sem resposta final na hora: confere por até 1 minuto (a venda só é gravada se o pagamento passou); depois cancela
 async function acompanharCartao(cob){if(!cob)return null;const t0=Date.now();while(Date.now()-t0<60000){await new Promise(r=>setTimeout(r,3000));try{const r=await apiPag('app_status',{cobranca:cob});if(r.status==='aprovado'&&r.venda_gravada)return r;if(['recusado','cancelado','expirado','estornado','falhou'].includes(r.status))return null}catch(e){if(e.status===404)return null}}
  try{const r=await apiPag('app_cancelar',{cobranca:cob});if(r.status==='aprovado'&&r.venda_gravada)return r}catch(e){}return null}
+// ---------- maquininha da loja ----------
+// O cliente monta a compra no celular e passa o cartão na maquininha do caixa. O servidor manda uma cobrança por vez:
+// se o caixa ou outro cliente estiver usando, o app avisa e o cliente tenta de novo.
+let maqs=null,maqForma=null,maqSel=null,maqLoop=null;
+const ICO_MAQ='<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9 6h6v4H9zM9.5 14h.01M12 14h.01M14.5 14h.01M9.5 17.5h.01M12 17.5h.01M14.5 17.5h.01"/></svg>';
+async function carregarMaqs(){if(!me?.perm?.maquininha){maqs=[];return maqs}try{maqs=(await apiPag('app_maquininha_info')).maquinas||[]}catch(e){}return maqs}
+function maqHtml(){const l=maqs||[];if(l.length>1&&!l.some(m=>m.id===maqSel))maqSel=l.find(m=>m.id===caixaQr())?.id||null;
+ return `<p class="maq-t">Como você vai passar o cartão?</p><div class="maq-op" role="radiogroup" aria-label="Crédito ou débito">${[['credito','Crédito','À vista'],['debito','Débito','Na hora']].map(([k,t,d])=>`<button class="cc maq-f${maqForma===k?' on':''}" role="radio" aria-checked="${maqForma===k}" data-mf="${k}"><span class="cc-t"><b>${t}</b><small>${d}</small></span><i></i></button>`).join('')}</div>
+ ${l.length>1?`<p class="maq-t">Em qual caixa você está?</p><div class="ccs" role="radiogroup" aria-label="Caixa">${l.map(m=>`<button class="cc maq-f${maqSel===m.id?' on':''}" role="radio" aria-checked="${maqSel===m.id}" data-mm="${esc(m.id)}"><span class="cc-t"><b>${esc(m.nome)}</b></span><i></i></button>`).join('')}</div>`:''}
+ <p class="cc-seg">${ICO_MAQ}<span>A cobrança vai para a maquininha da loja <b>${esc(me.loja.nome)}</b>. Pague quando estiver em frente a ela.</span></p><p class="cupom-err" id="maqErr" role="alert"></p>`}
+function ligarMaq(){const x=$('#maqBox');if(!x)return;const re=()=>{x.innerHTML=maqHtml();ligarMaq()};
+ x.querySelectorAll('[data-mf]').forEach(b=>b.onclick=()=>{maqForma=b.dataset.mf;re()});x.querySelectorAll('[data-mm]').forEach(b=>b.onclick=()=>{maqSel=b.dataset.mm;re()});
+ if(!maqs)carregarMaqs().then(l=>{if(l?.length>1&&$('#maqBox')===x)re()})}
+async function pagarMaq(vendaId){const bt=vendaId?document.querySelector(`[data-pagar="${vendaId}"]`):$('#pagar'),txt=bt?.textContent;
+ const msg=t=>{const e=$('#maqErr');if(e){e.textContent=t;e.scrollIntoView({block:'center',behavior:'smooth'})}else toast(t)};msg('');
+ if(!me.perm.maquininha){toast('A maquininha não está disponível agora. Pague no caixa da loja.');render();return}
+ if(!maqForma)return msg('Escolha crédito ou débito');
+ if(!lojaConfirmada()){telaLojas({aba,seguir:()=>pagarMaq(vendaId)});return}
+ if((maqs||[]).length>1&&!maqSel)return msg('Escolha em qual caixa você está');
+ const v=vendaId?pend.find(x=>x.id===vendaId):null,tem18=vendaId?!!v?.maior18:carrinho.some(i=>cat.find(p=>p.id===i.id)?.maior18);
+ let m18=vendaId?null:ls.get('bc-18em',null);
+ if(tem18&&!m18){if(!await pedir18(null))return;m18=new Date().toISOString();if(!vendaId)ls.set('bc-18em',m18)}
+ if(bt){bt.disabled=true;bt.textContent='Enviando para a maquininha…'}
+ try{let pedido=null;if(!vendaId){pedido=ls.get('bc-pedido',null);if(!pedido){pedido=uuid();ls.set('bc-pedido',pedido)}}
+  const r=await apiPag('app_maquininha_pagar',{loja:me.loja.id,forma:maqForma,maquina:(maqs||[]).length>1?maqSel:null,...(vendaId?{venda_id:vendaId,maior18_em:m18}:{pedido,maior18_em:m18,cupom:cupomApp?.codigo||null,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))})});
+  if(r.status==='aprovado'&&r.venda_gravada!==false){pago(r.total,vendaId,'Maquininha');return}
+  if(['recusado','cancelado','expirado','estornado','falhou'].includes(r.status))throw new Error(r.mensagem||'A maquininha não recebeu a cobrança. Tente de novo.');
+  const mq={cobranca:r.cobranca,total:r.total,forma:maqForma,maquina:r.maquina||'',loja:r.loja||me.loja.nome,varias:(maqs||[]).length>1,guia:r.guia||null,venda:vendaId||null,desde:Date.now()};ls.set('bc-maq',mq);telaMaq(mq)}
+ catch(e){if(e.status===428)ls.del('bc-18em');if(e.status===403)checarStatus();if(e.message==='sessão')return;if(bt){bt.disabled=false;bt.textContent=txt}
+  if(e.dados?.loja_mudou){ls.del('bc-loja-qr');if((me.lojas||[]).length>1){telaLojas({aba,seguir:()=>pagarMaq(vendaId)});return}}
+  if(e.dados?.escolher)carregarMaqs().then(()=>{const x=$('#maqBox');if(x){x.innerHTML=maqHtml();ligarMaq()}});msg(e.message);if(!vendaId&&e.status===409&&cupomApp&&e.dados?.cupom_invalido)conferirCupom(cupomApp.codigo,true)}}
+const MAQ_LIMITE=3*60000,MAQ_AJUDA=25000;
+const maqForNome=f=>f==='debito'?'Débito':'Crédito à vista';
+function telaMaq(mq){emPix=true;clearTimeout(maqLoop);$('#nav').style.display='none';window.scrollTo(0,0);
+ $('#app').innerHTML=cabeca('Pague na maquininha','Loja '+esc(mq.loja||me.loja.nome))+`<div class="pix maq"><div class="card maq-valor"><svg class="maq-fig" viewBox="0 0 120 132" aria-hidden="true"><rect x="28" y="6" width="64" height="120" rx="12" fill="var(--k3)"/><rect x="36" y="16" width="48" height="44" rx="6" fill="var(--k1)"/><g fill="var(--mu)" opacity=".55"><circle cx="44" cy="76" r="4"/><circle cx="60" cy="76" r="4"/><circle cx="76" cy="76" r="4"/><circle cx="44" cy="92" r="4"/><circle cx="60" cy="92" r="4"/><circle cx="76" cy="92" r="4"/><circle cx="44" cy="108" r="4"/><circle cx="60" cy="108" r="4"/><circle cx="76" cy="108" r="4"/></g><g fill="none" stroke="var(--y)" stroke-width="4" stroke-linecap="round" class="maq-ondas"><path d="M53 45a10 10 0 0 1 14 0"/><path d="M47 38a19 19 0 0 1 26 0"/><path d="M41 31a28 28 0 0 1 38 0"/></g></svg>
+   <span class="mu">${maqForNome(mq.forma)}</span><b class="num">${brl(mq.total)}</b>${mq.varias?`<span class="mu sm">Caixa ${esc(mq.maquina)}</span>`:''}</div>
+  <ol class="pix-passos"><li><i>1</i><span>Vá até a <b>maquininha</b> ao lado do caixa</span></li><li><i>2</i><span>Confira o valor de <b class="num">${brl(mq.total)}</b> na tela dela</span></li><li><i>3</i><span>Aproxime ou insira o cartão. A confirmação aparece aqui</span></li></ol>
+  <div id="maqAjuda" role="note" hidden></div>
+  <p class="pix-st" id="maqSt" role="status"><span class="giro" aria-hidden="true"></span><span id="maqStT">Aguardando o cartão…</span></p>
+  <button class="btn" id="maqCancelar">Cancelar</button></div>`;
+ $('#maqCancelar').onclick=()=>cancelarMaq(mq,'Pagamento cancelado');
+ // demorou: mostra como fazer a cobrança aparecer e oferece o Pix, quando a loja aceita
+ const ajuda=()=>{const x=$('#maqAjuda');if(!x||!x.hidden)return;const pix=!!me?.perm?.compra||!!mq.venda;
+  x.className='cont';x.hidden=false;x.innerHTML=`<span class="ic">${ICON.relogio}</span><span><b>A cobrança não apareceu?</b><span>${mq.guia==='connecttef'?'Toque em <b class="i">ConnectTEF</b> na tela da maquininha e siga o que ela pedir.':mq.guia==='q92'?'Toque em <b class="i">Atualizar</b> na tela da maquininha.':'Confira se a maquininha está ligada e com a tela acesa.'}</span></span>`;
+  if(pix)$('#maqCancelar').insertAdjacentHTML('beforebegin','<button class="btn y" id="maqPix">Pagar com Pix</button>');const p=$('#maqPix');if(p)p.onclick=()=>cancelarMaq(mq,null,true)};
+ const passo=async()=>{if(!emPix||!$('#maqSt')||$('#maqCancelar')?.disabled)return;const t=Date.now()-mq.desde;
+  if(t>MAQ_LIMITE){cancelarMaq(mq,'Tempo esgotado: a cobrança foi cancelada');return}
+  if(t>MAQ_AJUDA)ajuda();
+  try{const r=await apiPag('app_status',{cobranca:mq.cobranca});if(!$('#maqSt'))return;
+   if(r.status==='aprovado'&&r.venda_gravada){pago(r.total,mq.venda,maqForNome(mq.forma)+(r.bandeira?' · '+nomeBand(r.bandeira):''));return}
+   if(r.status==='aprovado')$('#maqStT').textContent='Aprovado! Registrando a compra…';
+   else if(r.status==='verificar')$('#maqStT').textContent='Confira a tela da maquininha';
+   if(['recusado','cancelado','expirado','estornado','falhou'].includes(r.status)){fimMaq(r.mensagem||'O pagamento não foi concluído');return}}
+  catch(e){if(e.status===404){fimMaq('Pagamento não encontrado');return}if(e.message==='sessão')return;const x=$('#maqStT');if(x&&!navigator.onLine)x.textContent='Sem internet no celular. Se o cartão for aprovado, a compra é registrada mesmo assim.'}
+  maqLoop=setTimeout(passo,2500)};
+ maqLoop=setTimeout(passo,2000);pixPasso=()=>{clearTimeout(maqLoop);passo()}}
+async function cancelarMaq(mq,msg,praPix){clearTimeout(maqLoop);document.querySelectorAll('#maqCancelar,#maqPix').forEach(b=>b.disabled=true);const b=$('#maqCancelar');if(b)b.textContent='Cancelando…';
+ const segue=t=>{toast(t);telaMaq({...mq,desde:Math.max(mq.desde,Date.now()-MAQ_LIMITE+45000)})};
+ try{const r=await apiPag('app_cancelar',{cobranca:mq.cobranca});
+  if(r.status==='aprovado'){if(r.venda_gravada){pago(r.total,mq.venda,maqForNome(mq.forma));return}return segue('O cartão foi aprovado. Registrando a compra…')}
+  if(!['recusado','cancelado','expirado','estornado','falhou'].includes(r.status))return segue('Cancele também na maquininha, no botão vermelho (X).')}
+ catch(e){if(e.message==='sessão')return;if(e.status!==404)return segue('Não consegui cancelar agora. Tente de novo.')}
+ fimMaq(msg);if(praPix){formaSel='pix';render();pagar(mq.venda)}}
+function fimMaq(msg){emPix=false;clearTimeout(maqLoop);ls.del('bc-maq');if(msg)toast(msg);render()}
 // Conta › Meus cartões
 async function telaCartoes(c){c.innerHTML='<p class="vazio" style="padding:20px">Carregando…</p>';const r=await carregarCartao(true);if(c.hidden)return;
  if(!r.disponivel){c.innerHTML='<p class="vazio" style="padding:20px">O pagamento com cartão não está disponível nesta loja.</p>';return}
@@ -574,7 +673,7 @@ async function cancelarPix(px,msg){const b=$('#pixCancelar');if(b){b.disabled=tr
  try{const r=await apiPag('app_cancelar',{cobranca:px.cobranca});if(r.status==='aprovado'){if(r.venda_gravada)pago(r.total,px.venda);return}}catch(e){if(e.status!==404){toast('Não consegui cancelar agora. Tente de novo.');if(b){b.disabled=false;b.textContent='Cancelar Pix'}return}}
  fimPix(msg)}
 function fimPix(msg){emPix=false;clearTimeout(pixLoop);ls.del('bc-pix');toast(msg);render()}
-function pago(total,vendaId,formaTxt){emPix=false;clearTimeout(pixLoop);ls.del('bc-pix');if(!vendaId){carrinho=[];salvarCar();ls.del('bc-pedido');ls.del('bc-18em');cupomApp=null;cupomAberto=false}navigator.vibrate?.([60,40,60]);$('#nav').style.display='none';
+function pago(total,vendaId,formaTxt){emPix=false;clearTimeout(pixLoop);clearTimeout(maqLoop);ls.del('bc-pix');ls.del('bc-maq');if(!vendaId){carrinho=[];salvarCar();ls.del('bc-pedido');ls.del('bc-18em');cupomApp=null;cupomAberto=false}navigator.vibrate?.([60,40,60]);$('#nav').style.display='none';
  $('#app').innerHTML=`<div class="verde" role="status"><div class="marca"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg></div><h1>Compra paga</h1><p class="val num">${brl(total)}</p><p>${new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})} · ${esc(formaTxt||'Pix')} · Loja ${esc(me.loja.nome)}</p><p style="font-weight:600">Pode levar seus produtos</p><button class="btn" id="okVolta">Voltar aos produtos</button>${ads.length?adHtml(ads[0],0,'ad-ok'):''}</div>`;
  $('#okVolta').onclick=()=>{aba='produtos';render()};ligarAds();Promise.all([carregarCat(),carregarPend()]).catch(()=>{})}
 
@@ -590,9 +689,9 @@ async function telaConta(){$('#app').innerHTML=cabeca('Minha conta','Loja '+esc(
   <button class="dobra" data-dobra="priv" aria-expanded="false"><span>${ICON.cadeado}Privacidade e meus dados</span><i>›</i></button><div class="dobra-c" id="dc-priv" hidden></div></div>
   <button class="btn" style="margin-top:22px" id="sair">Sair deste celular</button>
   <p class="mu sm" style="text-align:center;margin-top:16px"><a class="lnk" href="${termosUrl()}" target="_blank">Termos de uso e privacidade</a></p>`;
- $('#sair').onclick=async()=>{try{await api('sair')}catch(e){}token=null;me=null;cartaoCfg=null;cartaoSel=null;ls.del('bc-token');ls.del('bc-cat');ls.del('bc-carrinho');cat=null;carrinho=[];telaEntrada('entrar')};
+ $('#sair').onclick=async()=>{try{await api('sair')}catch(e){}token=null;me=null;cartaoCfg=null;cartaoSel=null;maqs=null;ls.del('bc-token');ls.del('bc-cat');ls.del('bc-carrinho');cat=null;carrinho=[];telaEntrada('entrar')};
  document.querySelectorAll('[data-dobra]').forEach(b=>b.onclick=()=>{const k=b.dataset.dobra,c=$('#dc-'+k),abrir=c.hidden;c.hidden=!abrir;b.setAttribute('aria-expanded',abrir);if(!abrir){c.innerHTML='';return}
-  if(k==='dados'){c.innerHTML=`<div class="linha-d"><span>Nome</span><b>${esc(me.cliente.nome)}</b></div><div class="linha-d"><span>Unidade</span><b>${esc(me.cliente.unidade)}</b></div><div class="linha-d"><span>CPF</span><b>${esc(me.cliente.cpf)}</b></div><div class="linha-d"><span>Compra pelo celular</span><b>${me.perm.contingencia?'Liberada (caixa sem internet)':me.perm.compra?'Liberada':'No caixa da loja'}</b></div>`;return}
+  if(k==='dados'){c.innerHTML=`<div class="linha-d"><span>Nome</span><b>${esc(me.cliente.nome)}</b></div><div class="linha-d"><span>Unidade</span><b>${esc(me.cliente.unidade)}</b></div><div class="linha-d"><span>CPF</span><b>${esc(me.cliente.cpf)}</b></div><div class="linha-d"><span>Compra pelo celular</span><b>${me.perm.contingencia?'Liberada (caixa sem internet)':me.perm.compra?'Liberada':me.perm.maquininha?'Na maquininha da loja':'No caixa da loja'}</b></div>`;return}
   if(k==='priv'){telaPriv(c);return}
   if(k==='cartoes'){telaCartoes(c);return}
   carregarHist(c)})}
@@ -606,22 +705,24 @@ function telaPriv(c){c.innerHTML=`<div class="card" style="display:grid;gap:12px
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" id="pvVolta">Cancelar</button><button class="btn" id="pvOk" style="background:#c62828;border-color:#c62828;color:#fff">Excluir</button></div></div>`;
   $('#pvVolta').onclick=()=>telaPriv(c);
   $('#pvOk').onclick=async()=>{const pin=$('#pvPin').value.trim();if(!/^\d{4}$/.test(pin)){$('#pvMsg').textContent='Digite a senha de 4 números';return}const b=$('#pvOk');b.disabled=true;b.textContent='Excluindo…';
-   try{await api('excluir_conta',{pin,confirmar:true});token=null;me=null;cartaoCfg=null;cartaoSel=null;['bc-token','bc-cat','bc-carrinho','bc-pedido','bc-18em','bc-pix','bc-ja'].forEach(k=>ls.del(k));cat=null;carrinho=[];$('#nav').style.display='none';
+   try{await api('excluir_conta',{pin,confirmar:true});token=null;me=null;cartaoCfg=null;cartaoSel=null;maqs=null;['bc-token','bc-cat','bc-carrinho','bc-pedido','bc-18em','bc-pix','bc-maq','bc-ja'].forEach(k=>ls.del(k));cat=null;carrinho=[];$('#nav').style.display='none';
     $('#app').innerHTML=`<div class="ok-tela"><div><h1 style="font-size:22px">Cadastro excluído</h1><p class="mu" style="margin-top:8px">Seus dados pessoais foram apagados. Obrigado por usar a loja.</p></div></div>`}
    catch(e){$('#pvMsg').textContent=e.message;b.disabled=false;b.textContent='Excluir'}}}}
 async function carregarHist(c){c.innerHTML='<p class="vazio" style="padding:20px">Carregando…</p>';
- try{const h=(await api('historico')).vendas;if(c.hidden)return;c.innerHTML=h.length?`<div class="lista">${h.map(v=>`<div class="item"><span class="n">${new Date(v.quando).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}<span class="mu sm" style="display:block;font-weight:400">${esc(v.itens.map(bonito).join(', '))}</span>${me.perm.compra&&v.linhas?.some(l=>cat?.some(p=>p.id===l.id&&p.estoque!=='esgotado'))?`<button class="denovo" data-denovo="${v.id}">↻ Comprar de novo</button>`:''}</span><b class="num">${brl(v.total)}</b></div>`).join('')}</div>`:'<p class="vazio" style="padding:20px">Nenhuma compra pelo app ainda.</p>';
+ try{const h=(await api('historico')).vendas;if(c.hidden)return;c.innerHTML=h.length?`<div class="lista">${h.map(v=>`<div class="item"><span class="n">${new Date(v.quando).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}<span class="mu sm" style="display:block;font-weight:400">${esc(v.itens.map(bonito).join(', '))}</span>${podeComprar()&&v.linhas?.some(l=>cat?.some(p=>p.id===l.id&&p.estoque!=='esgotado'))?`<button class="denovo" data-denovo="${v.id}">↻ Comprar de novo</button>`:''}</span><b class="num">${brl(v.total)}</b></div>`).join('')}</div>`:'<p class="vazio" style="padding:20px">Nenhuma compra pelo app ainda.</p>';
   c.querySelectorAll('[data-denovo]').forEach(b=>b.onclick=()=>{const v=h.find(x=>x.id===b.dataset.denovo);let n=0,fora=0;for(const l of v.linhas){const p=cat.find(x=>x.id===l.id);if(!p||p.estoque==='esgotado'){fora++;continue}const x=carrinho.find(i=>i.id===l.id);if(x)x.q=Math.min(99,x.q+l.q);else carrinho.push({id:l.id,q:l.q});n+=l.q}salvarCar();toast(n+(n>1?' itens':' item')+' no carrinho'+(fora?` · ${fora} esgotado${fora>1?'s':''}`:''));aba='carrinho';render();window.scrollTo(0,0)})}catch(e){c.innerHTML=`<p class="vazio" style="padding:20px">${esc(e.message)}</p>`}}
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'){pararCam();return}if(!me)return;if(emPix){clearTimeout(pixLoop);pixPasso&&pixPasso();return}carregarPend().then(()=>{if(!emPix)nav()});if(aba==='pendentes')telaPend();checarStatus()});
 // contingência: o app pergunta a cada 20 s se o caixa da loja caiu ou voltou
 async function checarStatus(){if(!me||document.visibilityState!=='visible')return;try{const r=await api('status');const a=me.perm||{};me.perm=r.perm;
- if(a.contingencia===r.perm.contingencia&&a.compra===r.perm.compra&&a.pendente===r.perm.pendente&&!!a.graca_ate===!!r.perm.graca_ate&&!!a.online_desde===!!r.perm.online_desde)return;
+ if(a.contingencia===r.perm.contingencia&&a.compra===r.perm.compra&&!!a.maquininha===!!r.perm.maquininha&&a.pendente===r.perm.pendente&&!!a.graca_ate===!!r.perm.graca_ate&&!!a.online_desde===!!r.perm.online_desde)return;
  if(r.perm.contingencia&&!r.perm.graca_ate&&(!a.contingencia||a.graca_ate)){navigator.vibrate?.([40,60,40]);toast('O caixa da loja está sem internet: a compra pelo celular foi liberada')}
  else if(r.perm.graca_ate&&!a.graca_ate)toast('O caixa voltou. Termine sua compra por aqui até '+hora(r.perm.graca_ate));
- else if(!r.perm.contingencia&&a.contingencia){navigator.vibrate?.([40,60,40]);toast(r.perm.compra?'A loja voltou a ficar online':'A loja voltou a ficar online. Faça suas compras direto no totem.')}
- if(!emPix&&!document.querySelector('.verde')){if(!r.perm.compra&&aba==='carrinho')aba='produtos';render()}}catch(e){}}
+ else if(!r.perm.contingencia&&a.contingencia){navigator.vibrate?.([40,60,40]);toast(podeComprar()?'A loja voltou a ficar online':'A loja voltou a ficar online. Faça suas compras direto no totem.')}
+ if(!emPix&&!document.querySelector('.verde')){if(!podeComprar()&&aba==='carrinho')aba='produtos';render()}}catch(e){}}
 setInterval(checarStatus,20000);
+// app já aberto e o cliente lê o QR de outra loja: só o fim do endereço muda, então recarrega para entrar na loja certa
+addEventListener('hashchange',()=>{if(/l=[0-9a-f-]{36}/i.test(location.hash))location.reload()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(fichaCod&&loja?.id)telaFicha(fichaCod);else iniciar();
 })();

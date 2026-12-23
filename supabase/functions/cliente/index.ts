@@ -48,7 +48,7 @@ async function novaSessao(clienteId: string) {
   return token;
 }
 async function lojaInfo(id: string) {
-  const { data: l } = await db.from("locais").select("id, nome, empresa_id, tipo, ativo, app_consulta, app_compra, app_pendente, sem_estoque, ultimas_unidades").eq("id", id).maybeSingle();
+  const { data: l } = await db.from("locais").select("id, nome, empresa_id, tipo, ativo, app_consulta, app_compra, app_pendente, sem_estoque, ultimas_unidades, teste").eq("id", id).maybeSingle();
   if (!l || l.tipo !== "loja" || !l.ativo) return null;
   return l;
 }
@@ -89,8 +89,8 @@ async function sessao(req: Request, caixa?: unknown, lojaQr?: unknown) {
   if (!l) return null;
   const { data: p, error } = await db.rpc("app_perm", { p_cliente: c.id, p_caixa: uuidOk(caixa) ? caixa : null });
   let perm: any;
-  if (!error && p) perm = { consulta: true, compra: !!p.compra, pendente: !!p.pendente, contingencia: !!p.contingencia, graca_ate: p.graca_ate ?? null, online_desde: p.online_desde ?? null };
-  else { const compra = l.app_compra || c.compra_liberada; perm = { consulta: true, compra, pendente: l.app_pendente || compra, contingencia: false }; }
+  if (!error && p) perm = { consulta: true, compra: !!p.compra, pendente: !!p.pendente, maquininha: !!p.maquininha, contingencia: !!p.contingencia, graca_ate: p.graca_ate ?? null, online_desde: p.online_desde ?? null };
+  else { const compra = l.app_compra || c.compra_liberada; perm = { consulta: true, compra, pendente: l.app_pendente || compra, maquininha: false, contingencia: false }; }
   return { c, l, tokHash: await sha256(tok), perm };
 }
 
@@ -246,8 +246,11 @@ Deno.serve(async (req) => {
   }
 
   if (acao === "me") {
+    // o cadastro vale em todas as lojas da empresa. Onde se paga na maquininha da loja, o app confirma antes em qual loja o cliente está.
+    const { data: ls } = await db.from("locais").select("id, nome, app_maquininha").eq("empresa_id", s.c.empresa_id).eq("tipo", "loja").eq("ativo", true).eq("teste", !!s.l.teste).order("nome");
+    const lojas = (ls ?? []).some((l: any) => l.app_maquininha) ? (ls ?? []).map((l: any) => ({ id: l.id, nome: l.nome })) : [];
     const { data: e } = await db.from("empresas").select("nome_exibicao, logo_path, cores").eq("id", s.c.empresa_id).single();
-    return json({ cliente: { nome: s.c.nome, unidade: s.c.unidade, cpf: s.c.cpf_mascara }, loja: { id: s.l.id, nome: s.l.nome, empresa: e?.nome_exibicao ?? "", logo: await logoAssinado(e?.logo_path), cor: e?.cores?.principal ?? null, tema: e?.cores?.tema ?? null }, perm: s.perm, pagamento_teste: false, termos_ok: s.c.termos_versao === TERMOS_V });
+    return json({ cliente: { nome: s.c.nome, unidade: s.c.unidade, cpf: s.c.cpf_mascara }, loja: { id: s.l.id, nome: s.l.nome, empresa: e?.nome_exibicao ?? "", logo: await logoAssinado(e?.logo_path), cor: e?.cores?.principal ?? null, tema: e?.cores?.tema ?? null }, lojas, perm: s.perm, pagamento_teste: false, termos_ok: s.c.termos_versao === TERMOS_V });
   }
 
   // LGPD art. 18: o próprio cliente baixa uma cópia dos dados dele (cadastro, compras, avisos, anúncios vistos)
