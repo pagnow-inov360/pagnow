@@ -22,6 +22,7 @@ Sistema próprio de autoatendimento dos mercadinhos Beep. Roda primeiro nas loja
 - Produtos importados do SAC Varejo. NCM e dados fiscais gravados no cadastro, com lista para o contador revisar.
 - Contingência: o caixa manda sinal a cada 30 s (rpc `caixa_sinal`). Sem sinal por 90 s, nas lojas com "Aceita pagamento com sistema offline", o app do cliente libera a compra com Pix e o caixa mostra o QR do app; tudo volta sozinho quando o caixa volta. Histórico em `contingencias` (Painel › Caixas). No celular do cliente vale só a confirmação de 18+, sem câmera.
 - Pagamento no app do cliente: Pix real pela função `cartao` (ações `app_*`). Cartão salvo no app ainda não existe.
+- Pagar na maquininha da loja pelo app do cliente (`locais.app_maquininha`, Painel › App do cliente, desligado por padrão): função `cartao`, ações `app_maquininha_info` e `app_maquininha_pagar`. A cobrança tem `cliente_app_id` e `terminal_id`, sem `dispositivo_id`. Uma cobrança por maquininha (índice `cobrancas_cartao_uma_aberta_por_maquininha`), entre caixa e app. O app manda a loja confirmada (QR ou escolha, vale 30 min) e o servidor recusa se for outra.
 - A loja Lira Holanda é só de testes.
 
 ## Pendências
