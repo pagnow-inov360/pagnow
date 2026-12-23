@@ -1,7 +1,7 @@
 // Prevenção › Bloqueio facial (14/12/2026).
 // Lista de pessoas que não podem comprar no caixa, reconhecidas pelo rosto no próprio tablet.
 // Regras de Tom (14/12): só entra quem tem o delito comprovado (relato, data, hora, loja e vídeo; BO não é
-// exigido); vale 12 meses; regularizou o débito, sai da lista na hora (libera o dono, o gerente ou o suporte do PagNow).
+// exigido); vale 12 meses; regularizou o débito, sai da lista na hora (libera o dono ou o gerente).
 // LGPD: rosto é dado sensível. Só dono e gerente veem; fotos e vídeo no bucket privado "seguranca"; a liberação
 // apaga o cadastro, as fotos e o vídeo e deixa só um registro sem biometria (quem saiu, quando e por quê).
 const P = { aba: 'lista' };
