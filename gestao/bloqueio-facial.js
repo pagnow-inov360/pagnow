@@ -139,7 +139,7 @@ export async function telaBloqueio(c) {
     $('#modal').classList.add('wide');
     c.modal(`<h2>${esc(x.nome)}</h2>
      <div class="row" style="gap:10px;flex-wrap:wrap">${(x.fotos || []).map(f => thumb(u.get(f), 88)).join('')}</div>
-     ${u.get(x.video_path) ? `<video src="${esc(u.get(x.video_path))}" controls playsinline style="width:100%;max-height:52vh;border-radius:12px;background:#000"></video>` : '<p class="mu">Vídeo indisponível.</p>'}
+     ${u.get(x.video_path) ? `<video src="${esc(u.get(x.video_path))}" controls playsinline style="width:100%;max-height:52vh;border-radius:12px;background:#000"></video>` : `<p class="mu">${S.emp.imagens_servidor ? 'Vídeo indisponível.' : 'O PagNow não guarda as fotos nem o vídeo deste cadastro. O vídeo está no lugar escolhido pela sua empresa.'}</p>`}
      <div class="g2"><div><p class="opt-tit">Delito</p><p>${esc(loja(x.local_id))} · ${quando(x.ocorrido_em)}</p></div><div><p class="opt-tit">Valor devido</p><p>${brl(x.valor_devido)}</p></div></div>
      <div><p class="opt-tit">Relato</p><p style="white-space:pre-wrap">${esc(x.motivo)}</p></div>
      <p class="mu sm">Cadastrado em ${quando(x.criado_em)}. Sai da lista sozinho em ${dia(x.valido_ate)}. Bloqueado ${vezes(x.id)} ${vezes(x.id) === 1 ? 'vez' : 'vezes'} no caixa.</p>
@@ -318,16 +318,16 @@ async function cadastrar(c, lista, loja, videoInicial) {
     F.video = { tipo: 'arquivo', file: f }; mostrarVideo(URL.createObjectURL(f), f.name);
   };
   async function usarVideoCaixa(v) {
-    const { data: u, error } = await sb.storage.from('seguranca').createSignedUrl(v.path, 3600);
-    if (error) return c.toast('Não foi possível abrir o vídeo: ' + error.message);
+    if (v.destino === 'drive') return c.toast('Baixe o vídeo do seu Google Drive e envie o arquivo aqui.');
+    let url; try { url = await (await import('./imagens.js?v=1')).abrir(c, v, 3600) } catch (e) { return c.toast(e.message) }
     F.video = { tipo: 'caixa', v };
     $('#rcLoja').value = v.local_id;
     const dt = new Date(v.inicio); $('#rcQuando').value = new Date(dt - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    mostrarVideo(u.signedUrl, `Caixa · ${loja(v.local_id)} · ${quando(v.inicio)}`);
+    mostrarVideo(url, `Caixa · ${loja(v.local_id)} · ${quando(v.inicio)}`);
   }
   $('#rcVidCaixa').onclick = async () => {
     const box = $('#rcVidBox'); box.innerHTML = '<p class="mu sm">Carregando os vídeos do caixa…</p>';
-    const { data, error } = await sb.from('videos_seguranca').select('id,local_id,path,motivo,inicio,fim').eq('empresa_id', S.emp.id).eq('enviado', true).neq('motivo', 'alarme').order('inicio', { ascending: false }).limit(60);
+    const { data, error } = await sb.from('videos_seguranca').select('id,local_id,path,destino,drive_id,motivo,inicio,fim').eq('empresa_id', S.emp.id).eq('enviado', true).neq('motivo', 'alarme').order('inicio', { ascending: false }).limit(60);
     if (error) { box.innerHTML = `<p class="vazio">${esc(error.message)}</p>`; return }
     const MOT = { paga: 'Paga', cancelada: 'Cancelada', abandonada: 'Abandonada', recusada: 'Recusada' };
     box.innerHTML = data.length ? `<div class="tblwrap" style="max-height:260px;margin-top:6px"><table class="tbl mid"><tbody>${data.map(v => `<tr><td class="num">${quando(v.inicio)}</td><td>${esc(loja(v.local_id))}</td><td><span class="pill ${v.motivo === 'paga' ? 'ok' : 'warn'}">${MOT[v.motivo] || v.motivo}</span></td><td class="n"><button class="btn sm" data-v="${v.id}">Usar</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum vídeo do caixa guardado. Envie o arquivo do vídeo.</p>';
@@ -349,19 +349,20 @@ async function cadastrar(c, lista, loja, videoInicial) {
     const R = await rosto();
     const b = e.currentTarget; b.disabled = true; b.textContent = 'Salvando…';
     F.rodada++;   // para a varredura, se ainda estiver rodando
+    const guarda = S.emp.imagens_servidor === true; // só a Beep guarda fotos e vídeo no servidor; nas outras vão só as medidas do rosto
     const id = crypto.randomUUID(), base = `${S.emp.id}/rosto/${id}/`, enviados = [];
     try {
       // fotos guardadas (para o Painel mostrar): as enviadas + os melhores rostos do vídeo, até 6
-      const blobs = F.fotos.map(f => f.blob);
-      for (const q of F.vid) { if (blobs.length >= 6) break; blobs.push(await new Promise(ok => q.quadro.toBlob(ok, 'image/jpeg', 0.85))) }
+      const blobs = guarda ? F.fotos.map(f => f.blob) : [];
+      if (guarda) for (const q of F.vid) { if (blobs.length >= 6) break; blobs.push(await new Promise(ok => q.quadro.toBlob(ok, 'image/jpeg', 0.85))) }
       const fotos = [];
       for (const [i, bl] of blobs.entries()) {
         const p = `${base}foto-${i + 1}.jpg`;
         const { error } = await sb.storage.from('seguranca').upload(p, bl, { contentType: 'image/jpeg' });
         if (error) throw error; enviados.push(p); fotos.push(p);
       }
-      let video;
-      if (F.video.tipo === 'caixa') {
+      let video = '';
+      if (!guarda) { /* o vídeo fica com a empresa */ } else if (F.video.tipo === 'caixa') {
         video = base + 'video.' + (F.video.v.path.split('.').pop() || 'webm');
         const { error } = await sb.storage.from('seguranca').copy(F.video.v.path, video);
         if (error) throw error;
@@ -372,7 +373,7 @@ async function cadastrar(c, lista, loja, videoInicial) {
         const { error } = await sb.storage.from('seguranca').upload(video, F.video.file, { contentType: F.video.file.type || 'video/mp4' });
         if (error) throw error;
       }
-      enviados.push(video);
+      if (video) enviados.push(video);
       const descritores = [...F.fotos.map(f => f.d), ...F.vid.map(q => R.curto(q.d))].slice(0, 30);
       const { error } = await sb.from('rosto_bloqueados').insert({
         id, empresa_id: S.emp.id, nome, motivo, ocorrido_em: new Date(q).toISOString(), local_id: local, video_path: video,

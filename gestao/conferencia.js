@@ -102,7 +102,7 @@ export async function telaConferencia(ctx, C, opt = {}) {
     sb.from('vendas').select('id,local_id,dispositivo_id,iniciada_em,finalizada_em,status,total,origem,teste,contingencia,observacao,pagamentos(forma,valor,status,nsu,bandeira,criado_em),venda_itens(seq,produto_id,quantidade,preco_unit)').eq('empresa_id', emp).or(`and(iniciada_em.gte.${I},iniciada_em.lt.${E}),and(finalizada_em.gte.${I},finalizada_em.lt.${E})`).limit(3000),
     sb.from('cobrancas_cartao').select('id,venda_id,local_id,dispositivo_id,forma,valor,itens,iniciada_em,criado_em,atualizado_em,terminal_id,mp_order_id,mp_payment_id,status,status_detail,bandeira,nsu,erro,venda_gravada,estornado_em,cliente_app_id,contingencia').eq('empresa_id', emp).gte('criado_em', I).lt('criado_em', E).limit(3000),
     sb.from('eventos_seguranca').select('id,local_id,dispositivo_id,tipo,venda_id,ocorrido_em,itens').eq('empresa_id', emp).gte('ocorrido_em', I).lt('ocorrido_em', E).limit(3000),
-    sb.from('videos_seguranca').select('id,local_id,dispositivo_id,venda_id,path,motivo,inicio,fim').eq('empresa_id', emp).eq('enviado', true).gte('inicio', new Date(ini.getTime() - 36e5).toISOString()).lt('inicio', E).limit(1000),
+    sb.from('videos_seguranca').select('id,local_id,dispositivo_id,venda_id,path,destino,drive_id,motivo,inicio,fim').eq('empresa_id', emp).eq('enviado', true).gte('inicio', new Date(ini.getTime() - 36e5).toISOString()).lt('inicio', E).limit(1000),
     sb.from('dispositivos').select('id,nome,local_id,tipo,ativo').eq('empresa_id', emp),
   ]);
   if (!C.isConnected) return;
@@ -339,10 +339,10 @@ export async function telaConferencia(ctx, C, opt = {}) {
     if (bv) {
       const x = (rvid.data || []).find(y => y.id === bv.dataset.vid); if (!x) return;
       const a = lista.find(y => y.vids.includes(x));
-      const { data: u, error } = await sb.storage.from('seguranca').createSignedUrl(x.path, 600);
-      if (error) return toast('Não foi possível abrir o vídeo: ' + error.message);
+      let url; try { url = await (await import('./imagens.js?v=1')).abrir({ sb, S }, x) } catch (e2) { return toast(e2.message) }
+      if (!url) return;
       document.getElementById('modal').classList.add('wide');
-      modal(`<h2>${esc(a?.caixa || 'Caixa')} · ${esc(nomeLoja(x.local_id))} · ${hms(x.inicio)}</h2><video src="${esc(u.signedUrl)}" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:12px;background:#000"></video><div class="row"><span class="pill ${a ? SIT[a.sit][1] : ''}">${esc(a ? SIT[a.sit][0] : x.motivo)}</span><span class="mu sm">${hms(x.inicio)} a ${hms(x.fim)}</span><span class="sp"></span><a class="btn" href="${esc(u.signedUrl)}" download>Baixar</a><button class="btn pri" data-close>Fechar</button></div>`);
+      modal(`<h2>${esc(a?.caixa || 'Caixa')} · ${esc(nomeLoja(x.local_id))} · ${hms(x.inicio)}</h2><video src="${esc(url)}" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:12px;background:#000"></video><div class="row"><span class="pill ${a ? SIT[a.sit][1] : ''}">${esc(a ? SIT[a.sit][0] : x.motivo)}</span><span class="mu sm">${hms(x.inicio)} a ${hms(x.fim)}</span><span class="sp"></span><a class="btn" href="${esc(url)}" download="${esc(x.path.split('/').pop())}">Baixar</a><button class="btn pri" data-close>Fechar</button></div>`);
     }
   };
 }
