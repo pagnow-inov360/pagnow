@@ -74,7 +74,7 @@ ${linhas([['Quantidade de caixas (PDVs)', d.caixas], ['Endereço de cada loja', 
 
 **3.6.** Não há multa por atraso. Sobre o valor vencido valem apenas a correção e os juros previstos em lei. A suspensão, sozinha, não apaga os dados nem cancela o contrato.
 
-**3.7.** Se a mensalidade continuar sem pagamento por 30 dias depois do vencimento, o contrato é encerrado automaticamente, e a CONTRATADA comunica o encerramento por e-mail ou WhatsApp. O encerramento não isenta a CONTRATANTE dos débitos em aberto: as mensalidades vencidas até essa data continuam devidas. Nos 30 dias seguintes ao fim, ela pode pedir a liberação do Painel para baixar seus dados e suas imagens.
+**3.7.** Se a mensalidade continuar sem pagamento por 30 dias depois do vencimento, o contrato é encerrado automaticamente, e a CONTRATADA comunica o encerramento por e-mail ou WhatsApp. O encerramento não isenta a CONTRATANTE dos débitos em aberto: as mensalidades vencidas até essa data continuam devidas. Nos 30 dias seguintes ao fim, ela pode pedir a liberação do Painel para baixar seus dados.
 
 **3.8.** O preço só pode ser reajustado a cada 12 meses, contados da assinatura, pela variação do IPCA/IBGE no período. A CONTRATADA avisa o novo valor com 30 dias de antecedência.
 
@@ -137,15 +137,15 @@ ${linhas([['Quantidade de caixas (PDVs)', d.caixas], ['Endereço de cada loja', 
 
 **8.2.** **Imagens.** As imagens do caixa e das câmeras são tratadas somente pela CONTRATANTE. Ela decide o que gravar, por quanto tempo guardar, quem pode ver e com quem compartilhar, e responde por esse uso.
 
-**8.3.** As imagens ficam exclusivamente na área da CONTRATANTE no sistema, com acesso apenas das pessoas que ela autorizar. A CONTRATADA não acessa, não assiste, não copia e não usa essas imagens, salvo se uma ordem judicial obrigar.
+**8.3.** A CONTRATADA não guarda as imagens nem cópia delas, e também não as acessa nem as usa. Elas ficam no tablet da CONTRATANTE até serem entregues no lugar que ela cadastrar no Painel: Google Drive, HD portátil ou pasta no computador, conforme os recursos disponíveis. Imagem não entregue no prazo configurado é apagada do tablet.
 
 **8.4.** **Clientes e faturamento.** Os dados de clientes, vendas e faturamento são de responsabilidade da CONTRATANTE, inclusive quanto ao conteúdo, ao uso e à guarda.
 
-**8.5.** **Cópias de segurança (backup).** Cabe à CONTRATANTE cadastrar e manter suas opções de backup, como Google Drive, pasta no computador ou HD portátil, conforme os recursos disponíveis no Painel. Cabe também a ela conferir se as cópias estão sendo feitas.
+**8.5.** **Cópias de segurança (backup).** Cabe à CONTRATANTE cadastrar e manter suas opções de backup, como Google Drive, pasta no computador ou HD portátil, conforme os recursos disponíveis no Painel. Cabe também a ela conferir se as cópias estão sendo feitas e se as imagens estão chegando ao lugar cadastrado.
 
 **8.6.** A CONTRATADA pode manter uma cópia dos dados do sistema, usada somente para restaurá-los em caso de falha. Essa cópia não inclui imagens de clientes e não substitui o backup da CONTRATANTE.
 
-**8.7.** A CONTRATANTE decide se usa câmera, gravação ou bloqueio facial. Antes de ligar esses recursos, ela deve informar as pessoas na loja e ter base legal para esse uso. No bloqueio facial, deve cumprir também as regras da lei para dados sensíveis.
+**8.7.** A CONTRATANTE decide se usa câmera, gravação ou bloqueio facial. Antes de ligar esses recursos, ela deve informar as pessoas na loja e ter base legal para esse uso. No bloqueio facial, deve cumprir também as regras da lei para dados sensíveis. Esse recurso guarda no sistema só as medidas do rosto de quem a CONTRATANTE cadastrar, sem foto nem vídeo.
 
 **8.8.** Se a CONTRATADA for cobrada ou condenada por dados ou imagens que cabem à CONTRATANTE, esta deve ressarcir o prejuízo e as despesas de defesa, exceto na parte causada por falha da própria CONTRATADA.
 
@@ -155,7 +155,7 @@ ${linhas([['Quantidade de caixas (PDVs)', d.caixas], ['Endereço de cada loja', 
 
 **9.2.** As imagens e os dados de produtos, vendas, faturamento e clientes pertencem à CONTRATANTE.
 
-**9.3.** A CONTRATANTE deve baixar pelo Painel seus dados e suas imagens antes do fim do contrato ou, no caso da cláusula 3.7, no prazo previsto nela. O sistema apaga o que restar 30 dias depois do fim, exceto o que a lei mandar guardar.
+**9.3.** A CONTRATANTE deve baixar pelo Painel seus dados antes do fim do contrato ou, no caso da cláusula 3.7, no prazo previsto nela. O sistema apaga o que restar 30 dias depois do fim, exceto o que a lei mandar guardar.
 
 **9.4.** A CONTRATANTE deve baixar e guardar os arquivos das suas notas fiscais pelo prazo exigido em lei.
 
