@@ -1,6 +1,6 @@
 // Configurações › Contratos (só a equipe PagNow, kit_admins): monta o contrato do cliente, gera o link de "Li e aceito" e acompanha.
 // O link vai pelo WhatsApp e o código de 6 números pelo e-mail: quem assina precisa ter os dois.
-import { montar, desenhar, PAPEL, cpfOk, fmtCpf } from '../contrato/texto.js?v=1';
+import { montar, desenhar, PAPEL, cpfOk, fmtCpf } from '../contrato/texto.js?v=2';
 import { buscarCnpj, cnpjOk, fmtCnpj, fmtTel } from './consulta-br.js';
 
 const so = v => String(v || '').replace(/\D/g, '');

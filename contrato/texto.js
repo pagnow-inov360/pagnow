@@ -1,4 +1,5 @@
 // Texto do contrato do PagNow e o desenho dele na tela. Usado pelo Painel (monta e mostra a prévia) e pela página /contrato/.
+// A função "assinar" (venda pelo site) usa uma cópia igual em supabase/functions/_shared/contrato-texto.js: mudou aqui, copie para lá.
 // O texto pronto é gravado no banco ao gerar o link: mudar aqui só vale para os próximos contratos.
 const limpo = v => String(v ?? '').replace(/[|*#\[\]\\`]/g, ' ').replace(/\s+/g, ' ').trim();
 const linhas = l => l.map(([a, b]) => `| ${a} | ${limpo(b)} |`).join('\n');
@@ -166,7 +167,7 @@ ${linhas([['Quantidade de caixas (PDVs)', d.caixas], ['Endereço de cada loja', 
 
 **10.3.** Este contrato não cria sociedade, franquia nem vínculo de emprego entre as partes.
 
-**10.4.** As partes aceitam a assinatura eletrônica como válida, inclusive o aceite em link enviado pela CONTRATADA, com registro de nome, CPF, data, hora e endereço IP, nos termos do art. 10, § 2º, da Medida Provisória nº 2.200-2/2001.
+**10.4.** As partes aceitam a assinatura eletrônica como válida, inclusive o aceite em página ou link da CONTRATADA, com registro de nome, CPF, data, hora e endereço IP, nos termos do art. 10, § 2º, da Medida Provisória nº 2.200-2/2001.
 
 **10.5.** Este contrato reúne tudo o que foi combinado e substitui propostas, anúncios e textos anteriores sobre o mesmo assunto.
 
@@ -176,7 +177,7 @@ ${linhas([['Quantidade de caixas (PDVs)', d.caixas], ['Endereço de cada loja', 
 
 ## Assinatura eletrônica
 
-A CONTRATADA assina este contrato ao emitir o link, por meio do seu representante legal. A CONTRATANTE assina ao marcar "Li e aceito" na página do contrato, com nome, CPF e o código de confirmação enviado a ela. O registro do aceite, com data, hora, endereço IP e código de verificação do texto, faz parte deste contrato.
+${d.origem === 'site' ? 'A CONTRATADA assina este contrato ao publicá-lo na página de contratação do PagNow, por meio do seu representante legal. A CONTRATANTE assina ao marcar "Li e aceito" nessa página, com nome e CPF, antes do pagamento.' : 'A CONTRATADA assina este contrato ao emitir o link, por meio do seu representante legal. A CONTRATANTE assina ao marcar "Li e aceito" na página do contrato, com nome, CPF e o código de confirmação enviado a ela.'} O registro do aceite, com data, hora, endereço IP e código de verificação do texto, faz parte deste contrato.
 `;
 }
 

@@ -8,3 +8,7 @@ Funções desativadas (respondem 410 e não fazem nada; ficam aqui para o reposi
 Uso interno, só com chave interna ou aparelho de teste desativado: `fotos-previa`, `mascote-gera`.
 
 Segredos (chaves, tokens) nunca entram no código: ficam nos segredos das funções ou no Vault do banco.
+
+`assinar` (sem verificação de JWT): venda do PagNow pelo site e mensalidades, no Mercado Pago da INOV 360. Usa
+`_shared/contrato-texto.js`, cópia igual de `contrato/texto.js` (o teste `supabase/tests/assinatura.test.ts` confere).
+Chaves e abertura da venda: Painel › Configurações › Assinatura. Webhook: `assinar?wh=1`, eventos Order e Planos e assinaturas.
