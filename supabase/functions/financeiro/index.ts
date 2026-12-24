@@ -6,7 +6,7 @@
 // Mercado Pago: GET /v1/payments/search (do mais novo ao início da janela) e /v1/payments/{id} para o que estava a receber.
 // Stone e outras adquirentes entram aqui com o mesmo formato de linha (etapa 5).
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { conferir, inicioBusca, lerPagamentoMp, type Recebivel } from "../_shared/recebiveis.ts";
+import { casaPeloNsu, conferir, inicioBusca, lerPagamentoMp, type Recebivel } from "../_shared/recebiveis.ts";
 import { segredosPagamento } from "../_shared/segredos.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -38,10 +38,22 @@ async function sincronizarMp(emp: string, dias: number | null) {
   const { data: sync } = await db.from("recebiveis_sync").select("ultima_em").eq("empresa_id", emp).eq("provedor", "mercadopago").maybeSingle();
   await db.from("recebiveis_sync").upsert({ empresa_id: emp, provedor: "mercadopago", ultima_em: sync?.ultima_em ?? null, tentativa_em: new Date(agora).toISOString() }, { onConflict: "empresa_id,provedor" });
   const inicio = inicioBusca(sync?.ultima_em ?? null, dias, agora);
+  // conta do Mercado Pago usada por mais de uma empresa do PagNow (ex.: cliente em teste com a conta de outra):
+  // o que não tem venda ligada pertence só à empresa mais antiga, para uma não ver o movimento da outra.
+  // Na dúvida (consulta falhou), não grava o que está sem venda: a próxima rodada tenta de novo.
+  let donaDaConta = false;
+  const { data: minha, error: e1 } = await db.from("integracoes_pagamento_dados").select("conta_id").eq("empresa_id", emp).eq("provedor", "mercadopago").maybeSingle();
+  if (!e1 && !minha?.conta_id) donaDaConta = true;
+  else if (!e1) {
+    const { data: donas, error: e2 } = await db.from("integracoes_pagamento_dados").select("empresa_id").eq("provedor", "mercadopago").eq("conta_id", minha!.conta_id);
+    const { data: antiga, error: e3 } = await db.from("empresas").select("id").in("id", (donas ?? []).map((d) => d.empresa_id)).order("criado_em").limit(1);
+    donaDaConta = !e2 && !e3 && antiga?.[0]?.id === emp;
+  }
   try {
     // 1) pagamentos criados desde o início da janela, do mais novo para o mais velho.
     // Não usa o filtro "range" do Mercado Pago: com ele a busca deixa de fora os pagamentos da Point (testado em 06/12/2026).
     const lidos: Recebivel[] = [];
+    const referencia = new Map<string, string | null>();
     const inicioMs = Date.parse(inicio);
     let offset = 0, total = 0, chegou = false;
     do {
@@ -51,7 +63,7 @@ async function sincronizarMp(emp: string, dias: number | null) {
       const res = j?.results ?? [];
       for (const p of res) {
         if (Date.parse(p?.date_created ?? "") < inicioMs) { chegou = true; continue; }
-        const r = lerPagamentoMp(p, agora); if (r) lidos.push(r);
+        const r = lerPagamentoMp(p, agora); if (r) { lidos.push(r); referencia.set(r.id_externo, p.external_reference ?? null); }
       }
       offset += 100;
       if (res.length < 100) break; // fim da lista (o "total" do Mercado Pago muda de uma página para outra)
@@ -66,10 +78,20 @@ async function sincronizarMp(emp: string, dias: number | null) {
       const { data } = await db.from("cobrancas_cartao").select("id,empresa_id,local_id,venda_id,status,valor,forma,criado_em").in("id", p);
       for (const c of (data ?? []) as Cob[]) cobs.set(c.id, c);
     }
+    // sem referência: procura a cobrança pelo número do pagamento (Point Pro 3)
+    const semRef = lidos.filter((r) => !r.cobranca_id && !referencia.get(r.id_externo));
+    for (const p of pedacos(semRef, 200)) {
+      const { data } = await db.from("cobrancas_cartao").select("id,empresa_id,local_id,venda_id,status,valor,forma,criado_em,nsu").eq("provedor", "mercadopago").in("nsu", p.map((r) => r.id_externo));
+      for (const c of (data ?? []) as (Cob & { nsu: string | null })[]) {
+        const r = p.find((x) => casaPeloNsu(x, referencia.get(x.id_externo), c));
+        if (r) { r.cobranca_id = c.id; cobs.set(c.id, c); }
+      }
+    }
     const linhas = [];
     for (const r of lidos) {
       const c = r.cobranca_id ? cobs.get(r.cobranca_id) ?? null : null;
       if (c && c.empresa_id !== emp) continue; // conta do Mercado Pago usada por outra empresa do PagNow
+      if (!c && !donaDaConta) continue;
       linhas.push({ ...r, cobranca_id: c?.id ?? null, empresa_id: emp, local_id: c?.local_id ?? null, venda_id: c?.venda_id ?? null, conferencia: conferir(r, c), atualizado_em: new Date().toISOString() });
     }
     for (const p of pedacos(linhas, 500)) {
@@ -104,7 +126,8 @@ async function sincronizarMp(emp: string, dias: number | null) {
       try {
         if (c.nsu && /^\d{6,}$/.test(c.nsu)) {
           const p = await mp(cred.access_token, "/v1/payments/" + c.nsu);
-          if (p?.external_reference === ref) pag = p;
+          const lido = lerPagamentoMp(p, agora);
+          if (p?.external_reference === ref || (lido && casaPeloNsu(lido, p?.external_reference, c))) pag = p;
         }
         if (!pag) {
           const j = await mp(cred.access_token, "/v1/payments/search?external_reference=" + encodeURIComponent(ref));
