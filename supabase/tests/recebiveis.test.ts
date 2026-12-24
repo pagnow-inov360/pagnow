@@ -1,7 +1,7 @@
 // Testes da conciliação de recebíveis. Rodar: node --experimental-strip-types --test supabase/tests/recebiveis.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { conferir, formaMp, inicioBusca, lerPagamentoMp } from "../functions/_shared/recebiveis.ts";
+import { casaPeloNsu, conferir, formaMp, inicioBusca, lerPagamentoMp } from "../functions/_shared/recebiveis.ts";
 
 const AGORA = Date.parse("2026-12-06T12:00:00Z");
 // formato real devolvido pelo Mercado Pago em 06/12/2026 (crédito na Point)
@@ -65,4 +65,13 @@ test("janela de busca", () => {
   assert.equal(inicioBusca("2026-12-06T10:00:00Z", null, AGORA), "2026-12-03T10:00:00.000Z");
   assert.equal(inicioBusca("2026-12-06T10:00:00Z", 7, AGORA), new Date(AGORA - 7 * 864e5).toISOString());
   assert.equal(inicioBusca(null, 999, AGORA), new Date(AGORA - 120 * 864e5).toISOString());
+});
+
+test("Point Pro 3 sem referência: liga pelo número do pagamento", () => {
+  const p = { id_externo: "194006559843", valor_bruto: 290 };
+  assert.equal(casaPeloNsu(p, null, { nsu: "194006559843", valor: 290 }), true);
+  assert.equal(casaPeloNsu(p, "", { nsu: "194006559843", valor: 290 }), true);
+  assert.equal(casaPeloNsu(p, "outra-loja-123", { nsu: "194006559843", valor: 290 }), false);
+  assert.equal(casaPeloNsu(p, null, { nsu: "194006559843", valor: 390 }), false);
+  assert.equal(casaPeloNsu(p, null, { nsu: null, valor: 290 }), false);
 });

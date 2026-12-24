@@ -2,6 +2,7 @@
 // - "diario": chamado pelo banco todo dia às 8h de Fortaleza. Para cada empresa com aparelhos cadastrados,
 //   manda o resumo da inteligência (última análise salva pelo Painel), compras e contas que vencem.
 // - "teste": a própria pessoa logada pede um aviso de teste nos aparelhos dela.
+// - "diario" também apaga os vídeos de segurança que já venceram.
 // - "diario" inclui a conferência dos caixas (quiosque, bateria, maquininha, sinal).
 // - "diario" inclui os 3 alarmes de vencimento dos produtos nas lojas (produto_validades): 1 semana antes,
 //   48 horas antes e no dia do vencimento (vencido). Cada alarme se repete todo dia até o lote ser marcado
@@ -272,7 +273,23 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
   return { enviados };
 }
 
+// vídeos vencidos (prazo de cada empresa): a função pdv já limpa quando um caixa da mesma empresa envia vídeo novo;
+// aqui, uma vez por dia, sai também o que ficou de loja parada. Nunca atrapalha o aviso das 8h.
+async function limparVideosVencidos() {
+  try {
+    const { data: velhos } = await db.from("videos_seguranca").select("id,path,destino").lt("expira_em", new Date().toISOString()).limit(500);
+    if (!velhos?.length) return;
+    const nossos = velhos.filter((v) => v.destino === "servidor").map((v) => v.path as string);
+    for (let i = 0; i < nossos.length; i += 100) {
+      const { error } = await db.storage.from("seguranca").remove(nossos.slice(i, i + 100));
+      if (error) return; // tenta de novo amanhã: o registro só sai depois do arquivo
+    }
+    await db.from("videos_seguranca").delete().in("id", velhos.map((v) => v.id));
+  } catch { /* o aviso diário segue */ }
+}
+
 async function diario() {
+  await limparVideosVencidos();
   await configurar();
   const { data: assins } = await db.from("push_assinaturas").select("id,empresa_id,user_id,endpoint,p256dh,auth");
   if (!assins?.length) return { enviados: 0 };

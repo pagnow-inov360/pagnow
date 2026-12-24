@@ -108,6 +108,12 @@ export function conferir(r: Pick<Recebivel, "status" | "valor_bruto">, cob: { st
   return Math.abs((cob.valor ?? 0) - r.valor_bruto) <= 1 ? "ok" : "valor_diferente";
 }
 
+// A Point Pro 3 (PAX Q92) devolve o pagamento sem a referência "beep<id>": nesse caso vale o número do pagamento (nsu),
+// desde que a referência esteja vazia e o valor seja o mesmo da cobrança.
+export function casaPeloNsu(p: { id_externo: string; valor_bruto: number }, referencia: string | null | undefined, cob: { nsu: string | null; valor: number }): boolean {
+  return !referencia && !!cob.nsu && cob.nsu === p.id_externo && Math.abs(cob.valor - p.valor_bruto) <= 1;
+}
+
 // janela de busca: desde a última sincronização (com folga de 3 dias para pegar estornos e liberações)
 export function inicioBusca(ultimaIso: string | null, diasPedido: number | null, agoraMs = Date.now()): string {
   const d = diasPedido && diasPedido > 0 ? Math.min(diasPedido, 120) : null;
