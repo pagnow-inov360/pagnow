@@ -9,6 +9,7 @@ Sistema próprio de autoatendimento dos mercadinhos Beep. Roda primeiro nas loja
 - `cliente/` — app do cliente, instalável pelo QR da loja. As categorias são as mesmas do caixa, na mesma ordem (`gruposCat` no app, `listaCats` no caixa): mudou em um, mudar no outro.
 - `abastecedor/` — app de quem abastece as lojas (cards: Abastecer loja, Movimentação de produto, Histórico). Tudo grava pela rpc `registrar_movimentacao` (tabela `movimentacoes` + `estoque_mov` com referencia = id); sem internet guarda no aparelho e reenvia. Painel › Movimentações mostra, desfaz, controla consumo a descontar e cadastra colaboradores (desconto 0 a 100%).
 - `relatorio/` — relatórios.
+- `assinar/` — contratação do PagNow pelo site (caixas, CNPJ, contrato, Pix ou cartão) e página de mensalidades do cliente (`?a=<token>`). Função `assinar`, Mercado Pago da INOV 360, regras em `20261224120000_assinatura_site.sql`. Mudou `contrato/texto.js`, copiar para `supabase/functions/_shared/contrato-texto.js` e publicar a função.
 - `termos/` — termos de uso.
 - `supabase/functions/` — funções do servidor: `pdv`, `cartao`, `pagamento-config`.
 - `android/` — app Android (Kotlin) que faz a ponte com a maquininha. Build pelo workflow `.github/workflows/android.yml`.

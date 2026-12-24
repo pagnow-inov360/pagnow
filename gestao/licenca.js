@@ -1,8 +1,7 @@
 // Teste grátis de 30 dias: faixa com os dias que faltam e tela de fim do teste.
 // A licença fica em empresas.licenca / teste_ate / teste_modo e só o servidor muda (gatilho no banco).
 // No fim do prazo o banco pausa os caixas da empresa (licencas_vencer, a cada 10 min); aqui o Painel fecha junto.
-const WHATS = '5585999017203';
-const PRECO = 'R$ 169 por loja/mês na Campanha 2027 (preço normal R$ 234)';
+const PRECO = 'R$ 169 por caixa/mês na Campanha 2027 (preço normal R$ 234)';
 
 export function estado(emp) {
   const lic = emp?.licenca || 'ativa';
@@ -13,8 +12,9 @@ export function estado(emp) {
   return { tipo: 'teste', dias: Math.max(1, Math.ceil(ms / 86400000)), ate, simulado: emp.teste_modo === 'simulado' };
 }
 
-const linkAssinar = (emp) => 'https://wa.me/' + WHATS + '?text=' + encodeURIComponent(
-  `Olá! Quero assinar o PagNow para a empresa ${emp.nome_exibicao || emp.razao_social || ''}.`);
+const ASSINAR = '../assinar/?novo=1';
+const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const data = (d) => d.split('-').reverse().join('/');
 
 function css() {
   if (document.getElementById('licCss')) return;
@@ -46,21 +46,49 @@ export function faixa(emp, alvo) {
   d.innerHTML = `<div class="dias"><b>${e.dias}</b><small>${e.dias === 1 ? 'dia' : 'dias'}</small></div>
     <div class="txt"><b>Teste grátis até ${ate}${e.simulado ? '<span class="demo">Demonstração</span>' : ''}</b>
     <span>${e.simulado ? 'Produtos e vendas de exemplo para você explorar à vontade. ' : ''}Depois, ${PRECO}, sem taxa de implantação.</span></div>
-    <div class="acs"><a class="btn pri sm" target="_blank" rel="noopener" href="${linkAssinar(emp)}">Assinar agora</a></div>`;
+    <div class="acs"><a class="btn pri sm" style="text-decoration:none" target="_blank" rel="noopener" href="${ASSINAR}">Assinar agora</a></div>`;
   alvo.appendChild(d);
+}
+
+// assinante (só o dono): mensalidade em aberto ou cartão recusado, com o botão de pagar
+export async function faixaMensalidade(sb, alvo) {
+  const { data: a } = await sb.rpc('assinatura_minha');
+  const f = a?.fatura;
+  if (!f || !alvo?.isConnected || (a.forma === 'cartao' && !f.recusa && !f.atrasada)) return;
+  css();
+  const d = document.createElement('div'); d.className = 'licbar';
+  d.innerHTML = `<div class="txt"><b>Mensalidade do PagNow: ${reais(f.valor)}</b><span>${f.recusa && a.forma === 'cartao' ? 'O cartão não passou. Troque o cartão ou mude para Pix.' : f.atrasada ? `Venceu em ${data(f.vencimento)}. Pague para o sistema não ser suspenso.` : `Vence em ${data(f.vencimento)}.`}</span></div>
+    <div class="acs"><a class="btn pri sm" style="text-decoration:none" target="_blank" rel="noopener" href="../assinar/?a=${a.token}">${a.forma === 'cartao' ? 'Resolver' : 'Pagar'}</a></div>`;
+  alvo.replaceChildren(d);
+}
+
+// assinatura suspensa ou encerrada: só o dono recebe o link de pagamento
+async function telaSuspensa({ $, esc, sb, logoPN }, emp) {
+  const { data: a } = await sb.rpc('assinatura_minha');
+  const fim = a?.status === 'encerrada';
+  $('#raiz').innerHTML = `<div class="login"><div class="card licfim">
+    <img class="pnlogo" src="${logoPN()}" alt="PagNow">
+    <div><h1>${fim ? 'Sua assinatura terminou' : 'Sua conta está suspensa'}</h1>
+    <p class="mu">${esc(emp.nome_exibicao || '')}: ${fim ? 'fale com a gente para voltar ou para baixar seus dados.' : a ? 'há mensalidade em aberto. Assim que o pagamento for confirmado, tudo volta como estava.' : 'peça ao dono da conta para entrar no Painel e regularizar.'}</p></div>
+    ${a?.fatura ? `<a class="btn pri" style="text-decoration:none" href="../assinar/?a=${a.token}">Pagar ${reais(a.fatura.valor)}</a>` : ''}
+    <a class="btn" target="_blank" rel="noopener" href="https://wa.me/5585999017203">Falar no WhatsApp</a>
+    <button class="lnk" type="button" id="licSair" style="justify-self:center">Sair</button>
+  </div></div>`;
+  $('#licSair').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 }
 
 // fim do teste: o Painel fica fechado até a assinatura (os dados continuam guardados)
 export function telaFim({ $, esc, sb, logoPN }, emp) {
   css();
+  if (emp.licenca === 'bloqueada') return telaSuspensa({ $, esc, sb, logoPN }, emp);
   const e = estado(emp);
   $('#raiz').innerHTML = `<div class="login"><div class="card licfim">
     <img class="pnlogo" src="${logoPN()}" alt="PagNow">
     <div><h1>Seu teste grátis terminou</h1>
     <p class="mu">${esc(emp.nome_exibicao || '')}: ${e.simulado ? 'o ambiente de demonstração' : 'seus produtos, vendas e configurações'} ficam guardados. Assine para continuar de onde parou.</p></div>
-    <div class="preco"><s>R$ 234</s><b>R$ 169</b><span>por loja/mês · Campanha 2027 · sem implantação</span></div>
+    <div class="preco"><s>R$ 234</s><b>R$ 169</b><span>por caixa/mês · Campanha 2027 · sem implantação</span></div>
     <ul><li>Caixa de autoatendimento com Pix e maquininha</li><li>Painel, estoque, abastecimento e financeiro</li><li>Suporte pelo WhatsApp</li></ul>
-    <a class="btn pri" target="_blank" rel="noopener" href="${linkAssinar(emp)}">Assinar pelo WhatsApp</a>
+    <a class="btn pri" href="${ASSINAR}">Assinar agora</a>
     <button class="lnk" type="button" id="licSair" style="justify-self:center">Sair</button>
   </div></div>`;
   $('#licSair').onclick = async () => { await sb.auth.signOut(); location.reload(); };
