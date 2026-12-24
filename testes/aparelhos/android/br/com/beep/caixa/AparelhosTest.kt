@@ -160,7 +160,7 @@ class AparelhosTest {
             for ((chave, texto) in listOf("erros" to "erro na tela: ", "fora" to "tentou sair para ")) {
                 val l = e.getJSONArray(chave); for (k in 0 until l.length()) problemas.put(texto + l.getString(k))
             }
-        } catch (e: Throwable) { if (problemas.length() == 0) problemas.put("a página não respondeu no fim: ${e.message}") }
+        } catch (e: Throwable) { problemas.put("a página não respondeu no fim: ${e.message}") }
         return JSONObject().put("app", nome).put("nome", r.getString("nome")).put("feitos", feitos).put("problemas", problemas)
             .put("segundos", (SystemClock.elapsedRealtime() - inicio) / 1000)
     }
@@ -168,7 +168,8 @@ class AparelhosTest {
     private fun esperar(cond: String, diz: String) {
         val fim = SystemClock.elapsedRealtime() + 45_000
         while (SystemClock.elapsedRealtime() < fim) { if (js(cond) == true) return; SystemClock.sleep(300) }
-        throw IllegalStateException("não aconteceu: $diz")
+        val onde = js("location.href+' · tela '+(document.querySelector('.tela.on')||{}).id+' · servidor de teste '+typeof __teste+' · '+document.readyState")
+        throw IllegalStateException("não aconteceu: $diz ($onde)")
     }
 
     /** Leitor de código de barras: para o Android ele é um teclado que digita o código e aperta Enter. */

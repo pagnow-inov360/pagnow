@@ -14,8 +14,9 @@ rmSync(SITE, { recursive: true, force: true });
 const semSw = o => !/[\\/]sw\.js$/.test(o);
 for (const p of ['index.html', 'manifest.webmanifest', 'promocoes.js', 'imagens-caixa.js', 'codigo-camera.js', 'rosto.js', 'logo.png', 'logo-claro.png', 'icon-192.png', 'icon-512.png', 'mascotes', 'cliente', 'abastecedor', 'site/marca', 'vendor/qrcode.js', 'vendor/qr-esm.js', 'vendor/supabase-2.120.0.js'])
   cpSync(join(RAIZ, p), join(SITE, p), { recursive: true, filter: semSw });
-mkdirSync(join(SITE, '__teste'), { recursive: true });
-cpSync(join(AQUI, 'servidor-falso.js'), join(SITE, '__teste/servidor.js'));
+// o nome não pode começar com "_": o Android descarta essas pastas ao montar o app
+mkdirSync(join(SITE, 'apoio-teste'), { recursive: true });
+cpSync(join(AQUI, 'servidor-falso.js'), join(SITE, 'apoio-teste/servidor.js'));
 cpSync(join(AQUI, 'roteiros.json'), join(SAIDA, 'roteiros.json'));
 
 // fontes do Google guardadas junto: a letra muda a largura dos textos, e o aparelho do teste não tem internet
@@ -28,14 +29,14 @@ for (const pg of ['index.html', 'cliente/index.html', 'abastecedor/index.html'])
     let css = await (await baixar(link.replace(/&amp;/g, '&'))).text();
     for (const u of new Set([...css.matchAll(/url\((https:[^)]+)\)/g)].map(m => m[1]))) {
       const f = nomeDe(u) + '.woff2';
-      writeFileSync(join(SITE, '__teste', f), Buffer.from(await (await baixar(u)).arrayBuffer()));
-      css = css.replaceAll(u, '/__teste/' + f);
+      writeFileSync(join(SITE, 'apoio-teste', f), Buffer.from(await (await baixar(u)).arrayBuffer()));
+      css = css.replaceAll(u, '/apoio-teste/' + f);
     }
     const f = nomeDe(link) + '.css';
-    writeFileSync(join(SITE, '__teste', f), css);
-    h = h.replace(link, '/__teste/' + f);
+    writeFileSync(join(SITE, 'apoio-teste', f), css);
+    h = h.replace(link, '/apoio-teste/' + f);
   }
   if (!h.includes('<head>')) throw new Error('sem <head> em ' + pg);
-  writeFileSync(join(SITE, pg), h.replace('<head>', '<head><script src="/__teste/servidor.js"></script>'));
+  writeFileSync(join(SITE, pg), h.replace('<head>', '<head><script src="/apoio-teste/servidor.js"></script>'));
 }
 console.log('Telas prontas em ' + SITE);
