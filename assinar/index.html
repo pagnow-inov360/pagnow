@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src * data: blob: 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://sdk.mercadopago.com https://*.mercadopago.com https://*.mercadolibre.com https://*.mlstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin">
+<title>Assinar o PagNow</title>
+<meta name="description" content="Assine o PagNow direto pelo site: escolha os caixas, aceite o contrato e pague por Pix ou cartão. A conta abre na hora.">
+<meta name="theme-color" content="#090a0d">
+<link rel="icon" href="../site/marca/simbolo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--k:#090a0d;--kline:#232630;--kt:#a4a9b6;--y:#FFD60A;--ink:#0b0c0f;--ink2:#454a54;--ink3:#646975;--line:#dcdfe6;--borda:#8b909b;--paper:#f4f5f7;--ok:#0b7a40;--bad:#c81e25;--disp:Sora,Inter,system-ui,sans-serif;--r:14px}
+*,::before,::after{box-sizing:border-box}html,body{margin:0}[hidden]{display:none!important}
+body{font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}
+a{color:inherit}button,input,select{font:inherit;color:inherit}
+.pag{display:grid;grid-template-columns:minmax(360px,5fr) 8fr;min-height:100vh;align-items:start}
+.lado{background:var(--k);color:#fff;padding:48px 56px;display:flex;flex-direction:column;gap:32px;position:sticky;top:0;height:100vh;overflow:auto}
+.lado .logo{height:30px;width:auto;align-self:flex-start}
+.lado h1{font:800 clamp(28px,2.8vw,38px)/1.12 var(--disp);letter-spacing:-.02em;margin:0;text-wrap:balance}
+.lado .sub{color:var(--kt);font-size:16px;margin:14px 0 0;max-width:440px}
+.conta{border:1px solid var(--kline);border-radius:var(--r);padding:24px;display:grid;gap:14px}
+.conta div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;color:var(--kt);font-size:14px}
+.conta div b{color:#fff;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.conta s{opacity:.7;margin-right:8px;font-weight:500}
+.conta .hoje{border-top:1px solid var(--kline);padding-top:16px;color:#fff;font-weight:600;font-size:15px}
+.conta .hoje b{font:800 28px/1 var(--disp);color:var(--y)}
+.regras{list-style:none;margin:auto 0 0;padding:0;display:grid;gap:10px;color:var(--kt);font-size:14px}
+.regras li{display:grid;grid-template-columns:20px 1fr;gap:10px}.regras svg{width:20px;height:20px}
+.form{padding:48px 56px;display:flex;justify-content:center}.caixa{width:100%;max-width:640px}
+.passos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 32px;padding:0;list-style:none}
+.passos li{display:grid;gap:8px;font-size:13px;font-weight:600;color:var(--ink3)}.passos li::before{content:"";height:4px;border-radius:4px;background:var(--line)}
+.passos li.on{color:var(--ink)}.passos li.on::before{background:var(--ink)}.passos li.ok::before{background:var(--y)}
+h2{font:700 26px/1.2 var(--disp);letter-spacing:-.01em;margin:0}h3{font:700 16px/1.3 var(--disp);margin:0}
+.dica{color:var(--ink3);margin:6px 0 24px}
+.qtd{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:20px 24px;background:#fff;border:1.5px solid var(--line);border-radius:var(--r);margin-bottom:28px}
+.qtd p{margin:2px 0 0;color:var(--ink3);font-size:14px}
+.passo{display:grid;grid-template-columns:48px 64px 48px;align-items:center;flex:none}
+.passo button{height:48px;border-radius:12px;border:1.5px solid var(--borda);background:#fff;font-size:22px;line-height:1;cursor:pointer}.passo button:disabled{opacity:.35;cursor:default}
+.passo output{font:800 28px/1 var(--disp);text-align:center;font-variant-numeric:tabular-nums}
+.ops{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+.op{position:relative;display:grid;gap:4px;align-content:start;text-align:left;padding:20px 52px 20px 20px;border-radius:var(--r);border:1.5px solid var(--line);background:#fff;cursor:pointer}
+.op::after{content:"";position:absolute;top:20px;right:20px;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--borda)}
+.op[aria-checked=true]{border-color:var(--ink);box-shadow:0 0 0 3px rgba(11,12,15,.08)}.op[aria-checked=true]::after{border:6px solid var(--ink)}
+.op b{font:700 16px/1.3 var(--disp)}.op span{color:var(--ink2);font-size:14px}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:16px}.full{grid-column:1/-1}
+.grade h3{margin-top:12px}
+label.f{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--ink2);align-content:start}label.f small{font-weight:400;color:var(--ink3)}
+.grade input,.grade select,.mpf{width:100%;height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--borda);background:#fff;font-weight:400;color:var(--ink)}
+:is(input,select,button,a):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.comia{display:grid;grid-template-columns:1fr auto;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:12px;border:1.5px solid var(--ink);background:#fff;color:var(--ink);font-weight:600;cursor:pointer;text-decoration:none;text-align:center}
+.btn.pri{background:var(--y);border-color:var(--y);font-weight:700}.btn.esc{background:var(--ink);color:#fff}.btn:disabled{opacity:.55;cursor:default}.btn.larga{width:100%}
+.rodape{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}.rodape .pri{min-width:240px;margin-left:auto}
+.lnk{background:none;border:0;padding:8px 0;color:var(--ink2);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.erro{margin:16px 0 0;color:var(--bad);font-weight:600;font-size:14px}.erro:empty{display:none}
+.nota{padding:14px 16px;border-radius:12px;background:#fff8d6;border:1px solid #ecd76a;font-size:14px;color:#3c3a2c}.nota.ruim{background:#fdeced;border-color:#f0b6b9;color:#7a1216}
+.isca{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.folha{height:min(52vh,520px);overflow:auto;background:#fff;border:1.5px solid var(--line);border-radius:var(--r);padding:28px 32px}
+.aceite{display:grid;grid-template-columns:22px 1fr;gap:12px;margin-top:20px;font-size:14px;cursor:pointer}.aceite input{width:22px;height:22px;margin:0;accent-color:var(--ink)}
+.painel{background:#fff;border:1.5px solid var(--line);border-radius:var(--r);padding:24px;display:grid;gap:18px;margin-top:20px}
+.pix{display:grid;grid-template-columns:220px 1fr;gap:28px;align-items:center}.pix .qr{width:220px;height:220px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff}.pix .qr svg,.pix .qr img{width:100%;height:100%;display:block}
+.pix ol{margin:0 0 16px;padding-left:20px;display:grid;gap:6px;color:var(--ink2)}
+.espera{display:flex;align-items:center;gap:10px;margin:0;color:var(--ink2);font-size:14px}.espera::before{content:"";flex:none;width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--ink);animation:gira .8s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
+.mpf{padding:0 14px;overflow:hidden}
+.selo{width:52px;height:52px;border-radius:50%;background:var(--ok);display:grid;place-items:center;margin-bottom:16px}
+dl.res{margin:0;display:grid;gap:0}dl.res div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}dl.res div:last-child{border:0;padding-bottom:0}dl.res div:first-child{padding-top:0}dl.res dt{color:var(--ink3)}dl.res dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.acoes{display:flex;gap:10px;flex-wrap:wrap}.ajuda{margin:28px 0 0;text-align:center;color:var(--ink3);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+@media(max-width:1020px){.pag{grid-template-columns:minmax(0,1fr)}.lado{position:static;height:auto;padding:24px 20px;gap:20px}.lado h1{font-size:26px}.lado .sub,.regras{display:none}.conta{padding:18px 20px;gap:10px}.form{padding:28px 20px 48px}}
+@media(max-width:620px){.conta s{display:none}.ops,.grade,.comia,.pix{grid-template-columns:minmax(0,1fr)}.pix{justify-items:center}.pix>div:last-child{width:100%}.rodape{flex-direction:column-reverse;align-items:stretch}.rodape .btn{width:100%;margin:0}.rodape .lnk{align-self:center}.qtd{padding:18px}.passo{grid-template-columns:48px 48px 48px}.folha{padding:20px 18px}.passos li{font-size:12px}.acoes .btn{width:100%}}
+</style>
+</head>
+<body>
+<div class="pag">
+ <aside class="lado">
+  <img class="logo" src="../site/marca/logo-fundo-escuro.svg" alt="PagNow">
+  <div><h1 id="tit">Assine agora e abra sua conta na hora.</h1><p class="sub" id="sub">Escolha os caixas, aceite o contrato e pague. Seu acesso ao Painel é liberado assim que o pagamento é confirmado.</p></div>
+  <div class="conta" id="conta" aria-live="polite" hidden></div>
+  <ul class="regras" id="regras"></ul>
+ </aside>
+ <main class="form"><div class="caixa">
+  <ol class="passos" id="passos" hidden><li>Caixas</li><li>Empresa</li><li>Contrato</li><li>Pagamento</li></ol>
+  <div id="tela"><p class="espera">Carregando…</p></div>
+  <p class="ajuda">Dúvidas? <a href="https://wa.me/5585999017203?text=Ol%C3%A1!%20Estou%20assinando%20o%20PagNow%20pelo%20site." target="_blank" rel="noopener">Fale com a gente no WhatsApp</a></p>
+ </div></main>
+</div>
+<script type="module">
+import { createClient } from '../vendor/supabase-2.120.0.js';
+import { desenhar, PAPEL, cpfOk, fmtCpf } from '../contrato/texto.js?v=2';
+import { buscarCnpj, cnpjOk, fmtCnpj, fmtTel } from '../gestao/consulta-br.js';
+const TESTE_API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api');
+const SB_URL = 'https://gdnvjpmpfgautrmtkjmx.supabase.co', SB_KEY = 'sb_publishable_z-GGao9BiSTEUgMi1xAHCQ_5Vh5e3FY';
+const API = TESTE_API || SB_URL + '/functions/v1/assinar';
+const $ = s => document.querySelector(s), T = $('#tela');
+const so = v => String(v ?? '').replace(/\D/g, '');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dia = d => d.split('-').reverse().join('/');
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const mes = d => MESES[+d.slice(5, 7) - 1] + ' de ' + d.slice(0, 4);
+const UFS = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' ');
+const guarda = { ler: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, por: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* modo anônimo */ } }, tirar: k => { try { localStorage.removeItem(k); } catch { /* idem */ } } };
+document.head.appendChild(Object.assign(document.createElement('style'), { textContent: PAPEL }));
+const sb = createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+
+// senha e CPF ficam só na memória; o resto do preenchimento sobrevive a fechar a página
+let D = { caixas: 1, forma: 'cartao', ...(guarda.ler('pn-assinar') || {}) }, senha = '', cpf = '', I = null, K = null, V = null, sessao = null;
+let TOKEN = new URLSearchParams(location.search).get('a') || '', timer = 0;
+const salvar = () => guarda.por('pn-assinar', D);
+
+async function api(acao, corpo = {}) {
+  const h = { 'content-type': 'application/json', apikey: SB_KEY };
+  if (sessao && acao === 'criar') h.authorization = 'Bearer ' + sessao.access_token;
+  let r; try { r = await fetch(API, { method: 'POST', headers: h, body: JSON.stringify({ acao, ...corpo }) }); } catch { throw new Error('Sem internet. Confira a conexão e tente de novo.'); }
+  const j = await r.json().catch(() => ({ erro: 'Resposta inválida do servidor' }));
+  if (!r.ok) throw Object.assign(new Error(j.erro || 'Não foi possível continuar'), { status: r.status });
+  return j;
+}
+const doCliente = (acao, x = {}) => api(acao, { token_assinatura: TOKEN, ...x });
+const erro = (m, foco) => { const e = $('#erro'); if (e) { e.textContent = m || ''; if (m) (foco ? $(foco) : e).scrollIntoView({ block: 'center', behavior: 'smooth' }); } if (foco) $(foco)?.focus({ preventScroll: true }); };
+async function ocupado(b, txt, f) { const t = b.textContent; b.disabled = true; b.textContent = txt; try { return await f(); } finally { if (b.isConnected) { b.disabled = false; b.textContent = t; } } }
+function passo(n) { $('#passos').hidden = !n; document.querySelectorAll('#passos li').forEach((l, i) => { l.className = i + 1 < n ? 'ok' : i + 1 === n ? 'on' : ''; i + 1 === n ? l.setAttribute('aria-current', 'step') : l.removeAttribute('aria-current'); }); }
+const topo = () => scrollTo({ top: innerWidth <= 1020 ? $('.form').offsetTop : 0, behavior: 'smooth' });
+const CERTO = '<svg viewBox="0 0 24 24" fill="none" stroke="#FFD60A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+$('#regras').innerHTML = ['Sem taxa de implantação', 'Sem fidelidade e sem multa para cancelar', 'NFC-e, atualizações e suporte incluídos'].map(t => `<li>${CERTO}<span>${t}</span></li>`).join('');
+
+// o servidor manda os valores; aqui só a conta de quantos caixas
+function primeiro() { const [a, m, d] = I.hoje.split('-').map(Number), n = new Date(a, m, 0).getDate(); return Math.max(100, Math.round(I.preco * D.caixas * (n - d + 1) / n)); }
+function resumo() {
+  const c = $('#conta'); if (!I) { c.hidden = true; return; }
+  const tot = I.preco * D.caixas; c.hidden = false;
+  c.innerHTML = `<div><span>${D.caixas} ${D.caixas === 1 ? 'caixa' : 'caixas'} × ${brl(I.preco)}</span><b>${I.preco < I.preco_normal ? `<s>${brl(I.preco_normal * D.caixas)}</s>` : ''}${brl(tot)}/mês</b></div>
+    <div><span>Próxima mensalidade</span><b>${dia(I.proximo)}</b></div>
+    <div class="hoje"><span>Você paga hoje</span><b>${brl(primeiro())}</b></div>`;
+}
+
+// ---------- 1: caixas ----------
+function p1() {
+  clearInterval(timer); passo(1); resumo();
+  T.innerHTML = `<h2>Quantos caixas você vai usar?</h2><p class="dica">Cada tablet ou celular que vende é um caixa. Dá para incluir mais depois.</p>
+    <div class="qtd"><div><h3>Caixas</h3><p>${brl(I.preco)} por mês cada um</p></div><div class="passo" role="group" aria-label="Quantidade de caixas"><button type="button" id="menos" aria-label="Tirar um caixa">−</button><output id="n" aria-live="polite"></output><button type="button" id="mais" aria-label="Incluir um caixa">+</button></div></div>
+    <h3 id="fp">Como prefere pagar as mensalidades?</h3>
+    <div class="ops" role="radiogroup" aria-labelledby="fp"><button type="button" class="op" role="radio" data-f="cartao"><b>Cartão de crédito</b><span>Cobrança automática todo dia 1º.</span></button><button type="button" class="op" role="radio" data-f="pix"><b>Pix</b><span>Você paga pelo Painel até o dia 1º de cada mês.</span></button></div>
+    <p class="dica" style="margin:20px 0 0">Hoje você paga só os dias que faltam para acabar o mês: <b style="color:var(--ink)" id="hj"></b>.</p>
+    <div class="rodape"><button class="btn pri" id="vai">Continuar</button></div>`;
+  const ver = () => { $('#n').textContent = D.caixas; $('#menos').disabled = D.caixas <= 1; $('#mais').disabled = D.caixas >= 50; $('#hj').textContent = brl(primeiro()); document.querySelectorAll('.op').forEach(o => o.setAttribute('aria-checked', String(o.dataset.f === D.forma))); resumo(); salvar(); };
+  $('#menos').onclick = () => { D.caixas--; ver(); }; $('#mais').onclick = () => { D.caixas++; ver(); };
+  document.querySelectorAll('.op').forEach(o => o.onclick = () => { D.forma = o.dataset.f; ver(); });
+  $('#vai').onclick = () => { p2(); topo(); }; ver();
+}
+
+// ---------- 2: empresa ----------
+function p2() {
+  passo(2);
+  const c = (id, rot, at = '', cl = '', dica = '') => `<label class="f ${cl}"><span>${rot}${dica ? ` <small>${dica}</small>` : ''}</span><input id="c_${id}" value="${esc(D[id] || '')}" ${at}></label>`;
+  T.innerHTML = `<h2>Dados da empresa</h2><p class="dica">Digite o CNPJ e toque em Preencher: buscamos os dados na Receita.</p>
+   <form id="fe" class="grade" novalidate>
+    <div class="full comia" style="align-items:end">${c('cnpj', 'CNPJ', 'inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" autocomplete="off"')}<button type="button" class="btn esc" id="busca">Preencher</button></div>
+    ${c('razao', 'Razão social', 'maxlength="120" autocomplete="organization"', 'full')}${c('fantasia', 'Nome da loja', 'maxlength="60"', '', 'como aparece no caixa')}
+    <label class="f"><span>Estado</span><select id="c_uf"><option value="">Escolha</option>${UFS.map(u => `<option${D.uf === u ? ' selected' : ''}>${u}</option>`).join('')}</select></label>
+    ${c('endereco', 'Endereço completo', 'maxlength="240" autocomplete="street-address"', 'full')}
+    ${D.caixas > 1 ? c('lojas', 'Endereço das outras lojas', 'maxlength="600"', 'full', 'se houver mais de uma') : ''}
+    <h3 class="full">Quem assina</h3>
+    ${c('rep', 'Nome completo', 'maxlength="120" autocomplete="name"')}<label class="f"><span>CPF</span><input id="c_cpf" value="${esc(cpf)}" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off"></label>
+    ${c('email', 'E-mail', 'type="email" maxlength="120" autocomplete="email"')}${c('whats', 'WhatsApp com DDD', 'type="tel" maxlength="16" autocomplete="tel"')}
+    ${sessao ? `<p class="full nota" style="margin:0">Você está no Painel como <b>${esc(sessao.user.email)}</b>. A assinatura fica nesse login. <button type="button" class="lnk" id="outro" style="padding:0">Usar outro</button></p>`
+      : `<label class="f full"><span>Crie a senha do Painel <small>mínimo 8 caracteres. Já tem login? Use a mesma senha.</small></span><input type="password" id="c_senha" value="${esc(senha)}" autocomplete="new-password" minlength="8"></label>`}
+    <label class="isca" aria-hidden="true">Site<input id="c_site" tabindex="-1" autocomplete="off"></label>
+   </form><p class="erro" id="erro" role="alert"></p>
+   <div class="rodape"><button class="lnk" type="button" id="volta">Voltar</button><button class="btn pri" id="vai">Ler o contrato</button></div>`;
+  const campos = ['cnpj', 'razao', 'fantasia', 'endereco', 'lojas', 'rep', 'email', 'whats'], ler = () => { for (const k of campos) if ($('#c_' + k)) D[k] = $('#c_' + k).value.trim(); D.uf = $('#c_uf').value; cpf = $('#c_cpf').value; senha = $('#c_senha')?.value || ''; salvar(); };
+  $('#fe').addEventListener('input', e => { if (e.target.id === 'c_cpf') e.target.value = fmtCpf(e.target.value); if (e.target.id === 'c_cnpj') { const n = so(e.target.value).slice(0, 14); e.target.value = n.length === 14 ? fmtCnpj(n) : n; } ler(); });
+  $('#c_whats').onblur = e => { e.target.value = fmtTel(e.target.value); ler(); };
+  $('#c_uf').onchange = ler;
+  $('#volta').onclick = () => { ler(); p1(); topo(); };
+  if ($('#outro')) $('#outro').onclick = () => { ler(); sessao = null; p2(); };
+  $('#busca').onclick = e => ocupado(e.target, 'Buscando…', async () => {
+    erro(); if (!cnpjOk($('#c_cnpj').value)) return erro('CNPJ inválido. Confira os números.', '#c_cnpj');
+    try { const j = await buscarCnpj($('#c_cnpj').value); $('#c_razao').value = j.razao_social || ''; $('#c_fantasia').value = (j.nome_fantasia || j.razao_social || '').slice(0, 60); $('#c_endereco').value = j.endereco || ''; $('#c_uf').value = j.uf || ''; if (!$('#c_email').value) $('#c_email').value = j.email || ''; if (!$('#c_whats').value) $('#c_whats').value = fmtTel(j.telefone); ler(); }
+    catch { erro('Não conseguimos consultar a Receita agora. Preencha os dados à mão.'); }
+  });
+  $('#fe').onsubmit = e => { e.preventDefault(); $('#vai').click(); };
+  $('#vai').onclick = e => {
+    ler(); erro();
+    if (!cnpjOk(D.cnpj)) return erro('CNPJ inválido. Confira os números.', '#c_cnpj');
+    if (D.razao.length < 3) return erro('Informe a razão social.', '#c_razao');
+    if (!D.uf) return erro('Escolha o estado.', '#c_uf');
+    if (D.endereco.length < 8) return erro('Informe o endereço completo.', '#c_endereco');
+    if (!/\S\s+\S/.test(D.rep) || D.rep.length < 5) return erro('Informe o nome completo de quem assina.', '#c_rep');
+    if (!cpfOk(cpf)) return erro('CPF inválido. Confira os números.', '#c_cpf');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(D.email)) return erro('Confira o e-mail.', '#c_email');
+    if (so(D.whats).length < 10) return erro('Informe o WhatsApp com DDD.', '#c_whats');
+    if (!sessao && senha.length < 8) return erro('A senha precisa ter pelo menos 8 caracteres.', '#c_senha');
+    ocupado(e.target, 'Preparando o contrato…', async () => { try { await p3(); topo(); } catch (x) { erro(x.message); } });
+  };
+}
+const corpo = () => ({ ...D, cpf, senha, lojas: D.caixas > 1 && D.lojas ? D.endereco + '; ' + D.lojas : D.endereco });
+
+// ---------- 3: contrato ----------
+async function p3(recado = '') {
+  K = await api('contrato', { ...corpo(), senha: undefined });
+  I = { ...I, preco: K.preco, proximo: K.proximo }; resumo(); passo(3);
+  T.innerHTML = `<h2>Leia e aceite o contrato</h2><p class="dica">Sem fidelidade: você cancela quando quiser e paga só o mês seguinte.</p>
+    <div class="folha papel" tabindex="0" role="region" aria-label="Texto do contrato">${desenhar(K.texto)}</div>
+    <label class="aceite"><input type="checkbox" id="li"><span>Li e aceito este contrato e tenho poderes para assinar por <b>${esc(D.razao)}</b>. Ficam gravados data, hora, endereço IP e navegador.</span></label>
+    <p class="erro" id="erro" role="alert">${esc(recado)}</p>
+    <div class="rodape"><button class="lnk" type="button" id="volta">Voltar</button><button class="btn pri" id="vai">Aceitar e pagar ${brl(K.primeiro)}</button></div>`;
+  $('#volta').onclick = () => { p2(); topo(); };
+  $('#vai').onclick = e => {
+    if (!$('#li').checked) return erro('Marque que você leu e aceita o contrato.', '#li');
+    erro();
+    ocupado(e.target, 'Registrando o aceite…', async () => {
+      try {
+        const r = await api('criar', { ...corpo(), hash: K.hash, aceite: true, site: '' });
+        TOKEN = r.token; guarda.por('pn-assinatura', TOKEN); history.replaceState(null, '', '?a=' + TOKEN + (TESTE_API ? '&api=' + encodeURIComponent(TESTE_API) : ''));
+        V = await doCliente('ver'); V.escolha = D.forma; mostrar(); topo();
+      } catch (x) { if (x.status === 409 && /mudaram/.test(x.message)) return p3(x.message); erro(x.message); }
+    });
+  };
+}
+
+// ---------- pagamento e assinatura ----------
+let mpSdk = null, campos = [], metodo = null, bin = null, forma = null;
+function mostrar() {
+  clearInterval(timer);
+  if (V.status === 'aguardando') { passo(4); return pagar(); }
+  passo(0); guarda.tirar('pn-assinar');
+  if (V.status === 'abandonada') { guarda.tirar('pn-assinatura'); T.innerHTML = `<h2>Este pedido venceu</h2><p class="dica">Nada foi cobrado. Comece de novo para assinar.</p><a class="btn pri" href="./">Começar de novo</a>`; $('#conta').hidden = true; return; }
+  minha();
+}
+function contaDaFatura() {
+  const f = V.fatura, c = $('#conta'); c.hidden = false;
+  c.innerHTML = `<div><span>${V.caixas} ${V.caixas === 1 ? 'caixa' : 'caixas'} × ${brl(V.preco)}</span><b>${brl(V.total)}/mês</b></div>${f ? `<div><span>${V.status === 'aguardando' ? 'Dias restantes de' : 'Mensalidade de'}</span><b>${mes(f.competencia)}</b></div><div class="hoje"><span>${V.status === 'aguardando' ? 'Você paga hoje' : 'Em aberto'}</span><b>${brl(f.valor)}</b></div>` : ''}`;
+}
+function pagar() {
+  const f = V.fatura; contaDaFatura(); forma ||= V.escolha || V.forma;
+  T.innerHTML = `<h2>${V.status === 'aguardando' ? 'Pagamento' : 'Mensalidade de ' + mes(f.competencia)}</h2><p class="dica">${V.status === 'aguardando' ? 'Assim que o pagamento for confirmado, sua conta abre sozinha.' : `Vencimento em ${dia(f.vencimento)}. A confirmação é automática.`}</p>
+    <div class="ops" role="radiogroup" aria-label="Forma de pagamento" style="margin-top:0"><button type="button" class="op" role="radio" data-f="cartao" aria-checked="${forma === 'cartao'}"><b>Cartão de crédito</b><span>Paga agora e deixa automático todo dia 1º.</span></button><button type="button" class="op" role="radio" data-f="pix" aria-checked="${forma === 'pix'}"><b>Pix</b><span>Paga agora pelo app do seu banco.</span></button></div>
+    <div class="painel" id="cx"></div><p class="erro" id="erro" role="alert"></p>`;
+  document.querySelectorAll('.op').forEach(o => o.onclick = () => { if (forma !== o.dataset.f) { forma = o.dataset.f; clearInterval(timer); pagar(); } });
+  forma === 'pix' ? pix() : cartao(async (a, b) => { V = await doCliente('cartao', { token: a.id, token_mensal: b.id, metodo, cpf: $('#ccCpf').value }); if (!V.fatura || V.status !== 'aguardando') { mostrar(); topo(); } else acompanhar('Confirmando com o banco…'); }, `Pagar ${brl(f.valor)}`);
+  // já havia cobrança em andamento (fechou a página no meio): acompanha
+  if (forma === 'cartao' && f.processando) acompanhar('Confirmando seu pagamento…');
+}
+async function pix() {
+  const cx = $('#cx'); cx.innerHTML = '<p class="espera">Gerando o Pix…</p>';
+  try { if (!V.fatura.pix) V = { ...await doCliente('pix'), escolha: V.escolha }; } catch (e) { if (cx.isConnected) { cx.innerHTML = '<button class="btn" id="denovo">Gerar o Pix de novo</button>'; $('#denovo').onclick = pix; erro(e.message); } return; }
+  if (!cx.isConnected) return; if (!V.fatura?.pix) return mostrar();
+  erro(); const p = V.fatura.pix;
+  cx.innerHTML = `<div class="pix"><div class="qr" id="qr" role="img" aria-label="QR Code do Pix"></div><div><ol><li>Abra o app do seu banco.</li><li>Escolha pagar com Pix e leia o QR Code.</li><li>Confira o valor de <b>${brl(V.fatura.valor)}</b> e confirme.</li></ol><button class="btn esc larga" id="copia">Copiar o código Pix</button></div></div><p class="espera" id="esp">Aguardando o pagamento. Esta página avança sozinha.</p>`;
+  try { const QR = (await import('../vendor/qr-esm.js')).default, q = QR(0, 'M'); q.addData(p.qr); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch { if (p.img) $('#qr').innerHTML = `<img alt="" src="data:image/png;base64,${p.img}">`; }
+  $('#copia').onclick = async e => { try { await navigator.clipboard.writeText(p.qr); e.target.textContent = 'Código copiado'; } catch { prompt('Copie o código Pix:', p.qr); } };
+  acompanhar();
+}
+function acompanhar(txt) {
+  clearInterval(timer); if (txt) $('#cx').innerHTML = `<p class="espera">${txt}</p>`;
+  const antes = V.fatura?.competencia; let andando = false;
+  timer = setInterval(async () => {
+    if (andando || document.hidden) return; andando = true;
+    try {
+      const n = await doCliente('status');
+      if (n.status !== V.status || n.fatura?.competencia !== antes) { V = n; mostrar(); topo(); }
+      else if (txt && n.fatura?.recusa) { V = { ...n, escolha: 'cartao' }; clearInterval(timer); pagar(); erro(n.fatura.recusa); }
+      else if (txt && !n.fatura?.processando) { V = { ...n, escolha: 'cartao' }; clearInterval(timer); pagar(); erro('Não recebemos a confirmação do banco. Confira o extrato do cartão antes de tentar de novo.'); }
+    } catch { /* sem internet: tenta na próxima volta */ } finally { andando = false; }
+  }, 4000);
+}
+const sdk = () => mpSdk ? Promise.resolve(mpSdk) : new Promise((ok, nao) => { const f = () => { try { ok(mpSdk = new window.MercadoPago(V.public_key, { locale: 'pt-BR' })); } catch (e) { nao(e); } }; if (window.MercadoPago) return f(); document.head.appendChild(Object.assign(document.createElement('script'), { src: 'https://sdk.mercadopago.com/js/v2', onload: f, onerror: nao })); });
+const erroToken = e => { const f = (Array.isArray(e) ? e : [e]).map(x => String(x?.field || x?.cause || '')).join(' '); return /cardNumber/i.test(f) ? 'Confira o número do cartão.' : /expiration/i.test(f) ? 'Confira a validade do cartão.' : /securityCode/i.test(f) ? 'Confira o código de segurança.' : /identification/i.test(f) ? 'Confira o CPF do titular.' : 'Confira os dados do cartão.'; };
+// número, validade e código são campos do Mercado Pago: o PagNow nunca vê o cartão
+async function cartao(enviar, rotulo) {
+  campos.forEach(f => { try { f.unmount(); } catch { /* já saiu */ } }); campos = []; metodo = bin = null;
+  $('#cx').innerHTML = `<form class="grade" id="fc" novalidate><label class="f full"><span>Número do cartão <small id="band"></small></span><div class="mpf" id="mpNum"></div></label><label class="f"><span>Validade</span><div class="mpf" id="mpVal"></div></label><label class="f"><span>Código de segurança</span><div class="mpf" id="mpCvv"></div></label>
+    <label class="f"><span>Nome no cartão</span><input id="ccNome" autocomplete="cc-name" maxlength="60"></label><label class="f"><span>CPF do titular</span><input id="ccCpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off"></label>
+    <button class="btn pri larga full" id="pg">${esc(rotulo)}</button></form><p class="dica" style="margin:0;font-size:13px">Pagamento processado pelo Mercado Pago. O número do cartão não passa pelo PagNow.</p>`;
+  $('#ccCpf').oninput = e => { e.target.value = fmtCpf(e.target.value); };
+  let mp; try { mp = await sdk(); } catch { return erro('Não foi possível abrir o pagamento com cartão. Confira a internet ou use o Pix.'); }
+  if (!$('#mpNum')) return;
+  const cria = (t, id, ph) => { const f = mp.fields.create(t, { placeholder: ph, style: { color: '#0b0c0f', placeholderColor: '#646975', fontSize: '15px', fontFamily: 'Inter, system-ui, sans-serif' } }).mount(id); campos.push(f); return f; };
+  const n = cria('cardNumber', 'mpNum', '0000 0000 0000 0000'); cria('expirationDate', 'mpVal', 'MM/AA'); cria('securityCode', 'mpCvv', 'CVV');
+  n.on('binChange', async x => { bin = x.bin || null; metodo = null; const b = $('#band'); if (b) b.textContent = ''; if (!bin) return; try { const l = (await mp.getPaymentMethods({ bin })).results || [], m = l.find(y => y.payment_type_id === 'credit_card'); metodo = m?.id || null; if (b) b.textContent = m ? m.name : l.length ? 'este cartão não é de crédito' : 'bandeira não reconhecida'; } catch { /* confere ao pagar */ } });
+  $('#fc').onsubmit = e => {
+    e.preventDefault(); erro(); const nome = $('#ccNome').value.trim();
+    if (!bin) return erro('Digite o número do cartão.'); if (!metodo) return erro('Use um cartão de crédito de bandeira conhecida.');
+    if (nome.length < 3) return erro('Digite o nome como está no cartão.', '#ccNome'); if (!cpfOk($('#ccCpf').value)) return erro('CPF do titular inválido.', '#ccCpf');
+    ocupado($('#pg'), 'Processando…', async () => {
+      const d = { cardholderName: nome, identificationType: 'CPF', identificationNumber: so($('#ccCpf').value) }; let a, b;
+      // dois tokens de uso único: o pagamento de agora e a cobrança mensal
+      try { a = await mp.fields.createCardToken(d); b = await mp.fields.createCardToken(d); } catch (x) { return erro(erroToken(x)); }
+      try { await enviar(a, b); } catch (x) { if (x.status === 504) return acompanhar('Confirmando com o banco…'); erro(x.message); }
+    });
+  };
+}
+
+// ---------- minha assinatura ----------
+const SIT = { ativa: 'Ativa', suspensa: 'Suspensa por falta de pagamento', encerrada: 'Encerrada' };
+function minha() {
+  const f = V.fatura, nova = V.faturas.length <= 2 && V.faturas.some(x => x.pago_em && Date.now() - new Date(x.pago_em) < 3600e3) && V.status === 'ativa' && !V.cancelado_em;
+  contaDaFatura(); $('#tit').textContent = nova ? 'Bem-vindo ao PagNow.' : 'Sua assinatura do PagNow.'; $('#sub').textContent = V.cliente; $('#regras').hidden = true;
+  const automatico = V.forma === 'cartao';
+  T.innerHTML = `${nova ? `<span class="selo"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h2>Pagamento confirmado</h2><p class="dica">${V.conta_aberta ? `Sua conta está aberta. Entre no Painel com <b>${esc(V.email)}</b> e a senha que você criou.` : 'Estamos abrindo sua conta. Leva alguns segundos.'}</p>
+      ${V.conta_aberta ? '<a class="btn pri" href="../gestao/">Entrar no Painel</a>' : '<p class="espera">Abrindo sua conta…</p>'}` : `<h2>Minha assinatura</h2><p class="dica">${esc(V.cliente)}</p>`}
+    ${V.cartao_aviso ? `<p class="nota" style="margin:20px 0 0">${esc(V.cartao_aviso)}</p>` : ''}
+    ${f && automatico && f.recusa ? `<p class="nota ruim" style="margin:20px 0 0">O cartão não passou na mensalidade de ${mes(f.competencia)}: ${esc(f.recusa)} Troque o cartão ou mude para Pix.</p>` : ''}
+    ${f && !automatico ? `<div class="painel"><div><h3>Mensalidade de ${mes(f.competencia)}: ${brl(f.valor)}</h3><p style="margin:4px 0 0;color:var(--ink3)">Vencimento em ${dia(f.vencimento)}</p></div><div class="acoes"><button class="btn pri" id="pagar">Pagar agora</button></div></div>` : ''}
+    <div class="painel"><dl class="res"><div><dt>Situação</dt><dd>${V.cancelado_em && V.status !== 'encerrada' ? 'Cancelada, em uso até o fim de ' + mes(V.ultima_competencia) : SIT[V.status]}</dd></div><div><dt>Plano</dt><dd>${V.caixas} ${V.caixas === 1 ? 'caixa' : 'caixas'}, ${brl(V.total)} por mês</dd></div><div><dt>Pagamento</dt><dd>${automatico ? 'Cartão automático' : 'Pix'}</dd></div></dl>
+      <div class="acoes">${V.status !== 'encerrada' && (automatico || !V.cancelado_em) ? `<button class="btn" id="trocar">${automatico ? 'Trocar cartão' : 'Pagar no cartão automático'}</button>` : ''}${automatico && V.status !== 'encerrada' ? '<button class="btn" id="paraPix">Mudar para Pix</button>' : ''}${V.contrato ? `<a class="btn" href="../contrato/?c=${esc(V.contrato)}" target="_blank" rel="noopener">Ver contrato</a>` : ''}</div></div>
+    <div class="painel" id="cx" hidden></div><p class="erro" id="erro" role="alert"></p>
+    <div class="painel"><h3>Pagamentos</h3><dl class="res">${V.faturas.map(x => `<div><dt>${mes(x.competencia)}</dt><dd>${brl(x.valor)} · ${x.status === 'paga' ? 'paga' : x.status === 'estornada' ? 'devolvida' : 'em aberto'}</dd></div>`).join('')}</dl></div>`;
+  if ($('#pagar')) $('#pagar').onclick = () => { forma = null; pagar(); topo(); };
+  if ($('#trocar')) $('#trocar').onclick = () => { $('#cx').hidden = false; cartao(async a => { V = await doCliente('trocar_cartao', { token: a.id }); mostrar(); topo(); }, 'Salvar cartão'); $('#cx').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  if ($('#paraPix')) $('#paraPix').onclick = e => { if (confirm('Desligar a cobrança automática no cartão e passar a pagar por Pix?')) ocupado(e.target, 'Mudando…', async () => { try { V = await doCliente('mudar_pix'); mostrar(); } catch (x) { erro(x.message); } }); };
+  if (!V.conta_aberta && V.status === 'ativa') timer = setInterval(async () => { try { const n = await doCliente('status'); if (n.conta_aberta) { V = n; mostrar(); } } catch { /* tenta de novo */ } }, 4000);
+}
+
+(async () => {
+  if (!TOKEN && guarda.ler('pn-assinatura') && !new URLSearchParams(location.search).has('novo')) {
+    try { const t = TOKEN = guarda.ler('pn-assinatura'); V = await doCliente('ver'); if (V.status !== 'aguardando') { TOKEN = ''; V = null; guarda.tirar('pn-assinatura'); } else TOKEN = t; } catch { TOKEN = ''; }
+  }
+  try {
+    if (TOKEN) { V ||= await doCliente('status'); return mostrar(); }
+    I = await api('info');
+  } catch (e) { T.innerHTML = `<h2>Não foi possível abrir</h2><p class="dica">${esc(e.message)}</p><button class="btn" id="dn">Tentar de novo</button>`; $('#dn').onclick = () => location.reload(); return; }
+  if (!I.aberta) { $('#conta').hidden = true; T.innerHTML = `<h2>A contratação pelo site abre em breve</h2><p class="dica">Enquanto isso, comece com 30 dias grátis ou assine com a nossa equipe pelo WhatsApp.</p><div class="acoes"><a class="btn pri" href="../teste/?origem=assinar">Começar teste grátis</a><a class="btn" href="https://wa.me/5585999017203?text=Ol%C3%A1!%20Quero%20assinar%20o%20PagNow." target="_blank" rel="noopener">Assinar pelo WhatsApp</a></div>`; return; }
+  try { sessao = (await sb.auth.getSession()).data.session; if (sessao && !D.email) D.email = sessao.user.email; } catch { /* sem login */ }
+  p1();
+})();
+</script>
+</body>
+</html>
