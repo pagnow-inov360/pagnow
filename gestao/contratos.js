@@ -62,7 +62,7 @@ function formulario(C, ult, depois) {
       <div class="row" style="align-items:end;gap:10px"><div style="flex:1">${f('cliente_doc', 'CNPJ ou CPF', 'inputmode="numeric" maxlength="18"')}</div><button class="btn" id="ctrBusca">Preencher pela Receita</button></div>
       <div style="${G}">${f('cliente_nome', 'Razão social ou nome', 'maxlength="160"')}${f('cliente_endereco', 'Endereço completo', 'maxlength="240"')}${f('cliente_rep', 'Quem assina (nome completo)', 'maxlength="120"')}${f('cliente_rep_cpf', 'CPF de quem assina', 'inputmode="numeric" maxlength="14" data-cpf')}${f('cliente_email', 'E-mail (recebe o código)', 'type="email" maxlength="120"')}${f('cliente_whats', 'WhatsApp com DDD (recebe o link)', 'inputmode="tel" maxlength="20"')}</div></div>
     <div style="display:grid;gap:12px"><h3 style="font-size:15px">Venda</h3>
-      <div style="${G}">${f('caixas', 'Quantidade de caixas', 'inputmode="numeric" maxlength="3"', '1')}${f('preco', 'Mensalidade por caixa (R$)', 'inputmode="decimal" maxlength="10" placeholder="0,00"')}<label class="f">Forma de pagamento<select id="k_pagamento"><option>Pix</option><option>Boleto</option><option>Cartão</option></select></label>${f('inicio', 'Início da cobrança', 'type="date"')}<label class="f">Emissão de NFC-e<select id="k_nfce"><option>Não incluída</option><option>Incluída</option></select></label>${f('lojas', 'Endereço de cada loja', 'maxlength="600"')}</div>
+      <div style="${G}">${f('caixas', 'Quantidade de caixas', 'inputmode="numeric" maxlength="3"', '1')}${f('preco', 'Mensalidade por caixa (R$)', 'inputmode="decimal" maxlength="10" placeholder="0,00"', '169,00')}<label class="f">Forma de pagamento<select id="k_pagamento"><option>Pix</option><option>Boleto</option><option>Cartão</option></select></label>${f('inicio', 'Início da cobrança', 'type="date"')}<label class="f">Emissão de NFC-e<select id="k_nfce"><option>Não incluída</option><option>Incluída</option></select></label>${f('lojas', 'Endereço de cada loja', 'maxlength="600"')}</div>
       <p class="sm">Mensalidade total: <b id="ctrTotal">R$ 0,00</b></p></div>
     <div style="display:grid;gap:12px"><h3 style="font-size:15px">INOV 360</h3>
       <div style="${G}">${f('contratada_endereco', 'Endereço com complemento e CEP', 'maxlength="240"', ult.contratada_endereco || 'Avenida Paulista, 1636, Sala 103, Bela Vista, São Paulo/SP, CEP 01310-200')}${f('contratada_rep', 'Representante legal', 'maxlength="120"', ult.contratada_rep || '')}${f('contratada_rep_cpf', 'CPF do representante', 'inputmode="numeric" maxlength="14" data-cpf', ult.contratada_rep_cpf || '')}</div></div></div>
@@ -72,6 +72,7 @@ function formulario(C, ult, depois) {
   const v = id => $('#k_' + id).value.trim(), erro = m => { $('#ctrErro').textContent = m || ''; };
   const total = () => Math.max(0, parseInt(v('caixas'), 10) || 0) * valor(v('preco'));
   ['caixas', 'preco'].forEach(i => $('#k_' + i).oninput = () => { $('#ctrTotal').textContent = reais(total()); });
+  $('#ctrTotal').textContent = reais(total());
   document.querySelectorAll('#ctrForm [data-cpf]').forEach(i => i.oninput = () => { i.value = fmtCpf(i.value); });
   $('#k_cliente_doc').oninput = e => { const n = so(e.target.value).slice(0, 14); e.target.value = n.length <= 11 ? fmtCpf(n) : n.length === 14 ? fmtCnpj(n) : n; };
   $('#ctrBusca').onclick = async e => {
