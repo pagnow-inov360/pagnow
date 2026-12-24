@@ -225,7 +225,7 @@ async function abrirConta(id: string) {
     if (e1) throw e1;
     nova = emp.id;
     for (const [tabela, linhas] of [
-      ["membros", [{ empresa_id: nova, user_id: a.user_id, papel: "dono" }]],
+      ["membros", [{ empresa_id: nova, user_id: a.user_id, papel: "dono", ativo: !d.conta_extra }]],
       ["locais", [{ empresa_id: nova, tipo: "loja", nome: d.fantasia, endereco: d.lojas.slice(0, 200), fuso, sem_estoque: "so_estoque" }, { empresa_id: nova, tipo: "cd", nome: "Estoque central", fuso, sem_estoque: "so_estoque" }]],
       ["grupos_fiscais", [
         { empresa_id: nova, nome: "Com ST (CSOSN 500 · CFOP 5405) · PIS/COFINS 49", csosn: "500", cfop_saida: "5405", cst_pis_cofins: "49" },
@@ -318,7 +318,10 @@ async function criar(req: Request, b: any, ipHash: string) {
 
   const uid = await quemAssina(req, b, c.d.cliente_email, c.d.cliente_rep, c.d.cliente_whats);
   const { data: ms } = await db.from("membros").select("papel, empresas(id, cnpj, licenca, teste_modo)").eq("user_id", uid).eq("ativo", true).limit(1);
-  const atual = ms?.[0]?.empresas as any;
+  // a equipe PagNow pode comprar com o próprio login (compra de teste): nasce uma conta à parte e o Painel dela não muda
+  const { data: equipe } = await db.from("kit_admins").select("user_id").eq("user_id", uid).maybeSingle();
+  const contaExtra = !!equipe && !!ms?.length;
+  const atual = contaExtra ? null : ms?.[0]?.empresas as any;
   let empresaTeste: string | null = null, substitui: string | null = null;
   if (atual) {
     if (ms![0].papel !== "dono") falha("Este login é de funcionário. Quem assina é o dono da conta.", 403);
@@ -348,7 +351,7 @@ async function criar(req: Request, b: any, ipHash: string) {
   }).select("id").single();
   if (ek) throw new Error("contrato: " + ek.message);
   const { data: a, error: ea } = await db.from("assinaturas").insert({
-    user_id: uid, contrato_id: k.id, dados: { ...c.d, empresa_teste: empresaTeste }, substitui_empresa: substitui, caixas: c.caixas, preco: c.preco, forma: c.forma, ip_hash: ipHash,
+    user_id: uid, contrato_id: k.id, dados: { ...c.d, empresa_teste: empresaTeste, conta_extra: contaExtra }, substitui_empresa: substitui, caixas: c.caixas, preco: c.preco, forma: c.forma, ip_hash: ipHash,
   }).select("*").single();
   if (ea) throw new Error("assinatura: " + ea.message);
   const { error: ef } = await db.from("assinatura_faturas").insert({ assinatura_id: a.id, competencia: c.hoje.slice(0, 8) + "01", vencimento: c.hoje, valor: c.primeiro });
