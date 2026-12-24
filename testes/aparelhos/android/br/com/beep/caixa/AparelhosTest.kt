@@ -1,0 +1,203 @@
+package br.com.beep.caixa
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONTokener
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Abre o PagNow de verdade no aparelho e faz o roteiro (roteiros.json) com toques e leitor.
+ * As telas e as respostas do servidor vêm de dentro do app de teste; o aparelho fica sem internet,
+ * então nenhuma loja, venda ou cobrança real pode ser tocada.
+ */
+@RunWith(AndroidJUnit4::class)
+class AparelhosTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val app: Context = inst.targetContext
+    private val saida = File(app.filesDir, "teste").apply { deleteRecursively(); mkdirs() }
+    private val base = "https://app.pagnow.com.br/"
+    @Volatile private var motorCaiu = false
+    private lateinit var web: WebView
+
+    @Test fun roteiro() {
+        val tipo = InstrumentationRegistry.getArguments().getString("tipo") ?: "celular"
+        val resultado = JSONObject().put("tipo", tipo).put("android", android.os.Build.VERSION.RELEASE)
+            .put("webview", WebView.getCurrentWebViewPackage()?.versionName ?: "?")
+        val apps = JSONArray(); var ok = true
+        try {
+            assertTrue("o aparelho está com internet: o teste não roda para não tocar no sistema real", semInternet())
+            val nativas = abrirApp()
+            resultado.put("telas_do_app", nativas)
+            val lista = JSONObject(ler("roteiros.json")).getJSONArray(tipo)
+            for (i in 0 until lista.length()) {
+                val r = rodar(lista.getJSONObject(i)); apps.put(r)
+                if (r.getJSONArray("problemas").length() > 0) ok = false
+            }
+        } catch (e: Throwable) { ok = false; resultado.put("erro", e.message ?: e.toString()); try { foto("erro") } catch (_: Throwable) {} }
+        resultado.put("apps", apps).put("ok", ok)
+        File(saida, "resultado.json").writeText(resultado.toString(1))
+        assertTrue("problemas encontrados: $resultado", ok)
+    }
+
+    private fun semInternet(): Boolean {
+        for (alvo in listOf("1.1.1.1" to 443, "app.pagnow.com.br" to 443, "gdnvjpmpfgautrmtkjmx.supabase.co" to 443)) {
+            try { Socket().use { it.connect(InetSocketAddress(alvo.first, alvo.second), 3000) }; return false } catch (_: Exception) {}
+        }
+        return true
+    }
+
+    private fun naFrente(): Activity? {
+        var a: Activity? = null
+        inst.runOnMainSync { a = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull() }
+        return a
+    }
+
+    /** Abre o app como no tablet novo: fotografa e fecha as telas de instalação até sobrar o caixa. */
+    private fun abrirApp(): JSONArray {
+        val vistas = JSONArray()
+        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val limite = SystemClock.elapsedRealtime() + 90_000
+        var caixaDesde = 0L
+        while (SystemClock.elapsedRealtime() < limite) {
+            SystemClock.sleep(700)
+            val a = naFrente()
+            if (a is MainActivity) {
+                if (caixaDesde == 0L) caixaDesde = SystemClock.elapsedRealtime()
+                if (SystemClock.elapsedRealtime() - caixaDesde > 5000) { assumir(a); return vistas }
+            } else if (a != null) {
+                caixaDesde = 0L
+                val n = a.javaClass.simpleName
+                SystemClock.sleep(1500); foto("app-$n"); vistas.put(n)
+                inst.runOnMainSync { a.finish() }
+            } else caixaDesde = 0L
+        }
+        throw IllegalStateException("o app não ficou aberto na tela do caixa")
+    }
+
+    private fun assumir(a: MainActivity) {
+        web = MainActivity::class.java.getDeclaredField("web").apply { isAccessible = true }.get(a) as WebView
+        inst.runOnMainSync {
+            web.webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(v: WebView, req: WebResourceRequest) = responder(req)
+                override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { motorCaiu = true; return true }
+            }
+            web.setNetworkAvailable(true)
+        }
+    }
+
+    private fun ler(p: String) = inst.context.assets.open(p).bufferedReader().use { it.readText() }
+
+    private fun responder(req: WebResourceRequest): WebResourceResponse? {
+        val u = req.url
+        if (u.scheme != "https" && u.scheme != "http") return null
+        var p = (u.path ?: "/").trimStart('/')
+        if (p.isEmpty() || p.endsWith("/")) p += "index.html"
+        val tipo = when (p.substringAfterLast('.')) {
+            "html" -> "text/html"; "js", "mjs" -> "text/javascript"; "css" -> "text/css"; "svg" -> "image/svg+xml"; "png" -> "image/png"
+            "webp" -> "image/webp"; "woff2" -> "font/woff2"; "wasm" -> "application/wasm"; "json", "webmanifest" -> "application/json"; else -> "application/octet-stream"
+        }
+        val texto = tipo.startsWith("text/") || tipo == "application/json" || tipo == "image/svg+xml"
+        val corpo = if (u.host == "app.pagnow.com.br") try { inst.context.assets.open("site/$p") } catch (_: Exception) { null } else null
+        return if (corpo != null) WebResourceResponse(tipo, if (texto) "utf-8" else null, 200, "OK", mapOf("Cache-Control" to "no-store"), corpo)
+        else WebResourceResponse("text/plain", "utf-8", 404, "Nao encontrado", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+    }
+
+    private fun js(codigo: String): Any? {
+        if (motorCaiu) throw IllegalStateException("o motor da página (WebView) caiu")
+        val fim = CountDownLatch(1); var r: String? = null
+        inst.runOnMainSync { web.evaluateJavascript("(()=>{try{return $codigo}catch(e){return {falhou:String(e)}}})()") { r = it; fim.countDown() } }
+        if (!fim.await(20, TimeUnit.SECONDS)) throw IllegalStateException("a tela travou por 20 s")
+        return r?.let { JSONTokener(it).nextValue() }
+    }
+
+    private fun rodar(r: JSONObject): JSONObject {
+        val problemas = JSONArray(); val feitos = JSONArray(); val nome = r.getString("app"); val inicio = SystemClock.elapsedRealtime()
+        try {
+            inst.runOnMainSync { web.loadUrl(base + r.getString("pagina")) }
+            val passos = r.getJSONArray("passos")
+            for (i in 0 until passos.length()) {
+                val s = passos.getJSONObject(i)
+                when {
+                    s.has("esperar") -> { esperar(s.getString("esperar"), s.getString("diz")); feitos.put(s.getString("diz")) }
+                    s.has("bipar") -> bipar(s.getString("bipar"))
+                    s.has("tocar") -> tocar(s.getString("tocar"))
+                    s.has("preencher") -> js("__teste.preencher(${s.getJSONObject("preencher")})")
+                    s.has("js") -> js(s.getString("js"))
+                    s.has("foto") -> {
+                        SystemClock.sleep(1200); foto("$nome-${s.getString("foto")}")
+                        val m = js("__teste.medir()") as? JSONArray ?: throw IllegalStateException("não consegui medir a tela")
+                        for (k in 0 until m.length()) problemas.put("${s.getString("foto")}: ${m.getString(k)}")
+                    }
+                }
+            }
+        } catch (e: Throwable) { problemas.put("PAROU: ${e.message}"); try { foto("$nome-parou") } catch (_: Throwable) {} }
+        try {
+            val e = js("__teste.erros()") as JSONObject
+            for ((chave, texto) in listOf("erros" to "erro na tela: ", "fora" to "tentou sair para ")) {
+                val l = e.getJSONArray(chave); for (k in 0 until l.length()) problemas.put(texto + l.getString(k))
+            }
+        } catch (e: Throwable) { if (problemas.length() == 0) problemas.put("a página não respondeu no fim: ${e.message}") }
+        return JSONObject().put("app", nome).put("nome", r.getString("nome")).put("feitos", feitos).put("problemas", problemas)
+            .put("segundos", (SystemClock.elapsedRealtime() - inicio) / 1000)
+    }
+
+    private fun esperar(cond: String, diz: String) {
+        val fim = SystemClock.elapsedRealtime() + 45_000
+        while (SystemClock.elapsedRealtime() < fim) { if (js(cond) == true) return; SystemClock.sleep(300) }
+        throw IllegalStateException("não aconteceu: $diz")
+    }
+
+    /** Leitor de código de barras: para o Android ele é um teclado que digita o código e aperta Enter. */
+    private fun bipar(codigo: String) {
+        inst.sendStringSync(codigo)
+        inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_ENTER)
+    }
+
+    /** Toque de dedo no centro do botão, no lugar onde ele aparece na tela. */
+    private fun tocar(sel: String) {
+        SystemClock.sleep(600)
+        val a = js("__teste.alvo(${JSONObject.quote(sel)})") as JSONObject
+        if (a.has("erro")) throw IllegalStateException(a.getString("erro"))
+        SystemClock.sleep(250) // a página pode ter rolado até o botão
+        val pos = IntArray(2); inst.runOnMainSync { web.getLocationOnScreen(pos) }
+        val escala = web.width / a.getDouble("largura")
+        val x = (pos[0] + a.getDouble("x") * escala).toFloat(); val y = (pos[1] + a.getDouble("y") * escala).toFloat()
+        val t = SystemClock.uptimeMillis()
+        for ((acao, quando) in listOf(MotionEvent.ACTION_DOWN to t, MotionEvent.ACTION_UP to t + 70)) {
+            val ev = MotionEvent.obtain(t, quando, acao, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            val foi = inst.uiAutomation.injectInputEvent(ev, true); ev.recycle()
+            if (!foi) throw IllegalStateException("o Android recusou o toque em $sel")
+            SystemClock.sleep(70)
+        }
+    }
+
+    private fun foto(nome: String) {
+        val b = inst.uiAutomation.takeScreenshot() ?: return
+        File(saida, "$nome.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+        b.recycle()
+    }
+}

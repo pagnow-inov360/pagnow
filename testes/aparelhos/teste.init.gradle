@@ -1,0 +1,14 @@
+// Liga o teste de aparelhos ao app Android sem mexer na pasta android/ (o APK das lojas não muda).
+// Uso: ./gradlew --init-script ../testes/aparelhos/teste.init.gradle assembleDebug assembleDebugAndroidTest
+def aqui = new File(gradle.startParameter.initScripts.find { it.name == 'teste.init.gradle' }.parentFile, 'android')
+def telas = System.getenv('TELAS_TESTE')
+allprojects { p ->
+    p.plugins.withId('com.android.application') {
+        p.android.defaultConfig.testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
+        p.android.sourceSets.androidTest.java.srcDirs = [aqui]
+        p.android.sourceSets.androidTest.assets.srcDirs = [new File(telas)]
+        p.dependencies.add('androidTestImplementation', 'androidx.test:runner:1.5.2')
+        p.dependencies.add('androidTestImplementation', 'androidx.test:core:1.5.0')
+        p.dependencies.add('androidTestImplementation', 'androidx.test.ext:junit:1.1.5')
+    }
+}
