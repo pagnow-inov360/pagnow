@@ -5,7 +5,7 @@
 -- - Regras do contrato: suspende com 5 dias de atraso, só se o aviso saiu há 2 dias ou mais (3.5); encerra com 30 dias (3.7);
 --   quem cancela paga só o mês seguinte (4.3).
 -- - Nenhuma destas tabelas abre para o navegador: tudo passa pela função "assinar".
--- Nada do que existe muda. Voltar atrás: rollback/20261224120000_assinatura_site_desfazer.sql
+-- Do que existe, só muda a lista do backup (última função). Voltar atrás: rollback/20261224120000_assinatura_site_desfazer.sql
 
 -- ---------- configuração (uma linha só) ----------
 create table if not exists public.assinatura_config (
@@ -264,3 +264,16 @@ do $$ begin
     perform cron.schedule('assinaturas', '0 0,12 * * *', 'select public.assinaturas_chamar() where exists (select 1 from public.assinaturas)');
   end if;
 end $$;
+
+-- o backup que o cliente baixa pega toda tabela com empresa_id: esta é interna (link de pagamento, dados do responsável) e fica de fora
+create or replace function public.backup_tabelas()
+returns text[] language sql stable security definer set search_path to '' as $$
+  select coalesce(array_agg(c.relname::text order by c.relname), '{}')
+    from pg_catalog.pg_class c
+    join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+    join pg_catalog.pg_attribute a on a.attrelid = c.oid and a.attname = 'empresa_id' and not a.attisdropped
+   where n.nspname = 'public' and c.relkind in ('r', 'p')
+     and c.relname not like 'backup\_%'
+     and c.relname not in ('push_assinaturas', 'drive_backup', 'empresas', 'credenciais', 'convites', 'dispositivo_ativacoes',
+                           'kit_seriais', 'kit_pareamentos', 'atendente_chaves', 'teste_cadastros', 'cupom_tentativas', 'assinaturas');
+$$;
