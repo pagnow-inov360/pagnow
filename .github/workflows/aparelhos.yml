@@ -45,7 +45,7 @@ jobs:
           mkdir -p ../apks
           cp app/build/outputs/apk/debug/app-debug.apk ../apks/app.apk
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk ../apks/teste.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: apks
           path: apks
@@ -66,7 +66,7 @@ jobs:
         id: ${{ fromJson(needs.preparar.outputs.ids) }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: apks
           path: apks
@@ -79,7 +79,7 @@ jobs:
         env:
           ID: ${{ matrix.id }}
         run: testes/aparelhos/rodar.sh "$ID" apks "saida/$ID"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: aparelho-${{ matrix.id }}
@@ -93,13 +93,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: aparelho-*
           path: saida
           merge-multiple: true
       - run: node testes/aparelhos/relatorio.mjs saida relatorio.html "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: relatorio-dos-aparelhos
           path: relatorio.html

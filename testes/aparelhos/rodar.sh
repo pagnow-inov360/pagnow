@@ -8,9 +8,10 @@ API=$(campo api); TELA=$(campo tela); DPI=$(campo dpi); RAM=$(campo ram); TIPO=$
 jq --arg id "$ID" '.[]|select(.id==$id)' "$AQUI/aparelhos.json" > "$SAIDA/aparelho.json"
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 IMG="system-images;android-$API;google_apis;x86_64"
-yes 2>/dev/null | sdkmanager --install emulator platform-tools "$IMG" > "$SAIDA/sdk.log" 2>&1 || { tail -20 "$SAIDA/sdk.log"; exit 1; }
+sdkmanager --install emulator platform-tools "$IMG" > "$SAIDA/sdk.log" 2>&1 < <(yes 2>/dev/null) || { tail -20 "$SAIDA/sdk.log"; exit 1; }
 echo no | avdmanager create avd -n ap -k "$IMG" --force > /dev/null
-CFG=$(find "$HOME/.android/avd" "$HOME/.config/.android/avd" -path '*ap.avd/config.ini' 2>/dev/null | head -1)
+CFG=$(find "$HOME/.android/avd" "$HOME/.config/.android/avd" -path '*ap.avd/config.ini' 2>/dev/null | head -1 || true)
+[ -n "$CFG" ] || { echo "Não achei a configuração do aparelho virtual"; exit 1; }
 { echo "hw.lcd.width=${TELA%x*}"; echo "hw.lcd.height=${TELA#*x}"; echo "hw.lcd.density=$DPI"; echo "hw.ramSize=$RAM"; echo "hw.keyboard=yes"; } >> "$CFG"
 export ANDROID_AVD_HOME; ANDROID_AVD_HOME=$(dirname "$(dirname "$CFG")")
 emulator -avd ap -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front emulated -memory "$RAM" -cores 4 > "$SAIDA/emulador.log" 2>&1 &
