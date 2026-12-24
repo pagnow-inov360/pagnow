@@ -1,7 +1,7 @@
 // Início: como estão as vendas do PagNow e o que está esperando a equipe.
 import { reais, vezes, faltam } from './util.js';
 import { emTeste, venceu } from './clientes.js?v=1';
-import { atrasada } from './assinaturas.js?v=1';
+import { atrasada } from './assinaturas.js?v=2';
 
 export async function telaInicio(C, el) {
   const { esc, sb } = C, mes = Date.now() - 30 * 864e5, novo = t => t && new Date(t) > mes;

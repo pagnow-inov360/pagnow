@@ -12,3 +12,6 @@ Segredos (chaves, tokens) nunca entram no código: ficam nos segredos das funç�
 `assinar` (sem verificação de JWT): venda do PagNow pelo site e mensalidades, no Mercado Pago da INOV 360. Usa
 `_shared/contrato-texto.js`, cópia igual de `contrato/texto.js` (o teste `supabase/tests/assinatura.test.ts` confere).
 Chaves e abertura da venda: Painel › Configurações › Assinatura. Webhook: `assinar?wh=1`, eventos Order e Planos e assinaturas.
+
+`email` (sem verificação de JWT; a função confere login, `kit_admins` e código do celular): envia o código dos contratos por
+suporte@inov360.com.br (Titan, SMTP 465). Senha no Vault, cadastrada em `pagnow/` › Cobrança e preço.

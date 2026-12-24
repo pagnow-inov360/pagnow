@@ -40,7 +40,7 @@ export async function telaAssinaturas(C, el) {
 }
 
 export async function telaConfig(C, el) {
-  const { esc } = C, { config: c } = await C.funcao('assinar', { acao: 'equipe_lista' });
+  const { esc } = C, [{ config: c }, m] = await Promise.all([C.funcao('assinar', { acao: 'equipe_lista' }), C.funcao('email', { acao: 'ver' }).catch(() => null)]);
   const campo = (id, rot, val = '', extra = '') => `<label class="f">${rot}<input id="as_${id}" value="${esc(val ?? '')}" ${extra}></label>`;
   const dinheiro = v => (v / 100).toFixed(2).replace('.', ',');
   el.innerHTML = C.cab('Cobrança e preço', 'Conta que recebe as mensalidades, quem assina o contrato e o preço da venda pelo site.')
@@ -49,11 +49,19 @@ export async function telaConfig(C, el) {
       <p class="sm" style="margin:16px 0 6px"><b>Endereço do webhook</b>, com os eventos Order (Mercado Pago) e Planos e assinaturas:</p><div class="row"><code style="flex:1;min-width:220px;overflow-wrap:anywhere;font-size:13px">${esc(c.url_webhook)}</code><button type="button" class="btn sm" id="asUrl">Copiar</button></div></div>
     <div class="card"><div class="cab"><h2>Quem assina o contrato pela INOV 360</h2></div><div class="g3">${campo('contratada_rep', 'Representante legal', c.contratada_rep, 'maxlength="120"')}${campo('contratada_rep_cpf', 'CPF do representante', c.contratada_rep_cpf, 'inputmode="numeric" maxlength="14"')}${campo('contratada_endereco', 'Endereço com complemento e CEP', c.contratada_endereco, 'maxlength="240"')}</div></div>
     <div class="card"><div class="cab"><h2>Preço por caixa</h2><p class="mu sm">Vale para quem assinar a partir de agora. Quem já assinou continua com o preço dele.</p></div><div class="g3">${campo('preco', 'Campanha (R$)', dinheiro(c.preco), 'inputmode="decimal"')}${campo('preco_normal', 'Preço normal (R$)', dinheiro(c.preco_normal), 'inputmode="decimal"')}${campo('vagas', 'Assinaturas no preço de campanha', c.vagas, 'inputmode="numeric"')}</div></div>
-    <p class="erro" id="asErro" role="alert" style="margin:12px 0"></p><div class="row" style="justify-content:flex-end"><button class="btn pri" type="submit">Salvar</button></div></form>`;
+    <p class="erro" id="asErro" role="alert" style="margin:12px 0"></p><div class="row" style="justify-content:flex-end"><button class="btn pri" type="submit">Salvar</button></div></form>`
+    + (m ? `<form id="emForm" class="card" style="margin-top:16px"><div class="cab"><h2>E-mail que envia o código dos contratos</h2><p class="mu sm">${m.ligado ? `Ligado: os códigos saem de ${esc(m.usuario)}.` : 'Falta a senha para os códigos saírem sozinhos.'} A senha fica no cofre e não volta para a tela.</p></div>
+      <div class="g3"><label class="f">E-mail<input id="em_usuario" type="email" maxlength="120" autocomplete="off" value="${esc(m.usuario)}"></label><label class="f">Senha do e-mail<input id="em_senha" type="password" maxlength="200" autocomplete="new-password" placeholder="${m.ligado ? 'Cadastrada. Digite outra para trocar' : 'A mesma do webmail'}"></label></div>
+      <p class="erro" id="emErro" role="alert" style="margin:12px 0"></p><div class="row" style="justify-content:flex-end"><button class="btn pri" type="submit">${m.ligado ? 'Trocar a senha' : 'Ligar o e-mail'}</button></div></form>` : '');
   const q = s => el.querySelector(s), cent = v => { const s = String(v).replace(/[^\d,.]/g, ''); return Math.round(Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) * 100); };
   q('#asUrl').onclick = () => C.copiar(c.url_webhook);
+  if (m) q('#emForm').onsubmit = async e => {
+    e.preventDefault(); const b = q('#emForm [type=submit]'), t = b.textContent; b.disabled = true; b.textContent = 'Conferindo…'; q('#emErro').textContent = '';
+    try { await C.funcao('email', { acao: 'guardar', usuario: q('#em_usuario').value, senha: q('#em_senha').value }); C.toast('E-mail ligado'); if (el.isConnected) telaConfig(C, el); }
+    catch (x) { q('#emErro').textContent = x.message; b.disabled = false; b.textContent = t; }
+  };
   q('#asForm').onsubmit = async e => {
-    e.preventDefault(); const b = q('[type=submit]'); b.disabled = true; q('#asErro').textContent = '';
+    e.preventDefault(); const b = q('#asForm [type=submit]'); b.disabled = true; q('#asErro').textContent = '';
     try {
       await C.funcao('assinar', { acao: 'equipe_config', ...Object.fromEntries(['access_token', 'public_key', 'webhook_secret', 'contratada_rep', 'contratada_rep_cpf', 'contratada_endereco'].map(i => [i, q('#as_' + i).value.trim()])), preco: cent(q('#as_preco').value), preco_normal: cent(q('#as_preco_normal').value), vagas: Number(q('#as_vagas').value) });
       C.toast('Salvo'); if (el.isConnected) telaConfig(C, el);

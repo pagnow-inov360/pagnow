@@ -80,12 +80,12 @@ const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const TELAS = {
   inicio: ['Início', ic('<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'), () => import('./inicio.js?v=1').then(m => m.telaInicio)],
   testes: ['Testes grátis', ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), () => import('./clientes.js?v=1').then(m => m.telaTestes), 'Vender'],
-  contratos: ['Contratos', ic('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 14h8M8 18h5"/>'), () => import('./contratos.js?v=4').then(m => m.telaContratos)],
-  assinaturas: ['Assinaturas', ic('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>'), () => import('./assinaturas.js?v=1').then(m => m.telaAssinaturas)],
+  contratos: ['Contratos', ic('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 14h8M8 18h5"/>'), () => import('./contratos.js?v=5').then(m => m.telaContratos)],
+  assinaturas: ['Assinaturas', ic('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>'), () => import('./assinaturas.js?v=2').then(m => m.telaAssinaturas)],
   clientes: ['Clientes', ic('<path d="M4 10v10h16V10M2 10l2.5-6h15L22 10z"/><path d="M9 20v-5h6v5"/>'), () => import('./clientes.js?v=1').then(m => m.telaClientes), 'Atender'],
   suporte: ['Suporte', ic('<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/>'), () => import('./suporte.js?v=1').then(m => m.telaSuporte)],
   kits: ['Kits de fábrica', ic('<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>'), () => import('./kits.js?v=1').then(m => m.telaKits)],
-  config: ['Cobrança e preço', ic('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'), () => import('./assinaturas.js?v=1').then(m => m.telaConfig), 'Ajustar'],
+  config: ['Cobrança e preço', ic('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'), () => import('./assinaturas.js?v=2').then(m => m.telaConfig), 'Ajustar'],
 };
 let vez = 0;
 const atual = () => { const t = location.hash.slice(1); return TELAS[t] ? t : 'inicio'; };

@@ -1,5 +1,5 @@
 // Contratos: monta o contrato do cliente, gera o link de "Li e aceito" e acompanha.
-// O link vai pelo WhatsApp e o código de 6 números pelo e-mail: quem assina precisa ter os dois.
+// O link vai pelo WhatsApp e o código de 6 números pelo e-mail (sai sozinho de suporte@inov360.com.br, função `email`): quem assina precisa ter os dois.
 import { montar, desenhar, PAPEL, cpfOk, fmtCpf } from '../contrato/texto.js?v=2';
 import { buscarCnpj, cnpjOk, fmtCnpj, fmtTel } from '../gestao/consulta-br.js';
 
@@ -16,7 +16,7 @@ export async function telaContratos(C, el) {
   const { esc } = C;
   papel();
   el.innerHTML = C.cab('Contratos', 'Preencha, confira e envie o link para o cliente assinar com “Li e aceito”.', '<button class="btn pri" id="ctrNovo">Novo contrato</button>') + '<div class="card" id="ctrLista"><p class="mu sm">Carregando…</p></div>';
-  const { data, error } = await C.sb.from('contratos').select('id,token,codigo,cliente_nome,dados,criado_em,expira_em,visto_em,tentativas,cancelado_em,aceite_em,aceite_nome').order('criado_em', { ascending: false }).limit(500);
+  const { data, error } = await C.sb.from('contratos').select('id,token,codigo,cliente_nome,dados,criado_em,expira_em,visto_em,tentativas,cancelado_em,aceite_em,aceite_nome,codigo_enviado_em').order('criado_em', { ascending: false }).limit(500);
   const L = el.querySelector('#ctrLista'); if (!L) return;
   if (error) { L.innerHTML = `<p class="mu sm">Não deu para carregar: ${esc(error.message)}</p>`; return; }
   const recarregar = () => { if (L.isConnected) telaContratos(C, el); };
@@ -42,20 +42,36 @@ export async function contratoPara(C, ini) {
   formulario(C, data?.[0]?.dados || {}, () => C.ir('contratos'), ini);
 }
 
-function detalhe(C, c, depois) {
+function detalhe(C, c, depois, enviar = false) {
   const { $, esc } = C, d = c.dados, url = link(c), [t, k] = situacao(c), aberto = !c.aceite_em && !c.cancelado_em, vale = aberto && new Date(c.expira_em) > new Date() && c.tentativas < 5;
   const zap = 'https://wa.me/' + (so(d.cliente_whats).length <= 11 ? '55' : '') + so(d.cliente_whats) + '?text=' + encodeURIComponent(`Olá, ${String(d.cliente_rep || '').split(' ')[0]}! Este é o contrato do PagNow para ${c.cliente_nome}. Leia e assine pelo link: ${url}\n\nO código de confirmação vai para o e-mail ${d.cliente_email}.`);
-  const mail = `mailto:${encodeURIComponent(d.cliente_email).replace('%40', '@')}?subject=${encodeURIComponent('Código para assinar o contrato do PagNow')}&body=${encodeURIComponent(`Olá, ${String(d.cliente_rep || '').split(' ')[0]}!\n\nSeu código para assinar o contrato do PagNow é ${c.codigo}.\n\nO link do contrato foi enviado pelo seu WhatsApp. Não repasse este código.\n\nPagNow · INOV 360`)}`;
   C.modal(`<div style="display:grid;gap:16px"><div><h2>${esc(c.cliente_nome)}</h2><p style="margin-top:8px"><span class="pill ${k}">${t}</span></p></div>
     ${vale ? `<div style="display:grid;gap:10px"><b>1. Envie o link pelo WhatsApp</b><div class="row" style="gap:10px;flex-wrap:wrap"><a class="btn pri" target="_blank" rel="noopener" href="${esc(zap)}">Abrir o WhatsApp</a><button class="btn" id="ctrCopia">Copiar o link</button></div></div>
-    <div style="display:grid;gap:10px"><b>2. Envie o código por e-mail</b><p class="mu sm">Código <b class="num" style="color:var(--ink);font-size:18px;letter-spacing:.12em">${c.codigo}</b> para ${esc(d.cliente_email)}. Mande separado do link: é o que prova que foi o cliente.</p><div class="row"><a class="btn" href="${esc(mail)}">Abrir o e-mail</a></div></div>
+    <div style="display:grid;gap:10px"><b>2. Código por e-mail</b><p class="mu sm" id="ctrCod" role="status"></p><p class="mu sm">Código <b class="num" style="color:var(--ink);font-size:18px;letter-spacing:.12em">${c.codigo}</b>. Vai separado do link: é o que prova que foi o cliente.</p><div class="row"><button class="btn" id="ctrMail"></button></div></div>
     <p class="mu sm">O link vale até ${quando(c.expira_em)}.</p>` : ''}
     <p class="erro" id="ctrErro"></p>
     <div class="row" style="gap:10px;flex-wrap:wrap;justify-content:flex-end">${aberto ? `<button class="btn dang" id="ctrCanc">Cancelar contrato</button><button class="btn" id="ctrRenova">Gerar novo código</button>` : ''}<a class="btn" target="_blank" rel="noopener" href="${esc(url)}">${c.aceite_em ? 'Ver assinado e salvar PDF' : 'Ver a página'}</a></div></div>`);
   if ($('#ctrCopia')) $('#ctrCopia').onclick = () => navigator.clipboard.writeText(url).then(() => C.toast('Link copiado'), () => C.toast('Não deu para copiar'));
+  const mostrarEnvio = (indo) => {
+    if (!$('#ctrMail')) return;
+    $('#ctrCod').textContent = indo ? `Enviando para ${d.cliente_email}…` : c.codigo_enviado_em ? `Enviado para ${d.cliente_email} em ${quando(c.codigo_enviado_em)}.` : `Ainda não enviado para ${d.cliente_email}.`;
+    $('#ctrMail').textContent = c.codigo_enviado_em ? 'Enviar de novo' : 'Enviar o código'; $('#ctrMail').disabled = indo;
+  };
+  const mandar = async () => {
+    mostrarEnvio(true); $('#ctrErro').textContent = '';
+    let falhou = '';
+    try { c.codigo_enviado_em = (await C.funcao('email', { acao: 'contrato_codigo', id: c.id })).em; C.toast('Código enviado'); } catch (x) { falhou = x.message; }
+    if (!$('#ctrMail') || $('#ctrMail').dataset.id !== c.id) return; // a janela já é outra
+    mostrarEnvio(false); $('#ctrErro').textContent = falhou;
+  };
+  if ($('#ctrMail')) { $('#ctrMail').dataset.id = c.id; $('#ctrMail').onclick = mandar; mostrarEnvio(false); if (enviar) mandar(); }
   const acao = async (nome, msg) => { const { error } = await C.sb.rpc(nome, { p_id: c.id }); if (error) { $('#ctrErro').textContent = error.message; return; } C.toast(msg); C.fechar(); depois(); };
   if ($('#ctrCanc')) $('#ctrCanc').onclick = () => { if (confirm('Cancelar este contrato? O link para de funcionar.')) acao('contrato_cancelar', 'Contrato cancelado'); };
-  if ($('#ctrRenova')) $('#ctrRenova').onclick = () => { if (confirm('Gerar um código novo? O anterior deixa de valer e o prazo volta para 30 dias.')) acao('contrato_renovar', 'Código novo gerado. Abra o contrato para enviar'); };
+  if ($('#ctrRenova')) $('#ctrRenova').onclick = async () => {
+    if (!confirm(`Gerar um código novo e enviar para ${d.cliente_email}? O anterior deixa de valer e o prazo volta para 30 dias.`)) return;
+    const { error } = await C.sb.rpc('contrato_renovar', { p_id: c.id }); if (error) { $('#ctrErro').textContent = error.message; return; }
+    const { data: n } = await C.sb.from('contratos').select('*').eq('id', c.id).single(); depois(); if (n) detalhe(C, n, depois, true); else C.fechar();
+  };
 }
 
 function formulario(C, ult, depois, ini = {}) {
@@ -113,6 +129,6 @@ function formulario(C, ult, depois, ini = {}) {
     const { data: id, error } = await C.sb.rpc('contrato_criar', { p_dados: pronto.d, p_texto: pronto.texto });
     if (error) { erro(error.message); b.disabled = false; return; }
     const { data: c } = await C.sb.from('contratos').select('*').eq('id', id).single();
-    depois(); $('#modal').classList.remove('wide'); if (c) detalhe(C, c, depois); else C.fechar();
+    depois(); $('#modal').classList.remove('wide'); if (c) detalhe(C, c, depois, true); else C.fechar();
   };
 }
