@@ -23,6 +23,8 @@ Sistema próprio de autoatendimento dos mercadinhos Beep. Roda primeiro nas loja
 - Contingência: o caixa manda sinal a cada 30 s (rpc `caixa_sinal`). Sem sinal por 90 s, nas lojas com "Aceita pagamento com sistema offline", o app do cliente libera a compra com Pix e o caixa mostra o QR do app; tudo volta sozinho quando o caixa volta. Histórico em `contingencias` (Painel › Caixas). No celular do cliente vale só a confirmação de 18+, sem câmera.
 - Pagamento no app do cliente: Pix real pela função `cartao` (ações `app_*`). Cartão salvo no app ainda não existe.
 - Pagar na maquininha da loja pelo app do cliente (`locais.app_maquininha`, Painel › App do cliente, desligado por padrão): função `cartao`, ações `app_maquininha_info` e `app_maquininha_pagar`. A cobrança tem `cliente_app_id` e `terminal_id`, sem `dispositivo_id`. Uma cobrança por maquininha (índice `cobrancas_cartao_uma_aberta_por_maquininha`), entre caixa e app. O app manda a loja confirmada (QR ou escolha, vale 30 min) e o servidor recusa se for outra.
+- Imagens (vídeo do caixa, fotos do bloqueio facial, câmeras): só a Beep guarda no nosso servidor (`empresas.imagens_servidor`). Nas outras empresas o vídeo fica no tablet (`imagens-caixa.js`) e sai direto para o lugar escolhido no Painel › Configurações › Câmera (`empresas.imagens_destino`: pasta, hd ou drive). Pasta e HD: conexão direta tablet > Painel aberto no computador (`gestao/imagens.js`, recado por `imagens_ponte`). Nunca criar envio de imagem ao bucket `seguranca` sem conferir `imagens_no_servidor()`.
+- Contratos do PagNow: Painel › Configurações › Contratos (só `kit_admins`) e página `contrato/`. O texto fica em `contrato/texto.js`.
 - A loja Lira Holanda é só de testes.
 
 ## Pendências

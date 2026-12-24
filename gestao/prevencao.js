@@ -115,12 +115,12 @@ async function detalhe(c, v, depois) {
     paths.length ? sb.storage.from('seguranca').createSignedUrls(paths, 900).then(r => new Map((r.data || []).map(u => [u.path, u.signedUrl]))) : new Map(),
     v.eventos_seg?.length ? sb.from('eventos_seguranca').select('id,tipo,ocorrido_em').in('id', v.eventos_seg).order('ocorrido_em').then(r => r.data || []) : [],
     v.venda_ids?.length ? sb.from('vendas').select('id,total,finalizada_em,origem').in('id', v.venda_ids).then(r => r.data || []) : [],
-    sb.from('videos_seguranca').select('id,path,motivo,inicio').eq('local_id', v.local_id).eq('enviado', true).lte('inicio', fim).gte('fim', ini).order('inicio').limit(4).then(r => r.data || [])]);
+    sb.from('videos_seguranca').select('id,path,destino,drive_id,motivo,inicio').eq('local_id', v.local_id).eq('enviado', true).lte('inicio', fim).gte('fim', ini).order('inicio').limit(4).then(r => r.data || [])]);
   const midia = (v.clipes || []).map(x => {
     const vu = x.video && urls.get(x.video), fu = x.foto && urls.get(x.foto);
     return `<figure style="margin:0;display:grid;gap:6px"><figcaption class="mu sm">${IC_CAM} ${esc(nomeZona(x.camera || 'câmera'))}</figcaption>${vu ? `<video src="${esc(vu)}" controls playsinline preload="metadata" ${fu ? `poster="${esc(fu)}"` : ''} style="width:100%;border-radius:12px;background:#000;aspect-ratio:16/9"></video>` : fu ? `<img src="${esc(fu)}" alt="Foto do momento" style="width:100%;border-radius:12px">` : '<p class="vazio">Sem imagem desta câmera.</p>'}</figure>`
   }).join('');
-  const semMidia = a ? (v.midia_expira && new Date(v.midia_expira) < new Date() ? 'O vídeo deste alerta já foi apagado (guardamos 7 dias).' : v.clipe_pedido ? 'O vídeo está vindo do computador da loja. Chega em até 2 minutos.' : v.origem === 'video' ? 'O vídeo deste alerta não foi enviado.' : 'O computador da loja não mandou o vídeo deste alerta.') : 'Visitas sem alerta não guardam vídeo.';
+  const semMidia = a ? (v.midia_expira && new Date(v.midia_expira) < new Date() ? 'O vídeo deste alerta já foi apagado (guardamos 7 dias).' : v.clipe_pedido ? 'O vídeo está vindo do computador da loja. Chega em até 2 minutos.' : v.origem === 'video' ? (S.emp.imagens_servidor ? 'O vídeo deste alerta não foi enviado.' : 'O PagNow não guarda este vídeo. Ele está no computador de onde foi analisado.') : 'O computador da loja não mandou o vídeo deste alerta.') : 'Visitas sem alerta não guardam vídeo.';
   const linha = (h, t, cls = '') => `<li style="display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="num mu" style="min-width:74px">${h}</span><span class="${cls}">${t}</span></li>`;
   const tl = [[v.inicio, 'Entrou na câmera', ''], ...evs.map(e => [e.ocorrido_em, EVSEG[e.tipo] || e.tipo, 'mg baixa']), ...vendas.map(x => [x.finalizada_em, 'Compra aprovada · ' + (x.total / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }), 'mg boa']), [v.fim, 'Saiu da câmera', '']]
     .sort((x, y) => new Date(x[0]) - new Date(y[0])).map(([h, t, k]) => linha(hora(h), esc(t), k)).join('');
@@ -137,9 +137,9 @@ async function detalhe(c, v, depois) {
    <p class="mu sm">Sem reconhecimento facial: o PagNow só registra que uma pessoa entrou e saiu, e guarda o vídeo dos alertas por 7 dias.</p>
    <div class="row"><span class="sp"></span><button class="btn pri" data-close>Fechar</button></div>`);
   document.querySelectorAll('#mbox [data-vcx]').forEach(b => b.onclick = async () => {
-    const x = vcx.find(y => y.id === b.dataset.vcx); const { data: u, error } = await sb.storage.from('seguranca').createSignedUrl(x.path, 600);
-    if (error) return toast('Não foi possível abrir o vídeo do caixa');
-    b.outerHTML = `<video src="${esc(u.signedUrl)}" controls autoplay playsinline style="width:100%;border-radius:12px;background:#000;margin-top:6px"></video>`;
+    const x = vcx.find(y => y.id === b.dataset.vcx); let url; try { url = await (await import('./imagens.js?v=1')).abrir(c, x) } catch (e) { return toast(e.message) }
+    if (!url) return;
+    b.outerHTML = `<video src="${esc(url)}" controls autoplay playsinline style="width:100%;border-radius:12px;background:#000;margin-top:6px"></video>`;
   });
   document.querySelectorAll('#mbox [data-rev]').forEach(b => b.onclick = async () => {
     const r = b.dataset.rev, obs = document.getElementById('pvObs')?.value ?? null;
@@ -290,7 +290,7 @@ async function editarAreas(c, lojaId, i, cams, onSave) {
     if (cams.some((x, j) => j !== i && x.nome.toLowerCase() === nome.toLowerCase())) return toast('Já existe uma câmera com esse nome nesta loja');
     e.currentTarget.disabled = true;
     k.nome = nome;
-    if (nova) { // guarda a imagem de referência (640 px) para remarcar depois
+    if (nova && S.emp.imagens_servidor) { // (só no servidor da Beep) guarda a imagem de referência (640 px) para remarcar depois
       const img = new Image(); img.src = nova; await img.decode();
       const cv = document.createElement('canvas'), q = Math.min(1, 640 / img.naturalWidth); cv.width = Math.round(img.naturalWidth * q); cv.height = Math.round(img.naturalHeight * q);
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
@@ -374,6 +374,7 @@ export async function telaEnviar(c) {
         if (error) throw error;
         if (r.situacao === 'alerta') {
           tot.alerta++;
+          if (!r.tem_video && !S.emp.imagens_servidor) { st(j, `<span class="pill bad">Alerta</span> ${esc(ALERTA[r.alerta] || 'Alerta')}<br><small class="mu">O PagNow não guarda este vídeo. Ele continua no seu computador.</small>`); continue }
           if (!r.tem_video) {
             st(j, 'Alerta. Guardando o vídeo…');
             const pre = `${S.emp.id}/${local}/cameras/${dia}/${r.id}_${Date.now()}`;

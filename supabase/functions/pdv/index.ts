@@ -154,7 +154,7 @@ Deno.serve(async (req) => {
   if (acao === "catalogo") {
     const [{ data: precos }, { data: emp }, { data: loja }, { data: saldos }] = await Promise.all([
       db.from("precos_local").select("preco, ativo_no_mix, produtos!inner(id, nome, ean, unidade, ativo, idade_minima, categoria_id, esconder_lista, nao_controla_estoque, produto_codigos(ean, quantidade))").eq("local_id", d.local_id).eq("ativo_no_mix", true),
-      db.from("empresas").select("nome_exibicao, cores, gravacao, dias_video, logo_path").eq("id", d.empresa_id).single(),
+      db.from("empresas").select("nome_exibicao, cores, gravacao, dias_video, logo_path, imagens_servidor, imagens_destino").eq("id", d.empresa_id).single(),
       db.from("locais").select("nome, teste, sem_estoque, caixa_sem_categorias, caixa_toque, caixa_so_pix, caixa_dica_leitor, caixa_camera_leitor, rosto_bloqueio").eq("id", d.local_id).single(),
       db.from("saldos_estoque").select("produto_id, saldo").eq("local_id", d.local_id),
     ]);
@@ -211,7 +211,8 @@ Deno.serve(async (req) => {
     const { data: mv, error: eMv } = await db.rpc("mais_vendidos_loja", { p_empresa: d.empresa_id, p_local: d.local_id, p_dias: 30, p_limite: 2000 });
     if (eMv) console.error("catalogo: mais vendidos", eMv.message);
     const mais_vendidos = (mv ?? []).map((m: any) => m.produto_id);
-    const gravacao = { modo: emp?.gravacao ?? "intercorrencias", dias: emp?.dias_video ?? 3 };
+    // destino dos vídeos: só a Beep guarda no servidor; nas outras o vídeo sai do tablet direto para o lugar do cliente
+    const gravacao = { modo: emp?.gravacao ?? "intercorrencias", dias: emp?.dias_video ?? 3, destino: emp?.imagens_servidor === true ? "servidor" : emp?.imagens_destino ?? "tablet" };
     // trava antifurto do app Android (Painel › Caixas › Quiosque): ligada, a não ser que o Painel desligue
     const { data: tv, error: eTv } = await db.from("dispositivos").select("trava").eq("id", d.id).maybeSingle();
     if (eTv) console.error("catalogo: trava", eTv.message);
@@ -340,7 +341,7 @@ Deno.serve(async (req) => {
     const motivos = ["paga", "cancelada", "abandonada", "recusada", "alarme"];
     if (!motivos.includes(b.motivo)) return erro("Motivo inválido");
     // respeita a escolha do cliente: gravar tudo, só intercorrências ou nada
-    const { data: cfg } = await db.from("empresas").select("gravacao, dias_video").eq("id", d.empresa_id).single();
+    const { data: cfg } = await db.from("empresas").select("gravacao, dias_video, imagens_servidor, imagens_destino").eq("id", d.empresa_id).single();
     const modo = cfg?.gravacao ?? "intercorrencias";
     // alarme antifurto (tablet retirado): grava sempre que a trava está ligada e guarda 30 dias
     const alarme = b.motivo === "alarme";
@@ -353,8 +354,14 @@ Deno.serve(async (req) => {
     // pedaço do alarme guardado no tablet sem internet: só vale até 7 dias depois
     if (alarme && Date.now() - +inicio > 7 * 86400000) return json({ ignorado: true });
     // limpeza: vídeos vencidos (prazo do cliente) saem do Storage e da tabela
-    const { data: velhos } = await db.from("videos_seguranca").select("id, path").eq("empresa_id", d.empresa_id).lt("expira_em", new Date().toISOString()).limit(100);
-    if (velhos?.length) { await db.storage.from("seguranca").remove(velhos.map((v: any) => v.path)); await db.from("videos_seguranca").delete().in("id", velhos.map((v: any) => v.id)); }
+    const { data: velhos } = await db.from("videos_seguranca").select("id, path, destino").eq("empresa_id", d.empresa_id).lt("expira_em", new Date().toISOString()).limit(100);
+    if (velhos?.length) {
+      const nossos = velhos.filter((v: any) => v.destino === "servidor").map((v: any) => v.path);
+      if (nossos.length) await db.storage.from("seguranca").remove(nossos);
+      await db.from("videos_seguranca").delete().in("id", velhos.map((v: any) => v.id));
+    }
+    // imagem de cliente PagNow não fica no nosso servidor: o tablet guarda e entrega no lugar escolhido (imagens-caixa.js)
+    if (cfg?.imagens_servidor !== true) return json({ ignorado: true, guardar: true, destino: cfg?.imagens_destino ?? "tablet" });
     const dia = inicio.toISOString().slice(0, 10);
     const path = `${d.empresa_id}/${d.local_id}/${dia}/${inicio.toISOString().replace(/[:.]/g, "-")}_${b.motivo}_${crypto.randomUUID().slice(0, 8)}.${tipo}`;
     const { data: up, error } = await db.storage.from("seguranca").createSignedUploadUrl(path);
@@ -367,6 +374,33 @@ Deno.serve(async (req) => {
   if (acao === "video_fim") {
     if (!uuidOk(b.id)) return erro("id inválido");
     await db.from("videos_seguranca").update({ enviado: true, bytes: Number(b.bytes) || null }).eq("id", b.id).eq("dispositivo_id", d.id);
+    return json({ ok: true });
+  }
+
+  // ---------- imagens fora do nosso servidor (Painel › Configurações › Câmera) ----------
+  // quantos vídeos o tablet tem para entregar: o Painel do cliente usa para saber quando se conectar
+  if (acao === "imagens_pend") {
+    await db.from("dispositivos").update({ imagens_pend: Math.min(9999, Math.max(0, Math.trunc(Number(b.n)) || 0)) }).eq("id", d.id);
+    return json({ ok: true });
+  }
+  // recado da conexão direta com o computador do cliente (imagens_ligar no banco); a imagem não passa por aqui
+  if (acao === "imagens_oferta") {
+    const { data: o } = await db.from("imagens_ponte").select("id, oferta").eq("dispositivo_id", d.id).is("resposta", null).gt("criado_em", new Date(Date.now() - 2 * 60000).toISOString()).order("criado_em", { ascending: false }).limit(1).maybeSingle();
+    return json(o ?? {});
+  }
+  if (acao === "imagens_resposta") {
+    if (!uuidOk(b.id) || typeof b.resposta !== "string" || b.resposta.length >= 20000) return erro("Resposta inválida");
+    await db.from("imagens_ponte").update({ resposta: b.resposta }).eq("id", b.id).eq("dispositivo_id", d.id).is("resposta", null);
+    return json({ ok: true });
+  }
+  // o vídeo já está no lugar do cliente: fica aqui só o registro para o Painel achar o arquivo
+  if (acao === "video_entregue") {
+    if (!uuidOk(b.id) || !["paga", "cancelada", "abandonada", "recusada", "alarme"].includes(b.motivo) || !["pasta", "hd", "drive"].includes(b.destino)) return erro("Registro inválido");
+    const nome = String(b.nome ?? "").slice(0, 300), inicio = new Date(b.inicio), fim = new Date(b.fim);
+    if (!nome || nome.includes("..") || isNaN(+inicio) || isNaN(+fim)) return erro("Registro inválido");
+    const drive = b.destino === "drive" && /^[\w-]{10,100}$/.test(String(b.drive_id ?? "")) ? String(b.drive_id) : null;
+    const { error } = await db.from("videos_seguranca").insert({ id: b.id, empresa_id: d.empresa_id, local_id: d.local_id, dispositivo_id: d.id, venda_id: uuidOk(b.venda_id) ? b.venda_id : null, path: `${b.destino}:${d.empresa_id}/${nome}`, destino: b.destino, drive_id: drive, motivo: b.motivo, inicio: inicio.toISOString(), fim: fim.toISOString(), bytes: Number(b.bytes) || null, enviado: true, expira_em: new Date(Date.now() + 365 * 86400000).toISOString() });
+    if (error && error.code !== "23505") return erro("Não foi possível registrar o vídeo", 500);
     return json({ ok: true });
   }
 
@@ -435,11 +469,13 @@ Deno.serve(async (req) => {
     const { data: rec } = await db.from("rosto_ocorrencias").select("id").eq("dispositivo_id", d.id).eq("bloqueado_id", p.id).gt("ocorrido_em", new Date(Date.parse(em) - 3 * 60000).toISOString()).limit(1);
     if (rec?.length) return json({ ok: true, repetido: true });
     const id = crypto.randomUUID();
-    const path = `${d.empresa_id}/rosto/oc/${em.slice(0, 10)}/${id}.jpg`;
+    // a foto do momento só é guardada no nosso servidor quando a empresa é a Beep
+    const { data: cfgImg } = await db.from("empresas").select("imagens_servidor").eq("id", d.empresa_id).maybeSingle();
+    const path = cfgImg?.imagens_servidor === true ? `${d.empresa_id}/rosto/oc/${em.slice(0, 10)}/${id}.jpg` : null;
     const dist = Number(b.distancia);
     const { error } = await db.from("rosto_ocorrencias").insert({ id, empresa_id: d.empresa_id, local_id: d.local_id, dispositivo_id: d.id, bloqueado_id: p.id, nome: p.nome, distancia: Number.isFinite(dist) ? Math.round(dist * 1000) / 1000 : null, foto_path: path, ocorrido_em: em });
     if (error) return erro("Não foi possível registrar", 500);
-    const { data: up } = await db.storage.from("seguranca").createSignedUploadUrl(path);
+    const { data: up } = path ? await db.storage.from("seguranca").createSignedUploadUrl(path) : { data: null };
     const { error: eAv } = await db.rpc("avisos_caixa2", { p_disp: d.id, p_evento: "rosto", p_desde: em, p_tipo: p.nome, p_reaberto: false });
     if (eAv) console.error("rosto: aviso", eAv.message);
     // o caixa só bloqueia com leitura confirmada: guarda este rosto da câmera da loja no cadastro ("aprendidos", até 10,

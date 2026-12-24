@@ -303,6 +303,9 @@ Deno.serve(async (req) => {
     try { await limparMidia(p.empresa_id); } catch (e) { console.error("limpeza", (e as Error).message); }
     const { data: vs } = await db.from("cameras_visitas").select("id, clipes").eq("local_id", p.local_id).eq("clipe_pedido", true).order("inicio").limit(5);
     const pedidos = [];
+    // imagem de cliente PagNow não sobe para o nosso servidor: não pede vídeo ao computador da loja
+    const { data: cfgImg } = await db.from("empresas").select("imagens_servidor").eq("id", p.empresa_id).maybeSingle();
+    if (cfgImg?.imagens_servidor !== true) return json({ ok: true, pedidos });
     for (const v of vs ?? []) {
       const { data: evs } = await db.from("cameras_eventos").select("frigate_id, camera").eq("visita_id", v.id).eq("ponte_id", p.id).order("inicio").limit(6);
       const feitos = new Set((v.clipes ?? []).map((c: any) => c.frigate_id));
@@ -320,6 +323,9 @@ Deno.serve(async (req) => {
     if (!v || v.situacao !== "alerta") return erro("Visita sem alerta", 404);
     const { data: ev } = await db.from("cameras_eventos").select("id").eq("visita_id", v.id).eq("ponte_id", p.id).eq("frigate_id", b.frigate_id).maybeSingle();
     if (!ev) return erro("Evento não é desta visita", 404);
+    // imagem de cliente PagNow não fica no nosso servidor; o vídeo continua no computador da loja (Frigate)
+    const { data: cfgImg } = await db.from("empresas").select("imagens_servidor").eq("id", v.empresa_id).maybeSingle();
+    if (cfgImg?.imagens_servidor !== true) return erro("As imagens desta empresa ficam no computador da loja", 403);
     const dia = String(v.inicio).slice(0, 10);
     const path = `${v.empresa_id}/${v.local_id}/cameras/${dia}/${v.id}_${b.frigate_id.replace(/[^A-Za-z0-9-]/g, "")}.${b.tipo}`;
     const { data: up, error } = await db.storage.from("seguranca").createSignedUploadUrl(path, { upsert: true });
