@@ -125,7 +125,7 @@ footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:v
 <h3>Câmera frontal e tela do caixa</h3>
 <ul>
 <li><b>O que é gravado:</b> <span data-k="gravacao">conforme a configuração da loja, todas as compras ou só as ocorrências (compra cancelada, abandonada ou pagamento recusado)</span>. A gravação pode incluir o que aparece na tela do caixa naquele momento.</li>
-<li><b>Por quanto tempo:</b> <span data-k="dias">de 1 a 30 dias, conforme a loja</span>. Depois o vídeo é apagado sozinho.</li>
+<li><b>Onde ficam e por quanto tempo:</b> <span data-k="guarda">cada loja guarda os próprios vídeos no lugar que escolher (Google Drive, HD ou pasta no computador dela) e decide o prazo. O PagNow não guarda esses vídeos</span>.</li>
 <li><b>Proteção contra furto do aparelho:</b> se o tablet do caixa for retirado do lugar, ele pode tocar um alarme e gravar vídeo e áudio de quem estiver com ele.</li>
 </ul>
 <h3>Reconhecimento facial</h3>
@@ -139,11 +139,11 @@ footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:v
 <ul>
 <li>Quando a loja usa este recurso, um computador na própria loja detecta apenas a presença de pessoas. Não há gravação contínua enviada para a internet.</li>
 <li>Só quando uma visita parece terminar sem compra, o trecho de vídeo sobe para análise. Um sistema de inteligência artificial verifica se algum produto foi pego, sem reconhecer rostos nem identificar ninguém.</li>
-<li>Os vídeos desses alertas ficam guardados por 7 dias e depois são apagados.</li>
+<li>O vídeo de um alerta fica com a própria loja. <span data-k="alerta"></span></li>
 <li><b>Nenhuma medida é tomada só pela máquina:</b> o alerta é sempre conferido por uma pessoa da loja. Você pode pedir a revisão de qualquer decisão (art. 20 da LGPD).</li>
 </ul>
 <h3>Quem vê</h3>
-<p>Somente o dono e os gerentes da loja, por link temporário. Os vídeos não são públicos nem usados em publicidade. Podem ser entregues a autoridades quando houver ordem legal ou usados para defesa em processo.</p>
+<p>Somente o dono, os gerentes e as pessoas que a loja autorizar. Os vídeos não são públicos nem usados em publicidade. Podem ser entregues a autoridades quando houver ordem legal ou usados para defesa em processo.</p>
 </section>
 
 <section id="voz">
@@ -179,7 +179,7 @@ footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:v
 <ul>
 <li><b>Cadastro:</b> enquanto você usar o app. Você pode excluir quando quiser, em Minha conta.</li>
 <li><b>Compras, pagamentos e notas fiscais:</b> pelo prazo da legislação fiscal (em regra, 5 anos). Se você excluir o cadastro, elas ficam sem o seu nome.</li>
-<li><b>Vídeo do caixa:</b> <span data-k="dias2">de 1 a 30 dias, conforme a loja</span>. <b>Vídeo de alerta das câmeras:</b> 7 dias.</li>
+<li><b>Vídeos das câmeras:</b> <span data-k="dias2">pelo prazo que a loja definir</span>.</li>
 <li><b>Áudio da voz:</b> não é guardado.</li>
 <li><b>Registros de acesso ao app:</b> pelo prazo que a lei exige (Marco Civil da Internet).</li>
 </ul>
@@ -225,13 +225,14 @@ footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:v
 <li>decide o que as câmeras gravam, por quanto tempo guardar, quem pode ver e se usa o reconhecimento facial;</li>
 <li>informa no Painel (Configurações › Câmera e LGPD) o contato do encarregado pelos dados e responde aos pedidos dos clientes;</li>
 <li>cola perto do caixa o aviso de câmera gerado pelo Painel e, se ligar o reconhecimento facial, também a placa desse recurso;</li>
+<li>escolhe no Painel onde guardar os vídeos: Google Drive, HD portátil ou pasta no computador;</li>
 <li>cuida do próprio backup: cópia baixada, pasta no computador, HD portátil ou Google Drive, conforme os recursos disponíveis no Painel.</li>
 </ul>
 <h3>A INOV 360, com o PagNow</h3>
 <ul>
 <li>mantém o sistema disponível, com conexão cifrada e os dados de cada empresa separados dos das outras;</li>
 <li>não vende nem usa para fins próprios os dados e as imagens das empresas;</li>
-<li>não acessa as imagens, salvo por ordem judicial;</li>
+<li>não guarda nem acessa as imagens das lojas dos clientes: elas saem do tablet direto para o lugar que a empresa cadastrar no Painel;</li>
 <li>pode manter uma cópia dos dados do sistema só para restaurar em caso de falha. <b>Essa cópia não inclui imagens de clientes;</b></li>
 <li>avisa a empresa se houver um incidente de segurança no sistema que envolva os dados dela;</li>
 <li>ao fim do contrato, dá 30 dias para a empresa baixar o que é dela e depois apaga, exceto o que a lei mandar guardar.</li>
@@ -262,7 +263,9 @@ footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:v
   set('empresa',nome);set('dasLojas','da '+nome);set('daLoja','da '+nome);
   set('controladora',d.razao_social+(d.cnpj?', CNPJ '+cnpjFmt(d.cnpj):''));
   const g={tudo:'todas as compras, inclusive as pagas',intercorrencias:'só as ocorrências (compra cancelada, abandonada ou pagamento recusado)',desligado:'nada: nesta loja a câmera do caixa aparece na tela, mas não grava'}[d.gravacao];if(g)set('gravacao','nesta loja, '+g);
-  const n=+d.dias_video;if(n>0){const t=n+(n===1?' dia':' dias');set('dias',t+' nesta loja');set('dias2',t+' nesta loja')}
+  const n=+d.dias_video;
+  // loja própria (Beep): os vídeos ficam no servidor do sistema, com prazo; nas demais vale o texto padrão da página
+  if(n>0&&d.imagens_servidor===true){const t=n+(n===1?' dia':' dias');set('guarda','nesta loja, os vídeos ficam na área dela no sistema por '+t+' e depois são apagados sozinhos');set('alerta','Nesta loja, por 7 dias.');set('dias2','nesta loja, '+t+' no caixa e 7 dias nos alertas')}
   set('rodape',d.razao_social+(d.cnpj?' · CNPJ '+cnpjFmt(d.cnpj):''));
   const c=d.contato||{},linhas=[];
   if(c.encarregado)linhas.push(['Encarregado',esc(c.encarregado)]);

@@ -135,6 +135,37 @@ async function enviarDrive(empresa: string) {
   }
 }
 
+// ---------- vídeos do caixa no Drive do cliente ----------
+// deno-lint-ignore no-explicit-any
+async function imagemUrl(req: Request, b: Record<string, any>) {
+  const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (tok.length < 40) return erro("Aparelho não autorizado", 401);
+  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(tok)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const { data: d } = await db.from("dispositivos").select("empresa_id, ativo, locais(nome)").eq("token_hash", hash).maybeSingle();
+  if (!d?.ativo) return erro("Aparelho não autorizado", 401);
+  const { data: emp } = await db.from("empresas").select("imagens_servidor, imagens_destino, nome_exibicao").eq("id", d.empresa_id).single();
+  if (emp?.imagens_servidor || emp?.imagens_destino !== "drive") return erro("Esta empresa não guarda os vídeos no Google Drive", 409);
+  const tipo = b.tipo === "video/mp4" ? "video/mp4" : "video/webm", bytes = Math.trunc(Number(b.bytes));
+  if (!(bytes > 0 && bytes < 500 * 1048576)) return erro("Tamanho inválido");
+  try {
+    const { data: reg } = await db.from("drive_backup").select("ativo, imagens_pasta_id").eq("empresa_id", d.empresa_id).maybeSingle();
+    if (!reg?.ativo) return erro("Google Drive não conectado", 409);
+    const acesso = await acessoDrive(d.empresa_id);
+    let pasta = reg.imagens_pasta_id as string | null;
+    if (!pasta || !(await pastaExiste(acesso, pasta))) {
+      pasta = (await criarPasta(acesso, `PagNow · Vídeos ${emp?.nome_exibicao || ""}`.trim())).id;
+      await db.from("drive_backup").update({ imagens_pasta_id: pasta }).eq("empresa_id", d.empresa_id);
+    }
+    const loja = (d.locais as unknown as { nome: string } | null)?.nome || "Loja";
+    const nome = `${loja} ${String(b.nome || "video")}`.replace(/[\\/:*?"<>|]+/g, "-").slice(0, 160);
+    // o Google libera o envio pelo navegador só para o endereço informado aqui
+    const ini = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", { method: "POST", headers: { authorization: "Bearer " + acesso, "content-type": "application/json; charset=UTF-8", "x-upload-content-type": tipo, "x-upload-content-length": String(bytes), origin: new URL(PAINEL).origin }, body: JSON.stringify({ name: nome, parents: [pasta], mimeType: tipo }) });
+    const url = ini.headers.get("location");
+    if (!ini.ok || !url) return erro("O Google Drive recusou o envio (" + ini.status + ")", 502);
+    return json({ url, nome });
+  } catch (e) { return erro((e as Error).message, 502); }
+}
+
 // ---------- volta do Google ----------
 async function voltaGoogle(u: URL) {
   const ir = (q: string) => Response.redirect(PAINEL + "?drive=" + q + "#cfg", 302);
@@ -184,6 +215,9 @@ Deno.serve(async (req) => {
     for (const l of lista || []) res.push({ empresa: l.empresa_id, ...(await enviarDrive(l.empresa_id)) });
     return json({ ok: true, enviados: res });
   }
+
+  // o tablet pede um link para mandar o vídeo direto ao Drive do cliente (o arquivo não passa por aqui)
+  if (b.acao === "imagem_url") return imagemUrl(req, b);
 
   // daqui para baixo: login do Painel, só o dono
   const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");

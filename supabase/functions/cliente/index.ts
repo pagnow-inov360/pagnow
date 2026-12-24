@@ -117,13 +117,13 @@ Deno.serve(async (req) => {
     if (uuidOk(b.loja)) { const l = await lojaInfo(b.loja); if (l) { empId = l.empresa_id; lojaNome = l.nome; } }
     if (!empId && uuidOk(b.empresa)) empId = b.empresa;
     if (!empId) return erro("Empresa não encontrada", 404);
-    const { data: e } = await db.from("empresas").select("razao_social, cnpj, nome_exibicao, logo_path, cores, uf, gravacao, dias_video, privacidade").eq("id", empId).maybeSingle();
+    const { data: e } = await db.from("empresas").select("razao_social, cnpj, nome_exibicao, logo_path, cores, uf, gravacao, dias_video, privacidade, imagens_servidor").eq("id", empId).maybeSingle();
     if (!e) return erro("Empresa não encontrada", 404);
     const pv = (e.privacidade ?? {}) as Record<string, unknown>;
     const txt = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n) || null;
     return json({ versao: TERMOS_V, empresa: e.nome_exibicao, razao_social: e.razao_social, cnpj: soDig(e.cnpj).length === 14 ? soDig(e.cnpj) : null, uf: e.uf, loja: lojaNome,
       logo: await logoAssinado(e.logo_path), cor: e.cores?.principal ?? null, tema: e.cores?.tema ?? null,
-      gravacao: e.gravacao ?? "intercorrencias", dias_video: e.dias_video ?? 3,
+      gravacao: e.gravacao ?? "intercorrencias", dias_video: e.dias_video ?? 3, imagens_servidor: e.imagens_servidor === true,
       contato: { encarregado: txt(pv.encarregado, 80), email: txt(pv.email, 120), whatsapp: soDig(pv.whatsapp).slice(0, 15) || null } });
   }
 
