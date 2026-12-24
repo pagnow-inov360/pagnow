@@ -1,8 +1,5 @@
 // Configurações › Suporte: quem pode pedir suporte pelo WhatsApp (Caio e Téo, do INOV Chat) e o histórico do que eles consultaram.
-// Para a equipe PagNow (kit_admins) aparecem também as chaves dos atendentes e os chamados abertos de todas as empresas.
-const SB_URL = 'https://gdnvjpmpfgautrmtkjmx.supabase.co';
-const URL_SUPORTE = SB_URL + '/functions/v1/suporte';
-const H = { chaveNova: null, adm: null };
+// As chaves dos atendentes e os chamados de todas as empresas ficam no painel do PagNow (pagnow/suporte.js).
 const ACAO = { quem: 'Identificou o contato', lojas: 'Lojas e caixas', vendas: 'Vendas', produto: 'Produto', notas: 'Notas fiscais', pagamentos: 'Pagamentos', chamado: 'Chamado para a equipe', ocorrencia: 'Aviso da Bia (cliente na loja)', ocorrencias: 'Viu ocorrências abertas', resolver_ocorrencia: 'Resolveu ocorrência', pedir_ajuda: 'Pediu ajuda à equipe', planejar: 'Montou um plano', executar: 'Fez o plano autorizado', desfazer: 'Desfez um plano', cancelar_plano: 'Cancelou um plano', planos: 'Viu os planos' };
 const SIT = { aguardando: ['Esperando o SIM', 'warn'], executado: ['Feito', 'ok'], desfeito: ['Desfeito', ''], cancelado: ['Cancelado', ''], expirado: ['Venceu sem resposta', ''], falhou: ['Não foi feito', 'bad'] };
 const TIPO = { erro_sistema: 'Erro do sistema', dinheiro: 'Dinheiro', loja_parada: 'Loja parada', pessoa: 'Pediu uma pessoa', comercial: 'Comercial', ocorrencia_loja: 'Ocorrência na loja', outro: 'Outro' };
@@ -11,14 +8,10 @@ const telBonito = t => { const d = String(t || '').replace(/\D/g, '').replace(/^
 const faltaTabela = e => /does not exist|não existe|schema cache/i.test(e?.message || '');
 
 export async function cfgSuporte(C, el) {
-  const { S } = C;
-  if (H.adm === null) { const { data: u } = await C.sb.auth.getUser(); const { data } = u?.user ? await C.sb.from('kit_admins').select('user_id').eq('user_id', u.user.id).maybeSingle() : { data: null }; H.adm = !!data; }
   el.innerHTML = `<div class="card" id="supContatos" style="display:grid;gap:14px;max-width:760px;margin-top:16px"><h2 style="font-size:18px">Contatos do suporte</h2><p class="mu sm">Carregando…</p></div>
     <div class="card" id="supPlanos" style="display:grid;gap:12px;max-width:760px;margin-top:16px"><h2 style="font-size:18px">Mudanças feitas pelo suporte</h2><p class="mu sm">Carregando…</p></div>
-    <div class="card" id="supHist" style="display:grid;gap:12px;max-width:760px;margin-top:16px"><h2 style="font-size:18px">Atendimentos do suporte</h2><p class="mu sm">Carregando…</p></div>
-    ${H.adm ? `<div class="card" id="supChaves" style="display:grid;gap:14px;max-width:760px;margin-top:16px"><h2 style="font-size:18px">Chaves do suporte · equipe PagNow</h2><p class="mu sm">Carregando…</p></div>
-    <div class="card" id="supChamados" style="display:grid;gap:12px;max-width:760px;margin-top:16px"><h2 style="font-size:18px">Chamados do suporte · todas as empresas</h2><p class="mu sm">Carregando…</p></div>` : ''}`;
-  await Promise.all([contatos(C), planosSup(C), historico(C), H.adm ? chaves(C) : null, H.adm ? chamados(C) : null]);
+    <div class="card" id="supHist" style="display:grid;gap:12px;max-width:760px;margin-top:16px"><h2 style="font-size:18px">Atendimentos do suporte</h2><p class="mu sm">Carregando…</p></div>`;
+  await Promise.all([contatos(C), planosSup(C), historico(C)]);
   C.mostrar?.();
 }
 
@@ -96,61 +89,5 @@ async function historico(C) {
     <td class="num"><small>${quando(r.criado_em)}</small></td><td>${esc(r.atendente || '')}<br><small class="mu num">${esc(r.telefone || '')}</small></td>
     <td>${esc(ACAO[r.acao] || r.acao)}${r.chamado ? ` <span class="pill ${r.resolvido_em ? 'ok' : 'warn'}">${r.resolvido_em ? 'resolvido' : esc(TIPO[r.tipo_chamado] || 'aberto')}</span>` : r.ok ? '' : ' <span class="pill bad">falhou</span>'}</td>
     <td><small>${ver(r)}</small></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum atendimento ainda.</p>');
-  C.mostrar?.();
-}
-
-async function chaves(C) {
-  const { $, esc } = C, box = $('#supChaves'); if (!box) return;
-  const { data, error } = await C.sb.from('suporte_chaves').select('id,nome,fim,ativo,criado_em,ultimo_uso_em').eq('ativo', true).order('criado_em');
-  if (!$('#supChaves')) return;
-  const topo = `<h2 style="font-size:18px">Chaves do suporte · equipe PagNow</h2><p class="mu sm">Uma chave para cada atendente do INOV Chat. Ela vale para todas as empresas, mas cada conversa só enxerga a empresa do WhatsApp que está falando. Só a equipe PagNow vê este quadro.</p>`;
-  if (error) { box.innerHTML = topo + `<p class="mu sm">${faltaTabela(error) ? 'O suporte está sendo ligado no servidor.' : esc(error.message)}</p>`; return; }
-  const nova = H.chaveNova;
-  box.innerHTML = topo + (nova ? `<div class="card" style="background:var(--p2);display:grid;gap:8px"><b>Chave criada. Copie agora: ela não aparece de novo.</b>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><code class="num" style="word-break:break-all;flex:1;min-width:240px">${esc(nova)}</code><button class="btn sm pri" id="supCopia">Copiar chave</button></div>
-      <small class="mu">Endereço para o INOV Chat: <code>${esc(URL_SUPORTE)}</code> · método POST · cabeçalho <code>x-pagnow-chave</code> com a chave acima.</small></div>` : '')
-    + (data.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Atendente</th><th>Último uso</th><th></th></tr></thead><tbody>${data.map(k => `<tr>
-      <td><b>${esc(k.nome)}</b><br><small class="mu num">pns_…${esc(k.fim)}</small></td><td class="num"><small>${k.ultimo_uso_em ? quando(k.ultimo_uso_em) : 'ainda não usada'}</small></td>
-      <td style="text-align:right"><button class="btn sm" data-off="${k.id}">Desligar</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma chave ativa.</p>')
-    + `<div class="row" style="gap:12px;align-items:end;flex-wrap:wrap"><label class="f" style="width:220px">Atendente<input id="supKNome" maxlength="40" value="${data.some(k => k.nome === 'Caio') ? (data.some(k => k.nome === 'Téo') ? '' : 'Téo') : 'Caio'}"></label><button class="btn pri" id="supKCriar">Criar chave</button></div>`;
-  if ($('#supCopia')) $('#supCopia').onclick = async () => { try { await navigator.clipboard.writeText(nova); C.toast('Chave copiada'); } catch { C.toast('Selecione a chave e copie'); } };
-  box.querySelectorAll('[data-off]').forEach(b => b.onclick = async () => {
-    if (!confirm('Desligar esta chave? O atendente para de consultar o PagNow na hora.')) return;
-    const { error: e } = await C.sb.rpc('suporte_chave_desligar', { p_id: b.dataset.off });
-    C.toast(e ? e.message : 'Chave desligada'); H.chaveNova = null; chaves(C);
-  });
-  $('#supKCriar').onclick = async e => {
-    e.target.disabled = true;
-    const { data: r, error: er } = await C.sb.rpc('suporte_chave_criar', { p_nome: $('#supKNome').value });
-    if (er) { C.toast(er.message); e.target.disabled = false; return; }
-    H.chaveNova = r.chave; chaves(C);
-  };
-  C.mostrar?.();
-}
-
-// ocorrência da Bia: loja, quantos clientes avisaram, resolução ou pedido de ajuda
-function ocInfo(r, esc) {
-  if (r.tipo_chamado !== 'ocorrencia_loja') return '';
-  const e = r.entrada || {}, x = r.resultado || {}, n = (e.avisos || []).length;
-  return `<br><small class="mu">${esc(e.loja || 'loja não informada')} · ${n} ${n === 1 ? 'aviso' : 'avisos'} de cliente</small>`
-    + (x.resolucao ? `<br><small><b>Resolução (${esc(x.resolvido_por || '')}):</b> ${esc(x.resolucao)}</small>` : '')
-    + (x.status === 'pediu_ajuda' ? `<br><small><span class="pill bad">Precisa de você</span> ${esc(x.pedido_por || '')}: ${esc(x.pedido_de_ajuda || '')}</small>` : '');
-}
-
-async function chamados(C) {
-  const { $, esc } = C, box = $('#supChamados'); if (!box) return;
-  const { data, error } = await C.sb.from('suporte_registros').select('id,atendente,telefone,entrada,resultado,tipo_chamado,criado_em,resolvido_em,empresas(nome_exibicao,razao_social)').eq('chamado', true).order('criado_em', { ascending: false }).limit(40);
-  if (!$('#supChamados')) return;
-  const topo = `<h2 style="font-size:18px">Chamados do suporte · todas as empresas</h2><p class="mu sm">O que Caio e Téo mandaram para a equipe e os avisos de clientes que a Bia passou ao suporte. Cada ocorrência mostra a resolução escrita por Caio ou Téo, ou o pedido de ajuda.</p>`;
-  if (error) { box.innerHTML = topo + `<p class="mu sm">${esc(error.message)}</p>`; return; }
-  box.innerHTML = topo + (data.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Quando</th><th>Empresa e contato</th><th>Chamado</th><th></th></tr></thead><tbody>${data.map(r => `<tr>
-    <td class="num"><small>${quando(r.criado_em)}</small></td>
-    <td>${esc(r.entrada?.empresa_nome || r.empresas?.nome_exibicao || r.empresas?.razao_social || r.entrada?.empresa_informada || 'Número não cadastrado')}<br><small class="mu num">${esc(r.entrada?.nome || '')} ${esc(telBonito(r.entrada?.telefone_completo || r.telefone))}</small></td>
-    <td><span class="pill ${r.resolvido_em ? 'ok' : r.tipo_chamado === 'outro' || r.tipo_chamado === 'comercial' ? 'new' : 'warn'}">${esc(TIPO[r.tipo_chamado] || 'Outro')}</span><br><small>${esc(r.entrada?.resumo || '')}</small>${r.entrada?.detalhes ? `<br><small class="mu">${esc(r.entrada.detalhes)}</small>` : ''}${ocInfo(r, esc)}</td>
-    <td style="text-align:right">${r.resolvido_em ? '<small class="mu">resolvido</small>' : `<button class="btn sm" data-res="${r.id}">Resolvido</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum chamado.</p>');
-  box.querySelectorAll('[data-res]').forEach(b => b.onclick = async () => {
-    const { error: e } = await C.sb.rpc('suporte_chamado_resolver', { p_id: b.dataset.res });
-    C.toast(e ? e.message : 'Chamado resolvido'); chamados(C);
-  });
   C.mostrar?.();
 }

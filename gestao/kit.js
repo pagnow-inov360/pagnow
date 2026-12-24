@@ -121,29 +121,3 @@ function css() {
 @media(max-width:520px){.login{padding:14px}.login .card{padding:22px}}`;
   document.head.appendChild(s);
 }
-
-// ---------- fábrica: equipe Beep prepara um tablet novo (só aparece para quem está em kit_admins) ----------
-export async function cartaoFabrica(ctx, el) {
-  C = ctx; if (!el) return;
-  const { data: { session } } = await C.sb.auth.getSession(); if (!session) return;
-  const { data: adm } = await C.sb.from('kit_admins').select('user_id').eq('user_id', session.user.id).maybeSingle();
-  if (!adm) return;
-  const { data: ss } = await C.sb.from('kit_seriais').select('final,rotulo,criado_em,usado_em').order('criado_em', { ascending: false }).limit(8);
-  el.innerHTML = `<div class="card" style="margin-top:18px;display:grid;gap:12px"><div class="row"><div style="flex:1;min-width:240px"><h2 style="font-size:18px">Kits de fábrica <span class="pill new">equipe PagNow</span></h2><p class="mu sm" style="margin-top:4px">Prepara um tablet novo para ser vendido: ele sai mostrando o QR para o cliente criar a conta sozinho. Só você vê este quadro.</p></div><button class="btn" id="fabNovo">Preparar tablet</button></div>
-   ${ss?.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Série</th><th>Identificação</th><th>Preparado</th><th>Situação</th></tr></thead><tbody>${ss.map(x => `<tr><td class="num">…${C.esc(x.final)}</td><td>${C.esc(x.rotulo || '—')}</td><td class="mu">${new Date(x.criado_em).toLocaleDateString('pt-BR')}</td><td>${x.usado_em ? '<span class="pill ok">Ativado pelo cliente</span>' : '<span class="pill">Aguardando cliente</span>'}</td></tr>`).join('')}</tbody></table></div>` : ''}</div>`;
-  C.$('#fabNovo').onclick = () => {
-    C.modal(`<h2>Preparar tablet de fábrica</h2><p class="mu sm">Dê um nome para lembrar qual tablet é (ex.: etiqueta da caixa).</p><label class="f">Identificação<input id="fabRot" placeholder="Ex.: Kit 001 · Samsung Tab A9"></label><p class="erro" id="fabErr"></p><div class="row"><span class="sp"></span><button class="btn" data-close>Cancelar</button><button class="btn pri" id="fabOk">Gerar</button></div>`);
-    C.$('#fabOk').onclick = async () => {
-      const b = C.$('#fabOk'); b.disabled = true;
-      try {
-        const r = await apiKit('gerar_serial', { rotulo: C.$('#fabRot').value }, true);
-        const link = location.origin + location.pathname.replace(/gestao\/?.*$/, '') + '#fabrica=' + r.serial;
-        let svg = ''; try { const { default: Q } = await import('../vendor/qr-esm.js'); const q = Q(0, 'M'); q.addData(link); q.make(); svg = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch { }
-        C.modal(`<h2>Abra este link no tablet novo</h2><p class="mu sm">Leia o QR com a câmera do tablet (ou abra o link no navegador dele) <b>uma vez</b>. Ele guarda o número de série e passa a mostrar o QR de boas-vindas para o cliente. Este link não aparece de novo.</p>
-          <div style="display:grid;place-items:center"><div style="width:220px;height:220px;background:#fff;border-radius:16px;padding:8px">${svg}</div></div><input readonly value="${C.esc(link)}" onclick="this.select()"><div class="row"><span class="sp"></span><button class="btn" id="fabCopia">Copiar link</button><button class="btn pri" data-close>Pronto</button></div>`);
-        C.$('#fabCopia').onclick = () => navigator.clipboard?.writeText(link).then(() => C.toast('Link copiado'));
-        cartaoFabrica(ctx, el);
-      } catch (e) { C.$('#fabErr').textContent = e.message; b.disabled = false; }
-    };
-  };
-}

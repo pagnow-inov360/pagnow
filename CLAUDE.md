@@ -6,6 +6,7 @@ Sistema próprio de autoatendimento dos mercadinhos Beep. Roda primeiro nas loja
 ## Estrutura do repositório
 - `index.html` — caixa (PWA) usado no tablet/celular da loja. `sw.js` e `manifest.webmanifest` cuidam do modo app e offline.
 - `gestao/` — painel de gestão (cadastros, estoque, lojas).
+- `pagnow/` — painel da equipe PagNow (vendas e administração do sistema): testes grátis, contratos, assinaturas, clientes e licença, suporte, kits de fábrica, cobrança e preço. Entra só `kit_admins` com o código do celular (aal2); dados de clientes por `equipe_clientes`, `equipe_testes` e `equipe_licenca`. Nada da equipe PagNow entra em `gestao/`, que é o Painel de cada cliente (a Beep é um deles).
 - `cliente/` — app do cliente, instalável pelo QR da loja. As categorias são as mesmas do caixa, na mesma ordem (`gruposCat` no app, `listaCats` no caixa): mudou em um, mudar no outro.
 - `abastecedor/` — app de quem abastece as lojas (cards: Abastecer loja, Movimentação de produto, Histórico). Tudo grava pela rpc `registrar_movimentacao` (tabela `movimentacoes` + `estoque_mov` com referencia = id); sem internet guarda no aparelho e reenvia. Painel › Movimentações mostra, desfaz, controla consumo a descontar e cadastra colaboradores (desconto 0 a 100%).
 - `relatorio/` — relatórios.
@@ -25,7 +26,7 @@ Sistema próprio de autoatendimento dos mercadinhos Beep. Roda primeiro nas loja
 - Pagamento no app do cliente: Pix real pela função `cartao` (ações `app_*`). Cartão salvo no app ainda não existe.
 - Pagar na maquininha da loja pelo app do cliente (`locais.app_maquininha`, Painel › App do cliente, desligado por padrão): função `cartao`, ações `app_maquininha_info` e `app_maquininha_pagar`. A cobrança tem `cliente_app_id` e `terminal_id`, sem `dispositivo_id`. Uma cobrança por maquininha (índice `cobrancas_cartao_uma_aberta_por_maquininha`), entre caixa e app. O app manda a loja confirmada (QR ou escolha, vale 30 min) e o servidor recusa se for outra.
 - Imagens (vídeo do caixa, fotos do bloqueio facial, câmeras): só a Beep guarda no nosso servidor (`empresas.imagens_servidor`). Nas outras empresas o vídeo fica no tablet (`imagens-caixa.js`) e sai direto para o lugar escolhido no Painel › Configurações › Câmera (`empresas.imagens_destino`: pasta, hd ou drive). Pasta e HD: conexão direta tablet > Painel aberto no computador (`gestao/imagens.js`, recado por `imagens_ponte`). Nunca criar envio de imagem ao bucket `seguranca` sem conferir `imagens_no_servidor()`.
-- Contratos do PagNow: Painel › Configurações › Contratos (só `kit_admins`) e página `contrato/`. O texto fica em `contrato/texto.js`.
+- Contratos do PagNow: `pagnow/` › Contratos e página `contrato/`. O texto fica em `contrato/texto.js`.
 - A loja Lira Holanda é só de testes.
 
 ## Pendências

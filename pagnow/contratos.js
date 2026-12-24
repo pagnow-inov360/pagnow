@@ -1,7 +1,7 @@
-// Configurações › Contratos (só a equipe PagNow, kit_admins): monta o contrato do cliente, gera o link de "Li e aceito" e acompanha.
+// Contratos: monta o contrato do cliente, gera o link de "Li e aceito" e acompanha.
 // O link vai pelo WhatsApp e o código de 6 números pelo e-mail: quem assina precisa ter os dois.
 import { montar, desenhar, PAPEL, cpfOk, fmtCpf } from '../contrato/texto.js?v=2';
-import { buscarCnpj, cnpjOk, fmtCnpj, fmtTel } from './consulta-br.js';
+import { buscarCnpj, cnpjOk, fmtCnpj, fmtTel } from '../gestao/consulta-br.js';
 
 const so = v => String(v || '').replace(/\D/g, '');
 const quando = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -10,29 +10,36 @@ const valor = v => { const s = String(v || '').replace(/[^\d,.]/g, ''); return N
 const link = c => new URL('../contrato/?c=' + c.token, location.href).href;
 const situacao = c => c.aceite_em ? ['Assinado', 'ok'] : c.cancelado_em ? ['Cancelado', ''] : new Date(c.expira_em) < new Date() ? ['Prazo vencido', 'warn'] : c.tentativas >= 5 ? ['Travado: gere novo código', 'bad'] : c.visto_em ? ['Aberto pelo cliente', 'new'] : ['Aguardando', 'warn'];
 
-export async function souEquipe(C) {
-  const { data: u } = await C.sb.auth.getUser(); if (!u?.user) return false;
-  const { data } = await C.sb.from('kit_admins').select('user_id').eq('user_id', u.user.id).maybeSingle();
-  return !!data;
-}
+const papel = () => { if (!document.getElementById('papelCss')) document.head.appendChild(Object.assign(document.createElement('style'), { id: 'papelCss', textContent: PAPEL })); };
 
-export async function cfgContratos(C, el) {
+export async function telaContratos(C, el) {
   const { esc } = C;
-  if (!document.getElementById('papelCss')) document.head.appendChild(Object.assign(document.createElement('style'), { id: 'papelCss', textContent: PAPEL }));
-  el.innerHTML = `<div class="card" data-cg="ctr" style="max-width:920px;display:grid;gap:14px">
-    <div class="row" style="gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:18px">Contratos do PagNow</h2><p class="mu sm" style="margin-top:4px">Só a equipe PagNow vê esta tela. Preencha, confira e envie o link para o cliente assinar com “Li e aceito”.</p></div><button class="btn pri" id="ctrNovo">Novo contrato</button></div>
-    <div id="ctrLista"><p class="mu sm">Carregando…</p></div></div>`;
-  C.mostrar?.();
-  const { data, error } = await C.sb.from('contratos').select('id,token,codigo,cliente_nome,dados,criado_em,expira_em,visto_em,tentativas,cancelado_em,aceite_em,aceite_nome').order('criado_em', { ascending: false }).limit(200);
+  papel();
+  el.innerHTML = C.cab('Contratos', 'Preencha, confira e envie o link para o cliente assinar com “Li e aceito”.', '<button class="btn pri" id="ctrNovo">Novo contrato</button>') + '<div class="card" id="ctrLista"><p class="mu sm">Carregando…</p></div>';
+  const { data, error } = await C.sb.from('contratos').select('id,token,codigo,cliente_nome,dados,criado_em,expira_em,visto_em,tentativas,cancelado_em,aceite_em,aceite_nome').order('criado_em', { ascending: false }).limit(500);
   const L = el.querySelector('#ctrLista'); if (!L) return;
   if (error) { L.innerHTML = `<p class="mu sm">Não deu para carregar: ${esc(error.message)}</p>`; return; }
-  const recarregar = () => cfgContratos(C, el);
+  const recarregar = () => { if (L.isConnected) telaContratos(C, el); };
   el.querySelector('#ctrNovo').onclick = () => formulario(C, data[0]?.dados || {}, recarregar);
-  L.innerHTML = data.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Cliente</th><th>Situação</th><th>Enviado</th><th></th></tr></thead><tbody>${data.map((c, i) => { const [t, k] = situacao(c); return `<tr>
-      <td><b>${esc(c.cliente_nome)}</b></td><td><span class="pill ${k}">${t}</span>${c.aceite_em ? `<br><small class="mu">${quando(c.aceite_em)} por ${esc(c.aceite_nome)}</small>` : ''}</td>
-      <td class="num"><small>${quando(c.criado_em)}</small></td><td style="text-align:right"><button class="btn sm" data-ctr="${i}">Abrir</button></td></tr>`; }).join('')}</tbody></table></div>`
-    : '<p class="vazio">Nenhum contrato ainda. Toque em Novo contrato para começar.</p>';
-  L.querySelectorAll('[data-ctr]').forEach(b => b.onclick = () => detalhe(C, data[+b.dataset.ctr], recarregar));
+  const aberto = c => !c.aceite_em && !c.cancelado_em;
+  C.tabela(L, {
+    chave: 'contratos', dados: data, um: 'contrato', muitos: 'contratos', busca: c => `${c.cliente_nome} ${c.dados.cliente_rep} ${so(c.dados.cliente_doc)} ${c.dados.cliente_email}`,
+    filtros: [['abertos', 'Esperando o cliente', aberto], ['assinados', 'Assinados', c => c.aceite_em], ['cancelados', 'Cancelados', c => c.cancelado_em]],
+    ordens: [['novo', 'Mais novos', (a, b) => b.criado_em.localeCompare(a.criado_em)], ['nome', 'Nome do cliente', (a, b) => a.cliente_nome.localeCompare(b.cliente_nome)]],
+    colunas: ['Cliente', 'Situação', 'Mensalidade', 'Enviado', ''],
+    linha: c => { const [t, k] = situacao(c); return `<td><b>${esc(c.cliente_nome)}</b><br><small class="mu">${esc(c.dados.cliente_rep || '')}</small></td>
+      <td><span class="pill ${k}">${t}</span>${c.aceite_em ? `<br><small class="mu">${quando(c.aceite_em)} por ${esc(c.aceite_nome)}</small>` : ''}</td>
+      <td class="num">${esc(c.dados.total || '')}<br><small class="mu">${esc(c.dados.caixas || '')} ${c.dados.caixas === '1' ? 'caixa' : 'caixas'}</small></td>
+      <td class="num"><small>${quando(c.criado_em)}</small></td><td class="fim"><button class="btn sm" data-abre>Abrir</button></td>`; },
+    abrir: c => detalhe(C, c, recarregar), vazio: 'Nenhum contrato ainda. Toque em Novo contrato para começar.',
+  });
+}
+
+// contrato começado a partir de um cliente ou de um teste grátis: os dados que já temos vão preenchidos
+export async function contratoPara(C, ini) {
+  papel();
+  const { data } = await C.sb.from('contratos').select('dados').order('criado_em', { ascending: false }).limit(1);
+  formulario(C, data?.[0]?.dados || {}, () => C.ir('contratos'), ini);
 }
 
 function detalhe(C, c, depois) {
@@ -40,18 +47,18 @@ function detalhe(C, c, depois) {
   const zap = 'https://wa.me/' + (so(d.cliente_whats).length <= 11 ? '55' : '') + so(d.cliente_whats) + '?text=' + encodeURIComponent(`Olá, ${String(d.cliente_rep || '').split(' ')[0]}! Este é o contrato do PagNow para ${c.cliente_nome}. Leia e assine pelo link: ${url}\n\nO código de confirmação vai para o e-mail ${d.cliente_email}.`);
   const mail = `mailto:${encodeURIComponent(d.cliente_email).replace('%40', '@')}?subject=${encodeURIComponent('Código para assinar o contrato do PagNow')}&body=${encodeURIComponent(`Olá, ${String(d.cliente_rep || '').split(' ')[0]}!\n\nSeu código para assinar o contrato do PagNow é ${c.codigo}.\n\nO link do contrato foi enviado pelo seu WhatsApp. Não repasse este código.\n\nPagNow · INOV 360`)}`;
   C.modal(`<div style="display:grid;gap:16px"><div><h2>${esc(c.cliente_nome)}</h2><p style="margin-top:8px"><span class="pill ${k}">${t}</span></p></div>
-    ${vale ? `<div style="display:grid;gap:10px"><b>1. Envie o link pelo WhatsApp</b><div class="row" style="gap:10px;flex-wrap:wrap"><a class="btn pri" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(zap)}">Abrir o WhatsApp</a><button class="btn" id="ctrCopia">Copiar o link</button></div></div>
-    <div style="display:grid;gap:10px"><b>2. Envie o código por e-mail</b><p class="mu sm">Código <b class="num" style="color:var(--ink);font-size:18px;letter-spacing:.12em">${c.codigo}</b> para ${esc(d.cliente_email)}. Mande separado do link: é o que prova que foi o cliente.</p><div class="row"><a class="btn" style="text-decoration:none;color:var(--ink)" href="${esc(mail)}">Abrir o e-mail</a></div></div>
+    ${vale ? `<div style="display:grid;gap:10px"><b>1. Envie o link pelo WhatsApp</b><div class="row" style="gap:10px;flex-wrap:wrap"><a class="btn pri" target="_blank" rel="noopener" href="${esc(zap)}">Abrir o WhatsApp</a><button class="btn" id="ctrCopia">Copiar o link</button></div></div>
+    <div style="display:grid;gap:10px"><b>2. Envie o código por e-mail</b><p class="mu sm">Código <b class="num" style="color:var(--ink);font-size:18px;letter-spacing:.12em">${c.codigo}</b> para ${esc(d.cliente_email)}. Mande separado do link: é o que prova que foi o cliente.</p><div class="row"><a class="btn" href="${esc(mail)}">Abrir o e-mail</a></div></div>
     <p class="mu sm">O link vale até ${quando(c.expira_em)}.</p>` : ''}
     <p class="erro" id="ctrErro"></p>
-    <div class="row" style="gap:10px;flex-wrap:wrap;justify-content:flex-end">${aberto ? `<button class="btn dang" id="ctrCanc">Cancelar contrato</button><button class="btn" id="ctrRenova">Gerar novo código</button>` : ''}<a class="btn" style="text-decoration:none;color:var(--ink)" target="_blank" rel="noopener" href="${esc(url)}">${c.aceite_em ? 'Ver assinado e salvar PDF' : 'Ver a página'}</a></div></div>`);
+    <div class="row" style="gap:10px;flex-wrap:wrap;justify-content:flex-end">${aberto ? `<button class="btn dang" id="ctrCanc">Cancelar contrato</button><button class="btn" id="ctrRenova">Gerar novo código</button>` : ''}<a class="btn" target="_blank" rel="noopener" href="${esc(url)}">${c.aceite_em ? 'Ver assinado e salvar PDF' : 'Ver a página'}</a></div></div>`);
   if ($('#ctrCopia')) $('#ctrCopia').onclick = () => navigator.clipboard.writeText(url).then(() => C.toast('Link copiado'), () => C.toast('Não deu para copiar'));
   const acao = async (nome, msg) => { const { error } = await C.sb.rpc(nome, { p_id: c.id }); if (error) { $('#ctrErro').textContent = error.message; return; } C.toast(msg); C.fechar(); depois(); };
   if ($('#ctrCanc')) $('#ctrCanc').onclick = () => { if (confirm('Cancelar este contrato? O link para de funcionar.')) acao('contrato_cancelar', 'Contrato cancelado'); };
   if ($('#ctrRenova')) $('#ctrRenova').onclick = () => { if (confirm('Gerar um código novo? O anterior deixa de valer e o prazo volta para 30 dias.')) acao('contrato_renovar', 'Código novo gerado. Abra o contrato para enviar'); };
 }
 
-function formulario(C, ult, depois) {
+function formulario(C, ult, depois, ini = {}) {
   const { $, esc } = C;
   const f = (id, rot, extra = '', val = '') => `<label class="f">${rot}<input id="k_${id}" value="${esc(val)}" ${extra}></label>`;
   const G = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px';
@@ -69,6 +76,7 @@ function formulario(C, ult, depois) {
     <div id="ctrPrev" class="papel" hidden style="border-radius:12px;padding:28px;max-height:60vh;overflow:auto;border:1px solid var(--line)" tabindex="0" aria-label="Prévia do contrato"></div>
     <p class="erro" id="ctrErro" role="alert"></p>
     <div class="row" style="gap:10px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" id="ctrVolta" style="display:none">Voltar e corrigir</button><button class="btn pri" id="ctrVai">Conferir o contrato</button></div></div>`);
+  for (const [id, val] of Object.entries(ini)) if (val) $('#k_' + id).value = val;
   const v = id => $('#k_' + id).value.trim(), erro = m => { $('#ctrErro').textContent = m || ''; };
   const total = () => Math.max(0, parseInt(v('caixas'), 10) || 0) * valor(v('preco'));
   ['caixas', 'preco'].forEach(i => $('#k_' + i).oninput = () => { $('#ctrTotal').textContent = reais(total()); });

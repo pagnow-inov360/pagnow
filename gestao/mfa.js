@@ -65,7 +65,8 @@ export async function ligar(depois, obrigatoria = true) {
   const { data, error } = await C.sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: nome, issuer: 'PagNow' });
   if (error) {
     tela(`<div><h1 style="font-size:24px">Verificação em duas etapas</h1><p class="erro">Não foi possível começar agora: ${C.esc(error.message)}</p></div>
-      <button class="btn pri" type="button" onclick="location.reload()">Tentar de novo</button>`);
+      <button class="btn pri" type="button" id="mfaDeNovo">Tentar de novo</button>`);
+    C.$('#mfaDeNovo').onclick = () => location.reload();
     return;
   }
   tela(`<div><h1 style="font-size:24px">${obrigatoria ? 'Proteja o acesso do dono' : 'Ligar verificação em duas etapas'}</h1>
