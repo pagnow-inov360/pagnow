@@ -52,6 +52,13 @@ function segmentoDe(cnae: string, nome: string) {
 const NOME_SEG: Record<string, string> = { condominio: "Mercadinho de condomínio", conveniencia: "Loja de conveniência", hotel: "Hotel ou pousada", empresa: "Empresa (copa e lanches)" };
 const LIMITE_SEG: Record<string, number> = { condominio: 120, conveniencia: 144, hotel: 60, empresa: 50 };
 
+// MEI sem nome fantasia: a razão social traz o número do CNPJ na frente ("52.110.438 FULANA") ou o CPF no fim.
+// Esse número não pode virar o nome do negócio (aparece no caixa e no app do cliente).
+function semNumero(razao: string) {
+  const n = razao.replace(/^\d{2}\.?\d{3}\.?\d{3}\s+/, "").replace(/\s+\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/, "").trim();
+  return n || razao;
+}
+
 async function receita(cnpj: string) {
   const r = await fetch("https://brasilapi.com.br/api/cnpj/v1/" + cnpj, { signal: AbortSignal.timeout(7000) });
   if (r.status === 404) return { naoExiste: true } as const;
@@ -60,7 +67,7 @@ async function receita(cnpj: string) {
   const uf = texto(j.uf, 2).toUpperCase();
   const end = [texto(j.descricao_tipo_de_logradouro ? `${j.descricao_tipo_de_logradouro} ${j.logradouro}` : j.logradouro, 120), texto(j.numero, 10), texto(j.bairro, 60)].filter(Boolean).join(", ");
   const cidade = texto(j.municipio, 60);
-  const razao = texto(j.razao_social, 120), fantasia = texto(j.nome_fantasia, 60);
+  const razao = texto(j.razao_social, 120), fantasia = texto(j.nome_fantasia, 60) || semNumero(razao).slice(0, 60).trim();
   const cnae = String(j.cnae_fiscal ?? "");
   return {
     razao, fantasia, uf, cidade, cnae, cnae_nome: texto(j.cnae_fiscal_descricao, 120),
@@ -121,7 +128,7 @@ Deno.serve(async (req) => {
     if (cnpj) {
       try { const r = await receita(cnpj); if (r && !("naoExiste" in r)) { razao = r.razao || razao; fantasia = fantasia || r.fantasia; uf = r.uf || uf; endereco = endereco || r.endereco; } } catch { /* segue */ }
     }
-    fantasia = fantasia || razao.slice(0, 60);
+    fantasia = fantasia || semNumero(razao).slice(0, 60).trim();
     if (!fantasia) return erro("Informe o nome do seu negócio");
     if (!razao) razao = fantasia;
     const lojaNome = texto(b.loja, 60) || (modo === "simulado" ? "Loja de demonstração" : fantasia);
