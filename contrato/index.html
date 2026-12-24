@@ -52,6 +52,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const quando = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short' });
 document.head.appendChild(Object.assign(document.createElement('style'), { textContent: PAPEL }));
 
+// o navegador escreve o endereço da página no rodapé do PDF: o botão de PDF tira o código de acesso e aqui ele volta
+addEventListener('afterprint', () => history.replaceState(null, '', location.pathname + '?c=' + encodeURIComponent(TOKEN)));
+
 async function rpc(nome, corpo) {
   const r = await fetch(`${SB_URL}/rest/v1/rpc/${nome}`, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
   if (!r.ok) throw new Error('servidor');
@@ -98,7 +101,7 @@ async function abrir() {
         <button class="btn" id="assinar">Aceitar e assinar</button>
         <p>Ao assinar, ficam gravados data, hora, endereço IP e navegador.</p></form>
       <button class="btn sec" id="pdf">Salvar para ler depois</button>`}</aside>`;
-  if ($('#pdf')) $('#pdf').onclick = () => print();
+  if ($('#pdf')) $('#pdf').onclick = () => { history.replaceState(null, '', location.pathname); print(); };
   const F = $('#form'); if (!F) return;
   $('#cpf').oninput = e => { e.target.value = fmtCpf(e.target.value); };
   $('#codigo').oninput = e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); };
