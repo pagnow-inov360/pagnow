@@ -1,0 +1,106 @@
+name: Teste em 20 aparelhos
+
+# Abre o app em 20 aparelhos virtuais (8 tablets no caixa, 12 celulares nos apps) com servidor de mentira.
+# Não usa segredos, não publica nada e não toca em loja, venda ou cobrança real. Ver testes/aparelhos/LEIA-ME.md.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/app/**'
+      - 'index.html'
+      - 'cliente/**'
+      - 'abastecedor/**'
+      - 'promocoes.js'
+      - 'testes/aparelhos/**'
+      - '.github/workflows/aparelhos.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aparelhos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preparar:
+    name: Preparar o app de teste
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      ids: ${{ steps.lista.outputs.ids }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Telas com o servidor de mentira
+        run: node testes/aparelhos/preparar-site.mjs "$RUNNER_TEMP/telas"
+      - name: Compilar
+        working-directory: android
+        env:
+          TELAS_TESTE: ${{ runner.temp }}/telas
+        run: |
+          ./gradlew --no-daemon --init-script ../testes/aparelhos/teste.init.gradle assembleDebug assembleDebugAndroidTest
+          mkdir -p ../apks
+          cp app/build/outputs/apk/debug/app-debug.apk ../apks/app.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk ../apks/teste.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: apks
+          path: apks
+          retention-days: 3
+      - id: lista
+        run: echo "ids=$(jq -c 'map(.id)' testes/aparelhos/aparelhos.json)" >> "$GITHUB_OUTPUT"
+
+  aparelho:
+    name: ${{ matrix.id }}
+    needs: preparar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # a conta tem 20 vagas ao mesmo tempo: 2 ficam livres para as notas da SEFAZ e a publicação do site
+      max-parallel: 18
+      matrix:
+        id: ${{ fromJson(needs.preparar.outputs.ids) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          name: apks
+          path: apks
+      - name: Acelerar o aparelho virtual
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Rodar o roteiro
+        env:
+          ID: ${{ matrix.id }}
+        run: testes/aparelhos/rodar.sh "$ID" apks "saida/$ID"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: aparelho-${{ matrix.id }}
+          path: saida
+          retention-days: 14
+
+  relatorio:
+    name: Relatório
+    needs: aparelho
+    if: always() && needs.aparelho.result != 'skipped' && needs.aparelho.result != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: aparelho-*
+          path: saida
+          merge-multiple: true
+      - run: node testes/aparelhos/relatorio.mjs saida relatorio.html "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: relatorio-dos-aparelhos
+          path: relatorio.html
+          retention-days: 30

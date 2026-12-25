@@ -1,0 +1,63 @@
+{
+ "tablet": [
+  {"app":"caixa","nome":"Caixa de venda","pagina":"","passos":[
+   {"esperar":"document.querySelector('.tela.on')?.id==='espera'","diz":"tela inicial do caixa abriu"},
+   {"foto":"inicio"},
+   {"bipar":"7891234567895"},
+   {"esperar":"document.querySelector('.tela.on')?.id==='carrinho'&&/^1 item/.test(document.querySelector('#contItens').textContent)","diz":"leitor colocou o 1º produto"},
+   {"bipar":"7890000000017"},
+   {"esperar":"/^2 itens/.test(document.querySelector('#contItens').textContent)","diz":"leitor colocou o 2º produto"},
+   {"foto":"carrinho"},
+   {"tocar":"#btnBusca"},
+   {"esperar":"document.querySelector('.tela.on')?.id==='buscaT'","diz":"lista de produtos abriu"},
+   {"foto":"produtos"},
+   {"tocar":"#fecharBusca"},
+   {"esperar":"document.querySelector('.tela.on')?.id==='carrinho'","diz":"voltou ao carrinho"},
+   {"tocar":"#btnPagar"},
+   {"esperar":"document.querySelector('.tela.on')?.id==='pagamento'","diz":"tela de pagamento abriu"},
+   {"foto":"pagamento"},
+   {"tocar":".forma[data-f=\"pix\"]"},
+   {"esperar":"!!document.querySelector('#cobranca img')","diz":"QR do Pix apareceu"},
+   {"foto":"pix"},
+   {"js":"__teste.pagar()"},
+   {"esperar":"document.querySelector('.tela.on')?.id==='ok'","diz":"venda no Pix aprovada, tela verde"},
+   {"foto":"pago"},
+   {"esperar":"document.querySelector('.tela.on')?.id==='espera'","diz":"caixa voltou ao início"},
+   {"bipar":"7891234567895"},
+   {"esperar":"document.querySelector('.tela.on')?.id==='carrinho'","diz":"segunda venda começou"},
+   {"tocar":"#btnPagar"},
+   {"esperar":"document.querySelector('.tela.on')?.id==='pagamento'","diz":"tela de pagamento abriu de novo"},
+   {"tocar":".forma[data-f=\"debito\"]"},
+   {"esperar":"!!document.querySelector('#pagCancelar')","diz":"cobrança do débito foi para a maquininha simulada"},
+   {"foto":"cartao"},
+   {"js":"__teste.pagar()"},
+   {"esperar":"document.querySelector('.tela.on')?.id==='ok'","diz":"venda no débito aprovada, tela verde"}
+  ]}
+ ],
+ "celular": [
+  {"app":"cliente","nome":"App do cliente","pagina":"cliente/#l=33333333-3333-4333-8333-333333333333","passos":[
+   {"esperar":"!!document.querySelector('#fEnt [name=nome]')","diz":"cadastro do cliente abriu"},
+   {"foto":"cadastro"},
+   {"preencher":{"#fEnt [name=nome]":"Cliente Teste","#fEnt [name=unidade]":"Apto 101","#fEnt [name=cpf]":"000.000.001-91","#fEnt [name=pin]":"1234","#fEnt [name=pin2]":"1234"}},
+   {"tocar":"#fEnt [name=termos]"},
+   {"tocar":"#fEnt button[type=submit]"},
+   {"esperar":"!!document.querySelector('[data-add]')","diz":"cadastro feito, produtos na tela"},
+   {"foto":"produtos"},
+   {"tocar":"[data-add]"},
+   {"esperar":"document.querySelector('#nav .badge')?.textContent==='1'","diz":"produto entrou no carrinho"},
+   {"tocar":"#nav [data-a=carrinho]"},
+   {"esperar":"!!document.querySelector('#pagar')","diz":"carrinho abriu"},
+   {"foto":"carrinho"},
+   {"tocar":"#pagar"},
+   {"esperar":"!!document.querySelector('#pixCopiar')","diz":"código Pix apareceu"},
+   {"foto":"pix"},
+   {"js":"__teste.pagar()"},
+   {"esperar":"!!document.querySelector('.verde')","diz":"compra paga, tela verde"},
+   {"foto":"pago"}
+  ]},
+  {"app":"abastecedor","nome":"App do abastecedor","pagina":"abastecedor/","passos":[
+   {"esperar":"document.querySelectorAll('.tabs button').length>0","diz":"entrada do abastecedor abriu"},
+   {"foto":"entrada"}
+  ]}
+ ]
+}

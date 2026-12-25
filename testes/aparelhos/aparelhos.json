@@ -1,0 +1,22 @@
+[
+ {"id": "01-tablet-7-loja", "nome": "Tablet 7\" da loja, em pé (tela do Vision Tab 7)", "tipo": "tablet", "api": 34, "tela": "600x1024", "dpi": 160, "ram": 3072},
+ {"id": "02-tablet-10-loja", "nome": "Tablet 10\" da loja, em pé (tela do Vision Tab 10)", "tipo": "tablet", "api": 36, "tela": "800x1280", "dpi": 160, "ram": 4096},
+ {"id": "03-tablet-7-pouca-memoria", "nome": "Tablet 7\" em pé, com 2 GB de memória", "tipo": "tablet", "api": 33, "tela": "600x1024", "dpi": 160, "ram": 2048},
+ {"id": "04-tablet-7-deitado", "nome": "Tablet 7\" deitado", "tipo": "tablet", "api": 34, "tela": "1024x600", "dpi": 160, "ram": 3072},
+ {"id": "05-tablet-10-antigo", "nome": "Tablet 10\" antigo, em pé", "tipo": "tablet", "api": 30, "tela": "800x1280", "dpi": 160, "ram": 2048},
+ {"id": "06-tablet-10-deitado", "nome": "Tablet 10\" deitado", "tipo": "tablet", "api": 34, "tela": "1280x800", "dpi": 160, "ram": 3072},
+ {"id": "07-tablet-87", "nome": "Tablet 8,7\" em pé (tela do Galaxy Tab A9)", "tipo": "tablet", "api": 34, "tela": "800x1340", "dpi": 200, "ram": 4096},
+ {"id": "08-tablet-11", "nome": "Tablet 11\" em pé (tela do Galaxy Tab A9+)", "tipo": "tablet", "api": 35, "tela": "1200x1920", "dpi": 240, "ram": 4096},
+ {"id": "09-galaxy-a05", "nome": "Tela do Galaxy A05", "tipo": "celular", "api": 34, "tela": "720x1600", "dpi": 300, "ram": 3072},
+ {"id": "10-galaxy-a15", "nome": "Tela do Galaxy A15", "tipo": "celular", "api": 35, "tela": "1080x2340", "dpi": 450, "ram": 4096},
+ {"id": "11-galaxy-s24", "nome": "Tela do Galaxy S24", "tipo": "celular", "api": 36, "tela": "1080x2340", "dpi": 480, "ram": 4096},
+ {"id": "12-galaxy-s24-ultra", "nome": "Tela do Galaxy S24 Ultra", "tipo": "celular", "api": 35, "tela": "1440x3120", "dpi": 600, "ram": 4096},
+ {"id": "13-moto-g04", "nome": "Tela do Moto G04", "tipo": "celular", "api": 34, "tela": "720x1612", "dpi": 280, "ram": 3072},
+ {"id": "14-moto-g54", "nome": "Tela do Moto G54", "tipo": "celular", "api": 33, "tela": "1080x2400", "dpi": 400, "ram": 4096},
+ {"id": "15-redmi-13c", "nome": "Tela do Redmi 13C", "tipo": "celular", "api": 33, "tela": "720x1650", "dpi": 320, "ram": 3072},
+ {"id": "16-redmi-note-13", "nome": "Tela do Redmi Note 13", "tipo": "celular", "api": 34, "tela": "1080x2400", "dpi": 440, "ram": 4096},
+ {"id": "17-pixel-6a", "nome": "Tela do Pixel 6a", "tipo": "celular", "api": 31, "tela": "1080x2400", "dpi": 420, "ram": 4096},
+ {"id": "18-celular-pequeno", "nome": "Celular pequeno e antigo", "tipo": "celular", "api": 30, "tela": "720x1280", "dpi": 320, "ram": 2048},
+ {"id": "19-letra-grande", "nome": "Celular com letra grande", "tipo": "celular", "api": 34, "tela": "1080x2340", "dpi": 450, "ram": 4096, "letra": 1.3},
+ {"id": "20-dobravel", "nome": "Celular dobrável aberto", "tipo": "celular", "api": 35, "tela": "1812x2176", "dpi": 420, "ram": 4096}
+]
