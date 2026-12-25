@@ -30,6 +30,9 @@ S settings put secure show_ime_with_hard_keyboard 0
 for a in window_animation_scale transition_animation_scale animator_duration_scale; do S settings put global $a 0; done
 # os serviços do Google reiniciam sozinhos logo depois de ligar e o Android fecha junto quem os usa
 S pm disable-user --user 0 com.google.android.gms > /dev/null || true
+# sem teclado de tela: no emulador ele abria sozinho por cima do caixa e mudava as teclas do leitor simulado
+for t in $(adb shell ime list -s -a | tr -d '\r'); do S pm disable-user --user 0 "${t%%/*}" > /dev/null || true; done
+echo "Teclados ligados: $(adb shell ime list -s | tr -d '\r' | tr '\n' ' ')"
 S input keyevent 82
 # sem internet: nada sai do aparelho virtual. O teste confere isso de novo antes de abrir o app.
 for _ in 1 2 3 4 5 6; do adb root > /dev/null 2>&1 || true; sleep 4; timeout 60 adb wait-for-device; [ "$(S id -u | tr -d '\r')" = 0 ] && break; done

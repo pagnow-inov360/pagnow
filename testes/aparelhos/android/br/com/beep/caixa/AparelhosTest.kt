@@ -185,8 +185,14 @@ class AparelhosTest {
             avisos.put("$oque, tentativa $vez: $erro")
             SystemClock.sleep(2000)
         }
-        throw IllegalStateException("$oque: o aparelho virtual não entregou a entrada certa em 3 tentativas")
+        throw IllegalStateException("$oque: o aparelho virtual não entregou a entrada certa em 3 tentativas (${janelas()})")
     }
+
+    /** O que está por cima do app, para explicar um toque que não chegou. */
+    private fun janelas(): String = try {
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand("dumpsys window")).bufferedReader().readLines()
+            .filter { "mCurrentFocus" in it || Regex("Window #\\d+").containsMatchIn(it) }.map { it.trim().replace(Regex("Window(\\{| #\\d+ Window\\{)\\w+ u\\d+ "), "") }.distinct().take(20).joinToString("; ")
+    } catch (e: Exception) { "sem a lista de janelas: ${e.message}" }
 
     private fun leituraChegou(codigo: String): String? {
         var t = JSONObject(); val fim = SystemClock.elapsedRealtime() + 8000
