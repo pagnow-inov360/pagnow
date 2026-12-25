@@ -58,6 +58,7 @@ class AparelhosTest {
                 if (r.getJSONArray("problemas").length() > 0) ok = false
             }
         } catch (e: Throwable) { ok = false; resultado.put("erro", e.message ?: e.toString()); try { foto("erro") } catch (_: Throwable) {} }
+        try { resultado.put("janela", js("innerWidth+'x'+innerHeight+' (tela '+screen.width+'x'+screen.height+')'")) } catch (_: Throwable) {}
         resultado.put("apps", apps).put("ok", ok)
         File(saida, "resultado.json").writeText(resultado.toString(1))
         assertTrue("problemas encontrados: $resultado", ok)
@@ -168,12 +169,13 @@ class AparelhosTest {
     private fun esperar(cond: String, diz: String) {
         val fim = SystemClock.elapsedRealtime() + 45_000
         while (SystemClock.elapsedRealtime() < fim) { if (js(cond) == true) return; SystemClock.sleep(300) }
-        val onde = js("location.href+' · tela '+(document.querySelector('.tela.on')||{}).id+' · servidor de teste '+typeof __teste+' · '+document.readyState")
+        val onde = js("location.href+' · tela '+(document.querySelector('.tela.on')||{}).id+' · servidor de teste '+typeof __teste+' · '+document.readyState+' · '+((document.querySelector('#contItens')||{}).textContent||'')+' · foco '+(document.activeElement||{}).id")
         throw IllegalStateException("não aconteceu: $diz ($onde)")
     }
 
     /** Leitor de código de barras: para o Android ele é um teclado que digita o código e aperta Enter. */
     private fun bipar(codigo: String) {
+        SystemClock.sleep(1500) // ritmo de uma pessoa: pega o próximo produto e passa no leitor
         inst.sendStringSync(codigo)
         inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_ENTER)
     }

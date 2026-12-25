@@ -27,8 +27,8 @@ S settings put global hide_error_dialogs 1
 for a in window_animation_scale transition_animation_scale animator_duration_scale; do S settings put global $a 0; done
 S input keyevent 82
 # sem internet: nada sai do aparelho virtual. O teste confere isso de novo antes de abrir o app.
-adb root > /dev/null; sleep 3; adb wait-for-device
-S iptables -I OUTPUT ! -o lo -j REJECT; S ip6tables -I OUTPUT ! -o lo -j REJECT
+for _ in 1 2 3 4 5 6; do adb root > /dev/null 2>&1 || true; sleep 4; timeout 60 adb wait-for-device; [ "$(S id -u | tr -d '\r')" = 0 ] && break; done
+S iptables -w 10 -I OUTPUT ! -o lo -j REJECT; S ip6tables -w 10 -I OUTPUT ! -o lo -j REJECT
 for f in app teste; do for t in 1 2 3; do adb install -r -g "$APKS/$f.apk" && break; [ $t = 3 ] && exit 1; sleep 10; done; done
 sleep 5; adb logcat -c || true
 timeout 600 adb shell am instrument -w -e tipo "$TIPO" br.com.beep.caixa.test/androidx.test.runner.AndroidJUnitRunner | tee "$SAIDA/instrumento.log" || true
@@ -38,5 +38,6 @@ adb logcat -d -t 3000 > "$SAIDA/logcat.log" || true
 adb exec-out tar c -C /data/data/br.com.beep.caixa/files teste | tar x -C "$SAIDA" --strip-components=1 || true
 adb emu kill > /dev/null || true
 [ -f "$SAIDA/resultado.json" ] || { echo "O app fechou antes de terminar"; grep -E 'ActivityManager|lowmemorykiller|AndroidRuntime' "$SAIDA/logcat.log" | tail -25; exit 1; }
+jq -r '"Janela do app: \(.janela // "?") · WebView \(.webview)"' "$SAIDA/resultado.json"
 jq -r '.apps[]?|"\(.nome): \(.feitos|length) etapas, \(.problemas|length) problemas",(.problemas[]|"  - "+.)' "$SAIDA/resultado.json"
 jq -e '.ok' "$SAIDA/resultado.json" > /dev/null
