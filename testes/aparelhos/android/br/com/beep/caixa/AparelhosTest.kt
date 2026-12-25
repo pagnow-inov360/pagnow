@@ -182,7 +182,10 @@ class AparelhosTest {
         for (vez in 1..3) {
             js("__teste.marcar()"); acao()
             val erro = conferir() ?: return
-            avisos.put("$oque, tentativa $vez: $erro")
+            val porCima = naFrente() !is MainActivity
+            avisos.put("$oque, tentativa $vez: $erro" + if (porCima) ". Outra tela do Android estava por cima do app" else "")
+            // na loja o modo quiosque segura o app na frente; aqui ele volta como a pessoa voltaria
+            if (porCima) app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             SystemClock.sleep(2000)
         }
         throw IllegalStateException("$oque: o aparelho virtual não entregou a entrada certa em 3 tentativas (${janelas()})")
