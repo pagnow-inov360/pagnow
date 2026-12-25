@@ -879,7 +879,16 @@ const kitSemPin=()=>token&&!ls.get('bp-pin',null)&&ls.get('bp-kit',null);
 // ---------- catálogo e fila ----------
 // fotos baixadas uma por vez: em internet lenta, não tomam a banda do sinal e das vendas (já guardadas, saem do cache na hora)
 let fotosRodando=false;async function baixarFotos(l){if(fotosRodando)return;fotosRodando=true;try{for(const u of l){try{await fetch(u,{mode:'cors'})}catch(e){}}}finally{fotosRodando=false}}
-async function sincronizar(silencioso){carregarMp();try{const r=await api('catalogo');cat={...r,mapa:null};seloMapa=null;ls.set('bp-cat',cat);aplicarModoToque();ajustarFormas();quiosqueDoPainel(r.quiosque);if(NATIVO&&typeof NATIVO.travaLigada==='function'&&typeof r.trava==='boolean'){try{NATIVO.travaLigada(r.trava);$('#avisoTrava').hidden=!r.trava}catch(e){}}aplicarVozLoja();vozDaLojaFala();aplicarRosto();camAplicar();guardarLogo();setTimeout(()=>(r.midia||[]).filter(a=>!a.video).forEach(a=>fetch(a.midia,{mode:'cors'}).catch(()=>{})),800);setTimeout(()=>baixarFotos(r.produtos.filter(p=>p.foto).map(p=>p.foto)),1500);$('#lojaNome').textContent=r.loja||loja?.nome||'—';if(!silencioso)toast(r.produtos.length+' produtos atualizados');return true}catch(e){if(!silencioso)toast('Sem internet: usando a lista salva');return false}}
+// Lista de produtos só quando muda: antes de baixar, pergunta a versão dela ao banco (consulta leve). Igual à guardada = usa a que já está aqui.
+// Baixa sempre: pedido manual, aviso de estoque ou preço, produto que zerou neste caixa, lista com mais de 6 h ou versão sem resposta.
+// Depois de uma mudança baixa mais uma vez na conferência seguinte ("firme"), porque o servidor guarda as promoções por até 30 s.
+const CAT_MAX=6*3600e3;
+async function versaoCat(){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),10000);
+ try{const r=await fetch(SB_URL+'/rest/v1/rpc/caixa_catalogo_versao',{method:'POST',headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token}),signal:ac.signal});const v=r.ok?await r.json():null;return typeof v==='string'&&v?v:null}catch(e){return null}finally{clearTimeout(t)}}
+async function lerCatalogo(forcar){const v=await versaoCat(),idade=Date.now()-(cat?.baixado||0);
+ if(!forcar&&v&&cat?.produtos&&cat.versao===v&&cat.firme&&!cat.zerou&&idade>=0&&idade<CAT_MAX)return cat;
+ const antes=cat?.versao,r=await api('catalogo');cat={...r,mapa:null,versao:v,firme:!!v&&antes===v,baixado:Date.now()};seloMapa=null;ls.set('bp-cat',cat);return r}
+async function sincronizar(silencioso,forcar=!silencioso){carregarMp();try{const r=await lerCatalogo(forcar);aplicarModoToque();ajustarFormas();quiosqueDoPainel(r.quiosque);if(NATIVO&&typeof NATIVO.travaLigada==='function'&&typeof r.trava==='boolean'){try{NATIVO.travaLigada(r.trava);$('#avisoTrava').hidden=!r.trava}catch(e){}}aplicarVozLoja();vozDaLojaFala();aplicarRosto();camAplicar();guardarLogo();setTimeout(()=>(r.midia||[]).filter(a=>!a.video).forEach(a=>fetch(a.midia,{mode:'cors'}).catch(()=>{})),800);setTimeout(()=>baixarFotos(r.produtos.filter(p=>p.foto).map(p=>p.foto)),1500);$('#lojaNome').textContent=r.loja||loja?.nome||'—';if(!silencioso)toast(r.produtos.length+' produtos atualizados');return true}catch(e){if(!silencioso)toast('Sem internet: usando a lista salva');return false}}
 const nz=c=>String(c).replace(/\D/g,'').replace(/^0+/,'');
 function porCodigo(c){if(!cat)return null;const k=nz(c);return cat.produtos.find(p=>p.codigos.some(x=>nz(x)===k))||null}
 async function enviarFila(){if(!fila.length)return;const resto=[];for(const v of fila){try{await api('venda',v)}catch(e){if(!/inválid|sem preço|vazio/i.test(e.message))resto.push(v)}}fila=resto;ls.set('bp-fila',fila);atualizarRede()}
@@ -927,19 +936,21 @@ var rostoDists=[];var rostoCfg={ligado:false,lista:[],limiar:.48,forte:.40,em:0}
 // quem se esconde da câmera: último rosto visto, toques/bipes no caixa e o aviso
 var rostoVisto=0,rostoToques=[],rostoEscAviso=0,rostoEscAvisos=0,rostoEscBloq=0;
 function scriptRosto(){if(window.PagNowRosto)return Promise.resolve();return rostoCarregando||(rostoCarregando=new Promise((ok,falha)=>{const s=document.createElement('script');s.src='rosto.js?v=3';s.onload=ok;s.onerror=()=>{rostoCarregando=null;falha(new Error('rosto.js'))};document.head.appendChild(s)}))}
+const ROSTO_MAX=3600e3;var rostoPend=false,rostoPedido=0;
 const ROSTO_SEM={ligado:false,lista:[],limiar:.48,forte:.40,em:0};
 function aplicarRosto(){const on=!!(cat&&cat.rosto);const a=$('#avisoRosto');if(a)a.hidden=!on;if(!on){rostoCfg={...ROSTO_SEM};ls.set('bp-rosto',null);return}
  // sem internet ao abrir: usa a última lista (até 24 h) até conseguir baixar de novo
  if(!rostoCfg.ligado){const c=ls.get('bp-rosto',null);if(c&&c.ligado&&Date.now()-c.em<864e5){rostoCfg={...ROSTO_SEM,...c};prepararLeitor()}}
- if(Date.now()-rostoCfg.em>50000||!rostoCfg.baixada)carregarListaRosto()}
-// reserva: a cada minuto confere a lista (o aviso na hora vem pelo Realtime e pelo sinal de 30 s)
-setInterval(()=>{if(cat&&cat.rosto&&document.visibilityState==='visible')carregarListaRosto()},60000);
+ if(!rostoCfg.baixada||Date.now()-rostoCfg.em>ROSTO_MAX)carregarListaRosto()}
+// a lista só é baixada quando muda: o aviso vem pelo Realtime ou pela versão no sinal de 30 s. Se o download falhar, tenta de novo a cada minuto.
+// reserva: de hora em hora baixa mesmo sem aviso (bloqueio que venceu no dia sai da lista)
+setInterval(()=>{if(cat&&cat.rosto&&document.visibilityState==='visible'&&(rostoPend||!rostoCfg.baixada||Date.now()-rostoCfg.em>ROSTO_MAX))carregarListaRosto()},60000);
 function prepararLeitor(){scriptRosto().then(()=>window.PagNowRosto.carregar()).then(()=>window.PagNowRosto.aquecer()).then(()=>{rostoPronto=true}).catch(()=>{})}
-async function carregarListaRosto(){try{const r=await api('rosto_lista');rostoCfg={ligado:!!r.ligado,lista:Array.isArray(r.lista)?r.lista:[],limiar:Number(r.limiar)||.45,forte:Number(r.forte)||.36,em:Date.now(),baixada:true};
+async function carregarListaRosto(){const n=++rostoPedido;rostoPend=true;try{const r=await api('rosto_lista');if(n!==rostoPedido)return;rostoPend=false;rostoCfg={ligado:!!r.ligado,lista:Array.isArray(r.lista)?r.lista:[],limiar:Number(r.limiar)||.45,forte:Number(r.forte)||.36,em:Date.now(),baixada:true};
   ls.set('bp-rosto',rostoCfg.ligado?{ligado:true,lista:rostoCfg.lista,limiar:rostoCfg.limiar,forte:rostoCfg.forte,em:rostoCfg.em}:null);if(rostoCfg.ligado)prepararLeitor()}catch(e){}}
 // aviso na hora (cadastro novo, liberado ou loja ligada/desligada): Realtime "rosto" ou versão nova no sinal de 30 s
-function rostoVersao(v){if(!v||v===rostoVer)return;const antes=rostoVer;rostoVer=v;if(antes!==null&&cat&&cat.rosto)carregarListaRosto()}
-function rostoAvisado(){if(cat&&cat.rosto)carregarListaRosto();else sincronizar(true)}
+function rostoVersao(v){if(!v||v===rostoVer)return;rostoVer=v;if(cat&&cat.rosto)carregarListaRosto()}
+function rostoAvisado(){if(cat&&cat.rosto)carregarListaRosto();else sincronizar(true,true)}
 // toque na tela ou bipe (o leitor de código é teclado) contam como "mexendo no caixa"
 function rostoToque(){const a=Date.now();rostoToques.push(a);if(rostoToques.length>40)rostoToques=rostoToques.slice(-40)}
 document.addEventListener('pointerdown',rostoToque,true);document.addEventListener('keydown',rostoToque,true);
@@ -1404,7 +1415,7 @@ async function registrarCartao(p,r){const tot=p.total;
  $('#okTxt').textContent=brl(tot)+' · '+(r.bandeira?r.bandeira+' · ':'')+'obrigado!';mostrar('ok');falar('Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!');navigator.vibrate?.([60,40,60]);pararGravacao('paga');baixaLocal();limpar();setTimeout(()=>mostrar('espera'),5000)}
 function cancelar(motivo){if(pagReal){armarInatividade('pagamento');return}if(carrinho.length)pararGravacao(/Tempo/.test(motivo)?'abandonada':'cancelada');else pararGravacao(null);if(carrinho.length)api('evento',{tipo:'venda_cancelada',venda_id:vendaId,itens:carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}))}).catch(()=>{});const tinha=carrinho.length;limpar();if(!tinha){mostrar('espera');return}$('#ruimTxt').textContent=motivo+'. Devolva os produtos à prateleira.';mostrar('ruim');falar('Compra não finalizada. Devolva os produtos à prateleira.');navigator.vibrate?.([200,80,200]);setTimeout(()=>mostrar('espera'),6000)}
 // baixa o estoque guardado no tablet na hora da venda: o produto que zerou sai da tela sem esperar a próxima atualização (10 min)
-function baixaLocal(){try{if(!cat?.produtos)return;for(const i of carrinho){const p=cat.produtos.find(x=>x.id===i.id);if(p&&p.estoque!=null)p.estoque-=i.q}ls.set('bp-cat',cat)}catch(e){}}
+function baixaLocal(){try{if(!cat?.produtos)return;for(const i of carrinho){const p=cat.produtos.find(x=>x.id===i.id);if(p&&p.estoque!=null){p.estoque-=i.q;if(p.estoque<=0)cat.zerou=true}}ls.set('bp-cat',cat)}catch(e){}}
 function limpar(){rostoHits={};rostoLivres=0;rostoVisto=Date.now();rostoToques=[];if(rostoEscAviso){rostoEscAviso=0;escAviso(false)}if(cat&&cat.rosto&&carrinho.length){try{ls.set('bp-rosto-ult',{em:new Date().toISOString(),n:rostoCfg.lista.length,ha:rostoCfg.em?Math.round((Date.now()-rostoCfg.em)/1000):null,pronto:rostoPronto,cam:rostoVivo(),melhor:rostoMelhor,lidas:rostoLidas%1000,pequenos:Math.floor(rostoLidas/1000),dists:rostoDists.slice(-20)})}catch(e){}}if(cat&&cat.rosto&&carrinho.length&&Date.now()-rostoDiag>60000){rostoDiag=Date.now();setTimeout(()=>{telaEstado('na_tela').finally(()=>{rostoMelhor=null;rostoLidas=0;rostoEscAvisos=0;rostoEscBloq=0;rostoDists=[]})},300)}clearTimeout(vozT);vozPend.clear();fecharIdade(false);fecharCupom();cupom=null;maior18Em=null;carrinho=[];vendaId=null;iniciada=null;forma=null;desenhar()}
 
 // ---------- admin escondido: 5 toques no logo + PIN ----------
@@ -1788,7 +1799,7 @@ const caixaLivre=()=>!carrinho.length&&['espera','contT'].includes(document.quer
 function estoqueVersao(j){if(j.loja)rtLigar(j.loja);if(!j.estoque_em)return;const v=ls.get('bp-est-em',null);if(v===j.estoque_em)return;
  if(v===null&&!estAlvo){ls.set('bp-est-em',j.estoque_em);return}estAlvo=j.estoque_em;estPend=true;estoqueTenta()}
 async function estoqueTenta(){if(!estPend||estBaixando||!caixaLivre())return;estBaixando=true;const alvo=estAlvo;
- try{if(await sincronizar(true)){ls.set('bp-est-em',alvo);if(estAlvo===alvo)estPend=false}}finally{estBaixando=false}}
+ try{if(await sincronizar(true,true)){ls.set('bp-est-em',alvo);if(estAlvo===alvo)estPend=false}}finally{estBaixando=false}}
 setInterval(estoqueTenta,4000);
 function estoqueAvisado(){const a=Date.now();if(a-estUlt<3000){clearTimeout(estoqueAvisado.t);estoqueAvisado.t=setTimeout(estoqueAvisado,3000);return}estUlt=a;sinal()}
 function rtLigar(lojaId){if(!lojaId||!('WebSocket' in window))return;const tp='realtime:pn-loja-'+lojaId;if(tp===rtTopico&&rtWs&&rtWs.readyState<2)return;rtTopico=tp;
