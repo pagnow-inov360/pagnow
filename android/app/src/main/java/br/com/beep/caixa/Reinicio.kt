@@ -10,7 +10,7 @@ import android.os.Build
 import java.util.Calendar
 
 /**
- * Reinício automático de madrugada (pedido de Tom 17/12): a cada 3 dias, às 2h no horário do tablet, o caixa
+ * Reinício automático de madrugada (pedido de Tom 17/12): a cada 3 dias, entre 2h e 3h (minuto sorteado por tablet) no horário do tablet, o caixa
  * começa do zero para não ficar lento depois de muitos dias ligado.
  *
  * - Só reinicia com o caixa parado (tela de espera, carrinho vazio, sem cobrança na maquininha, sem alarme
@@ -54,10 +54,20 @@ object Reinicio {
 
     private fun diasDesdeUltimo() = diaDeHoje() - prefs.getLong("ultimo_dia", diaDeHoje())
 
-    /** Marca o alarme para as próximas 2h. Ao tocar, confere se já passaram 3 dias. */
+    /**
+     * Minuto deste tablet entre 2h00 e 2h59: sorteado uma vez e guardado. Assim os caixas de todas as lojas
+     * não religam no mesmo instante e não pedem tudo ao servidor juntos.
+     */
+    private fun minutoDoTablet(): Int {
+        val m = prefs.getInt("minuto", -1)
+        if (m in 0..59) return m
+        return (0..59).random().also { prefs.edit().putInt("minuto", it).apply() }
+    }
+
+    /** Marca o alarme para a próxima madrugada, no minuto deste tablet. Ao tocar, confere se já passaram 3 dias. */
     fun agendar() {
         val c = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, HORA); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            set(Calendar.HOUR_OF_DAY, HORA); set(Calendar.MINUTE, minutoDoTablet()); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
         }
         alarme(c.timeInMillis)
@@ -120,7 +130,7 @@ object Reinicio {
     val ultimoTipo: String? get() = prefs.getString("ultimo_tipo", null)
 }
 
-/** Alarme das 2h (e o religar do tablet, que apaga os alarmes do Android). */
+/** Alarme da madrugada (e o religar do tablet, que apaga os alarmes do Android). */
 class ReinicioReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Reinicio.iniciar(ctx)
