@@ -12,6 +12,7 @@ sdkmanager --install emulator platform-tools "$IMG" > "$SAIDA/sdk.log" 2>&1 < <(
 echo no | avdmanager create avd -n ap -k "$IMG" --force > /dev/null
 CFG=$(find "$HOME/.android/avd" "$HOME/.config/.android/avd" -path '*ap.avd/config.ini' 2>/dev/null | head -1 || true)
 [ -n "$CFG" ] || { echo "Não achei a configuração do aparelho virtual"; exit 1; }
+sed -i -E '/^(hw\.lcd\.(width|height|density)|hw\.ramSize|hw\.keyboard) ?=/d' "$CFG"
 { echo "hw.lcd.width=${TELA%x*}"; echo "hw.lcd.height=${TELA#*x}"; echo "hw.lcd.density=$DPI"; echo "hw.ramSize=$RAM"; echo "hw.keyboard=yes"; } >> "$CFG"
 export ANDROID_AVD_HOME; ANDROID_AVD_HOME=$(dirname "$(dirname "$CFG")")
 emulator -avd ap -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front emulated -memory "$RAM" -cores 4 > "$SAIDA/emulador.log" 2>&1 &
@@ -24,7 +25,11 @@ S wm size "$TELA"; S wm density "$DPI"
 if [ -n "$LETRA" ]; then S settings put system font_scale "$LETRA"; fi
 S settings put secure immersive_mode_confirmations confirmed
 S settings put global hide_error_dialogs 1
+# como na loja com o leitor ligado: ele conta como teclado físico, então o teclado da tela não abre
+S settings put secure show_ime_with_hard_keyboard 0
 for a in window_animation_scale transition_animation_scale animator_duration_scale; do S settings put global $a 0; done
+# os serviços do Google reiniciam sozinhos logo depois de ligar e o Android fecha junto quem os usa
+S pm disable-user --user 0 com.google.android.gms > /dev/null || true
 S input keyevent 82
 # sem internet: nada sai do aparelho virtual. O teste confere isso de novo antes de abrir o app.
 for _ in 1 2 3 4 5 6; do adb root > /dev/null 2>&1 || true; sleep 4; timeout 60 adb wait-for-device; [ "$(S id -u | tr -d '\r')" = 0 ] && break; done
@@ -37,7 +42,7 @@ grep -A25 'br.com.beep' "$SAIDA/quedas.log" | head -60 || true
 adb logcat -d -t 3000 > "$SAIDA/logcat.log" || true
 adb exec-out tar c -C /data/data/br.com.beep.caixa/files teste | tar x -C "$SAIDA" --strip-components=1 || true
 adb emu kill > /dev/null || true
-[ -f "$SAIDA/resultado.json" ] || { echo "O app fechou antes de terminar"; grep -E 'ActivityManager|lowmemorykiller|AndroidRuntime' "$SAIDA/logcat.log" | tail -25; exit 1; }
+[ -f "$SAIDA/resultado.json" ] || { echo "O app fechou antes de terminar"; grep -E 'beep|lowmemorykiller|AndroidRuntime|dying' "$SAIDA/logcat.log" | tail -40; exit 1; }
 jq -r '"Janela do app: \(.janela // "?") · WebView \(.webview)"' "$SAIDA/resultado.json"
 jq -r '.apps[]?|"\(.nome): \(.feitos|length) etapas, \(.problemas|length) problemas",(.problemas[]|"  - "+.)' "$SAIDA/resultado.json"
 jq -e '.ok' "$SAIDA/resultado.json" > /dev/null
