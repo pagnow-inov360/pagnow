@@ -169,15 +169,21 @@ class AparelhosTest {
     private fun esperar(cond: String, diz: String) {
         val fim = SystemClock.elapsedRealtime() + 45_000
         while (SystemClock.elapsedRealtime() < fim) { if (js(cond) == true) return; SystemClock.sleep(300) }
-        val onde = js("location.href+' · tela '+(document.querySelector('.tela.on')||{}).id+' · servidor de teste '+typeof __teste+' · '+document.readyState+' · '+((document.querySelector('#contItens')||{}).textContent||'')+' · foco '+(document.activeElement||{}).id")
+        val onde = js("location.href+' · tela '+(document.querySelector('.tela.on')||{}).id+' · servidor de teste '+typeof __teste+' · '+document.readyState+' · '+((document.querySelector('#contItens')||{}).textContent||'')+' · foco '+(document.activeElement||{}).id+' · '+__teste.teclas()")
         throw IllegalStateException("não aconteceu: $diz ($onde)")
     }
 
     /** Leitor de código de barras: para o Android ele é um teclado que digita o código e aperta Enter. */
     private fun bipar(codigo: String) {
         SystemClock.sleep(1500) // ritmo de uma pessoa: pega o próximo produto e passa no leitor
-        inst.sendStringSync(codigo)
-        inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_ENTER)
+        // sem esperar o app a cada número: o leitor de verdade manda o código inteiro de uma vez, em milésimos de segundo
+        for (tecla in codigo.map { android.view.KeyEvent.KEYCODE_0 + (it - '0') } + android.view.KeyEvent.KEYCODE_ENTER) {
+            for (acao in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+                val t = SystemClock.uptimeMillis()
+                inst.uiAutomation.injectInputEvent(android.view.KeyEvent(t, t, acao, tecla, 0, 0, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD), false)
+            }
+            SystemClock.sleep(8)
+        }
     }
 
     /** Toque de dedo no centro do botão, no lugar onde ele aparece na tela. */

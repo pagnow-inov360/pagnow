@@ -9,6 +9,9 @@
     if (!/service ?worker/i.test(m)) erros.push(m); // o modo offline fica fora deste teste
   });
 
+  // ritmo do leitor simulado: se o aparelho virtual engasgar no meio do código, aparece no resultado
+  const teclas = []; addEventListener('keydown', () => { teclas.push(performance.now()); if (teclas.length > 14) teclas.shift(); }, true);
+
   const LOJA = '33333333-3333-4333-8333-333333333333';
   const NOMES = ['Água Mineral 500ml', 'Chocolate ao Leite 90g', 'Refrigerante Cola Lata 350ml', 'Salgadinho de Queijo 84g', 'Suco de Uva Integral 300ml', 'Biscoito Recheado Morango 140g', 'Iogurte Natural 170g', 'Café Solúvel 50g', 'Pão de Forma Tradicional 500g', 'Sorvete Napolitano 1,5 Litro', 'Detergente Neutro 500ml', 'Amendoim Japonês Embalagem Família 400g'];
   const CATS = [{ id: 'c1', nome: 'Bebidas' }, { id: 'c2', nome: 'Doces e salgados' }, { id: 'c3', nome: 'Mercearia' }];
@@ -79,6 +82,7 @@
 
   window.__teste = {
     pagar() { pago = true; },
+    teclas: () => 'últimas ' + teclas.length + ' teclas, maior pausa ' + Math.round(Math.max(0, ...teclas.slice(1).map((t, i) => t - teclas[i]))) + ' ms, aviso "' + (document.querySelector('#toast')?.textContent || '') + '"',
     erros: () => ({ erros, fora }),
     // o que o cliente não conseguiria ver ou tocar nesta tela
     medir() {
