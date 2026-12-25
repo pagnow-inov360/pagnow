@@ -29,8 +29,8 @@ const trabalhar = async () => { for (let a; (a = fila.shift());) {
     try {
       for (const s of r.passos) {
         if (s.esperar) { const fim = Date.now() + 15000; while (!await pg.evaluate(s.esperar)) { if (Date.now() > fim) throw new Error('não aconteceu: ' + s.diz); await pg.waitForTimeout(150); } }
-        else if (s.bipar) { await pg.keyboard.type(s.bipar, { delay: 15 }); await pg.keyboard.press('Enter'); }
-        else if (s.tocar) { await pg.waitForTimeout(400); const t = await pg.evaluate(x => __teste.alvo(x), s.tocar); if (t.erro) throw new Error(t.erro); await pg.touchscreen.tap(t.x, t.y); }
+        else if (s.bipar) { await pg.evaluate(() => __teste.marcar()); await pg.keyboard.type(s.bipar, { delay: 15 }); await pg.keyboard.press('Enter'); const l = (await pg.evaluate(() => __teste.teclas())).lidas; if (l !== s.bipar) throw new Error('leitor chegou como ' + l); }
+        else if (s.tocar) { await pg.waitForTimeout(400); const t = await pg.evaluate(x => __teste.alvo(x), s.tocar); if (t.erro) throw new Error(t.erro); await pg.evaluate(() => __teste.marcar()); await pg.touchscreen.tap(t.x, t.y); await pg.waitForTimeout(300); const v = await pg.evaluate(() => __teste.toques()); if (!v.clicou) throw new Error('toque em ' + s.tocar + ' não virou clique (' + v.vistos + ')'); }
         else if (s.preencher) await pg.evaluate(c => __teste.preencher(c), s.preencher);
         else if (s.js) await pg.evaluate(s.js);
         else if (s.foto) { await pg.waitForTimeout(500); prob.push(...(await pg.evaluate(() => __teste.medir())).map(m => s.foto + ': ' + m)); await pg.screenshot({ path: join(PASTA, 'ensaio', `${a.id}-${r.app}-${s.foto}.png`) }); }

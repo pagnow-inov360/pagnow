@@ -9,8 +9,10 @@
     if (!/service ?worker/i.test(m)) erros.push(m); // o modo offline fica fora deste teste
   });
 
-  // ritmo do leitor simulado: se o aparelho virtual engasgar no meio do código, aparece no resultado
-  const teclas = []; addEventListener('keydown', () => { teclas.push(performance.now()); if (teclas.length > 14) teclas.shift(); }, true);
+  // o que o aparelho virtual entregou à página desde o último passo: separa engasgo do emulador de defeito do caixa
+  let teclas = [], toques = [], alvoAtual = null;
+  addEventListener('keydown', e => teclas.push({ t: performance.now(), k: e.key, rep: e.repeat }), true);
+  for (const ev of ['pointerdown', 'pointercancel', 'contextmenu', 'click']) addEventListener(ev, e => toques.push({ ev, caminho: e.composedPath() }), true);
 
   const LOJA = '33333333-3333-4333-8333-333333333333';
   const NOMES = ['Água Mineral 500ml', 'Chocolate ao Leite 90g', 'Refrigerante Cola Lata 350ml', 'Salgadinho de Queijo 84g', 'Suco de Uva Integral 300ml', 'Biscoito Recheado Morango 140g', 'Iogurte Natural 170g', 'Café Solúvel 50g', 'Pão de Forma Tradicional 500g', 'Sorvete Napolitano 1,5 Litro', 'Detergente Neutro 500ml', 'Amendoim Japonês Embalagem Família 400g'];
@@ -82,7 +84,10 @@
 
   window.__teste = {
     pagar() { pago = true; },
-    teclas: () => 'últimas ' + teclas.length + ' teclas, maior pausa ' + Math.round(Math.max(0, ...teclas.slice(1).map((t, i) => t - teclas[i]))) + ' ms, aviso "' + (document.querySelector('#toast')?.textContent || '') + '"',
+    marcar() { teclas = []; toques = []; const t = document.querySelector('#toast'); if (t) t.textContent = ''; return true; },
+    teclas: () => ({ lidas: teclas.filter(x => /^\d$/.test(x.k)).map(x => x.k).join(''), enter: teclas.some(x => x.k === 'Enter'), repetidas: teclas.filter(x => x.rep).length,
+      pausa: Math.round(Math.max(0, ...teclas.slice(1).map((x, i) => x.t - teclas[i].t))), aviso: document.querySelector('#toast')?.textContent || '' }),
+    toques: () => ({ clicou: toques.some(x => x.ev === 'click' && x.caminho.includes(alvoAtual)), vistos: toques.map(x => x.ev).join(', ') || 'nenhum' }),
     erros: () => ({ erros, fora }),
     // o que o cliente não conseguiria ver ou tocar nesta tela
     medir() {
@@ -99,7 +104,7 @@
     },
     // centro do botão, já conferindo se não há nada por cima dele
     alvo(sel) {
-      const e = document.querySelector(sel); if (!e) return { erro: 'não achei ' + sel };
+      const e = document.querySelector(sel); if (!e) return { erro: 'não achei ' + sel }; alvoAtual = e;
       if (!visivel(e)) return { erro: sel + ' não está visível' };
       e.scrollIntoView({ block: 'center', inline: 'nearest' });
       const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, t = document.elementFromPoint(x, y);

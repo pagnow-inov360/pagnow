@@ -136,7 +136,7 @@ class AparelhosTest {
     }
 
     private fun rodar(r: JSONObject): JSONObject {
-        val problemas = JSONArray(); val feitos = JSONArray(); val nome = r.getString("app"); val inicio = SystemClock.elapsedRealtime()
+        val problemas = JSONArray(); val avisos = JSONArray(); val feitos = JSONArray(); val nome = r.getString("app"); val inicio = SystemClock.elapsedRealtime()
         try {
             inst.runOnMainSync { web.loadUrl(base + r.getString("pagina")) }
             val passos = r.getJSONArray("passos")
@@ -144,8 +144,8 @@ class AparelhosTest {
                 val s = passos.getJSONObject(i)
                 when {
                     s.has("esperar") -> { esperar(s.getString("esperar"), s.getString("diz")); feitos.put(s.getString("diz")) }
-                    s.has("bipar") -> bipar(s.getString("bipar"))
-                    s.has("tocar") -> tocar(s.getString("tocar"))
+                    s.has("bipar") -> comNovaTentativa(avisos, "leitor", { bipar(s.getString("bipar")) }) { leituraChegou(s.getString("bipar")) }
+                    s.has("tocar") -> comNovaTentativa(avisos, "toque em ${s.getString("tocar")}", { tocar(s.getString("tocar")) }) { toqueChegou() }
                     s.has("preencher") -> js("__teste.preencher(${s.getJSONObject("preencher")})")
                     s.has("js") -> js(s.getString("js"))
                     s.has("foto") -> {
@@ -162,15 +162,45 @@ class AparelhosTest {
                 val l = e.getJSONArray(chave); for (k in 0 until l.length()) problemas.put(texto + l.getString(k))
             }
         } catch (e: Throwable) { problemas.put("a página não respondeu no fim: ${e.message}") }
-        return JSONObject().put("app", nome).put("nome", r.getString("nome")).put("feitos", feitos).put("problemas", problemas)
+        return JSONObject().put("app", nome).put("nome", r.getString("nome")).put("feitos", feitos).put("problemas", problemas).put("avisos", avisos)
             .put("segundos", (SystemClock.elapsedRealtime() - inicio) / 1000)
     }
 
     private fun esperar(cond: String, diz: String) {
         val fim = SystemClock.elapsedRealtime() + 45_000
         while (SystemClock.elapsedRealtime() < fim) { if (js(cond) == true) return; SystemClock.sleep(300) }
-        val onde = js("location.href+' · tela '+(document.querySelector('.tela.on')||{}).id+' · servidor de teste '+typeof __teste+' · '+document.readyState+' · '+((document.querySelector('#contItens')||{}).textContent||'')+' · foco '+(document.activeElement||{}).id+' · '+__teste.teclas()")
+        val onde = js("location.href+' · tela '+(document.querySelector('.tela.on')||{}).id+' · servidor de teste '+typeof __teste+' · '+document.readyState+' · '+((document.querySelector('#contItens')||{}).textContent||'')+' · foco '+(document.activeElement||{}).id+' · '+JSON.stringify(__teste.teclas())")
         throw IllegalStateException("não aconteceu: $diz ($onde)")
+    }
+
+    /**
+     * O emulador do GitHub às vezes para por meio segundo no meio de uma tecla ou de um toque, e o Android repete a tecla
+     * ou troca o toque por um "segurar". Só quando a página prova que recebeu a entrada errada o passo é repetido, como a
+     * pessoa faria, e isso sai no relatório como aviso. Entrada certa com resultado errado continua sendo defeito.
+     */
+    private fun comNovaTentativa(avisos: JSONArray, oque: String, acao: () -> Unit, conferir: () -> String?) {
+        for (vez in 1..3) {
+            js("__teste.marcar()"); acao()
+            val erro = conferir() ?: return
+            avisos.put("$oque, tentativa $vez: $erro")
+            SystemClock.sleep(2000)
+        }
+        throw IllegalStateException("$oque: o aparelho virtual não entregou a entrada certa em 3 tentativas")
+    }
+
+    private fun leituraChegou(codigo: String): String? {
+        var t = JSONObject(); val fim = SystemClock.elapsedRealtime() + 8000
+        do { SystemClock.sleep(300); t = js("__teste.teclas()") as JSONObject } while (!t.getBoolean("enter") && SystemClock.elapsedRealtime() < fim)
+        val lidas = t.getString("lidas")
+        // o leitor de verdade não para no meio do código; o caixa fecha a leitura depois de 150 ms sem tecla
+        return if (lidas == codigo && t.getBoolean("enter") && (t.getInt("pausa") < 140 || "não encontrado" !in t.getString("aviso"))) null
+        else "chegou $lidas no lugar de $codigo (teclas repetidas pelo Android: ${t.getInt("repetidas")}, maior pausa ${t.getInt("pausa")} ms)"
+    }
+
+    private fun toqueChegou(): String? {
+        var t = JSONObject(); val fim = SystemClock.elapsedRealtime() + 5000
+        do { SystemClock.sleep(300); t = js("__teste.toques()") as JSONObject } while (!t.getBoolean("clicou") && SystemClock.elapsedRealtime() < fim)
+        return if (t.getBoolean("clicou")) null else "o toque não virou clique (a página viu: ${t.getString("vistos")})"
     }
 
     /** Leitor de código de barras: para o Android ele é um teclado que digita o código e aperta Enter. */

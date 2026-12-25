@@ -44,5 +44,5 @@ adb exec-out tar c -C /data/data/br.com.beep.caixa/files teste | tar x -C "$SAID
 adb emu kill > /dev/null || true
 [ -f "$SAIDA/resultado.json" ] || { echo "O app fechou antes de terminar"; grep -E 'beep|lowmemorykiller|AndroidRuntime|dying' "$SAIDA/logcat.log" | tail -40; exit 1; }
 jq -r '"Janela do app: \(.janela // "?") · WebView \(.webview)"' "$SAIDA/resultado.json"
-jq -r '.apps[]?|"\(.nome): \(.feitos|length) etapas, \(.problemas|length) problemas",(.problemas[]|"  - "+.)' "$SAIDA/resultado.json"
+jq -r '.apps[]?|"\(.nome): \(.feitos|length) etapas, \(.problemas|length) problemas",(.problemas[]|"  - "+.),(.avisos[]?|"  (aviso) "+.)' "$SAIDA/resultado.json"
 jq -e '.ok' "$SAIDA/resultado.json" > /dev/null
