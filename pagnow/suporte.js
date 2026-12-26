@@ -1,7 +1,7 @@
 // Suporte: chamados de todas as empresas e as chaves dos atendentes (Caio e Téo, do INOV Chat).
 import { quando, tel } from './util.js';
 
-const TIPO = { erro_sistema: 'Erro do sistema', dinheiro: 'Dinheiro', loja_parada: 'Loja parada', pessoa: 'Pediu uma pessoa', comercial: 'Comercial', ocorrencia_loja: 'Ocorrência na loja', outro: 'Outro' };
+const TIPO = { atendimento: 'Em atendimento', erro_sistema: 'Erro do sistema', dinheiro: 'Dinheiro', loja_parada: 'Loja parada', pessoa: 'Pediu uma pessoa', comercial: 'Comercial', ocorrencia_loja: 'Ocorrência na loja', outro: 'Outro' };
 let chaveNova = null;
 
 export async function telaSuporte(C, el) {
@@ -18,24 +18,32 @@ function ocorrencia(r, esc) {
     + (x.status === 'pediu_ajuda' ? `<br><small><span class="pill bad">Precisa de você</span> ${esc(x.pedido_por || '')}: ${esc(x.pedido_de_ajuda || '')}</small>` : '');
 }
 
+// Caio ou Téo cuidando sozinhos não pede nada da equipe
+const precisa = r => !r.resolvido_em && r.tipo_chamado !== 'atendimento';
+
 async function chamados(C, el) {
   const { esc } = C, box = el.querySelector('#supChamados');
-  const { data, error } = await C.sb.from('suporte_registros').select('id,atendente,telefone,entrada,resultado,tipo_chamado,criado_em,resolvido_em,empresas(nome_exibicao,razao_social)').eq('chamado', true).order('criado_em', { ascending: false }).limit(300);
+  const { data, error } = await C.sb.from('suporte_registros').select('id,numero,atendente,telefone,entrada,resultado,tipo_chamado,criado_em,resolvido_em,empresas(nome_exibicao,razao_social)').eq('chamado', true).order('criado_em', { ascending: false }).limit(300);
   if (!box.isConnected) return;
   if (error) { box.innerHTML = `<p class="mu sm">Não deu para carregar: ${esc(error.message)}</p>`; return; }
-  C.contar('suporte', data.filter(r => !r.resolvido_em).length);
+  C.contar('suporte', data.filter(precisa).length);
   const emp = r => r.entrada?.empresa_nome || r.empresas?.nome_exibicao || r.empresas?.razao_social || r.entrada?.empresa_informada || 'Número não cadastrado', fone = r => tel(r.entrada?.telefone_completo || r.telefone);
   C.tabela(box, {
-    chave: 'suporte', dados: data, um: 'chamado', muitos: 'chamados', busca: r => [emp(r), r.entrada?.nome, fone(r), r.entrada?.resumo, r.entrada?.detalhes].join(' '),
-    filtros: [['abertos', 'Abertos', r => !r.resolvido_em], ['resolvidos', 'Resolvidos', r => r.resolvido_em]],
+    chave: 'suporte', dados: data, um: 'chamado', muitos: 'chamados', busca: r => [r.numero, emp(r), r.entrada?.nome, fone(r), r.entrada?.resumo, r.entrada?.detalhes].join(' '),
+    filtros: [['abertos', 'Precisam da equipe', precisa], ['atend', 'Em atendimento', r => !r.resolvido_em && r.tipo_chamado === 'atendimento'], ['resolvidos', 'Resolvidos', r => r.resolvido_em]],
     ordens: [['novo', 'Mais novos', (a, b) => b.criado_em.localeCompare(a.criado_em)], ['velho', 'Mais antigos', (a, b) => a.criado_em.localeCompare(b.criado_em)], ['emp', 'Empresa', (a, b) => emp(a).localeCompare(emp(b))]],
-    colunas: ['Quando', 'Empresa e contato', 'Chamado', ''],
-    linha: r => `<td class="num"><small>${quando(r.criado_em)}</small></td><td><b>${esc(emp(r))}</b><br><small class="mu num">${esc(r.entrada?.nome || '')} ${esc(fone(r))}</small></td>
-      <td><span class="pill ${r.resolvido_em ? 'ok' : ['outro', 'comercial'].includes(r.tipo_chamado) ? 'new' : 'warn'}">${esc(TIPO[r.tipo_chamado] || 'Outro')}</span><br><small>${esc(r.entrada?.resumo || '')}</small>${r.entrada?.detalhes ? `<br><small class="mu">${esc(r.entrada.detalhes)}</small>` : ''}${ocorrencia(r, esc)}</td>
+    colunas: ['Chamado', 'Empresa e contato', 'O que houve', ''],
+    linha: r => `<td class="num">${r.numero ? `<b>${r.numero}</b><br>` : ''}<small>${quando(r.criado_em)}</small></td><td><b>${esc(emp(r))}</b><br><small class="mu num">${esc(r.entrada?.nome || '')} ${esc(fone(r))}</small></td>
+      <td><span class="pill ${r.resolvido_em ? 'ok' : ['outro', 'comercial', 'atendimento'].includes(r.tipo_chamado) ? 'new' : 'warn'}">${esc(TIPO[r.tipo_chamado] || 'Outro')}</span><br><small>${esc(r.entrada?.resumo || '')}</small>${r.entrada?.detalhes ? `<br><small class="mu">${esc(r.entrada.detalhes)}</small>` : ''}${andamento(r, esc)}${ocorrencia(r, esc)}</td>
       <td class="fim">${r.resolvido_em ? '<small class="mu">Resolvido</small>' : '<button class="btn sm" data-res>Marcar resolvido</button>'}</td>`,
     ligar: (tr, r) => { const b = tr.querySelector('[data-res]'); if (b) b.onclick = async () => { b.disabled = true; const { error: e } = await C.sb.rpc('suporte_chamado_resolver', { p_id: r.id }); C.toast(e ? e.message : 'Chamado resolvido'); chamados(C, el); }; },
     vazio: 'Nenhum chamado.',
   });
+}
+
+function andamento(r, esc) {
+  const l = r.entrada?.andamento || [];
+  return l.length ? `<details><summary><small>${l.length === 1 ? '1 anotação' : l.length + ' anotações'}</small></summary>${l.map(a => `<small class="mu" style="display:block;margin-top:6px"><b class="num">${esc(a.quando)}</b> ${esc(a.texto)}</small>`).join('')}</details>` : '';
 }
 
 async function chaves(C, el) {

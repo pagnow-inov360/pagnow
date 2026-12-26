@@ -12,7 +12,7 @@ export async function telaInicio(C, el) {
   const [cl, ass, tes, ctr, cha, crm] = await Promise.all([
     pega('clientes', C.rpc('equipe_clientes')), pega('assinaturas', C.funcao('assinar', { acao: 'equipe_lista' })), pega('testes grátis', C.rpc('equipe_testes')),
     pega('contratos', tab(sb.from('contratos').select('cliente_nome,criado_em,expira_em,aceite_em,cancelado_em,tentativas').order('criado_em', { ascending: false }).limit(500))),
-    pega('suporte', tab(sb.from('suporte_registros').select('id').eq('chamado', true).is('resolvido_em', null).limit(100))),
+    pega('suporte', tab(sb.from('suporte_registros').select('id').eq('chamado', true).neq('tipo_chamado', 'atendimento').is('resolvido_em', null).limit(100))),
     pega('CRM', C.rpc('equipe_crm')),
   ]);
   if (!el.isConnected) return;
