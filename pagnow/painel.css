@@ -63,6 +63,17 @@ button.kpi:hover{border-color:var(--hl)}.kpi span{font-size:13px;color:var(--mu)
 .tbl .fim{text-align:right}.tbl .fim .row{justify-content:flex-end;flex-wrap:nowrap}
 .dados{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.dados span{display:block;font-size:12.5px;color:var(--mu)}.dados b{font-weight:600;overflow-wrap:anywhere}
 .g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;align-items:end}
+/* trilha do teste grátis */
+.passos{display:flex;gap:4px;margin-bottom:6px}.passos i{width:18px;height:6px;border-radius:3px;background:var(--p3)}.passos i.on{background:var(--ok)}
+.nq{white-space:nowrap}.soc{display:none}
+.duas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;align-items:start}.lado{display:grid;gap:16px}
+.trilha{list-style:none;padding:4px 16px;border:1px solid var(--line);border-radius:12px}
+.trilha li{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:52px;padding:7px 0}
+.trilha li+li::before,.trilha li:not(:last-child)::after{content:"";position:absolute;left:10px;width:2px;height:50%;background:var(--line)}.trilha li+li::before{top:0}.trilha li:not(:last-child)::after{bottom:0}.trilha li.ok+li.ok::before,.trilha li.ok:has(+li.ok)::after{background:var(--ok)}
+.trilha i{position:relative;z-index:1;width:22px;height:22px;border-radius:50%;border:2px solid var(--hl);background:var(--p1);display:grid;place-items:center}.trilha i svg{width:12px;height:12px;color:#07270f}
+.trilha .ok i{background:var(--ok);border-color:var(--ok)}.trilha .agora i{border-color:var(--y);box-shadow:0 0 0 4px rgba(255,214,10,.15)}
+.trilha b{display:block;font-size:14.5px;font-weight:600;line-height:1.35}.trilha small,.trilha time{font-size:12.5px;color:var(--mu);font-variant-numeric:tabular-nums}.trilha small{display:block}.trilha .agora small{color:var(--yt);font-weight:600}
+.trilha li:not(.ok):not(.agora) b{color:var(--mu)}
 /* janela e aviso */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;padding:20px;z-index:50}.modal.on{display:grid}
 .modal .card{width:min(600px,100%);max-height:90vh;overflow:auto;display:grid;gap:14px;padding:26px}.modal.wide .card{width:min(980px,100%)}
@@ -79,6 +90,7 @@ button.kpi:hover{border-color:var(--hl)}.kpi span{font-size:13px;color:var(--mu)
 }
 @media(min-width:901px){.navs{display:grid;gap:4px;padding-bottom:20px}}
 @media(max-width:700px){
+ .soc{display:block}.duas{grid-template-columns:minmax(0,1fr);gap:16px}.duas .trilha{order:-1}
  .card{padding:16px}.lbar select{flex:1 1 120px;min-width:0;width:0}.lcont{margin-left:0;flex-basis:100%}
  .tbl thead{display:none}.tbl,.tbl tbody{display:block}.tbl tr{display:grid;gap:8px;padding:14px;border-bottom:1px solid var(--line)}.tbl tr:last-child{border-bottom:0}.tbl td{display:block;padding:0;border:0}
  .tbl .fim{text-align:left}.tbl .fim .row{justify-content:flex-start;flex-wrap:wrap}

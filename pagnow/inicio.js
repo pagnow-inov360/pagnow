@@ -1,6 +1,6 @@
 // Início: como estão as vendas do PagNow e o que está esperando a equipe.
 import { reais, vezes, faltam } from './util.js';
-import { emTeste, venceu } from './clientes.js?v=2';
+import { emTeste, venceu } from './clientes.js?v=3';
 import { atrasada } from './assinaturas.js?v=2';
 
 export async function telaInicio(C, el) {
@@ -25,6 +25,8 @@ export async function telaInicio(C, el) {
   if (atraso.length) add('bad', vezes(atraso.length, 'mensalidade atrasada', 'mensalidades atrasadas'), 'Avise o cliente: sem o aviso o sistema não suspende.', 'assinaturas', 'atraso');
   const erro = L.filter(a => a.erro || (a.faturas || []).some(f => f.pago_em_dobro));
   if (erro.length) add('bad', vezes(erro.length, 'assinatura com problema', 'assinaturas com problema'), 'Conta que não abriu ou pagamento em dobro.', 'assinaturas', 'erro');
+  const parou = (tes || []).filter(t => emTeste(t) && t.trilha?.parado);
+  if (parou.length) add('', vezes(parou.length, 'teste parado', 'testes parados'), parou.slice(0, 3).map(t => t.nome || t.email).join(', ') + (parou.length > 3 ? ' e outros' : '') + ': vale oferecer ajuda.', 'testes', 'parou');
   const acaba = testes.filter(c => faltam(c.teste_ate) <= 3);
   if (acaba.length) add('', vezes(acaba.length, 'teste terminando', 'testes terminando'), acaba.slice(0, 3).map(c => c.nome).join(', ') + (acaba.length > 3 ? ' e outros' : '') + ': acaba em até 3 dias.', 'clientes', 'teste');
   const fim = fora.filter(venceu); if (fim.length) add('', vezes(fim.length, 'teste terminou sem assinatura', 'testes terminaram sem assinatura'), 'Vale uma conversa antes de o cliente desistir.', 'clientes', 'fim');
@@ -32,7 +34,7 @@ export async function telaInicio(C, el) {
   if (esp.length) add('new', vezes(esp.length, 'contrato esperando o cliente', 'contratos esperando o cliente'), esp.slice(0, 3).map(c => c.cliente_nome).join(', ') + (esp.length > 3 ? ' e outros' : '') + '.', 'contratos', 'abertos');
   if (ass && !ass.config.aberta) add(ass.config.pronta ? 'new' : '', 'A venda pelo site está fechada', ass.config.pronta ? 'A conta já está cadastrada. Falta abrir a venda.' : 'Falta cadastrar a conta do Mercado Pago ou os dados da INOV 360.', ass.config.pronta ? 'assinaturas' : 'config');
 
-  C.contar('suporte', cha?.length || 0); C.contar('assinaturas', atraso.length + erro.filter(a => !atraso.includes(a)).length); C.contar('contratos', esp.length);
+  C.contar('suporte', cha?.length || 0); C.contar('assinaturas', atraso.length + erro.filter(a => !atraso.includes(a)).length); C.contar('contratos', esp.length); C.contar('testes', parou.length);
   const linha = (r, v) => `<div><span>${r}</span><b>${v}</b></div>`;
   el.innerHTML = C.cab('Início', 'As vendas do PagNow e o que está esperando você.')
     + (falhou.length ? `<div class="card" role="alert" style="margin-bottom:16px"><b>Não deu para carregar: ${falhou.join(', ')}.</b><p class="mu sm">O resto da tela está certo. Atualize a página para tentar de novo.</p></div>` : '')
