@@ -48,4 +48,4 @@ function ficha(C, c, depois) {
   if ($('#cSusp')) $('#cSusp').onclick = e => { if (confirm(`Suspender ${c.nome}?\n\nOs caixas param de vender na hora e o Painel do cliente fecha. Nada é apagado, e Liberar o sistema devolve tudo.`)) agir(e.target, 'suspender', null, 'Cliente suspenso'); };
   if ($('#cCtr')) $('#cCtr').onclick = () => fazerContrato(C, { cliente_doc: cnpjOk(c.cnpj) ? fmtCnpj(c.cnpj) : '', cliente_nome: c.razao_social, cliente_rep: c.contato, cliente_email: c.email, cliente_whats: tel(c.whats), caixas: c.caixas || 1 });
 }
-export const fazerContrato = (C, ini) => import('./contratos.js?v=6').then(m => m.contratoPara(C, ini)).catch(e => C.toast(e.message));
+export const fazerContrato = (C, ini, negocio) => import('./contratos.js?v=7').then(m => m.contratoPara(C, ini, negocio)).catch(e => C.toast(e.message));

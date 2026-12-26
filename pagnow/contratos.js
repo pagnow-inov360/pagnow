@@ -36,10 +36,10 @@ export async function telaContratos(C, el) {
 }
 
 // contrato começado a partir de um cliente ou de um teste grátis: os dados que já temos vão preenchidos
-export async function contratoPara(C, ini) {
+export async function contratoPara(C, ini, negocio) {
   papel();
   const { data } = await C.sb.from('contratos').select('dados').order('criado_em', { ascending: false }).limit(1);
-  formulario(C, data?.[0]?.dados || {}, () => C.ir('contratos'), ini);
+  formulario(C, data?.[0]?.dados || {}, () => C.ir('contratos'), ini, negocio);
 }
 
 function detalhe(C, c, depois, enviar = false) {
@@ -74,7 +74,7 @@ function detalhe(C, c, depois, enviar = false) {
   };
 }
 
-function formulario(C, ult, depois, ini = {}) {
+function formulario(C, ult, depois, ini = {}, negocio = null) {
   const { $, esc } = C;
   const f = (id, rot, extra = '', val = '') => `<label class="f">${rot}<input id="k_${id}" value="${esc(val)}" ${extra}></label>`;
   const G = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px';
@@ -137,6 +137,7 @@ function formulario(C, ult, depois, ini = {}) {
     const b = $('#ctrVai'); b.disabled = true;
     const { data: id, error } = await C.sb.rpc('contrato_criar', { p_dados: pronto.d, p_texto: pronto.texto });
     if (error) { erro(error.message); b.disabled = false; return; }
+    if (negocio) await C.rpc('equipe_crm_acao', { p_id: negocio, p_acao: 'contrato', p: { contrato: id } }).catch(() => {}); // sem isto o CRM ainda junta pelo WhatsApp ou e-mail
     const { data: c } = await C.sb.from('contratos').select('*').eq('id', id).single();
     depois(); $('#modal').classList.remove('wide'); if (c) detalhe(C, c, depois, true); else C.fechar();
   };

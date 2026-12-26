@@ -1,13 +1,13 @@
 // Testes grátis: quem se cadastrou pelo site, o que já fez no sistema, quando mexeu pela última vez e em que etapa parou.
 // A regra da trilha fica no banco (teste_trilha), a mesma que o suporte usa. Ela já deixa de fora os produtos e as vendas que o cadastro cria sozinho.
-import { quando, data, tel, zap, vezes } from './util.js';
-import { situacao, emTeste, venceu, fazerContrato } from './clientes.js?v=3';
+import { quando, tel, zap, vezes } from './util.js';
+import { situacao, emTeste, venceu } from './clientes.js?v=4';
 
 const dia = t => new Date(t).setHours(0, 0, 0, 0);
-const ha = t => { const d = Math.max(0, Math.round((dia(Date.now()) - dia(t)) / 864e5)); return d === 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`; };
-const SEG = { condominio: 'Condomínio', conveniencia: 'Conveniência', hotel: 'Hotel ou pousada', empresa: 'Empresa' };
+export const ha = t => { const d = Math.max(0, Math.round((dia(Date.now()) - dia(t)) / 864e5)); return d === 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`; };
+export const SEG = { condominio: 'Condomínio', conveniencia: 'Conveniência', hotel: 'Hotel ou pousada', empresa: 'Empresa' };
 
-function selo(x) {
+export function selo(x) {
   if (!x) return ['Conta apagada', ''];
   if (x.parado) return [`Parado há ${x.dias} dias`, 'bad'];
   if (x.so_conta) return ['Só criou a conta', 'warn'];
@@ -22,7 +22,7 @@ function detalhe(e, t, u) {
     estoque: () => n(u.estoque, 'produto', 'produtos'), venda_real: () => n(u.reais, 'venda real', 'vendas reais') }[e.chave]?.() || '';
 }
 
-const recado = (t, x) => {
+export const recado = (t, x) => {
   const oi = `Olá, ${String(t.nome || '').trim().split(' ')[0]}! Aqui é do PagNow. `.replace('Olá, !', 'Olá!');
   if (!x) return oi + 'Você testou o nosso sistema. O que achou? Posso ajudar em alguma coisa?';
   if (t.licenca === 'ativa') return oi + 'Está tudo certo com o sistema? Posso ajudar em alguma coisa?';
@@ -31,9 +31,8 @@ const recado = (t, x) => {
   return oi + 'Vi que você está no teste grátis. Posso ajudar em alguma coisa?';
 };
 const btZap = (C, t, x, cls = 'btn sm') => t.telefone ? `<a class="${cls}" target="_blank" rel="noopener" href="${C.esc(zap(t.telefone, recado(t, x)))}">WhatsApp</a>` : '';
-const contrato = (C, t) => fazerContrato(C, { cliente_nome: t.empresa, cliente_rep: t.nome, cliente_email: t.email, cliente_whats: tel(t.telefone) });
 const pill = ([n, k]) => `<span class="pill ${k}">${n}</span>`;
-const licenca = t => t.licenca === 'ativa' ? ['Virou cliente', 'ok'] : t.licenca ? situacao(t) : ['Conta apagada', ''];
+export const licenca = t => t.licenca === 'ativa' ? ['Virou cliente', 'ok'] : t.licenca ? situacao(t) : ['Conta apagada', ''];
 
 export async function telaTestes(C, el) {
   const { esc } = C, lista = await C.rpc('equipe_testes'), url = new URL('../teste/', location.href).href;
@@ -52,23 +51,15 @@ export async function telaTestes(C, el) {
       <td class="num">${u ? `<small class="mu soc">Última atualização</small><b>${quando(u.ultima.em)}</b><br><small class="mu">${u.ultima.oque}, ${ha(u.ultima.em)}</small>` : '<span class="mu">Sem registro</span>'}</td>
       <td>${u ? `<div class="passos" role="img" aria-label="${n} de ${u.etapas.length} etapas feitas">${u.etapas.map(e => `<i class="${e.feita ? 'on' : ''}"></i>`).join('')}</div><small>${u.atual ? `<span class="mu">Falta:</span> ${u.atual.falta}` : 'Chegou ao fim da trilha'}</small>` : '<span class="mu">Sem registro</span>'}</td>
       <td class="fim"><div class="row">${btZap(C, t, u)}<button class="btn sm" data-abre>Ver trilha</button></div></td>`; },
-    abrir: t => ficha(C, t, t.trilha),
+    abrir: t => import('./crm.js?v=1').then(m => m.abrirDoTeste(C, t, () => { if (el.isConnected) telaTestes(C, el); })).catch(e => C.toast(e.message)),
     vazio: 'Ninguém começou um teste ainda. O link do teste está no site e no botão acima.',
   });
 }
 
-function ficha(C, t, x) {
-  const { esc, $ } = C, u = x?.uso, item = (r, v) => `<div><span>${r}</span><b>${v}</b></div>`, sinal = u?.caixa_sinal;
-  const ligado = sinal && Date.now() - new Date(sinal) < 18e4;
+// a lista de etapas do teste, usada na ficha do CRM
+export function trilhaHtml(C, t) {
+  const x = t.trilha, u = x.uso, { esc } = C, nomes = u.produtos_nomes || [];
   const certo = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-  $('#modal').classList.add('wide');
-  C.modal(`<div class="row"><h2 style="flex:1;min-width:200px">${esc(t.nome || t.email)}</h2>${pill(selo(x))}</div>
-    <div class="${u ? 'duas' : ''}"><div class="lado"><div class="dados">${item('Negócio', esc(t.empresa || 'Não informado'))}${item('WhatsApp', t.telefone ? `<a target="_blank" rel="noopener" href="${esc(zap(t.telefone, recado(t, x)))}">${esc(tel(t.telefone))}</a>` : 'Não informado')}${item('E-mail', esc(t.email || 'Não informado'))}
-      ${item('Tipo', `${t.modo === 'simulado' ? 'Demonstração' : 'Loja real'}${SEG[t.segmento] ? ', ' + SEG[t.segmento].toLowerCase() : ''}`)}${item('Teste', licenca(t)[0] + (t.teste_ate && t.licenca === 'teste' ? `, até ${data(t.teste_ate)}` : ''))}
-      ${u ? item('Última atualização', `${quando(x.ultima.em)}, ${x.ultima.oque.toLowerCase()}`) + item('Último acesso ao Painel', u.acesso_em ? quando(u.acesso_em) : 'Nunca entrou') + item('Caixa ligado', ligado ? 'Agora' : sinal ? 'Por último em ' + quando(sinal) : 'Nunca') + item('Vendas reais', u.reais) + item('Vendas simuladas', u.simuladas) : ''}</div>
-    ${u?.produtos_nomes?.length ? `<p class="sm"><span class="mu">Produtos que cadastrou:</span> ${u.produtos_nomes.map(esc).join(', ')}${u.produtos > u.produtos_nomes.length ? ` e mais ${u.produtos - u.produtos_nomes.length}` : ''}</p>` : ''}</div>
-    ${u ? `<ol class="trilha">${x.etapas.map(e => { const agora = e.chave === x.atual?.chave, det = e.feita ? detalhe(e, t, u) : agora ? (x.parado ? 'Parou aqui' : 'Próxima etapa') : e.pulada ? 'Ainda não fez' : '';
-      return `<li class="${e.feita ? 'ok' : agora ? 'agora' : ''}"><i>${e.feita ? certo : ''}</i><div><b>${e.feita ? e.nome : e.falta[0].toUpperCase() + e.falta.slice(1)}</b>${det ? `<small>${det}</small>` : ''}</div><time>${e.em ? quando(e.em) : ''}</time></li>`; }).join('')}</ol>` : '<p class="mu">A conta deste teste foi apagada. Só o cadastro ficou guardado.</p>'}</div>
-    <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Fechar</button><button class="btn" id="tCtr">Fazer contrato</button>${btZap(C, t, x, 'btn pri')}</div>`);
-  $('#tCtr').onclick = () => contrato(C, t);
+  return `<ol class="trilha">${x.etapas.map(e => { const agora = e.chave === x.atual?.chave, det = e.feita ? detalhe(e, t, u) : agora ? (x.parado ? 'Parou aqui' : 'Próxima etapa') : e.pulada ? 'Ainda não fez' : '';
+      return `<li class="${e.feita ? 'ok' : agora ? 'agora' : ''}"><i>${e.feita ? certo : ''}</i><div><b>${e.feita ? e.nome : e.falta[0].toUpperCase() + e.falta.slice(1)}</b>${det ? `<small>${det}</small>` : ''}</div><time>${e.em ? quando(e.em) : ''}</time></li>`; }).join('')}</ol>${nomes.length ? `<p class="sm"><span class="mu">Produtos que cadastrou:</span> ${nomes.map(esc).join(', ')}${u.produtos > nomes.length ? ` e mais ${u.produtos - nomes.length}` : ''}</p>` : ''}`;
 }
