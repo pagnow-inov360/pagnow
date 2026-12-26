@@ -4,9 +4,10 @@
 // → o atendente chama "executar" com a resposta do cliente → o banco faz tudo de uma vez (ou nada) → Desfazer por 7 dias.
 // Nunca: estorno, cancelar nota, apagar vendas, dados fiscais, chaves, maquininha, outra empresa, código do sistema.
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { acharLojas } from "./lojas.ts";
 
 export const PASSOS_ACEITOS = {
-  produto_novo: "cadastrar produto: nome, preco (R$), lojas ('todas' ou nomes), codigo_barras, categoria, maior18, unidade (UN/KG), ncm (opcional)",
+  produto_novo: "cadastrar UM produto de teste, só para mostrar como funciona: nome, preco (R$), lojas ('todas' ou nomes), codigo_barras, categoria, maior18, unidade (UN/KG), ncm (opcional)",
   produto_alterar: "mudar produto: produto (nome, código ou id) e o que muda: nome, codigo_barras, categoria, ativo (true/false), maior18, esconder_lista",
   preco: "mudar preço: produto, preco (R$), lojas ('todas' ou nomes). Também põe o produto à venda numa loja onde ele ainda não estava",
   vender_na_loja: "ligar ou tirar o produto do caixa: produto, lojas, vender (true/false)",
@@ -47,16 +48,14 @@ async function lojasDe(c: Ctx, v: unknown): Promise<{ ids?: string[]; nomes?: st
   if (lista.some((x) => norm(x) === "todas" || norm(x) === "todas as lojas")) return { ids: todas.map((l) => l.id), nomes: todas.map((l) => l.nome) };
   const ids: string[] = [], nomes: string[] = [];
   for (const x of lista) {
-    const q = norm(x);
-    let achou = uuidOk(x) ? todas.filter((l) => l.id === x) : todas.filter((l) => norm(l.nome) === q);
-    if (!achou.length) achou = todas.filter((l) => q.split(" ").every((t) => norm(l.nome).includes(t)));
+    const achou = uuidOk(x) ? todas.filter((l) => l.id === x) : acharLojas(todas, x);
     if (achou.length !== 1) return { erro: `Loja "${String(x).slice(0, 40)}" ${achou.length ? "é ambígua" : "não encontrada"}. Lojas: ${todas.map((l) => l.nome).join(", ")}` };
     if (!ids.includes(achou[0].id)) { ids.push(achou[0].id); nomes.push(achou[0].nome); }
   }
   return { ids, nomes };
 }
 
-async function produtoDe(c: Ctx, v: unknown): Promise<{ p?: any; erro?: string }> {
+export async function produtoDe(c: Ctx, v: unknown): Promise<{ p?: any; erro?: string }> {
   const t = String(v ?? "").trim();
   if (t.length < 2) return { erro: "Diga qual produto (nome, código de barras ou produto_id)" };
   const cols = "id, nome, ean, ativo, categoria_id";
@@ -126,7 +125,7 @@ async function passoDe(c: Ctx, x: any): Promise<{ passo?: any; aviso?: string; e
     const maior18 = bool(x.maior18) === true;
     const unidade = norm(x.unidade) === "kg" ? "KG" : "UN";
     const desc = `Cadastrar o produto "${nome}"${ean ? ` (código ${ean})` : " (sem código de barras)"} a ${brl(preco)} em ${lj.nomes!.join(", ")}${cat.nome ? `, categoria ${cat.nome}` : ""}${maior18 ? ", só para maiores de 18" : ""}`;
-    const avisos = [!ncm ? "fica sem NCM: o contador precisa completar antes da nota fiscal desse produto" : "", "fica sem foto até alguém pôr (Painel › Produtos)"].filter(Boolean).join("; ");
+    const avisos = [!ncm ? "fica sem NCM: o contador precisa completar antes da nota fiscal desse produto" : "", "fica sem foto até você mandar uma por aqui"].filter(Boolean).join("; ");
     return { passo: { tipo, nome, ean, preco, lojas: lj.ids, categoria_id: cat.id ?? null, maior18, unidade, ncm: ncm || null, descricao: desc }, aviso: avisos };
   }
 
@@ -199,6 +198,13 @@ export async function planejar(c: Ctx, base: Record<string, unknown>, b: any) {
   if (lista.length > MAX_PASSOS) return { status: 400, r: { erro: `No máximo ${MAX_PASSOS} passos por plano. Divida em mais de um.` } };
   const { count } = await c.db.from("suporte_planos").select("id", { count: "exact", head: true }).eq("empresa_id", c.emp).eq("status", "aguardando").gte("expira_em", new Date().toISOString());
   if ((count ?? 0) >= 5) return { status: 429, r: { erro: "Já há 5 planos esperando autorização nesta empresa. Execute ou cancele antes." } };
+  // Regra de Tom (26/12): o suporte cadastra UM produto de teste para mostrar como funciona; o catálogo é o cliente quem cadastra.
+  const novos = lista.filter((x: any) => String(x?.tipo ?? "").trim() === "produto_novo").length;
+  if (novos) {
+    const { data: feitos } = await c.db.from("suporte_planos").select("passos").eq("empresa_id", c.emp).eq("status", "executado").gte("executado_em", new Date(Date.now() - 30 * 864e5).toISOString());
+    const ja = (feitos ?? []).some((p: any) => (p.passos ?? []).some((x: any) => x.tipo === "produto_novo"));
+    if (novos > 1 || ja) return { status: 409, r: { erro: ja ? "O produto de teste desta empresa já foi cadastrado." : "O suporte cadastra só um produto, de teste.", leia: "Diga isso em uma frase e ensine a pessoa a cadastrar os dela em Painel › Produtos › Novo produto, ou vários de uma vez em Importar e organizar." } };
+  }
   const passos: any[] = [], avisos: string[] = [], erros: string[] = [];
   for (let i = 0; i < lista.length; i++) {
     const r = await passoDe(c, lista[i]);
@@ -211,9 +217,13 @@ export async function planejar(c: Ctx, base: Record<string, unknown>, b: any) {
   const resumo = [`Plano para ${c.empresaNome}:`, ...passos.map((p, i) => `${i + 1}. ${p.descricao}`),
     ...(avisos.length ? ["", "Observações:", ...avisos.map((a) => "• " + a.replace(/^Passo \d+: /, ""))] : []),
     "", `Para autorizar, responda: SIM ${cod}`, `(vale por ${VALIDADE_MIN} minutos; depois de feito, dá para desfazer por 7 dias)`].join("\n");
+  // no WhatsApp vai curto; o resumo completo fica guardado no plano (o Painel mostra)
+  const texto = [passos.length === 1 ? `Vou fazer isto: ${passos[0].descricao}.` : ["Vou fazer isto:", ...passos.map((p, i) => `${i + 1}. ${p.descricao}`)].join("\n"),
+    ...(avisos.length ? [[...new Set(avisos.map((a) => a.replace(/^Passo \d+: /, "")))].join("; ").replace(/^./, (l) => l.toUpperCase()) + "."] : []),
+    `Se estiver certo, responda SIM ${cod}`].join("\n\n");
   const { data, error } = await c.db.from("suporte_planos").insert({ ...base, empresa_id: c.emp, pedido: String(b.pedido ?? "").slice(0, 500) || null, passos, resumo, codigo: cod, expira_em: expira.toISOString() }).select("id").single();
   if (error) return { status: 500, r: { erro: "Não consegui guardar o plano agora. Tente de novo em instantes." } };
-  return { status: 200, r: { ok: true, plano_id: data.id, expira_em: expira.toISOString(), texto_para_cliente: resumo,
+  return { status: 200, r: { ok: true, plano_id: data.id, expira_em: expira.toISOString(), texto_para_cliente: texto,
     leia: "Mande texto_para_cliente ao cliente exatamente como está e espere a resposta. Só chame executar com a resposta que o cliente escreveu (SIM e o código). Nunca responda por ele." } };
 }
 
@@ -244,7 +254,7 @@ export async function executar(c: Ctx, tel: string, b: any, quem: string) {
   const itens = (feito ?? []) as any[];
   const linhas = itens.map((f, i) => `${i + 1}. ${f.feito}${f.codigo ? `\n   Código: ${f.codigo}${f.onde ? ` (usar em ${f.onde})` : ""}` : ""}`);
   return { status: 200, r: { ok: true, plano_id: p.id, feito: itens,
-    texto_para_cliente: ["Pronto, feito:", ...linhas, "", "Se quiser voltar atrás, é só pedir para desfazer (vale por 7 dias)."].join("\n"), por: quem } };
+    texto_para_cliente: [...(linhas.length === 1 ? ["Pronto. " + linhas[0].replace(/^1\. /, "")] : ["Pronto, feito:", ...linhas]), "", "Se quiser voltar atrás, me avisa em até 7 dias."].join("\n"), por: quem } };
 }
 
 export async function desfazer(c: Ctx, b: any, por: string) {

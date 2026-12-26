@@ -18,6 +18,8 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { cnpjDe, cnpjValido, lojasPeloCnpj } from "./cnpj.ts";
 import { avisarEquipe, type Pedido } from "./aviso.ts";
+import { fotoProduto } from "./foto.ts";
+import { acharLojas } from "./lojas.ts";
 import { PASSOS_ACEITOS, cancelar, desfazer, executar, planejar, planos } from "./planos.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -108,9 +110,13 @@ async function lojaDe(emp: string, valor: unknown) {
   const lojas = (await lojasDa(emp)).filter((l) => l.tipo === "loja");
   if (!valor) return { lojas };
   if (uuidOk(valor)) return { lojas: lojas.filter((l) => l.id === valor) };
-  const q = norm(valor);
-  const exato = lojas.filter((l) => norm(l.nome) === q);
-  return { lojas: exato.length ? exato : lojas.filter((l) => q.split(" ").every((t) => norm(l.nome).includes(t))) };
+  return { lojas: acharLojas(lojas, valor) };
+}
+// Vai em toda consulta: o atendente nunca conclui que uma loja não existe só porque ela não teve venda no resultado (26/12, Tríade).
+async function comLojas(emp: string, r: any) {
+  if (!r || r.lojas) return r;
+  const nomes = (await lojasDa(emp)).filter((l) => l.tipo === "loja" && !l.teste).map((l) => l.nome);
+  return { ...r, todas_as_lojas_da_empresa: nomes, sobre_as_lojas: "Esta é a lista completa. Loja que não aparece no resultado só não teve movimento nele: consulte de novo mandando loja." };
 }
 
 // Maquininhas do caixa (19/12): ConnectTEF (Moderninha Smart) é a padrão; Point e Stone podem ser principal ou reserva.
@@ -273,9 +279,12 @@ async function acNotas(emp: string, b: any) {
 }
 
 async function acPagamentos(emp: string, b: any) {
+  const { lojas } = await lojaDe(emp, b.loja);
+  if (b.loja && !lojas.length) return { erro: "Loja não encontrada", precisa_loja: true, lojas: (await lojasDa(emp)).filter((l) => l.tipo === "loja").map((l) => l.nome) };
   const horas = Math.min(Math.max(Number(b.horas) || 24, 1), 72);
   let q = db.from("cobrancas_cartao").select("id, local_id, forma, valor, status, status_detail, erro, venda_gravada, criado_em, estornado_em, bandeira, provedor, atendente_chave_id, cliente_app_id")
     .eq("empresa_id", emp).gte("criado_em", new Date(Date.now() - horas * 3600_000).toISOString()).order("criado_em", { ascending: false }).limit(20);
+  if (b.loja) q = q.in("local_id", lojas.map((l) => l.id));
   if (Number(b.valor_centavos) > 0) q = q.eq("valor", Math.round(Number(b.valor_centavos)));
   const { data } = await q;
   const nomes = new Map((await lojasDa(emp)).map((l) => [l.id, l.nome]));
@@ -381,7 +390,7 @@ Deno.serve(async (req) => {
   const interno = !tel && (SEM_TELEFONE.includes(acao) || !!oc); // atendimento de ocorrência da Bia, sem dono na conversa
   if (!tel && !interno) return json({ erro: "Falta o telefone do WhatsApp de quem está conversando (campo telefone). Para ocorrência da Bia, mande ocorrencia_id." }, 400);
   const quemTel = interno ? "interno" : telefone;
-  const entrada = Object.fromEntries(Object.entries(b).filter(([c]) => !["chave", "telefone", "contato"].includes(c)));
+  const entrada = Object.fromEntries(Object.entries(b).filter(([c]) => !["chave", "telefone", "contato", "foto_b64"].includes(c)));
 
   // limite: 40 chamadas por minuto por número
   const { count } = await db.from("suporte_registros").select("id", { count: "exact", head: true }).eq("chave_id", k.id).eq("telefone", mascara(quemTel)).gte("criado_em", new Date(Date.now() - 60_000).toISOString());
@@ -430,7 +439,7 @@ Deno.serve(async (req) => {
       return json({ erro: "Não consegui consultar agora. Tente de novo em instantes; se repetir, use pedir_ajuda." }, 500);
     }
     await registrar(k, emp, quemTel, acao, entrada, r?.erro ? r : { ok: true }, !r?.erro);
-    return json({ empresa: oc!.entrada?.empresa_nome, ocorrencia_id: oc!.id, ...r }, r?.erro ? 422 : 200);
+    return json({ empresa: oc!.entrada?.empresa_nome, ocorrencia_id: oc!.id, ...await comLojas(emp, r) }, r?.erro ? 422 : 200);
   }
 
   const cnpj = contatos.length ? null : cnpjDe(b.empresa_id, b.cnpj, b.empresa);
@@ -491,7 +500,7 @@ Deno.serve(async (req) => {
   }
 
   // ---------- fazer pelo cliente: plano com autorização pelo WhatsApp ----------
-  if (["planejar", "executar", "desfazer", "cancelar_plano", "planos"].includes(acao)) {
+  if (["planejar", "executar", "desfazer", "cancelar_plano", "planos", "foto_produto"].includes(acao)) {
     const ctx = { db, emp: c.empresa_id, empresaNome: c.empresa_nome, papel: c.papel ?? "gerente" };
     const base = { chave_id: k.id, atendente: k.nome, contato_nome: c.nome, contato_papel: c.papel, telefone: mascara(telefone), tel_chave: tel! };
     let out: { status: number; r: any };
@@ -499,6 +508,7 @@ Deno.serve(async (req) => {
       out = acao === "planejar" ? await planejar(ctx, base, b)
         : acao === "executar" ? await executar(ctx, tel!, b, k.nome)
         : acao === "desfazer" ? await desfazer(ctx, b, `${k.nome} a pedido de ${c.nome}`)
+        : acao === "foto_produto" ? await fotoProduto(ctx, b)
         : acao === "cancelar_plano" ? await cancelar(ctx, b)
         : await planos(ctx, hora);
     } catch (e) {
@@ -506,7 +516,7 @@ Deno.serve(async (req) => {
       return json({ erro: "Não consegui agora. Nada foi alterado. Tente de novo em instantes; se repetir, abra chamado tipo erro_sistema." }, 500);
     }
     const ok = out.status < 300;
-    const res = acao === "planos" ? { planos: out.r.planos?.length ?? 0 } : { ok, plano_id: out.r.plano_id ?? b.plano_id ?? null, erro: out.r.erro, erros: out.r.erros };
+    const res = acao === "planos" ? { planos: out.r.planos?.length ?? 0 } : { ok, plano_id: out.r.plano_id ?? b.plano_id ?? null, erro: out.r.erro, erros: out.r.erros, ...(acao === "foto_produto" ? { produto: out.r.produto, foto_anterior: out.r.foto_anterior } : {}) };
     await registrar(k, c.empresa_id, telefone, acao, entrada, res, ok, { nivel: acao === "planos" ? 0 : 1 });
     return json({ empresa: c.empresa_nome, ...out.r }, out.status);
   }
@@ -524,12 +534,12 @@ Deno.serve(async (req) => {
       case "produto": r = await acProduto(c.empresa_id, b); break;
       case "notas": r = await acNotas(c.empresa_id, b); break;
       case "pagamentos": r = await acPagamentos(c.empresa_id, b); break;
-      default: return json({ erro: "Ação desconhecida", acoes: ["quem", "lojas", "vendas", "produto", "notas", "pagamentos", "chamado", "ocorrencias", "resolver_ocorrencia", "pedir_ajuda", "planejar", "executar", "desfazer", "cancelar_plano", "planos"] }, 400);
+      default: return json({ erro: "Ação desconhecida", acoes: ["quem", "lojas", "vendas", "produto", "notas", "pagamentos", "chamado", "ocorrencias", "resolver_ocorrencia", "pedir_ajuda", "planejar", "executar", "desfazer", "cancelar_plano", "planos", "foto_produto"] }, 400);
     }
   } catch (e) {
     await registrar(k, c.empresa_id, telefone, acao, entrada, { erro: String((e as Error).message ?? e) }, false);
     return json({ erro: "Não consegui consultar agora. Tente de novo em instantes; se repetir, abra chamado tipo erro_sistema." }, 500);
   }
   await registrar(k, c.empresa_id, telefone, acao, entrada, r?.erro ? r : { ok: true }, !r?.erro);
-  return json({ empresa: c.empresa_nome, ...r }, r?.erro ? 422 : 200);
+  return json({ empresa: c.empresa_nome, ...await comLojas(c.empresa_id, r) }, r?.erro ? 422 : 200);
 });
