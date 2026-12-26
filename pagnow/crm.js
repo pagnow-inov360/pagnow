@@ -1,8 +1,8 @@
 // CRM: cada cliente do primeiro contato até o contrato fechado, com anotações e o próximo contato marcado.
 // A etapa vem do banco (equipe_crm): teste, contrato e assinatura andam sozinhos; à mão ficam só a proposta e o perdido.
 import { reais, quando, data, tel, zap, vezes, faltam } from './util.js';
-import { emTeste, venceu, fazerContrato } from './clientes.js?v=4';
-import { selo, recado, trilhaHtml, licenca, ha, SEG } from './testes.js?v=2';
+import { emTeste, venceu, fazerContrato } from './clientes.js?v=5';
+import { selo, recado, trilhaHtml, licenca, ha, SEG } from './testes.js?v=3';
 import { buscarCnpj, cnpjOk, fmtCnpj, fmtTel } from '../gestao/consulta-br.js';
 
 const ETAPAS = [['contato', 'Contato'], ['teste', 'Em teste'], ['proposta', 'Proposta'], ['contrato', 'Contrato'], ['fechado', 'Fechado']];

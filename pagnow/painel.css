@@ -62,6 +62,8 @@ button.kpi:hover{border-color:var(--hl)}.kpi span{font-size:13px;color:var(--mu)
 .tbl td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}.tbl tr:last-child td{border-bottom:0}.tbl small{font-size:12.5px}
 .tbl .fim{text-align:right}.tbl .fim .row{justify-content:flex-end;flex-wrap:nowrap}
 .dados{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.dados span{display:block;font-size:12.5px;color:var(--mu)}.dados b{font-weight:600;overflow-wrap:anywhere}
+#cSup ul{list-style:none;margin:0;padding:0;display:grid}#cSup li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}#cSup li small{display:block}#cSup form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}#cSup .erro:empty{display:none}
+@media(max-width:640px){#cSup form{grid-template-columns:minmax(0,1fr)}}
 .g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;align-items:end}
 /* trilha do teste grátis */
 .passos{display:flex;gap:4px;margin-bottom:6px}.passos i{width:18px;height:6px;border-radius:3px;background:var(--p3)}.passos i.on{background:var(--ok)}
