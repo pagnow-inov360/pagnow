@@ -7,7 +7,8 @@
 // Regras:
 // - A chave é da equipe PagNow (Painel › Configurações › Suporte, só para a equipe). Desligada, corta na hora.
 // - O telefone precisa estar cadastrado pelo dono da empresa em Configurações › Suporte. Só a empresa
-//   desse número aparece; número desconhecido só consegue abrir chamado.
+//   desse número aparece. Número desconhecido abre chamado e, com o CNPJ do contrato, vê só as lojas e o
+//   estado dos caixas (cnpj.ts). Vendas, dinheiro, notas e estoque continuam só para contato cadastrado.
 // - Toda chamada fica registrada em suporte_registros (a empresa vê no Painel).
 // Ocorrências da Bia (09/12): a Bia (atendente do cliente final, chave pna_ da empresa) registra com
 // acao "ocorrencia" o problema que o cliente viu na loja (caixa, maquininha). Fica um chamado
@@ -15,6 +16,7 @@
 // consultam a empresa da ocorrência mandando ocorrencia_id (sem telefone de dono) e fecham com
 // "resolver_ocorrencia" (escrevem a resolução) ou "pedir_ajuda" (vai para Tom).
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { cnpjDe, cnpjValido, lojasPeloCnpj } from "./cnpj.ts";
 import { avisarEquipe, type Pedido } from "./aviso.ts";
 import { PASSOS_ACEITOS, cancelar, desfazer, executar, planejar, planos } from "./planos.ts";
 
@@ -55,6 +57,21 @@ async function contatosDe(tel: string) {
   const { data } = await db.from("suporte_contatos").select("id, nome, papel, empresa_id, empresas(nome_exibicao, razao_social)").eq("tel_chave", tel).eq("ativo", true);
   return (data ?? []).map((c: any) => ({ ...c, empresa_nome: c.empresas?.nome_exibicao || c.empresas?.razao_social || "Empresa" }));
 }
+
+// cliente achado pelo CNPJ (número ainda não cadastrado)
+async function empresaDoCnpj(cnpj: string) {
+  if (!cnpjValido(cnpj)) return null;
+  const f = cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
+  const { data } = await db.from("empresas").select("id, nome_exibicao, razao_social").in("cnpj", [cnpj, f]).limit(2);
+  return data?.length === 1 ? { id: data[0].id as string, nome: (data[0].nome_exibicao || data[0].razao_social || "Empresa") as string } : null;
+}
+// chamado aberto deste número nas últimas 24 h: o atendente sabe o que já registrou
+async function chamadosDe(telefone: string) {
+  const { data } = await db.from("suporte_registros").select("id, tipo_chamado, entrada, criado_em, empresa_id").eq("chamado", true).is("resolvido_em", null)
+    .eq("entrada->>telefone_completo", telefone).gte("criado_em", new Date(Date.now() - 864e5).toISOString()).order("criado_em", { ascending: false }).limit(5);
+  return (data ?? []) as any[];
+}
+const chamadosAbertos = (l: any[]) => l.map((x) => ({ tipo: x.tipo_chamado, resumo: x.entrada?.resumo, aberto_em: hora(x.criado_em) }));
 
 async function registrar(k: any, empresa: string | null, telefone: string, acao: string, entrada: unknown, resultado: unknown, ok = true, extra: Record<string, unknown> = {}) {
   const r = typeof resultado === "object" && resultado ? JSON.stringify(resultado) : String(resultado ?? "");
@@ -397,13 +414,29 @@ Deno.serve(async (req) => {
     return json({ empresa: oc!.entrada?.empresa_nome, ocorrencia_id: oc!.id, ...r }, r?.erro ? 422 : 200);
   }
 
+  const cnpj = contatos.length ? null : cnpjDe(b.empresa_id, b.cnpj, b.empresa);
+  let doCnpj: { id: string; nome: string } | null = null;
+  if (cnpj) {
+    // 5 CNPJs não encontrados em 1 h: para de responder se existe ou não
+    const { count: erros } = await db.from("suporte_registros").select("id", { count: "exact", head: true }).eq("telefone", mascara(telefone)).eq("resultado->>cnpj_encontrado", "false").gte("criado_em", new Date(Date.now() - 3600_000).toISOString());
+    if ((erros ?? 0) < 5) doCnpj = await empresaDoCnpj(cnpj);
+  }
+
   // chamado para a equipe PagNow: vale até para número desconhecido
   if (acao === "chamado") {
     const tipo = TIPOS.includes(b.tipo) ? b.tipo : "outro";
     const resumo = String(b.resumo ?? "").trim().slice(0, 500);
     if (resumo.length < 5) return json({ erro: "Escreva o resumo do problema em resumo" }, 400);
-    const emp = contatos.length === 1 ? contatos[0].empresa_id : contatos.find((c) => c.empresa_id === b.empresa_id)?.empresa_id ?? null;
-    const det = { resumo, empresa_nome: contatos.find((x) => x.empresa_id === emp)?.empresa_nome ?? null, detalhes: String(b.detalhes ?? "").slice(0, 2000), nome: String(b.nome ?? contatos[0]?.nome ?? "").slice(0, 60), telefone_completo: telefone, empresa_informada: String(b.empresa ?? "").slice(0, 80) };
+    const emp = contatos.length === 1 ? contatos[0].empresa_id : contatos.find((c) => c.empresa_id === b.empresa_id)?.empresa_id ?? doCnpj?.id ?? null;
+    const det = { resumo, empresa_nome: contatos.find((x) => x.empresa_id === emp)?.empresa_nome ?? doCnpj?.nome ?? null, contato_confirmado: contatos.length > 0, detalhes: String(b.detalhes ?? "").slice(0, 2000), nome: String(b.nome ?? contatos[0]?.nome ?? "").slice(0, 60), telefone_completo: telefone, empresa_informada: String(b.empresa ?? cnpj ?? "").slice(0, 80) };
+    // mesmo problema, mesma pessoa, nas últimas 2 h: completa o chamado em vez de abrir outro
+    const igual = (await chamadosDe(telefone)).find((x) => x.tipo_chamado === tipo && (!x.empresa_id || !emp || x.empresa_id === emp) && Date.now() - Date.parse(x.criado_em) < 2 * 3600_000);
+    if (igual) {
+      const e = igual.entrada ?? {}, antes = [e.detalhes, e.resumo !== resumo ? `Antes: ${e.resumo}` : ""].filter(Boolean).join("\n");
+      const { error } = await db.from("suporte_registros").update({ empresa_id: igual.empresa_id ?? emp, entrada: { ...e, ...det, detalhes: [det.detalhes, antes].filter(Boolean).join("\n").slice(0, 4000), nome: det.nome || e.nome, empresa_nome: det.empresa_nome ?? e.empresa_nome } }).eq("id", igual.id);
+      if (error) return json({ erro: "O chamado não foi completado agora. O anterior continua aberto." }, 500);
+      return json({ ok: true, chamado_aberto: true, ja_existia: true, aberto_em: hora(igual.criado_em), tipo, mensagem: "O chamado que já estava aberto foi completado. Não abra outro." });
+    }
     const etapa = emp ? (await testeDe(emp))?.parou_em ?? null : null;
     await registrar(k, emp, telefone, "chamado", { ...det, etapa_do_teste: etapa }, { aberto: true }, true, { chamado: true, tipo_chamado: tipo });
     avisar({ tipo: NOME_TIPO[tipo], empresa: det.empresa_nome || det.empresa_informada || "Número não cadastrado", nome: det.nome, telefone, resumo, detalhes: det.detalhes, etapa, atendente: k.nome });
@@ -411,8 +444,23 @@ Deno.serve(async (req) => {
   }
 
   if (!contatos.length) {
-    await registrar(k, null, telefone, acao || "?", entrada, { conhecido: false }, false);
-    return json({ conhecido: false, erro: "Este WhatsApp não está cadastrado no suporte de nenhuma empresa. Só dá para tirar dúvidas gerais ou abrir chamado. Para liberar, o dono cadastra o número no Painel › Configurações › Suporte." }, 403);
+    const chamados = chamadosAbertos(await chamadosDe(telefone));
+    if (doCnpj && ["quem", "lojas"].includes(acao)) {
+      let lojas: any[];
+      try { lojas = lojasPeloCnpj(await acLojas(doCnpj.id)); } catch (e) {
+        await registrar(k, doCnpj.id, telefone, acao, entrada, { erro: String((e as Error).message ?? e) }, false);
+        return json({ erro: "Não consegui consultar agora. Tente de novo em instantes." }, 500);
+      }
+      await registrar(k, doCnpj.id, telefone, acao, entrada, { conhecido: false, cnpj_encontrado: true });
+      return json({
+        conhecido: false, cnpj_encontrado: true, empresa: doCnpj.nome, lojas, chamados_abertos: chamados,
+        leia: "Pergunte se o atendimento é para uma loja específica ou para o sistema (se a pessoa já disse a loja, siga nela). Pode falar das lojas e do estado dos caixas. Vendas, pagamentos, notas e estoque só depois que o PagNow confirmar este contato. pausado: true = não é internet nem defeito; abra chamado comercial.",
+      });
+    }
+    await registrar(k, doCnpj?.id ?? null, telefone, acao || "?", entrada, { conhecido: false, ...(cnpj ? { cnpj_encontrado: !!doCnpj } : {}) }, false);
+    if (doCnpj) return json({ conhecido: false, cnpj_encontrado: true, protegido: true, erro: "Vendas, pagamentos, notas e estoque só abrem para contato confirmado pelo PagNow. Continue resolvendo com o que suporte_lojas mostra e abra chamado tipo pessoa para confirmar o contato." }, 403);
+    if (cnpj) return json({ conhecido: false, cnpj_encontrado: false, chamados_abertos: chamados, erro: "Não achei cliente com esse CNPJ. Peça para conferir o número uma vez; se continuar, siga o atendimento e abra chamado." }, 404);
+    return json({ conhecido: false, precisa_cnpj: true, chamados_abertos: chamados, erro: "Número ainda não confirmado. Peça o CNPJ do contrato e chame suporte_quem de novo com o CNPJ em empresa_id: aparecem as lojas e o estado dos caixas." }, 403);
   }
   let c = contatos[0];
   if (contatos.length > 1) {
@@ -448,7 +496,7 @@ Deno.serve(async (req) => {
       case "quem": {
         const escolheu = contatos.length === 1 || contatos.some((x) => x.empresa_id === b.empresa_id);
         const teste = escolheu ? await testeDe(c.empresa_id) : null;
-        r = { conhecido: true, nome: c.nome, papel: c.papel, empresas: contatos.map((x) => ({ empresa_id: x.empresa_id, nome: x.empresa_nome, papel: x.papel })), atendente: k.nome,
+        r = { conhecido: true, nome: c.nome, papel: c.papel, empresas: contatos.map((x) => ({ empresa_id: x.empresa_id, nome: x.empresa_nome, papel: x.papel })), atendente: k.nome, chamados_abertos: chamadosAbertos(await chamadosDe(telefone)), lojas: escolheu ? (await lojasDa(c.empresa_id)).filter((l) => l.tipo === "loja" && !l.teste).map((l) => l.nome) : [],
         pode: "consultar; e fazer mudanças com plano autorizado pelo cliente (planejar → SIM + código → executar → desfazer)", passos_aceitos: PASSOS_ACEITOS, ...(teste ? { teste_gratis: teste } : {}) }; break; }
       case "lojas": r = await acLojas(c.empresa_id); break;
       case "vendas": r = await acVendas(c.empresa_id, b); break;
