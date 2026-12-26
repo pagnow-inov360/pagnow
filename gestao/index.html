@@ -1666,7 +1666,7 @@ function modalMaquininha(d){const mp=d.mp_terminal_id||'';
   if(r.error||!r.data?.length){E.textContent=r.error?.code==='23505'?'Essa maquininha já está ligada a outro caixa. Tire de lá primeiro.':'Não foi possível salvar'+(r.error?': '+r.error.message:'');E.style.display='block';return}
   fechar();toast(pri==='pagbank'?'Salvo. O caixa passa a usar a Moderninha em até 10 minutos (ou na hora em Administração › Atualizar produtos e preços).':'Maquininhas salvas. O caixa atualiza em até 1 minuto.');telaCx()}}
 function modalQuiosque(d){const lig=!!d.qlig,temPin=!!d.qpin;
- modal(`<h2>Modo quiosque · ${esc(d.nome)}</h2><p class="mu">Prende o tablet no PagNow: ele abre sozinho quando o tablet liga e só sai com o PIN (5 toques no canto superior esquerdo da tela). Vale para o app Android do PagNow.</p>
+ modal(`<h2>Modo quiosque · ${esc(d.nome)}</h2><p class="mu">Prende o tablet no PagNow: ele abre sozinho quando o tablet liga e só sai com o PIN (5 toques na logo da loja › PIN do gerente › Modo quiosque deste tablet). Vale para o app Android do PagNow.</p>
   <label class="opt" style="margin-top:16px"><input type="checkbox" id="qLig" ${lig?'checked':''}><span><b>Quiosque ligado</b><small>Desligado, o tablet volta a ser usado normalmente.</small></span></label>
   <div class="g2" style="margin-top:14px"><label class="f">Tela que abre<select id="qPag"><option value="caixa" ${d.qpag!=='vendedor'?'selected':''}>Autoatendimento</option><option value="vendedor" ${d.qpag==='vendedor'?'selected':''}>Vendedor</option></select></label>
   <label class="f">${temPin?'Novo PIN (opcional)':'PIN do quiosque'}<input id="qPin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="${temPin?'manter o atual':'4 a 6 números'}"></label></div>

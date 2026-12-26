@@ -282,7 +282,7 @@ Opções:
 - **Maquininha de cartão (Mercado Pago):** status, **Procurar maquininhas da conta**, escolher a Point. Ao escolher, ela entra no modo caixa (PDV): **reinicie a maquininha** depois. Precisa estar ligada, com internet e logada na conta MP.
 - **Desativar este aparelho.**
 
-No app Android há também a **área do responsável do quiosque**: 5 toques no **canto superior esquerdo** (ver Parte 2.5).
+A **área do quiosque** fica neste mesmo menu, em **Modo quiosque deste tablet**, e pede o **PIN do quiosque** (ver Parte 2.5).
 
 ## 5.7 Mensagens que o comprador pode ver
 
@@ -660,7 +660,7 @@ Código sem cadastro, produto inativo, sem preço ou fora do portfólio desta lo
 ## Tablet e caixa
 
 **Tela branca ou travada**
-→ Fechar e abrir o app PagNow (no quiosque: 5 toques no canto › PIN › Recarregar o caixa). Vendas pagas não se perdem.
+→ Fechar e abrir o app PagNow (no quiosque: 5 toques na logo › PIN do gerente › Modo quiosque deste tablet › PIN do quiosque › Recarregar o caixa). Vendas pagas não se perdem.
 
 **Produto não aparece ou preço antigo no tablet**
 Mudanças levam até 10 minutos. → Menu do gerente › **Atualizar produtos e preços**. Se ainda faltar: conferir em Painel › Produtos se está ativo e à venda nesta loja, com preço.
@@ -681,7 +681,7 @@ O código serve para qualquer loja da empresa. → Desativar o aparelho no Paine
 → Aguardar 5 minutos. Esqueceu o PIN: Parte 13.5.
 
 **Quiosque: preciso mexer no Wi-Fi**
-→ 5 toques no canto superior esquerdo › PIN › **Ajustes do Android por 5 minutos**. Depois trava sozinho.
+→ Na tela inicial do caixa, 5 toques seguidos na **logo da loja** › PIN do gerente › **Modo quiosque deste tablet** › PIN do quiosque › **Ajustes do Android por 5 minutos**. Esse botão abre as configurações do próprio tablet, onde fica o Wi-Fi. Depois de 5 minutos o caixa volta sozinho para a tela, travado de novo; se não deu tempo, é só repetir.
 
 **Quiosque: esqueci o PIN do quiosque**
 → Trocar pelo Painel (Caixas › Quiosque). O tablet precisa de internet para receber.
