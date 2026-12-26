@@ -2,7 +2,7 @@
 // As chaves dos atendentes e os chamados de todas as empresas ficam no painel do PagNow (pagnow/suporte.js).
 const ACAO = { quem: 'Identificou o contato', lojas: 'Lojas e caixas', vendas: 'Vendas', produto: 'Produto', notas: 'Notas fiscais', pagamentos: 'Pagamentos', chamado: 'Chamado para a equipe', ocorrencia: 'Aviso da Bia (cliente na loja)', ocorrencias: 'Viu ocorrências abertas', resolver_ocorrencia: 'Resolveu ocorrência', pedir_ajuda: 'Pediu ajuda à equipe', planejar: 'Montou um plano', executar: 'Fez o plano autorizado', desfazer: 'Desfez um plano', cancelar_plano: 'Cancelou um plano', planos: 'Viu os planos' };
 const SIT = { aguardando: ['Esperando o SIM', 'warn'], executado: ['Feito', 'ok'], desfeito: ['Desfeito', ''], cancelado: ['Cancelado', ''], expirado: ['Venceu sem resposta', ''], falhou: ['Não foi feito', 'bad'] };
-const TIPO = { erro_sistema: 'Erro do sistema', dinheiro: 'Dinheiro', loja_parada: 'Loja parada', pessoa: 'Pediu uma pessoa', comercial: 'Comercial', ocorrencia_loja: 'Ocorrência na loja', outro: 'Outro' };
+const TIPO = { atendimento: 'Em atendimento', erro_sistema: 'Erro do sistema', dinheiro: 'Dinheiro', loja_parada: 'Loja parada', pessoa: 'Pediu uma pessoa', comercial: 'Comercial', ocorrencia_loja: 'Ocorrência na loja', outro: 'Outro' };
 const quando = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const telBonito = t => { const d = String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : t; };
 const faltaTabela = e => /does not exist|não existe|schema cache/i.test(e?.message || '');

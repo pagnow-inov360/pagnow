@@ -29,7 +29,7 @@ export function carta(p: Pedido) {
 
 export async function avisarEquipe(db: SupabaseClient, p: Pedido) {
   try {
-    const { count } = await db.from("suporte_registros").select("id", { count: "exact", head: true }).in("acao", ["chamado", "pedir_ajuda"]).gte("criado_em", new Date(Date.now() - 3600_000).toISOString());
+    const { count } = await db.from("suporte_registros").select("id", { count: "exact", head: true }).in("acao", ["chamado", "pedir_ajuda"]).or("tipo_chamado.is.null,tipo_chamado.neq.atendimento").gte("criado_em", new Date(Date.now() - 3600_000).toISOString());
     if ((count ?? 0) > POR_HORA) return;
     const { data } = await db.rpc("email_segredo");
     const c = Array.isArray(data) ? data[0] : data;
