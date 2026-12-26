@@ -67,8 +67,10 @@ async function empresaDoCnpj(cnpj: string) {
 }
 // Um chamado por conversa: abre no primeiro contato e tudo é anotado nele (24 h, até a equipe resolver).
 // "atendimento" = Caio ou Téo cuidando; vira erro_sistema, dinheiro etc. quando precisa da equipe.
+// número curto para o cliente, tirado do id (a mesma conta está em pagnow/suporte.js)
+const numeroDe = (id: string) => String(parseInt(id.slice(0, 8), 16) % 1_000_000).padStart(6, "0");
 async function chamadoAberto(telefone: string) {
-  const { data } = await db.from("suporte_registros").select("id, numero, tipo_chamado, entrada, criado_em, empresa_id").eq("acao", "chamado").eq("chamado", true).is("resolvido_em", null)
+  const { data } = await db.from("suporte_registros").select("id, tipo_chamado, entrada, criado_em, empresa_id").eq("acao", "chamado").eq("chamado", true).is("resolvido_em", null)
     .eq("entrada->>telefone_completo", telefone).gte("criado_em", new Date(Date.now() - 864e5).toISOString()).order("criado_em", { ascending: false }).limit(1).maybeSingle();
   return data as any;
 }
@@ -84,11 +86,11 @@ async function chamadoDaConversa(k: any, telefone: string, emp: { id: string; no
   const { data, error } = await db.from("suporte_registros").insert({
     empresa_id: emp?.id ?? null, chave_id: k.id, atendente: k.nome, telefone: mascara(telefone), acao: "chamado", nivel: 0, ok: true, chamado: true, tipo_chamado: "atendimento",
     entrada: { resumo: "Atendimento em andamento", nome: nome.slice(0, 60), telefone_completo: telefone, empresa_nome: emp?.nome ?? null, andamento: [] }, resultado: { aberto: true },
-  }).select("id, numero, tipo_chamado, entrada, criado_em, empresa_id").single();
+  }).select("id, tipo_chamado, entrada, criado_em, empresa_id").single();
   if (error) { console.error("chamado da conversa", error.message); return null; }
   return { ...(data as any), novo: true };
 }
-const verChamado = (c: any) => c ? { numero: c.numero, aberto_em: hora(c.criado_em), acabou_de_abrir: !!c.novo, anotado: (c.entrada?.andamento ?? []).slice(-5).map((a: any) => a.texto) } : null;
+const verChamado = (c: any) => c ? { numero: numeroDe(c.id), aberto_em: hora(c.criado_em), acabou_de_abrir: !!c.novo, anotado: (c.entrada?.andamento ?? []).slice(-5).map((a: any) => a.texto) } : null;
 
 async function registrar(k: any, empresa: string | null, telefone: string, acao: string, entrada: unknown, resultado: unknown, ok = true, extra: Record<string, unknown> = {}) {
   const r = typeof resultado === "object" && resultado ? JSON.stringify(resultado) : String(resultado ?? "");
@@ -458,8 +460,8 @@ Deno.serve(async (req) => {
       entrada: { ...e, resumo, nome, empresa_nome: empresa?.nome ?? e.empresa_nome ?? null, empresa_informada: cnpj ?? e.empresa_informada ?? "", contato_confirmado: contatos.length > 0, etapa_do_teste: etapa, andamento: [...(e.andamento ?? []), { quando: hora(new Date().toISOString()), texto }].slice(-40) },
     }).eq("id", c.id);
     if (error) return json({ erro: "Não consegui anotar agora. Continue o atendimento e tente de novo depois." }, 500);
-    if (novoTipo !== c.tipo_chamado) avisar({ tipo: `${NOME_TIPO[novoTipo]} · chamado ${c.numero}`, empresa: empresa?.nome || e.empresa_nome || cnpj || "Número não confirmado", nome, telefone, resumo, detalhes, etapa, atendente: k.nome });
-    return json({ ok: true, chamado: c.numero, anotado: true, mensagem: "Anotado no chamado desta conversa. Não comente isso com o cliente." });
+    if (novoTipo !== c.tipo_chamado) avisar({ tipo: `${NOME_TIPO[novoTipo]} · chamado ${numeroDe(c.id)}`, empresa: empresa?.nome || e.empresa_nome || cnpj || "Número não confirmado", nome, telefone, resumo, detalhes, etapa, atendente: k.nome });
+    return json({ ok: true, chamado: numeroDe(c.id), anotado: true, mensagem: "Anotado no chamado desta conversa. Não comente isso com o cliente." });
   }
 
   if (!contatos.length) {
