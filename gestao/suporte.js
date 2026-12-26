@@ -20,7 +20,7 @@ async function contatos(C) {
   const dono = S.papel === 'dono';
   const { data, error } = await C.sb.from('suporte_contatos').select('id,nome,telefone,papel,criado_em').eq('empresa_id', S.emp.id).eq('ativo', true).order('nome');
   if (!$('#supContatos')) return;
-  const topo = `<h2 style="font-size:18px">Contatos do suporte</h2><p class="mu sm">Caio e Téo, do suporte PagNow no WhatsApp, só consultam e ajudam quem estiver nesta lista. Outro número consegue tirar dúvidas gerais, mas não vê nada da sua empresa.</p>`;
+  const topo = `<h2 style="font-size:18px">Contatos do suporte</h2><p class="mu sm">Quem da sua empresa pode falar com o suporte do PagNow no WhatsApp e consultar os dados da conta: donos e gerentes. Outro número tira dúvidas do sistema, mas não vê nada da sua empresa. Não cadastre aqui quem compra na loja: o atendimento aos seus clientes é outro canal.</p>`;
   if (error) { box.innerHTML = topo + `<p class="mu sm">${faltaTabela(error) ? 'O suporte está sendo ligado no servidor. Volte em alguns minutos.' : esc(error.message)}</p>`; return; }
   box.innerHTML = topo + (data.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Nome</th><th>WhatsApp</th><th>Papel</th><th></th></tr></thead><tbody>${data.map(c => `<tr>
       <td><b>${esc(c.nome)}</b></td><td class="num">${esc(telBonito(c.telefone))}</td><td>${c.papel === 'dono' ? 'Dono' : 'Gerente'}</td>

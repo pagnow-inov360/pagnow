@@ -1,7 +1,7 @@
 // Testes grátis: quem se cadastrou pelo site, o que já fez no sistema, quando mexeu pela última vez e em que etapa parou.
 // A regra da trilha fica no banco (teste_trilha), a mesma que o suporte usa. Ela já deixa de fora os produtos e as vendas que o cadastro cria sozinho.
 import { quando, tel, zap, vezes } from './util.js';
-import { situacao, emTeste, venceu } from './clientes.js?v=4';
+import { situacao, emTeste, venceu } from './clientes.js?v=5';
 
 const dia = t => new Date(t).setHours(0, 0, 0, 0);
 export const ha = t => { const d = Math.max(0, Math.round((dia(Date.now()) - dia(t)) / 864e5)); return d === 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`; };
@@ -51,7 +51,7 @@ export async function telaTestes(C, el) {
       <td class="num">${u ? `<small class="mu soc">Última atualização</small><b>${quando(u.ultima.em)}</b><br><small class="mu">${u.ultima.oque}, ${ha(u.ultima.em)}</small>` : '<span class="mu">Sem registro</span>'}</td>
       <td>${u ? `<div class="passos" role="img" aria-label="${n} de ${u.etapas.length} etapas feitas">${u.etapas.map(e => `<i class="${e.feita ? 'on' : ''}"></i>`).join('')}</div><small>${u.atual ? `<span class="mu">Falta:</span> ${u.atual.falta}` : 'Chegou ao fim da trilha'}</small>` : '<span class="mu">Sem registro</span>'}</td>
       <td class="fim"><div class="row">${btZap(C, t, u)}<button class="btn sm" data-abre>Ver trilha</button></div></td>`; },
-    abrir: t => import('./crm.js?v=1').then(m => m.abrirDoTeste(C, t, () => { if (el.isConnected) telaTestes(C, el); })).catch(e => C.toast(e.message)),
+    abrir: t => import('./crm.js?v=2').then(m => m.abrirDoTeste(C, t, () => { if (el.isConnected) telaTestes(C, el); })).catch(e => C.toast(e.message)),
     vazio: 'Ninguém começou um teste ainda. O link do teste está no site e no botão acima.',
   });
 }
