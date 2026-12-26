@@ -15,6 +15,7 @@
 // consultam a empresa da ocorrência mandando ocorrencia_id (sem telefone de dono) e fecham com
 // "resolver_ocorrencia" (escrevem a resolução) ou "pedir_ajuda" (vai para Tom).
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { avisarEquipe, type Pedido } from "./aviso.ts";
 import { PASSOS_ACEITOS, cancelar, desfazer, executar, planejar, planos } from "./planos.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -96,6 +97,28 @@ function maquininhasDo(d: any) {
     maquininha_reserva: ordem.filter((k) => k !== usada && ligadas[k]).map((k) => `${NOME_MAQ[k]} ${ligadas[k]}`),
     ...(escolhida && usada && usada !== escolhida ? { aviso_maquininha: `A escolhida no Painel (${NOME_MAQ[escolhida] ?? escolhida}) não está ligada a este caixa; as cobranças de cartão vão para a reserva.` } : {}),
   };
+}
+
+// Teste grátis: em que etapa da trilha a pessoa parou. A regra é a do banco (teste_trilha), a mesma do painel da equipe.
+async function testeDe(emp: string) {
+  const { data: t, error } = await db.rpc("teste_trilha", { p_empresa: emp });
+  if (error) { console.error("teste_trilha", error.message); return null; }
+  if (!t || !["teste", "vencida"].includes(t.licenca)) return null; // já assinou ou não veio do teste
+  const etapas = (t.etapas ?? []) as any[];
+  return {
+    ambiente: t.modo === "simulado" ? "demonstração (produtos e vendas de exemplo)" : "loja de verdade",
+    situacao: t.licenca === "vencida" ? "teste terminou" : "teste em andamento", termina_em: hora(t.teste_ate),
+    ja_fez: etapas.filter((e) => e.feita).map((e) => e.nome),
+    parou_em: t.atual ? t.atual.falta : null, oferecer_ajuda_para: t.atual ? t.atual.ajuda : null,
+    ultima_atividade: t.ultima?.em ? `${t.ultima.oque} (${hora(t.ultima.em)})` : null, dias_sem_mexer: t.dias ?? null,
+  };
+}
+
+// avisa a equipe sem fazer o atendente esperar
+const NOME_TIPO: Record<string, string> = { erro_sistema: "Erro do sistema", dinheiro: "Dinheiro", loja_parada: "Loja parada", pessoa: "Pediu uma pessoa", comercial: "Comercial", outro: "Precisa de você" };
+function avisar(p: Pedido) {
+  const t = avisarEquipe(db, p);
+  (globalThis as any).EdgeRuntime?.waitUntil?.(t);
 }
 
 // ---------- ações (todas só leem) ----------
@@ -350,6 +373,7 @@ Deno.serve(async (req) => {
       : { ...(oc.resultado ?? {}), status: "pediu_ajuda", pedido_de_ajuda: texto, pedido_por: k.nome, pedido_em: hora(agora) };
     await db.from("suporte_registros").update({ resultado: res, ...(acao === "resolver_ocorrencia" ? { resolvido_em: agora } : {}) }).eq("id", oc.id);
     await registrar(k, oc.empresa_id, quemTel, acao, entrada, { ocorrencia_id: oc.id });
+    if (acao === "pedir_ajuda") avisar({ tipo: "Ocorrência na loja", empresa: oc.entrada?.empresa_nome ?? "Empresa", resumo: [oc.entrada?.loja, oc.entrada?.resumo].filter(Boolean).join(": "), detalhes: texto, atendente: k.nome });
     return json({ ok: true, ocorrencia_id: oc.id, situacao: res.status, mensagem: acao === "resolver_ocorrencia" ? "Resolução registrada no relatório." : "Pedido de ajuda registrado para Tom." });
   }
   if (interno) {
@@ -380,7 +404,9 @@ Deno.serve(async (req) => {
     if (resumo.length < 5) return json({ erro: "Escreva o resumo do problema em resumo" }, 400);
     const emp = contatos.length === 1 ? contatos[0].empresa_id : contatos.find((c) => c.empresa_id === b.empresa_id)?.empresa_id ?? null;
     const det = { resumo, empresa_nome: contatos.find((x) => x.empresa_id === emp)?.empresa_nome ?? null, detalhes: String(b.detalhes ?? "").slice(0, 2000), nome: String(b.nome ?? contatos[0]?.nome ?? "").slice(0, 60), telefone_completo: telefone, empresa_informada: String(b.empresa ?? "").slice(0, 80) };
-    await registrar(k, emp, telefone, "chamado", det, { aberto: true }, true, { chamado: true, tipo_chamado: tipo });
+    const etapa = emp ? (await testeDe(emp))?.parou_em ?? null : null;
+    await registrar(k, emp, telefone, "chamado", { ...det, etapa_do_teste: etapa }, { aberto: true }, true, { chamado: true, tipo_chamado: tipo });
+    avisar({ tipo: NOME_TIPO[tipo], empresa: det.empresa_nome || det.empresa_informada || "Número não cadastrado", nome: det.nome, telefone, resumo, detalhes: det.detalhes, etapa, atendente: k.nome });
     return json({ ok: true, chamado_aberto: true, tipo, mensagem: "Chamado registrado para a equipe PagNow." });
   }
 
@@ -419,8 +445,11 @@ Deno.serve(async (req) => {
   let r: any;
   try {
     switch (acao) {
-      case "quem": r = { conhecido: true, nome: c.nome, papel: c.papel, empresas: contatos.map((x) => ({ empresa_id: x.empresa_id, nome: x.empresa_nome, papel: x.papel })), atendente: k.nome,
-        pode: "consultar; e fazer mudanças com plano autorizado pelo cliente (planejar → SIM + código → executar → desfazer)", passos_aceitos: PASSOS_ACEITOS }; break;
+      case "quem": {
+        const escolheu = contatos.length === 1 || contatos.some((x) => x.empresa_id === b.empresa_id);
+        const teste = escolheu ? await testeDe(c.empresa_id) : null;
+        r = { conhecido: true, nome: c.nome, papel: c.papel, empresas: contatos.map((x) => ({ empresa_id: x.empresa_id, nome: x.empresa_nome, papel: x.papel })), atendente: k.nome,
+        pode: "consultar; e fazer mudanças com plano autorizado pelo cliente (planejar → SIM + código → executar → desfazer)", passos_aceitos: PASSOS_ACEITOS, ...(teste ? { teste_gratis: teste } : {}) }; break; }
       case "lojas": r = await acLojas(c.empresa_id); break;
       case "vendas": r = await acVendas(c.empresa_id, b); break;
       case "produto": r = await acProduto(c.empresa_id, b); break;

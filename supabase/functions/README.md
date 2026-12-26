@@ -15,3 +15,7 @@ Chaves e abertura da venda: Painel › Configurações › Assinatura. Webhook: 
 
 `email` (sem verificação de JWT; a função confere login, `kit_admins` e código do celular): envia o código dos contratos por
 suporte@inov360.com.br (Titan, SMTP 465). Senha no Vault, cadastrada em `pagnow/` › Cobrança e preço.
+
+`suporte` (sem verificação de JWT; a função confere a chave do atendente): Caio e Téo, do INOV Chat. `quem` devolve também
+`teste_gratis`, com a etapa da trilha onde a pessoa parou (`teste_trilha`, no banco). Chamado e pedido de ajuda avisam por
+e-mail quem está em `kit_admins`, com o link do WhatsApp do cliente. O WhatsApp do cadastro do teste vira contato sozinho.
