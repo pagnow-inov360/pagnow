@@ -1,5 +1,5 @@
-// Clientes (todas as empresas que usam o PagNow) e quem se cadastrou no teste grátis.
-import { so, reais, quando, data, tel, zap, vezes, faltam } from './util.js';
+// Clientes: todas as empresas que usam o PagNow. Quem está no teste grátis fica em testes.js.
+import { reais, quando, data, tel, zap, vezes, faltam } from './util.js';
 import { fmtCnpj, cnpjOk } from '../gestao/consulta-br.js';
 
 export const venceu = c => c.licenca === 'vencida' || (c.licenca === 'teste' && faltam(c.teste_ate) <= 0);
@@ -48,22 +48,4 @@ function ficha(C, c, depois) {
   if ($('#cSusp')) $('#cSusp').onclick = e => { if (confirm(`Suspender ${c.nome}?\n\nOs caixas param de vender na hora e o Painel do cliente fecha. Nada é apagado, e Liberar o sistema devolve tudo.`)) agir(e.target, 'suspender', null, 'Cliente suspenso'); };
   if ($('#cCtr')) $('#cCtr').onclick = () => fazerContrato(C, { cliente_doc: cnpjOk(c.cnpj) ? fmtCnpj(c.cnpj) : '', cliente_nome: c.razao_social, cliente_rep: c.contato, cliente_email: c.email, cliente_whats: tel(c.whats), caixas: c.caixas || 1 });
 }
-const fazerContrato = (C, ini) => import('./contratos.js?v=6').then(m => m.contratoPara(C, ini)).catch(e => C.toast(e.message));
-
-export async function telaTestes(C, el) {
-  const { esc } = C, lista = await C.rpc('equipe_testes'), url = new URL('../teste/', location.href).href;
-  el.innerHTML = C.cab('Testes grátis', 'Quem criou uma conta de teste pelo site. Fale com a pessoa enquanto o teste está valendo.', '<button class="btn" id="tLink">Copiar o link do teste</button>') + '<div class="card" id="tLista"></div>';
-  el.querySelector('#tLink').onclick = () => C.copiar(url);
-  const sit = t => t.licenca ? situacao(t) : ['Conta apagada', ''];
-  C.tabela(el.querySelector('#tLista'), {
-    chave: 'testes', dados: lista, um: 'cadastro', muitos: 'cadastros', busca: t => [t.nome, t.empresa, t.email, tel(t.telefone), t.segmento].join(' '),
-    filtros: [['valendo', 'Teste valendo', emTeste], ['fim', 'Teste terminou', venceu], ['virou', 'Virou cliente', t => t.licenca === 'ativa']],
-    ordens: [['novo', 'Mais novos', (a, b) => b.criado_em.localeCompare(a.criado_em)], ['fim', 'Termina antes', (a, b) => (a.teste_ate || '9').localeCompare(b.teste_ate || '9')], ['nome', 'Nome', (a, b) => (a.nome || '').localeCompare(b.nome || '')]],
-    colunas: ['Pessoa', 'Situação', 'Tipo', 'Cadastro', ''],
-    linha: t => { const [s, k] = sit(t); return `<td><b>${esc(t.nome || t.email)}</b><br><small class="mu">${esc([t.empresa, tel(t.telefone)].filter(Boolean).join(' · '))}</small></td><td><span class="pill ${k}">${t.licenca === 'ativa' ? 'Virou cliente' : s}</span></td>
-      <td>${t.modo === 'simulado' ? 'Demonstração' : 'Loja real'}<br><small class="mu">${esc(t.segmento || '')}</small></td><td class="num"><small>${quando(t.criado_em)}</small></td>
-      <td class="fim"><div class="row">${t.telefone ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(zap(t.telefone, `Olá, ${String(t.nome || '').split(' ')[0]}! Aqui é do PagNow. Vi que você começou o teste grátis. Posso ajudar em alguma coisa?`))}">WhatsApp</a>` : ''}<button class="btn sm" data-c>Fazer contrato</button></div></td>`; },
-    ligar: (tr, t) => { tr.querySelector('[data-c]').onclick = () => fazerContrato(C, { cliente_nome: t.empresa, cliente_rep: t.nome, cliente_email: t.email, cliente_whats: tel(t.telefone) }); },
-    vazio: 'Ninguém começou um teste ainda. O link do teste está no site e no botão acima.',
-  });
-}
+export const fazerContrato = (C, ini) => import('./contratos.js?v=6').then(m => m.contratoPara(C, ini)).catch(e => C.toast(e.message));
