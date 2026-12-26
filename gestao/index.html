@@ -532,7 +532,7 @@ function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.na
 
 // ---------- agente "Configurar minha loja" (arquivo próprio, carregado só quando abre a tela) ----------
 const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,precoSugerido,regra,lojas,carregar,render,
- ir:t=>ir(t),setFiltroProd:k=>{PR.filtroPend=k;PR.pag=0;if(LST.prod){LST.prod.chip=k;LST.prod.q=''}},setDiaVendas:d=>{VD.dia=d},setLocalEstoque:id=>{EST_LOCAL=id},setLojaAbs:id=>{ABS_LOJA=id},verSugestoesMM:()=>{AB.vista='sug'},contarAcoes:n=>{const e=$('#navAcoes');if(e){e.hidden=!n;e.textContent=n>99?'99+':n}},novoProduto:()=>prEditar(null),editarProduto:id=>prEditar(id),gerarCodigo,apiPag,apiNf,cartaoMp,cartaoNf,
+ ir:t=>ir(t),setFiltroProd:k=>{PR.filtroPend=k;PR.pag=0;if(LST.prod){LST.prod.chip=k;LST.prod.q=''}},setDiaVendas:d=>{VD.dia=d},setLocalEstoque:id=>{EST_LOCAL=id},setLojaAbs:id=>{ABS_LOJA=id},verSugestoesMM:()=>{AB.vista='sug'},contarAcoes:n=>{const e=$('#navAcoes');if(e){e.hidden=!n;e.textContent=n>99?'99+':n}},novoProduto:()=>prEditar(null),editarProduto:id=>prEditar(id),gerarCodigo,novaLoja,apiPag,apiNf,cartaoMp,cartaoNf,
  abrirAssistente:async e=>{const m=await import('./assistente.js?v=4');m.abrirAssistente(ctxBeep(),e)},resumoAssistente:async()=>{const m=await import('./assistente.js?v=3');return m.resumoAssistente(ctxBeep())}});
 // conta nova (sem produtos): abre os primeiros passos sozinho
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
@@ -1545,8 +1545,8 @@ function abLote(L){const F=AB.ctl?AB.ctl.aplicar():L;if(!F.length)return toast('
 
 // ---------- tela: caixas ----------
 async function telaCx(){const M=$('#main');
- M.innerHTML=`<div class="head"><div><h1>Caixas</h1><p>Aparelhos ativados em cada loja. Gere um código para ativar um caixa novo.</p></div><div class="row" style="gap:8px;flex-wrap:nowrap">${S.papel==='dono'?'<button class="btn" id="cxAtuApp">Atualizar app dos tablets</button>':''}<button class="btn pri" id="novoCx">+ Ativar caixa novo</button></div></div><div id="cCorpo"><p class="vazio">Carregando…</p></div>`;
- $('#novoCx').onclick=gerarCodigo;
+ M.innerHTML=`<div class="head"><div><h1>Caixas</h1><p>Lojas e aparelhos ativados em cada uma. Crie uma loja nova ou gere um código para ativar um caixa.</p></div><div class="row" style="gap:8px">${S.papel==='dono'?'<button class="btn" id="cxAtuApp">Atualizar app dos tablets</button><button class="btn" id="novaLoja">+ Nova loja</button>':''}<button class="btn pri" id="novoCx">+ Ativar caixa novo</button></div></div><div id="cCorpo"><p class="vazio">Carregando…</p></div>`;
+ $('#novoCx').onclick=gerarCodigo;if($('#novaLoja'))$('#novaLoja').onclick=novaLoja;
  const lerCx=c=>sb.from('dispositivos').select(c).eq('empresa_id',S.emp.id).order('ativo',{ascending:false}).order('ultimo_sinal',{ascending:false,nullsFirst:false});
  // se o banco ainda não tem a coluna do quiosque, a lista de caixas continua abrindo
  const colCx='id,nome,local_id,ultimo_sinal,ativo,ativado_em,tipo,qlig:quiosque->ligado,qpin:quiosque->tem_pin,qpag:quiosque->>pagina,qem:quiosque->>atualizado,qtrava:trava->ligada,tq:tela->info->q,mp_terminal_id,stone_serial,connecttef_smartpos,maquininha_principal';
@@ -1756,6 +1756,8 @@ async function listaContingencias(){const C=$('#cCont');if(!C)return;const {data
  const nome=id=>S.locais.find(l=>l.id===id)?.nome||'—';
  C.innerHTML=`<table class="tbl"><thead><tr><th>Loja</th><th>Caiu</th><th>Voltou</th><th class="n">Duração</th><th class="n">Vendas no app</th></tr></thead><tbody>${data.map(c=>{const vs=vendas.filter(v=>v.local_id===c.local_id&&v.finalizada_em>=c.inicio&&(!c.fim||v.finalizada_em<=c.fim)),t=vs.reduce((a,v)=>a+v.total,0);
   return `<tr><td><b>${esc(nome(c.local_id))}</b><span class="mu" style="display:block;font-size:12px">${c.dispositivo_id?'Caixa '+esc(c.dispositivos?.nome||''):'Todos os caixas'}</span></td><td class="num">${hm(c.inicio)}</td><td>${c.fim?`<span class="num">${hm(c.fim)}</span>`:'<span class="pill warn">Ainda sem internet</span>'}</td><td class="n num">${duracao(c.inicio,c.fim)}</td><td class="n num">${vs.length?`${vs.length} · <b>${brl(t)}</b>`:'<span class="mu">0</span>'}</td></tr>`}).join('')||'<tr><td colspan="5" class="vazio">Nenhuma queda registrada.</td></tr>'}</tbody></table>`}
+// Nova loja com mix, preços e configuração de uma loja modelo (só o dono). Depois de criar, a tela de Caixas recarrega.
+async function novaLoja(){try{const m=await import('./nova-loja.js?v=1');await m.abrirNovaLoja({...ctxBeep(),depois:()=>{if(S.tela==='cx')telaCx()}})}catch(e){toast('Não foi possível abrir: '+e.message)}}
 async function gerarCodigo(){const {data:{session}}=await sb.auth.getSession();const r=await fetch(SB_URL+'/functions/v1/gestao',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+session.access_token},body:JSON.stringify({acao:'gerar_ativacao'})});const j=await r.json();if(!r.ok)return toast(j.erro||'Não foi possível gerar');
  const link=`${BASE}#c=${j.codigo}`;let qr='';try{const {default:Q}=await import('../vendor/qr-esm.js');const q=Q(0,'M');q.addData(link);q.make();qr=q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){}
  modal(`<h2>Código para ativar um caixa</h2><p class="mu">Leia o QR com a câmera do tablet ou do celular: ele abre o caixa com o código preenchido. Vale uma vez, até ${new Date(j.expira_em).toLocaleString('pt-BR')}.</p>
