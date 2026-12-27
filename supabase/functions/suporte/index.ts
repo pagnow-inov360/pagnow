@@ -271,7 +271,7 @@ async function acProduto(emp: string, b: any) {
   const ids = prods.map((p) => p.id);
   const lojas = await lojasDa(emp);
   const [{ data: precos }, { data: saldos }, { data: cats }] = await Promise.all([
-    db.from("precos_local").select("produto_id, local_id, preco, ativo_no_mix").in("produto_id", ids),
+    db.from("precos_local").select("produto_id, local_id, preco, ativo_no_mix, estoque_min, estoque_max").in("produto_id", ids),
     db.from("saldos_estoque").select("produto_id, local_id, saldo").in("produto_id", ids),
     db.from("categorias").select("id, nome").eq("empresa_id", emp),
   ]);
@@ -286,7 +286,7 @@ async function acProduto(emp: string, b: any) {
         const pr = (precos ?? []).find((x: any) => x.produto_id === p.id && x.local_id === l.id);
         const s = (saldos ?? []).find((x: any) => x.produto_id === p.id && x.local_id === l.id);
         if (!pr && !s) return null;
-        return { loja: nomeLoja.get(l.id), preco: pr ? brl(pr.preco) : "sem preço", a_venda: !!(pr && pr.ativo_no_mix && p.ativo), saldo: s ? Number(s.saldo) : 0 };
+        return { loja: nomeLoja.get(l.id), preco: pr ? brl(pr.preco) : "sem preço", a_venda: !!(pr && pr.ativo_no_mix && p.ativo), saldo: s ? Number(s.saldo) : 0, minimo: pr?.estoque_min == null ? "não definido" : Number(pr.estoque_min), maximo: pr?.estoque_max == null ? "não definido" : Number(pr.estoque_max) };
       }).filter(Boolean),
     })),
   };
