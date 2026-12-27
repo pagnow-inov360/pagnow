@@ -203,7 +203,7 @@ Aparelhos ativados em cada loja: nome, situação (online, sem sinal há X, desa
 - **Kits de fábrica** (só equipe PagNow).
 
 ### App do cliente
-Ver Parte 7. Por loja: **QR da loja** (imprimir cartaz "Compre e consulte pelo celular") e **Pagamento no app**: 1. Apenas consulta · 2. Aceita pagamento · 3. Aceita pagamento de clientes selecionados · 4. Aceita pagamento com sistema offline. Também: **Clientes cadastrados** (liberar compra individual, desbloquear quem errou a senha), **Vendas travadas** (registrar uma venda para o cliente pagar no app; cancelar), **Pedidos dos moradores** (produtos esgotados em que o cliente tocou "Avise-me").
+Ver Parte 7. Por loja: **QR da loja** (botão **Imprimir imagem**: "Compre e consulte pelo celular") e **Pagamento no app**: 1. Apenas consulta · 2. Aceita pagamento · 3. Aceita pagamento de clientes selecionados · 4. Aceita pagamento com sistema offline. Também: **Clientes cadastrados** (liberar compra individual, desbloquear quem errou a senha), **Vendas travadas** (registrar uma venda para o cliente pagar no app; cancelar), **Pedidos dos moradores** (produtos esgotados em que o cliente tocou "Avise-me").
 
 ### Anúncios
 Espaço para parceiros no app do cliente e na tela do caixa (parado e embaixo dos produtos no carrinho). **Anunciantes** (nome, segmento, CNPJ/CPF, contato, WhatsApp). **Campanhas**: arte (imagem ou vídeo até 50 MB), título, texto, link https, texto do botão, datas, valor mensal, cupom, onde aparece, lojas, prévia. Pausar, Colocar no ar, **Relatório** (link para o anunciante, abrir ou enviar no WhatsApp), Encerrar. **Oferta da loja**: promoção própria no mesmo espaço, sem receita. Indicadores: no ar, receita mensal, visualizações e cliques de 30 dias.
@@ -220,7 +220,7 @@ Monta o cadastro a partir das **notas de compra** (XMLs ou .zip, ou "Usar as not
 
 ### Configurações
 - **Câmera de segurança do caixa:** Só intercorrências (canceladas, abandonadas, recusadas) · Gravar tudo · Não gravar. **Guardar os vídeos por** 1 a 30 dias. (Só o dono.)
-- **Aviso de câmera (LGPD):** cartaz para imprimir.
+- **Aviso de câmera (LGPD):** imagem para imprimir e colar perto do caixa (botão **Imprimir imagem**).
 - **Logo da loja nas telas:** enviar (PNG, JPG, WebP ou SVG, até 5 MB) ou voltar ao padrão. Sem logo, aparece o nome da loja. (Só o dono.)
 - **Maquininha de cartão · Mercado Pago:** status da conta, webhook, caixas com maquininha; Access Token + assinatura do webhook, **Salvar e validar**, Remover. (Só o dono.)
 - **Nota fiscal do consumidor · NFC-e:** ambiente, série, próximo número, certificado A1, CSC, emitente, emissão automática, testar SEFAZ, ligar produção. (Só o dono.)
@@ -350,7 +350,7 @@ Botão **≡** no canto de cima + **PIN**. 3 erros bloqueiam por 5 minutos. Opç
 
 ## 7.1 Primeiro acesso
 
-1. Ler o **QR da loja** (cartaz no balcão). O app abre já na loja certa. Sem QR: "Leia o QR code da sua loja… Fale com o responsável pela loja."
+1. Ler o **QR da loja** (imagem colada no balcão). O app abre já na loja certa. Sem QR: "Leia o QR code da sua loja… Fale com o responsável pela loja."
 2. **Primeiro acesso:** nome, casa ou apartamento (ex.: "Apto 302, Bloco B"), **CPF**, **senha de 4 números** (repetir) e aceite dos Termos de uso e Política de privacidade.
 3. Próximas vezes: **Já tenho cadastro** › CPF + senha.
 
