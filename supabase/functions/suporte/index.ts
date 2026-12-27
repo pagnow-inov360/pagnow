@@ -310,13 +310,16 @@ async function acPagamentos(emp: string, b: any) {
   const { lojas } = await lojaDe(emp, b.loja);
   if (b.loja && !lojas.length) return { erro: "Loja não encontrada", precisa_loja: true, lojas: (await lojasDa(emp)).filter((l) => l.tipo === "loja").map((l) => l.nome) };
   const horas = Math.min(Math.max(Number(b.horas) || 24, 1), 72);
-  let q = db.from("cobrancas_cartao").select("id, local_id, forma, valor, status, status_detail, erro, venda_gravada, criado_em, estornado_em, bandeira, provedor, atendente_chave_id, cliente_app_id")
-    .eq("empresa_id", emp).gte("criado_em", new Date(Date.now() - horas * 3600_000).toISOString()).order("criado_em", { ascending: false }).limit(20);
+  let q = db.from("cobrancas_cartao").select("id, local_id, forma, valor, status, status_detail, erro, venda_gravada, criado_em, estornado_em, bandeira, provedor, atendente_chave_id, cliente_app_id", { count: "exact" })
+    .eq("empresa_id", emp).gte("criado_em", new Date(Date.now() - horas * 3600_000).toISOString()).order("criado_em", { ascending: false }).limit(60);
   if (b.loja) q = q.in("local_id", lojas.map((l) => l.id));
   if (Number(b.valor_centavos) > 0) q = q.eq("valor", Math.round(Number(b.valor_centavos)));
-  const { data } = await q;
+  const { data, count } = await q;
+  const total = count ?? (data ?? []).length;
   const nomes = new Map((await lojasDa(emp)).map((l) => [l.id, l.nome]));
   return {
+    periodo_horas: horas, total_no_periodo: total, mostrando: (data ?? []).length,
+    ...(total > (data ?? []).length ? { incompleto: "Há mais cobranças do que as mostradas. Não diga que conferiu todas: consulte de novo com a loja, o valor ou menos horas." } : {}),
     cobrancas: (data ?? []).map((c: any) => ({
       quando: hora(c.criado_em), loja: nomes.get(c.local_id), forma: c.forma, valor: brl(c.valor), situacao: c.status, detalhe: c.status_detail, erro: c.erro,
       venda_registrada: !!c.venda_gravada, estornada: !!c.estornado_em, maquininha: c.provedor, onde: c.cliente_app_id ? "app do cliente" : c.atendente_chave_id ? "atendente WhatsApp" : "caixa",
