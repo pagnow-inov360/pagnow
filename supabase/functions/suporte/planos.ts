@@ -225,10 +225,14 @@ export async function planejar(c: Ctx, base: Record<string, unknown>, b: any) {
   const resumo = [`Plano para ${c.empresaNome}:`, ...passos.map((p, i) => `${i + 1}. ${p.descricao}`),
     ...(avisos.length ? ["", "Observações:", ...avisos.map((a) => "• " + a.replace(/^Passo \d+: /, ""))] : []),
     "", `Para autorizar, responda: SIM ${cod}`, `(vale por ${VALIDADE_MIN} minutos; depois de feito, dá para desfazer por 7 dias)`].join("\n");
+  const { count: explicado } = await c.db.from("suporte_planos").select("id", { count: "exact", head: true }).eq("empresa_id", c.emp).eq("tel_chave", base.tel_chave)
+    .in("status", ["executado", "desfeito"]).gte("criado_em", new Date(Date.now() - 864e5).toISOString());
   // no WhatsApp vai curto; o resumo completo fica guardado no plano (o Painel mostra)
   const texto = [passos.length === 1 ? `Vou fazer isto: ${passos[0].descricao}.` : ["Vou fazer isto:", ...passos.map((p, i) => `${i + 1}. ${p.descricao}`)].join("\n"),
     ...(avisos.length ? [[...new Set(avisos.map((a) => a.replace(/^Passo \d+: /, "")))].join("; ").replace(/^./, (l) => l.toUpperCase()) + "."] : []),
-    `Se estiver certo, responda SIM ${cod}`].join("\n\n");
+    // Tom (27/12): o cliente precisa saber para que serve o código. Explica no primeiro pedido do dia; depois vai curto.
+    explicado ? "Para autorizar, é só copiar e colar aqui:" : "O código abaixo registra o seu pedido e é a sua segurança: nada muda no seu sistema sem você autorizar. Se estiver tudo certo, é só copiar e colar aqui:",
+    `SIM ${cod}`].join("\n\n");
   const { data, error } = await c.db.from("suporte_planos").insert({ ...base, empresa_id: c.emp, pedido: String(b.pedido ?? "").slice(0, 500) || null, passos, resumo, codigo: cod, expira_em: expira.toISOString() }).select("id").single();
   if (error) return { status: 500, r: { erro: "Não consegui guardar o plano agora. Tente de novo em instantes." } };
   return { status: 200, r: { ok: true, plano_id: data.id, expira_em: expira.toISOString(), texto_para_cliente: texto,
