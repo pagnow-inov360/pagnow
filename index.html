@@ -1008,8 +1008,9 @@ async function ligarRosto(){let st=null;try{st=await navigator.mediaDevices.getU
 // por isso o código vale pelo que foi digitado no campo (e, se o Enter não vier, 150 ms depois do último número)
 // leitor 2D que lê o QR da etiqueta do produto digita o link do app (…/cliente/#l=<loja>&p=<código>): vale o código do fim
 const codDoQr=t=>/[a-z]/i.test(t||'')?((String(t).match(/(\d{8,14})\W*$/)||[])[1]||''):'';
-// O WebView às vezes escreve um número a mais no campo (o primeiro sai dobrado). Quando todas as teclas chegaram com o número certo,
-// valem as teclas; na dúvida, vale a leitura que existe no catálogo.
+// Na tela inicial o campo pode perder o foco no meio da leitura: o começo do código fica esquecido no campo e grudava no próximo
+// produto ("7" + 7890000000017). Por isso toda leitura limpa o campo e as teclas juntos (limparLeitura). Quando todas as teclas
+// chegaram com número, valem as teclas; na dúvida, vale a leitura que existe no catálogo.
 // Tablet lento para no meio do código: sem Enter, só diz "não encontrado" depois de mais uma espera. Resto de leitura some em 1,2 s,
 // para não grudar no próximo produto.
 const leitor=$('#leitor');let buf='',bufTxt='',leitorT=0,restoT=0,teclaCega=false;
