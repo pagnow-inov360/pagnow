@@ -134,10 +134,10 @@ Ver Parte 11. Resumo: **Atualizar notas** (busca na SEFAZ as notas emitidas para
 ### Abastecimento
 O que levar do CD para cada loja (tela única por loja), montado pela Inteligência a partir do mínimo/máximo, do ritmo de venda e do próximo dia em que o carro passa.
 - Colunas: Produto, Vende, Na loja, Levar, Por quê. Destaques: **Produtos para levar** (contado por produto), **Urgentes** (em falta ou pararam de vender), **O CD não cobre** (com a lista "Comprar para o CD").
-- Botões: **Copiar lista**, **Imprimir**, **Registrar abastecimento** (confirma o que realmente saiu; tira do CD e põe na loja; erro se corrige com ajuste de estoque) e **Enviar para o abastecedor** (escolhe para quem: um ou todos os abastecedores).
+- Botões: **Copiar lista**, **Imprimir**, **Registrar abastecimento** (confirma o que realmente saiu; tira do CD e põe na loja; erro se corrige pela Contagem de estoque, no app do abastecedor) e **Enviar para o abastecedor** (escolhe para quem: um ou todos os abastecedores).
 
 ### Estoque
-Saldo de cada produto em cada local. Filtros: Zerados, Negativos, Com saldo; Valor em estoque; Saldo no CD; Imprimir. Por loja: **Abaixo do mínimo**, **Acima do máximo**, **Para recolher** (fora do portfólio), "Mais urgente", "Falta para o máximo". O que levar fica em Abastecimento ("Montar abastecimento").
+Saldo de cada produto em cada local. Esta tela só mostra o saldo; **para corrigir**, dono ou gerente abre o app do abastecedor › Movimentação de produto › **Contagem de estoque** (o saldo passa a ser o contado) ou **Conferência de estoque** (registra a quebra do que faltou). Filtros: Zerados, Negativos, Com saldo; Valor em estoque; Saldo no CD; Imprimir. Por loja: **Abaixo do mínimo**, **Acima do máximo**, **Para recolher** (fora do portfólio), "Mais urgente", "Falta para o máximo". O que levar fica em Abastecimento ("Montar abastecimento").
 
 ### Movimentações
 Tudo o que o app do abastecedor registra. Abas:
@@ -610,7 +610,7 @@ As datas da **Agenda e rota** (dias de pedido e de entrega por fornecedor, dias 
 ## 12.6 Dúvidas comuns
 
 - **"A lista está estranha / pede quantidade enorme":** conferir mínimo e máximo da loja, fator de embalagem do produto (caixa cadastrada como unidade distorce), e se o estoque do CD e das lojas está correto (notas lançadas, abastecimentos registrados).
-- **"Diz que está em falta, mas tem na prateleira":** o estoque do sistema está diferente do físico. Registrar o abastecimento que não foi registrado, ou ajustar o estoque.
+- **"Diz que está em falta, mas tem na prateleira":** o estoque do sistema está diferente do físico. Registrar o abastecimento que não foi registrado, ou acertar pela Contagem de estoque, no app do abastecedor (dono ou gerente).
 - **"Não recebo a notificação das 8h":** ativar em cada aparelho (Configurações › Avisos da inteligência › Notificação neste aparelho) com o Painel instalado, e o dono marcar a pessoa em "Quem recebe".
 - **"O botão de IA não aparece":** a conexão com IA não está cadastrada (é opcional). O Pergunte funciona sem ela.
 
