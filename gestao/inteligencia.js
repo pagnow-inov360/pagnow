@@ -12,7 +12,7 @@ import { carregarAjuda, responderAjuda, PEDE_AJUDA } from './ajuda-local.js?v=1'
 
 // listas para executar moram em telas próprias do menu Mercadoria (abrem pela mesma análise)
 // a IA externa (ChatGPT ou Claude), quando conectada: análises prontas dentro de cada tela
-const iaX = () => import('./ia-externa.js?v=6');
+const iaX = () => import('./ia-externa.js?v=7');
 const IA_CHIPS = ['resumo', 'comparar', 'demanda', 'preco', 'vencer', 'mes', 'planograma', 'alerta'];
 const TELA_DE = { abs: 'abs', compra: 'comp', minmax: 'mm', seg: 'seg' };
 const AREAS2 = { ...AREAS, sis: 'Sistema e fiscal' };
@@ -1603,7 +1603,7 @@ async function abaCompraForn(C) {
   };
   $('#igGerar').onclick = gerar;
   const cf = $('#igCadForn');
-  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=20'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
+  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=21'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
   // orçamento: produtos com mais de um fornecedor nas notas e sem escolha; uma cotação por fornecedor
   const orc = $('#igOrc');
   if (orc) orc.onclick = () => {
@@ -1845,6 +1845,7 @@ export async function telaSeguranca(C) {
   try { await carregarJa(C); }
   catch (e) { const el = $('#igAba'); if (el) el.innerHTML = `<p class="vazio">Não foi possível carregar: ${esc(e.message)}</p>`; return; }
   if (C.S.tela !== 'seg' || !$('#igAba')) return;
+  calcularPlano(C); // a vigilância sai daqui: sem isso, abrir direto nesta tela dava erro
   abaSeg(C);
 }
 
