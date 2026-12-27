@@ -11,7 +11,7 @@ const CRIT = {
   maior_valor: { n: 'Maior valor', t: 'Onde há mais dinheiro parado na prateleira' },
   escolhidos: { n: 'Eu escolho', t: 'Você monta a lista, produto por produto' },
 };
-const CSS = '.cagr{display:grid;gap:8px;font-size:13px;color:var(--mu);font-weight:500}.cagr .prchip{font-size:13px}.casub{display:none}@media(max-width:700px){.casub{display:block}.camo th:nth-child(2),.camo td:nth-child(2),.camo th:nth-child(3),.camo td:nth-child(3){display:none}}';
+const CSS = '.catb th:last-child,.catb td:last-child{position:sticky;right:0;background:var(--p1);z-index:1;box-shadow:-10px 0 10px -10px rgba(0,0,0,.28)}@media(min-width:1366px){.catb th:last-child,.catb td:last-child{box-shadow:none}}.cagr{display:grid;gap:8px;font-size:13px;color:var(--mu);font-weight:500}.cagr .prchip{font-size:13px}.casub{display:none}@media(max-width:700px){.casub{display:block}.camo th:nth-child(2),.camo td:nth-child(2),.camo th:nth-child(3),.camo td:nth-child(3){display:none}}';
 const PRAZOS = [[0, 'Hoje'], [1, 'Amanhã'], [2, 'Em 2 dias'], [3, 'Em 3 dias'], [7, 'Em 7 dias']];
 const G = { st: '', loc: '', q: '', ord: 'rec', dados: null };
 const nf = n => (+n || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -61,7 +61,7 @@ function desenhar(C) {
    <div class="row" style="gap:8px;margin-bottom:12px"><input type="search" id="caQ" placeholder="Buscar produto, pessoa ou recado" value="${esc(G.q)}" style="flex:1 1 220px;max-width:340px"><span class="sp"></span>
     <select id="caLoc" style="width:190px" aria-label="Loja"><option value="">Todas as lojas</option>${lojas.map(l => `<option value="${l.id}" ${G.loc === l.id ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select>
     <select id="caOrd" style="width:170px" aria-label="Ordenar">${[['rec', 'Mais recentes'], ['prazo', 'Prazo mais perto'], ['falta', 'Maior falta'], ['loja', 'Loja A a Z']].map(([k, n]) => `<option value="${k}" ${G.ord === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-   <div class="tblwrap"><table class="tbl mid"><thead><tr><th>Pedida em</th><th style="min-width:170px">Loja</th><th>Situação</th><th class="n">Produtos</th><th class="n">Diferença</th><th class="n">Falta</th><th class="n">Sobra</th><th>Quem contou</th><th></th></tr></thead><tbody>
+   <style>${CSS}</style><div class="tblwrap"><table class="tbl mid catb"><thead><tr><th>Pedida em</th><th style="min-width:170px">Loja</th><th>Situação</th><th class="n">Produtos</th><th class="n">Diferença</th><th class="n">Falta</th><th class="n">Sobra</th><th>Quem contou</th><th></th></tr></thead><tbody>
     ${L.map(a => `<tr${a.status === 'cancelada' ? ' style="opacity:.55"' : ''}><td class="num" style="white-space:nowrap">${dataH(a.criado_em)}<div class="mu sm">${a.origem === 'suporte' ? 'pelo suporte' : esc(curto(a.criado_por_nome))}</div></td>
      <td><b>${esc(nomeLoja(S, a.local_id))}</b><div class="mu sm">${CRIT[a.criterio].n}</div></td>
      <td>${pill(a)}${a.status === 'aberta' ? `<div class="mu sm" style="margin-top:4px">prazo ${dia(a.prazo)}</div>` : ''}</td>
