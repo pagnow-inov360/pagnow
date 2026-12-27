@@ -1,4 +1,4 @@
-import { MOTIVOS } from './movimentos.js?v=11';
+import { MOTIVOS } from './movimentos.js?v=12';
 import { hojeNoFuso } from './fuso.js?v=1';
 // Conferência por amostragem (Estoque › Conferências): o gestor pede a contagem de alguns produtos de uma loja,
 // quem abastece conta no app sem ver o saldo do sistema e o resultado aparece aqui.
