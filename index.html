@@ -1008,19 +1008,29 @@ async function ligarRosto(){let st=null;try{st=await navigator.mediaDevices.getU
 // por isso o código vale pelo que foi digitado no campo (e, se o Enter não vier, 150 ms depois do último número)
 // leitor 2D que lê o QR da etiqueta do produto digita o link do app (…/cliente/#l=<loja>&p=<código>): vale o código do fim
 const codDoQr=t=>/[a-z]/i.test(t||'')?((String(t).match(/(\d{8,14})\W*$/)||[])[1]||''):'';
-const leitor=$('#leitor');let buf='',bufTxt='',leitorT=0;const leitorFim=()=>{clearTimeout(leitorT);const q=codDoQr(leitor.value)||codDoQr(bufTxt),v=leitor.value.replace(/\D/g,''),c=q||(v.length>=buf.length?v:buf);buf='';bufTxt='';leitor.value='';if(c.length>=6)lido(c)};leitor.addEventListener('keydown',e=>{if(e.key==='Enter'||e.keyCode===13){e.preventDefault();leitorFim()}else{if(e.key.length===1)bufTxt+=e.key;if(/^\d$/.test(e.key))buf+=e.key}});leitor.addEventListener('input',()=>{clearTimeout(leitorT);if(leitor.value.replace(/\D/g,'').length>=8)leitorT=setTimeout(leitorFim,/[a-z]/i.test(leitor.value)?400:150)});
+// O WebView às vezes escreve um número a mais no campo (o primeiro sai dobrado). Quando todas as teclas chegaram com o número certo,
+// valem as teclas; na dúvida, vale a leitura que existe no catálogo.
+// Tablet lento para no meio do código: sem Enter, só diz "não encontrado" depois de mais uma espera. Resto de leitura some em 1,2 s,
+// para não grudar no próximo produto.
+const leitor=$('#leitor');let buf='',bufTxt='',leitorT=0,restoT=0,teclaCega=false;
+const limparLeitura=()=>{clearTimeout(restoT);buf='';bufTxt='';leitor.value='';teclaCega=false},leituraViva=()=>{clearTimeout(restoT);restoT=setTimeout(limparLeitura,1200)};
+const escolherCod=cs=>{cs=cs.filter(c=>c.length>=6);return cs.find(c=>porCodigo(c))||cs[0]||''};
+const leitorFim=esperaMais=>{clearTimeout(leitorT);const q=codDoQr(leitor.value)||codDoQr(bufTxt),v=leitor.value.replace(/\D/g,''),c=q||escolherCod(teclaCega?[v,buf]:[buf,v]);
+ if(esperaMais===true&&!porCodigo(c)){leitorT=setTimeout(leitorFim,450);return}limparLeitura();if(c.length>=6)lido(c)};
+leitor.addEventListener('keydown',e=>{if(e.key==='Enter'||e.keyCode===13){e.preventDefault();leitorFim()}else{leituraViva();if(e.key==='Unidentified'||e.keyCode===229)teclaCega=true;if(e.key.length===1)bufTxt+=e.key;if(/^\d$/.test(e.key))buf+=e.key}});
+leitor.addEventListener('input',()=>{leituraViva();clearTimeout(leitorT);if(leitor.value.replace(/\D/g,'').length>=8)leitorT=setTimeout(leitorFim,/[a-z]/i.test(leitor.value)?400:150,true)});
 // Com um campo focado e o leitor ligado (que é um teclado), o Google Teclado mostra uma barra flutuante por cima da tela.
 // Nas lojas abaixo o caixa não foca campo nenhum: as teclas do leitor chegam direto na página. Em teste na Villa Solis;
 // depois de confirmado com o leitor de verdade, vale para todas.
 const LEITOR_SEM_CAMPO=['Villa Solis'];
 const leitorSemCampo=()=>LEITOR_SEM_CAMPO.includes(cat?.loja||loja?.nome);
 function focarLeitor(){if(!leitorSemCampo()){leitor.focus({preventScroll:true});return}const a=document.activeElement;if(a&&a!==document.body&&(a===leitor||!/INPUT|TEXTAREA/.test(a.tagName)))a.blur()}
-let teclaT=0;const teclaFim=()=>{clearTimeout(teclaT);const q=codDoQr(bufTxt),c=q||buf;buf='';bufTxt='';if(c.length>=6)lido(c)};
-document.addEventListener('keydown',e=>{if(document.activeElement===leitor||/INPUT/.test(document.activeElement?.tagName||''))return;clearTimeout(teclaT);if(e.key.length===1)bufTxt=(bufTxt+e.key).slice(-200);if(/^\d$/.test(e.key))buf+=e.key;
+let teclaT=0;const teclaFim=esperaMais=>{clearTimeout(teclaT);const c=codDoQr(bufTxt)||buf;if(esperaMais===true&&!porCodigo(c)){teclaT=setTimeout(teclaFim,450);return}limparLeitura();if(c.length>=6)lido(c)};
+document.addEventListener('keydown',e=>{if(document.activeElement===leitor||/INPUT/.test(document.activeElement?.tagName||''))return;clearTimeout(teclaT);leituraViva();if(e.key.length===1)bufTxt=(bufTxt+e.key).slice(-200);if(/^\d$/.test(e.key))buf+=e.key;
  // o Enter do leitor não pode "apertar" o último botão tocado
  if(e.key==='Enter'){if(buf.length>=6){e.preventDefault();teclaFim()}else bufTxt='';return}
  // leitor que não manda Enter: vale 300 ms depois do último número
- if(leitorSemCampo()&&buf.length>=8&&['espera','carrinho','buscaT','pagamento'].includes(document.querySelector('.tela.on')?.id))teclaT=setTimeout(teclaFim,300)});
+ if(leitorSemCampo()&&buf.length>=8&&['espera','carrinho','buscaT','pagamento'].includes(document.querySelector('.tela.on')?.id))teclaT=setTimeout(teclaFim,300,true)});
 function lido(cod){if(toque())return;if(document.querySelector('.tela.on')?.id==='contT'){avisoCont();return}cod=String(cod).replace(/\D/g,'');const t=Date.now();if(cod===ultimoCod&&t-ultimoT<1500)return;ultimoCod=cod;ultimoT=t;renovarTempo();const p=porCodigo(cod);if(!p){navigator.vibrate?.(200);toast('Produto não encontrado: '+cod);falar('Produto não encontrado');return}adicionar(p)}
 
 // ---------- leitor de código pela câmera frontal (opção por loja no Painel) ----------
