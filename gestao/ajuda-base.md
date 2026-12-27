@@ -118,11 +118,11 @@ O "cérebro do negócio" (ver Parte 12). Abas: **Lojas · Metas do dia · Margem
 
 ---
 
-## Mercadoria
+## Comprar e abastecer
 
 ### Compras
 Lista de compras do CD calculada pela Inteligência. Duas abas:
-- **Por agenda:** o que comprar até a próxima data de pedido/entrega de cada fornecedor (datas vêm da Logística), já em **embalagens fechadas** (fardo, caixa). Mostra o que já está "a caminho", pedido mínimo, total da lista. Por fornecedor: **WhatsApp** (texto pronto) e **Pedido feito** (vira pedido a caminho na Logística). Ajuste "Não comprar sem venda há mais de X dias".
+- **Por agenda:** o que comprar até a próxima data de pedido/entrega de cada fornecedor (datas vêm da Agenda e rota), já em **embalagens fechadas** (fardo, caixa). Mostra o que já está "a caminho", pedido mínimo, total da lista. Por fornecedor: **WhatsApp** (texto pronto) e **Pedido feito** (vira pedido a caminho na Agenda e rota). Ajuste "Não comprar sem venda há mais de X dias".
 - **Lista por fornecedor:** a Inteligência olha as notas de compra: produto que veio de um fornecedor só já fica escolhido; com mais de um, mostra todos com o último preço e escolhe o de menor preço recente (120 dias). **Pedir orçamento**, **Gerar listas por fornecedor**, PDF, copiar texto para WhatsApp.
 - **Preencher com a Inteligência:** lê as notas e diz em que embalagem cada produto vem (confirme uma vez).
 - Por produto: **Retirar desta lista** (só desta vez) ou **Não contar em listas de compras** (fica em "Fora da lista", reativa quando quiser).
@@ -149,7 +149,7 @@ Tudo o que o app do abastecedor registra. Abas:
 ### Mínimo e máximo
 Quanto cada produto deve ter na prateleira de cada loja. **Máximo** = o que a prateleira comporta; **mínimo** = o menos que a loja pode ter (ex.: Coca-Cola mín 4, máx 10). Abas **Por loja** e **Sugestões da Inteligência** (compara o máximo com o ritmo real de venda; "Aplicar sugestões" muda só o máximo). Filtros: Portfólio da loja, Ajustados na loja, Sem padrão definido, Alterados. "Definir para os filtrados". **Salvar alterações** / Descartar. Enter vai para o produto de baixo. Valor "do portfólio" ou "ajustado na loja" ("Usar o do portfólio" volta ao padrão).
 
-### Logística
+### Agenda e rota
 Agenda que a Inteligência usa para calcular compras e abastecimento. Abas:
 - **Agenda:** compras e entregas por fornecedor (dia de pedido, como chega: com entrega ou retirada; regra de chegada: X dias após o pedido, até X dias, dia certo da semana, data certa no pedido; pedido mínimo e WhatsApp do vendedor). **Compra geral** para fornecedores sem agenda própria. **Abastecimento das lojas** (dias em que o carro passa em cada loja). **Rota** (hora de saída do CD e minutos por parada). **Preencher com a Inteligência** sugere pelas notas e abastecimentos já feitos. **Salvar agenda**.
 - **Pedidos:** a caminho, chegam hoje, atrasados, recebidos (120 dias). Pedido fica recebido sozinho quando a nota do mesmo fornecedor é lançada; atrasado vira aviso na Central de ações. Mudar data, Recebido, Desfazer, Excluir.
@@ -308,7 +308,7 @@ Os anúncios do canal "Tela do caixa" (Painel › Anúncios) aparecem com o caix
 
 ## 6.1 Ativação
 
-Igual ao caixa: Painel › Lojas › Caixas › + Ativar caixa novo. Abrir no Chrome do tablet `app.pagnow.com.br/vendedor/#c=CÓDIGO` (ou digitar o código na tela "Ative este tablet como PDV do vendedor"). Escolher a loja, nome do aparelho (ex.: "Vendedora"), criar o PIN do gerente. Depois: Chrome ⋮ › **Instalar app** e abrir pelo ícone; fixar o app (Android › Fixar app) ou usar o quiosque do app PagNow com "Tela que abre: Vendedor".
+Igual ao caixa: Painel › Caixas e segurança › + Ativar caixa novo. Abrir no Chrome do tablet `app.pagnow.com.br/vendedor/#c=CÓDIGO` (ou digitar o código na tela "Ative este tablet como PDV do vendedor"). Escolher a loja, nome do aparelho (ex.: "Vendedora"), criar o PIN do gerente. Depois: Chrome ⋮ › **Instalar app** e abrir pelo ícone; fixar o app (Android › Fixar app) ou usar o quiosque do app PagNow com "Tela que abre: Vendedor".
 
 ## 6.2 Tela de venda
 
@@ -489,7 +489,7 @@ O dono informa as taxas do seu plano Mercado Pago em Painel › Financeiro › *
 
 - O caixa manda sinal a cada 30 s. Sem sinal por **90 s**, nas lojas com **"Aceita pagamento com sistema offline"**, o app do cliente libera a compra com Pix, e o caixa mostra o QR do app.
 - No celular vale só a confirmação de 18+, sem câmera.
-- Tudo volta sozinho quando o caixa volta. Histórico em Painel › Lojas › Caixas › "Quando o caixa ficou sem internet".
+- Tudo volta sozinho quando o caixa volta. Histórico em Painel › Caixas e segurança › "Quando o caixa ficou sem internet".
 - Loja sem essa opção ligada: sem internet não há como cobrar. O comprador precisa esperar a internet voltar.
 
 ## 10.7 Conferir uma venda
@@ -533,7 +533,7 @@ Em Painel › Produtos › Editar › **Fiscal**: NCM, CEST (opcional), origem e
 
 ## 11.4 Entrada de notas de compra (NF-e e cupom)
 
-Menu **Mercadoria › Entrada de notas**. Quatro caminhos:
+Menu **Entrada de notas**. Quatro caminhos:
 
 1. **Atualizar notas:** busca na SEFAZ as notas emitidas para o CNPJ da empresa. Depois de uma busca, a próxima libera em 15 minutos a 1 hora (regra da SEFAZ). A busca pode demorar; a lista se atualiza quando terminar.
 2. **Buscar pela chave de acesso:** os 44 números do DANFE; o sistema baixa o XML.
@@ -558,7 +558,7 @@ Para cada item: Produto, Situação, Unidades, Custo antigo, Custo atual, Preço
 - **Pagamento**: lido da nota (boleto/parcelas, à vista), ou pelo prazo do fornecedor, ou manual (forma, vencimento, dividir em parcelas, código do boleto). Vai para **Contas a pagar**. Opção "Não gera conta a pagar" (bonificação, troca).
 - **Concluir**: lança no estoque. **Não dá para desfazer pelo Painel**: confira as quantidades antes.
 
-Ao lançar, o pedido daquele fornecedor na Logística fica "recebido" sozinho.
+Ao lançar, o pedido daquele fornecedor na Agenda e rota fica "recebido" sozinho.
 
 # Parte 12 · Inteligência
 
@@ -568,7 +568,7 @@ Ao lançar, o pedido daquele fornecedor na Logística fica "recebido" sozinho.
 
 - **Início › Central de ações:** as ordens do dia (o que fazer agora), da mais urgente para a menos, cada uma com o botão que resolve.
 - **Inteligência:** as análises, em abas.
-- **Compras, Abastecimento, Mínimo e máximo, Logística, app do abastecedor:** as listas são calculadas por ela.
+- **Compras, Abastecimento, Mínimo e máximo, Agenda e rota, app do abastecedor:** as listas são calculadas por ela.
 - **Sino e notificação:** resumo diário às 8h e avisos importantes.
 - Botões **"Preencher com a Inteligência"** nos cadastros (colaboradores, agenda da logística, embalagens): ela sugere, o dono confere e grava.
 
@@ -598,7 +598,7 @@ Caixa de pergunta no topo da Inteligência. Aceita texto ou **voz** ("Conversar 
 Botão **Ajustes** (prazos que ela usa):
 - Dias entre abastecimentos · Prazo de entrega (dias) · Dias entre compras · Dias de folga · Parado depois de (dias) · Meta de margem (%).
 
-As datas da **Logística** (dias de pedido e de entrega por fornecedor, dias em que o carro passa em cada loja) deixam as listas mais certas.
+As datas da **Agenda e rota** (dias de pedido e de entrega por fornecedor, dias em que o carro passa em cada loja) deixam as listas mais certas.
 
 ## 12.5 Regras de negócio
 
