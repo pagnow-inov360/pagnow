@@ -8,6 +8,8 @@ const linhas = (t: string) => b64(t).replace(/.{76}/g, "$&\r\n");
 const palavra = (t: string) => `=?UTF-8?B?${b64(t)}?=`;
 // só um endereço simples: nada de quebra de linha, vírgula ou sinal que mude o destinatário
 export const emailOk = (v: unknown): v is string => typeof v === "string" && v.length <= 120 && /^[^\s@<>,;:"()\\]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(v);
+// para mostrar na tela sem revelar o endereço inteiro: ma•••@gmail.com
+export const mascaraEmail = (e: string) => e.replace(/^(.{1,2}).*(@.+)$/, "$1•••$2");
 
 export function montarCarta(c: Carta, usuario: string, agora = new Date()): string {
   const m = "pn" + crypto.randomUUID().replaceAll("-", "");

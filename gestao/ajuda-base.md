@@ -34,7 +34,7 @@ O **PagNow** é um sistema de autoatendimento para mercadinhos e lojas de conven
 | **Gerente** | Painel | Quase tudo do dia a dia. Não muda credenciais, nota fiscal, logo, câmera nem faz estorno. |
 | **Abastecedor (repositor)** | App do abastecedor | Só estoque e movimentação de produto. Não vê financeiro nem vendas. |
 | **Vendedor** | PDV do vendedor | Vende. O "Menu do gerente" do tablet pede o PIN do gerente. Hoje o vendedor é identificado pelo nome do aparelho (não há login por vendedor). |
-| **Comprador / morador** | Caixa e app do cliente | Compra. No app, cadastro com nome, casa/apto, CPF e senha de 4 números. |
+| **Comprador / morador** | Caixa e app do cliente | Compra. No app, cadastro com nome, casa/apto, CPF, e-mail e senha de 4 números. |
 
 Cada login do Painel abre **uma empresa só**. Quem cuida de duas empresas usa dois e-mails.
 
@@ -351,12 +351,13 @@ Botão **≡** no canto de cima + **PIN**. 3 erros bloqueiam por 5 minutos. Opç
 ## 7.1 Primeiro acesso
 
 1. Ler o **QR da loja** (imagem colada no balcão). O app abre já na loja certa. Sem QR: "Leia o QR code da sua loja… Fale com o responsável pela loja."
-2. **Primeiro acesso:** nome, casa ou apartamento (ex.: "Apto 302, Bloco B"), **CPF**, **senha de 4 números** (repetir) e aceite dos Termos de uso e Política de privacidade.
+2. **Primeiro acesso:** nome, casa ou apartamento (ex.: "Apto 302, Bloco B"), **CPF**, **e-mail**, **senha de 4 números** (repetir) e aceite dos Termos de uso e Política de privacidade.
 3. Próximas vezes: **Já tenho cadastro** › CPF + senha.
 
 - O CPF é usado só para entrar no app; não fica visível para outras pessoas (guardado de forma cifrada, só os últimos dígitos para reconhecer).
 - **5 senhas erradas bloqueiam o acesso por 15 minutos.** A loja também pode desbloquear (Painel › App do cliente › Clientes › Desbloquear).
-- Esqueceu a senha: na entrada do app, **Esqueci minha senha** › CPF envia o pedido à loja. O dono ou gerente gera o código de 6 números em Painel › App do cliente › Clientes › **Nova senha** e manda ao morador, que digita o código e cria outra senha de 4 números.
+- **Esqueceu a senha: o morador resolve sozinho.** Na entrada do app, **Já tenho cadastro** › **Esqueci minha senha** › CPF › **Enviar código**. O código de 6 números chega no e-mail do cadastro (olhar o spam), vale 30 minutos e uma vez. Ele digita o código, cria outra senha de 4 números e já entra. Também libera quem estava bloqueado por senha errada. Limite: 5 códigos por dia.
+- Cadastro antigo, sem e-mail: o app pede o e-mail ao abrir. Também dá para cadastrar ou trocar em **Minha conta** › **Dados do cadastro**. Se a pessoa esqueceu a senha e não tem e-mail no cadastro, o pedido vai para a loja: o dono ou gerente gera o código em Painel › App do cliente › Clientes › **Nova senha** e manda ao morador (vale 24 horas).
 - Termos atualizados: o app pede o aceite de novo.
 
 ## 7.2 Abas do app
@@ -717,7 +718,7 @@ Loja sem estoque lançado. O app só mostra esgotado quando a loja controla esto
 ## App do cliente
 
 **Não consigo entrar / senha errada**
-5 erros bloqueiam por 15 minutos. → Aguardar ou a loja desbloqueia (Painel › App do cliente › Clientes › Desbloquear). Esqueceu a senha: no app, **Esqueci minha senha**; a loja gera o código em Clientes › **Nova senha**.
+5 erros bloqueiam por 15 minutos. → Aguardar ou a loja desbloqueia (Painel › App do cliente › Clientes › Desbloquear). Esqueceu a senha: no app, **Esqueci minha senha** › CPF; o código chega no e-mail do cadastro e o morador cria outra sozinho. Sem e-mail no cadastro, a loja gera o código em Clientes › **Nova senha**.
 
 **"A compra pelo celular não está liberada agora"**
 A loja não libera compra no app para este cliente agora. → Pagar no caixa da loja.

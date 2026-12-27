@@ -50,7 +50,7 @@
     'cartao:app_cartao_info': () => ({ disponivel: false }),
     'cliente:loja': () => ({ loja: { id: LOJA, nome: 'Teste' }, empresa: 'Mercado Teste', logo: null, cor: null, tema: null, contingencia: false }),
     'cliente:cadastrar': () => ({ token: 'token-de-teste' }),
-    'cliente:me': () => ({ cliente: { nome: 'Cliente Teste', unidade: 'Apto 101', cpf: '***' }, loja: { id: LOJA, nome: 'Teste', empresa: 'Mercado Teste', logo: null, cor: null, tema: null }, lojas: [], perm, pagamento_teste: false, termos_ok: true }),
+    'cliente:me': () => ({ cliente: { nome: 'Cliente Teste', unidade: 'Apto 101', cpf: '***', email: 'cl•••@exemplo.com' }, loja: { id: LOJA, nome: 'Teste', empresa: 'Mercado Teste', logo: null, cor: null, tema: null }, lojas: [], perm, pagamento_teste: false, termos_ok: true }),
     'cliente:catalogo': () => ({ produtos, categorias: CATS, mais_vendidos: catalogo.mais_vendidos, promocoes: [], fuso: catalogo.fuso, sem_estoque: 'apagado', perm, avisos: [], chegaram: [] }),
     'cliente:anuncios': () => ({ anuncios: [] }),
   };

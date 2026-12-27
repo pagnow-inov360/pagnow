@@ -38,7 +38,7 @@
   {"app":"cliente","nome":"App do cliente","pagina":"cliente/#l=33333333-3333-4333-8333-333333333333","passos":[
    {"esperar":"!!document.querySelector('#fEnt [name=nome]')","diz":"cadastro do cliente abriu"},
    {"foto":"cadastro"},
-   {"preencher":{"#fEnt [name=nome]":"Cliente Teste","#fEnt [name=unidade]":"Apto 101","#fEnt [name=cpf]":"000.000.001-91","#fEnt [name=pin]":"1234","#fEnt [name=pin2]":"1234"}},
+   {"preencher":{"#fEnt [name=nome]":"Cliente Teste","#fEnt [name=unidade]":"Apto 101","#fEnt [name=cpf]":"000.000.001-91","#fEnt [name=email]":"cliente@exemplo.com","#fEnt [name=pin]":"1234","#fEnt [name=pin2]":"1234"}},
    {"tocar":"#fEnt [name=termos]"},
    {"tocar":"#fEnt button[type=submit]"},
    {"esperar":"!!document.querySelector('[data-add]')","diz":"cadastro feito, produtos na tela"},
