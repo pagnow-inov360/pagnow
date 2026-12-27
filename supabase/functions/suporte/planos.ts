@@ -236,7 +236,7 @@ export async function planejar(c: Ctx, base: Record<string, unknown>, b: any) {
   const { data, error } = await c.db.from("suporte_planos").insert({ ...base, empresa_id: c.emp, pedido: String(b.pedido ?? "").slice(0, 500) || null, passos, resumo, codigo: cod, expira_em: expira.toISOString() }).select("id").single();
   if (error) return { status: 500, r: { erro: "Não consegui guardar o plano agora. Tente de novo em instantes." } };
   return { status: 200, r: { ok: true, plano_id: data.id, expira_em: expira.toISOString(), texto_para_cliente: texto,
-    leia: "Mande texto_para_cliente ao cliente exatamente como está e espere a resposta. Só chame executar com a resposta que o cliente escreveu (SIM e o código). Nunca responda por ele." } };
+    leia: "Sua resposta inteira é o texto_para_cliente, igual, sem nenhuma frase antes ou depois (nada de \"mande exatamente isto\"). Espere a resposta da pessoa. Só chame executar com a resposta que o cliente escreveu (SIM e o código). Nunca responda por ele." } };
 }
 
 /** O plano pedido pelo id ou, sem um id que exista, o mais recente desta pessoa nesta empresa (o do código que ela escreveu, se houver). */
