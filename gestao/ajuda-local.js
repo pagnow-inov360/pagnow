@@ -2,7 +2,7 @@
 // (ajuda-base.md) que mora junto do Painel. Busca por palavras (sem acento, com sinônimos e radical),
 // devolve a seção que mais combina e sugere as próximas. Nada sai do navegador.
 
-const VERSAO = 10;
+const VERSAO = 11;
 let SECOES = null, carregando = null;
 
 const semAcento = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

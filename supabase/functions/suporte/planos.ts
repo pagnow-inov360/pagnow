@@ -12,10 +12,13 @@ export const PASSOS_ACEITOS = {
   preco: "mudar preço: produto, preco (R$), lojas ('todas' ou nomes). Também põe o produto à venda numa loja onde ele ainda não estava",
   vender_na_loja: "ligar ou tirar o produto do caixa: produto, lojas, vender (true/false)",
   minmax: "mínimo e máximo da prateleira: produto, loja, min, max. Mudou só um? Mande só ele: o outro fica como está",
+  funcionario_novo: "cadastrar funcionário (colaborador): nome, desconto (0 a 100, % no consumo), funcao (opcional), loja onde trabalha (opcional; sem ela, todas), telefone (opcional). Sem CPF",
+  conferencia_nova: "pedir conferência por amostragem: loja, quantidade (1 a 100, padrão 15), criterio (risco, aleatorio, mais_vendidos, maior_valor), prazo_dias (0 = hoje, padrão 1), observacao (opcional)",
   loja_nova: "criar loja: nome, endereco (só o dono)",
   codigo_caixa: "código de ativação de um caixa novo (vale 72 h)",
   convite: "convite de acesso: papel 'gerente' (Painel, só o dono pede) ou 'abastecedor' (app do abastecedor)",
 };
+const CRITERIOS: Record<string, string> = { risco: "maior risco de diferença", aleatorio: "sorteados", mais_vendidos: "mais vendidos", maior_valor: "maior valor em estoque" };
 const SO_DONO = new Set(["loja_nova"]);
 const MAX_PASSOS = 10;
 const VALIDADE_MIN = 30;
@@ -158,6 +161,45 @@ async function passoDe(c: Ctx, x: any): Promise<{ passo?: any; aviso?: string; e
     }
     const v = bool(x.vender); if (v === null) return { erro: "vender é true (pôr no caixa) ou false (tirar do caixa)" };
     return { passo: { tipo, produto_id: pr.p.id, lojas: lj.ids, vender: v, descricao: `${v ? "Pôr" : "Tirar"} "${pr.p.nome}" ${v ? "no" : "do"} caixa de ${lj.nomes!.join(", ")}` } };
+  }
+
+  if (tipo === "funcionario_novo") {
+    const nome = String(x.nome ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
+    if (nome.length < 2) return { erro: "Falta o nome do funcionário" };
+    const bruto = String(x.desconto ?? "").replace("%", "").replace(",", ".").trim();
+    const desconto = Math.round(Number(bruto) * 100) / 100;
+    if (!bruto) return { erro: "Falta o desconto no consumo, de 0 a 100%. Pergunte à pessoa (0 = sem desconto)" };
+    if (!Number.isFinite(desconto) || desconto < 0 || desconto > 100) return { erro: "O desconto vai de 0 a 100%" };
+    const { data: ja } = await c.db.from("colaboradores").select("nome").eq("empresa_id", c.emp).eq("ativo", true);
+    if ((ja ?? []).some((p: any) => norm(p.nome) === norm(nome))) return { erro: `${nome} já está cadastrado em Cadastros › Equipe` };
+    let loja: { id: string; nome: string } | null = null;
+    const onde = Array.isArray(x.lojas) ? x.lojas[0] : x.lojas;
+    if ((x.loja ?? onde) && !norm(x.loja ?? onde).startsWith("toda")) {
+      const lj = await lojasDe(c, x.loja ?? x.lojas); if (lj.erro) return { erro: lj.erro };
+      if (lj.ids!.length !== 1) return { erro: "O funcionário trabalha em uma loja ou em todas" };
+      loja = { id: lj.ids![0], nome: lj.nomes![0] };
+    }
+    const funcao = String(x.funcao ?? "").trim().slice(0, 60), telefone = String(x.telefone ?? "").trim().slice(0, 30);
+    const pct = String(desconto).replace(".", ",") + "%";
+    return { passo: { tipo, nome, funcao: funcao || null, telefone: telefone || null, loja_id: loja?.id ?? null, desconto,
+      descricao: `Cadastrar ${nome} como funcionário${funcao ? ` (${funcao})` : ""}, ${loja ? `loja ${loja.nome}` : "todas as lojas"}, com ${desconto ? `${pct} de desconto` : "0% de desconto"} no consumo` } };
+  }
+
+  if (tipo === "conferencia_nova") {
+    const lj = await lojasDe(c, x.loja ?? x.lojas); if (lj.erro) return { erro: lj.erro };
+    if (lj.ids!.length !== 1) return { erro: "A conferência é uma loja por passo" };
+    const quantidade = x.quantidade == null || x.quantidade === "" ? 15 : Number(x.quantidade);
+    if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 100) return { erro: "A amostra vai de 1 a 100 produtos" };
+    const prazo = x.prazo_dias == null || x.prazo_dias === "" ? 1 : Number(x.prazo_dias);
+    if (!Number.isInteger(prazo) || prazo < 0 || prazo > 30) return { erro: "O prazo vai de hoje (0) a 30 dias" };
+    const criterio = norm(x.criterio).replace(/ /g, "_") || "risco";
+    if (!(criterio in CRITERIOS)) return { erro: `Critério é ${Object.keys(CRITERIOS).join(", ")}` };
+    const { count } = await c.db.from("conferencias_amostra").select("id", { count: "exact", head: true }).eq("local_id", lj.ids![0]).eq("status", "aberta");
+    if ((count ?? 0) >= 5) return { erro: `${lj.nomes![0]} já tem 5 conferências esperando. Conclua ou cancele uma em Estoque › Conferências` };
+    const observacao = String(x.observacao ?? "").trim().slice(0, 300);
+    return { passo: { tipo, loja_id: lj.ids![0], criterio, quantidade, prazo_dias: prazo, observacao: observacao || null,
+      descricao: `Pedir a conferência de ${quantidade} ${quantidade === 1 ? "produto" : "produtos"} em ${lj.nomes![0]} (${CRITERIOS[criterio]}), prazo ${prazo === 0 ? "hoje" : prazo === 1 ? "amanhã" : `em ${prazo} dias`}${observacao ? `, com o recado "${observacao}"` : ""}` },
+      aviso: "aparece no app do abastecedor de quem atende essa loja; o estoque só muda se você tocar em Acertar estoque no Painel" };
   }
 
   if (tipo === "minmax") {

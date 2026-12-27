@@ -115,6 +115,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--y);box-shadow:0 0 0 3
 .it b{display:block;font-weight:600;font-size:14.5px;line-height:1.3}
 .it small{display:block;color:var(--mu);font-size:12.5px;margin-top:2px}
 .it small em{font-style:normal;color:var(--warn)}
+.it.am.ok{border-color:rgba(34,197,94,.4)}.it.am.ab{border-color:var(--y)}.it.am .tira{display:block;padding:0}.qt input.ruim{color:var(--bad)}
 .it small i.nv,.card small i.nv{font-style:normal;font-weight:700;color:var(--ok)}
 .qt{display:grid;grid-template-columns:38px 54px 38px;align-items:center;border-radius:12px;background:var(--p2);border:1px solid var(--line);overflow:hidden}
 .qt button{height:40px;display:grid;place-items:center;color:var(--ink);font-size:20px;font-weight:600}
@@ -307,6 +308,7 @@ button.h{width:100%;text-align:left;transition:border-color .15s,transform .1s}b
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="module">
 import { createClient } from '../vendor/supabase-2.120.0.js';
+import { criarAmostra, TA } from './amostra.js?v=1';
 const SB_URL='https://gdnvjpmpfgautrmtkjmx.supabase.co', SB_KEY='sb_publishable_z-GGao9BiSTEUgMi1xAHCQ_5Vh5e3FY';
 const ls=(f,d=null)=>{try{return f()}catch(e){return d}};
 const sb=createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
@@ -444,12 +446,12 @@ async function iniciar(){
  else{$('#app').innerHTML='<div class="login"><p class="mu">Carregando produtos…</p></div>';
   try{await carregar()}catch(e){$('#app').innerHTML=`<div class="login"><div class="box"><h2>Sem conexão</h2><p class="mu">Na primeira vez o app precisa de internet para baixar os produtos.</p><button class="btn pri" onclick="location.reload()">Tentar de novo</button></div></div>`;return}
   ir('ini');retomar()}
- enviarFila();enviarMarcas();carregarListas().then(()=>{if(tela==='abs')telaAbs()}).catch(()=>{});
+ enviarFila();enviarMarcas();AM.atualizar();carregarListas().then(()=>{if(tela==='abs')telaAbs()}).catch(()=>{});
 }
 
 // ---------- navegação ----------
 function ir(t,arg){tela=t;window.scrollTo(0,0);
- ({ini:telaIni,abs:telaAbs,lista:telaLista,mov:telaMov,form:telaForm,hist:telaHist,cons:telaCons,zerar:telaZerar,conf:telaConf,feito:()=>telaFeito(arg)})[t]();
+ ({ini:telaIni,abs:telaAbs,lista:telaLista,mov:telaMov,amostra:()=>AM.desenhar(),form:telaForm,hist:telaHist,cons:telaCons,zerar:telaZerar,conf:telaConf,feito:()=>telaFeito(arg)})[t]();
  if(t!=='ini')history.pushState({t},'')}
 // botão Voltar do celular: volta um nível (form → card do assunto → início)
 addEventListener('popstate',()=>{if(DH.aberto){fecharDet();return}
@@ -471,14 +473,14 @@ function telaIni(){
  const n=fila().length;
  $('#app').innerHTML=`<div class="wrap"><div class="top"><img class="logo" src="../logo-claro.png" alt="PagNow"><span style="flex:1"></span>${pillSync()}</div>
   <div class="ola"><h2>${saud}</h2><p>${esc(D.emp.nome_exibicao||D.emp.razao_social||'')} · ${esc(nome)}</p></div>
-  ${blocoRasc()}
+  ${AM.bloco()}${blocoRasc()}
   <div class="cards">
    ${card('abs','Abastecer loja','Levar do CD para a loja e ver o padrão de cada produto na prateleira',I.caminhao,'var(--y)',true)}
    ${card('mov','Movimentação de produto','Retorno ao CD, vencido, avariado, consumo de colaborador e troca de loja',I.mov,'var(--blue)',true)}
    ${card('hist','Histórico'+(n?`<span class="ct">${n} para enviar</span>`:''),'O que foi registrado neste aparelho e na sua conta',I.hist,'var(--mu)',true)}
   </div>
   <p class="mu sm" style="text-align:center;margin-top:28px">${esc(D.user.email)} · <button class="lnk sm" id="sair">Sair</button></p></div>`;
- ligarCards();ligarRasc();
+ ligarCards();ligarRasc();AM.ligar();
  $('#sair').onclick=async()=>{if(fila().length&&!confirm('Há movimentações ainda não enviadas. Elas ficam guardadas neste aparelho. Sair mesmo assim?'))return;await sb.auth.signOut();location.reload()};
 }
 function card(alvo,t,s,ic,cor,grande){return `<button class="card${grande?' grande':''}" data-ir="${alvo}" style="--c:${cor}"><span class="ic">${ic}</span><span><b>${t}</b><small>${s}</small></span><span class="seta">${I.seta}</span></button>`}
@@ -1037,15 +1039,17 @@ async function confirmar(){const b=$('#fOk');if(b.disabled)return;
  catch(e){if(erroDeRede(e)&&p.tipo==='contagem'){b.disabled=false;resumo();toast('Sem internet. A contagem precisa de internet para comparar com o sistema; tente de novo.');return}
   if(erroDeRede(e)){const f=fila();f.push({...info,em:Date.now()});gravarFila(f);F=null;apagarRasc(kr);if(lst)marcarLoja(lst,p.id);info.fila=true;ir('feito',info)}
   else{b.disabled=false;resumo();toast(e.message||'Não foi possível registrar')}}}
-async function enviar(p){const {data,error}=await sb.rpc(p.tipo==='contagem'?'contar_estoque':'registrar_movimentacao',{p});if(error)throw new Error(error.message);return data}
+async function enviar(p){if(p.tipo==='amostra'){const {data,error}=await sb.rpc('enviar_conferencia_amostra',{p:{id:p.id,itens:p.itens}});if(error)throw new Error(error.message);return data}
+ const {data,error}=await sb.rpc(p.tipo==='contagem'?'contar_estoque':'registrar_movimentacao',{p});if(error)throw new Error(error.message);return data}
 let enviando=false;
 async function enviarFila(){if(enviando||!navigator.onLine)return;const f=fila();if(!f.length)return;enviando=true;
- try{for(const it of f){if(it.erro)continue;try{await enviar(it.p);gravarFila(fila().filter(x=>x.p.id!==it.p.id))}catch(e){if(erroDeRede(e))break;const g=fila();const k=g.find(x=>x.p.id===it.p.id);if(k)k.erro=e.message;gravarFila(g)}}}
+ try{for(const it of f){if(it.erro)continue;try{await enviar(it.p);if(it.p.tipo==='amostra')AM.enviada(it.p.id);gravarFila(fila().filter(x=>x.p.id!==it.p.id))}catch(e){if(erroDeRede(e))break;const g=fila();const k=g.find(x=>x.p.id===it.p.id);if(k)k.erro=e.message;gravarFila(g)}}}
  finally{enviando=false;atualizarSync();if(tela==='hist')telaHist()}
  enviarMarcas()}
 setInterval(()=>{enviarFila();enviarMarcas()},30000);
+setInterval(()=>{if(D.emp&&tela==='ini'&&document.visibilityState==='visible'&&navigator.onLine)AM.atualizar()},120000);
 
-function telaFeito(info){const T=TIPOS[info.tipoApp||info.p.tipo],v=info.r||{};
+function telaFeito(info){const am=info.p.tipo==='amostra',T=am?TA:TIPOS[info.tipoApp||info.p.tipo],v=info.r||{};
  const linhas=[['Tipo',T.curto],[info.destino?'De':'Local',info.origem]];
  if(info.destino)linhas.push(['Para',info.destino]);
  if(info.colab)linhas.push(['Colaborador',info.colab]);
@@ -1054,11 +1058,11 @@ function telaFeito(info){const T=TIPOS[info.tipoApp||info.p.tipo],v=info.r||{};
  if(info.p.tipo==='contagem'&&v.ajustados!==undefined)linhas.push(['Saldo ajustado',`${v.ajustados} ${v.ajustados===1?'produto':'produtos'}${v.valor_custo?` · ${v.valor_custo<0?'falta':'sobra'} de ${brl(Math.abs(v.valor_custo))} no custo`:''}`]);
  if(info.p.tipo==='consumo')linhas.push(['A descontar',brl(v.valor_cobrar??info.v.cobrar)+((v.desconto_pct??info.v.d)?` (${nf(v.desconto_pct??info.v.d)}% de desconto)`:'')]);
  $('#app').innerHTML=`<div class="wrap"><div class="feito"><div class="ok ${info.fila?'fila':''}">${info.fila?I.nuvem:I.ok}</div>
-  <h2>${info.fila?'Guardado no aparelho':'Registrado'}</h2><p>${info.fila?'Sem internet agora. Vai sozinho para o sistema quando a conexão voltar.':'O estoque já foi atualizado no sistema.'}</p></div>
+  <h2>${info.fila?'Guardado no aparelho':am?'Contagem enviada':'Registrado'}</h2><p>${info.fila?'Sem internet agora. Vai sozinho para o sistema quando a conexão voltar.':am?'O gerente já pode ver o resultado. O estoque não mudou.':'O estoque já foi atualizado no sistema.'}</p></div>
   <div class="quadro">${linhas.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
   <p class="mu sm" style="padding:0 4px">${info.itens.slice(0,6).map(x=>`${esc(bonito(x.nome))}: ${nf(x.q)}`).join(' · ')}${info.itens.length>6?' e outros':''}</p></div>
-  <div class="barra"><div class="in">${info.lista?'<button class="btn pri" id="fLst">Voltar para a lista do dia</button>':`<button class="btn pri" id="fNova">${info.p.tipo==='contagem'?'Contar mais produtos':'Nova movimentação deste tipo'}</button>`}<button class="btn" id="fIni">Voltar ao início</button></div></div>`;
- if(info.lista)$('#fLst').onclick=()=>{tela='lista';telaLista();history.replaceState({t:'lista'},'')};else $('#fNova').onclick=()=>abrirForm(info.tipoApp||info.p.tipo);$('#fIni').onclick=()=>{tela='ini';telaIni();history.replaceState({t:'ini'},'')};
+  <div class="barra"><div class="in">${am?'':info.lista?'<button class="btn pri" id="fLst">Voltar para a lista do dia</button>':`<button class="btn pri" id="fNova">${info.p.tipo==='contagem'?'Contar mais produtos':'Nova movimentação deste tipo'}</button>`}<button class="btn${am?' pri':''}" id="fIni">Voltar ao início</button></div></div>`;
+ if(am);else if(info.lista)$('#fLst').onclick=()=>{tela='lista';telaLista();history.replaceState({t:'lista'},'')};else $('#fNova').onclick=()=>abrirForm(info.tipoApp||info.p.tipo);$('#fIni').onclick=()=>{tela='ini';telaIni();history.replaceState({t:'ini'},'')};
 }
 
 // ---------- histórico (filtros e ordenação) ----------
@@ -1068,7 +1072,7 @@ async function telaHist(){
  $('#app').innerHTML=`<div class="wrap">${topo('Histórico','Últimos 60 dias')}
   <div class="chips" id="hTipo"><button data-t="" class="${!H.tipo?'on':''}">Todos</button>${Object.entries(TIPOS).map(([k,t])=>`<button data-t="${k}" class="${H.tipo===k?'on':''}">${t.curto}</button>`).join('')}</div>
   <div class="par" style="margin-bottom:12px"><select id="hLoc"><option value="">Todos os locais</option>${opcoes(D.locais,H.loc)}</select><select id="hOrd"><option value="rec" ${H.ord==='rec'?'selected':''}>Mais recentes</option><option value="ant" ${H.ord==='ant'?'selected':''}>Mais antigas</option><option value="val" ${H.ord==='val'?'selected':''}>Maior valor</option><option value="prod" ${H.ord==='prod'?'selected':''}>Mais produtos</option></select></div>
-  ${f.length?`<div class="secao">Neste aparelho, para enviar</div><div class="cards" id="hFila">${f.map(x=>`<div class="h ${x.erro?'err':''}" data-hf="${x.p.id}" role="button" tabindex="0" style="cursor:pointer"><div class="l1"><span class="tag" style="--c:${TIPOS[x.p.tipo].cor}"><i></i>${TIPOS[x.p.tipo].curto}</span><span class="dt">${new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${I.seta}</span></div><small>${esc(x.origem)}${x.destino?' → '+esc(x.destino):''} · ${x.n} ${x.n===1?'produto':'produtos'}</small>${x.erro?`<small style="color:var(--bad)">Recusado: ${esc(x.erro)}</small><button class="lnk sm" style="justify-self:start" data-desc="${x.p.id}">Descartar</button>`:'<small>Aguardando internet</small>'}</div>`).join('')}</div>`:''}
+  ${f.length?`<div class="secao">Neste aparelho, para enviar</div><div class="cards" id="hFila">${f.map(x=>`<div class="h ${x.erro?'err':''}" data-hf="${x.p.id}" role="button" tabindex="0" style="cursor:pointer"><div class="l1"><span class="tag" style="--c:${(TIPOS[x.p.tipo]||TA).cor}"><i></i>${(TIPOS[x.p.tipo]||TA).curto}</span><span class="dt">${new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${I.seta}</span></div><small>${esc(x.origem)}${x.destino?' → '+esc(x.destino):''} · ${x.n} ${x.n===1?'produto':'produtos'}</small>${x.erro?`<small style="color:var(--bad)">Recusado: ${esc(x.erro)}</small><button class="lnk sm" style="justify-self:start" data-desc="${x.p.id}">Descartar</button>`:'<small>Aguardando internet</small>'}</div>`).join('')}</div>`:''}
   <div class="secao">No sistema</div><div class="cards" id="hLista"><p class="mu sm">Carregando…</p></div></div>`;
  ligarVoltar();
  document.querySelectorAll('#hTipo button').forEach(b=>b.onclick=()=>{H.tipo=b.dataset.t;telaHist()});
@@ -1093,12 +1097,12 @@ function desenharHist(){const el=$('#hLista');if(!el||!H.dados)return;
 const DH={aberto:false,m:null,q:'',ord:'nome'};
 const dataLonga=d=>{const x=new Date(d);return x.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')+', '+x.toLocaleDateString('pt-BR')+' às '+x.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
 // movimentação ainda no aparelho: monta no mesmo formato da que já está no sistema
-function deFila(x){const its=(x.p.itens||[]).map(i=>{const p=D.porId?.get(i.produto_id);return {produto_id:i.produto_id,nome:p?.nome||'Produto',qtd:i.qtd,custo_unit:p?(+p.custo_medio||+p.custo||0):0}});
+function deFila(x){const its=(x.p.itens||[]).map(i=>{const p=D.porId?.get(i.produto_id);return {produto_id:i.produto_id,nome:p?.nome||'Produto',qtd:i.qtd??i.contado,custo_unit:p?(+p.custo_medio||+p.custo||0):0}});
  return {tipo:x.p.tipo,origem_id:x.p.origem_id,destino_id:x.p.destino_id,colaborador_nome:x.colab||null,itens:its,qtd_produtos:its.length,criado_em:x.em,obs:x.p.obs,motivo:x.p.motivo,usuario_email:D.user?.email,valor_custo:its.reduce((s,i)=>s+Math.round(i.qtd*i.custo_unit),0),fila:true,erro:x.erro}}
 function abrirDet(m){DH.m=m;DH.q='';DH.ord='nome';
  if(!DH.aberto){DH.aberto=true;history.pushState({t:tela,det:1},'')}
  document.getElementById('det')?.remove();
- const T=TIPOS[m.tipo]||(m.tipo==='quebra'?TQ:m.tipo==='zerar'?TZ:{nome:m.tipo,curto:m.tipo,cor:'var(--mu)'}),ger=D.papel!=='repositor';
+ const T=TIPOS[m.tipo]||(m.tipo==='quebra'?TQ:m.tipo==='zerar'?TZ:m.tipo==='amostra'?TA:{nome:m.tipo,curto:m.tipo,cor:'var(--mu)'}),ger=D.papel!=='repositor';
  const it=m.itens||[],un=it.reduce((s,x)=>s+(+x.qtd||0),0),perda=['vencido','avariado','quebra','zerar'].includes(m.tipo);
  const quem=m.usuario_email?m.usuario_email.split('@')[0]:'—';
  const linhas=[['Quem registrou',quem]];
@@ -1108,7 +1112,7 @@ function abrirDet(m){DH.m=m;DH.q='';DH.ord='nome';
  if(m.tipo==='consumo'){if(m.valor_venda)linhas.push(['Preço de venda',brl(m.valor_venda)]);linhas.push(['A descontar',brl(m.valor_cobrar)+(m.descontado_em?' · já descontado':'')])}
  if(ger&&m.valor_custo)linhas.push([perda?'Perda pelo custo':m.tipo==='contagem'?'Ajuste pelo custo':'Valor pelo custo',brl(m.valor_custo)]);
  const rota=m.destino_id?`<div class="rt"><div><span>Saiu de</span><b>${esc(nomeLocal(m.origem_id))}</b></div><div class="fl">${I.seta}</div><div><span>Entrou em</span><b>${esc(nomeLocal(m.destino_id))}</b></div></div>`
-  :`<div class="rt um"><div><span>${m.tipo==='contagem'?'Contado em':m.tipo==='zerar'?'Zerado em':'Saiu de'}</span><b>${esc(nomeLocal(m.origem_id))}</b></div></div>`;
+  :`<div class="rt um"><div><span>${m.tipo==='contagem'||m.tipo==='amostra'?'Contado em':m.tipo==='zerar'?'Zerado em':'Saiu de'}</span><b>${esc(nomeLocal(m.origem_id))}</b></div></div>`;
  const d=document.createElement('div');d.className='cfm det';d.id='det';
  d.innerHTML=`<div class="fo" role="dialog" aria-modal="true" aria-label="Detalhes da movimentação"><div class="puxa"></div>
   <div class="cab"><span class="tag" style="--c:${T.cor}"><i></i>${esc(T.curto)}</span><span>${m.fila?'No aparelho, para enviar':''}</span></div>
@@ -1205,6 +1209,7 @@ async function abrirCam(aoLer,umSo){const gen=++camGen;camAberta=true;
   if(gen===camGen)setTimeout(loop,90)};loop();
 }
 
+const AM=criarAmostra({D,I,$,ls,esc,nf,bonito,sem,soNum,toast,vibra,sb,erroDeRede,topo,ligarVoltar,nomeLocal,fila,gravarFila,enviar,acharCodigo,acharCodigoAtualizando,abrirCam,fecharCam,hojeISO,ir,tela:()=>tela,redesenhar:telaIni});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')telaLogin()});
 history.replaceState({t:'ini'},'');
