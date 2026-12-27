@@ -6,6 +6,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { promocoesDaLoja } from "../_shared/promocoes.ts";
 import { segredosPagamento } from "../_shared/segredos.ts";
+import { emailOk, mascaraEmail } from "../_shared/smtp.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 // logo da empresa (marca própria, bucket privado "marca"): link assinado de 30 dias
@@ -75,7 +76,7 @@ async function sessao(req: Request, caixa?: unknown, lojaQr?: unknown) {
   if (tok.length < 30) return null;
   const { data: s } = await db.from("sessoes_cliente").select("cliente_id, expira_em").eq("token_hash", await sha256(tok)).maybeSingle();
   if (!s || new Date(s.expira_em) < new Date()) return null;
-  const { data: c } = await db.from("clientes_app").select("id, empresa_id, local_id, nome, unidade, cpf_mascara, compra_liberada, ativo, termos_versao").eq("id", s.cliente_id).maybeSingle();
+  const { data: c } = await db.from("clientes_app").select("id, empresa_id, local_id, nome, unidade, cpf_mascara, compra_liberada, ativo, termos_versao, email").eq("id", s.cliente_id).maybeSingle();
   if (!c || !c.ativo) return null;
   const alvo = await lojaDoQr(c.empresa_id, caixa, lojaQr);
   if (alvo && alvo !== c.local_id) {
@@ -171,12 +172,15 @@ Deno.serve(async (req) => {
     if (!unidade) return erro("Informe a casa ou o apartamento");
     if (!cpfValido(cpf)) return erro("CPF inválido");
     if (!/^\d{4}$/.test(pin)) return erro("A senha deve ter 4 números");
+    // app antigo ainda aberto no celular não manda o e-mail: o cadastro passa e o app pede depois
+    const email = String(b.email ?? "").trim().toLowerCase() || null;
+    if (email && !emailOk(email)) return erro("Confira o e-mail");
     if (b.termos !== true) return erro("Para criar o acesso, aceite os Termos de uso e a Política de privacidade");
     const h = await cpfHash(cpf);
     const { data: ja } = await db.from("clientes_app").select("id").eq("empresa_id", l.empresa_id).eq("cpf_hash", h).maybeSingle();
     if (ja) return erro("Este CPF já tem cadastro. Entre com a sua senha.", 409);
     const salt = crypto.randomUUID();
-    const { data: c, error } = await db.from("clientes_app").insert({ empresa_id: l.empresa_id, local_id: l.id, nome, unidade, cpf_hash: h, cpf_mascara: mascara(cpf), pin_hash: await pinHash(pin, salt), pin_salt: salt, termos_versao: TERMOS_V, termos_aceitos_em: new Date().toISOString() }).select("id").single();
+    const { data: c, error } = await db.from("clientes_app").insert({ empresa_id: l.empresa_id, local_id: l.id, nome, unidade, email, cpf_hash: h, cpf_mascara: mascara(cpf), pin_hash: await pinHash(pin, salt), pin_salt: salt, termos_versao: TERMOS_V, termos_aceitos_em: new Date().toISOString() }).select("id").single();
     if (error) return erro(error.code === "23505" ? "Este CPF já tem cadastro. Entre com a sua senha." : "Não foi possível cadastrar", error.code === "23505" ? 409 : 500);
     return json({ token: await novaSessao(c.id) });
   }
@@ -235,6 +239,29 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
 
+  // e-mail para recuperar a senha. O primeiro entra direto; trocar pede a senha (celular emprestado ou esquecido aberto).
+  // Senha errada responde 403: o 401 faria o app sair da conta.
+  if (acao === "salvar_email") {
+    const email = String(b.email ?? "").trim().toLowerCase();
+    if (!emailOk(email)) return erro("Confira o e-mail");
+    if (s.c.email) {
+      const pin = String(b.pin ?? "");
+      if (!/^\d{4}$/.test(pin)) return erro("Digite sua senha de 4 números");
+      const { data: c } = await db.from("clientes_app").select("pin_hash, pin_salt, tentativas, bloqueado_ate").eq("id", s.c.id).single();
+      if (!c) return erro("Não foi possível salvar o e-mail", 500);
+      if (c.bloqueado_ate && new Date(c.bloqueado_ate) > new Date()) return erro(`Muitas tentativas. Tente de novo em ${Math.ceil((+new Date(c.bloqueado_ate) - Date.now()) / 60000)} min.`, 429);
+      if (await pinHash(pin, c.pin_salt) !== c.pin_hash) {
+        const n = (c.bloqueado_ate ? 0 : c.tentativas) + 1;
+        await db.from("clientes_app").update(n >= MAX_TENT ? { tentativas: 0, bloqueado_ate: new Date(Date.now() + BLOQ_MIN * 60000).toISOString() } : { tentativas: n, bloqueado_ate: null }).eq("id", s.c.id);
+        return erro(n >= MAX_TENT ? `Muitas tentativas. Tente de novo em ${BLOQ_MIN} min.` : "Senha incorreta", n >= MAX_TENT ? 429 : 403);
+      }
+    }
+    // o código que já saiu para o e-mail antigo deixa de valer
+    const { error } = await db.from("clientes_app").update({ email, tentativas: 0, bloqueado_ate: null, senha_cod_hash: null, senha_cod_expira: null }).eq("id", s.c.id);
+    if (error) return erro("Não foi possível salvar o e-mail", 500);
+    return json({ ok: true, email: mascaraEmail(email) });
+  }
+
   if (acao === "avisar") {
     if (!uuidOk(b.produto_id)) return erro("Produto inválido");
     if (b.cancelar) { await db.from("avisos_estoque").delete().eq("cliente_app_id", s.c.id).eq("produto_id", b.produto_id).is("avisado_em", null); return json({ ok: true }); }
@@ -250,13 +277,13 @@ Deno.serve(async (req) => {
     const { data: ls } = await db.from("locais").select("id, nome, app_maquininha").eq("empresa_id", s.c.empresa_id).eq("tipo", "loja").eq("ativo", true).eq("teste", !!s.l.teste).order("nome");
     const lojas = (ls ?? []).some((l: any) => l.app_maquininha) ? (ls ?? []).map((l: any) => ({ id: l.id, nome: l.nome })) : [];
     const { data: e } = await db.from("empresas").select("nome_exibicao, logo_path, cores").eq("id", s.c.empresa_id).single();
-    return json({ cliente: { nome: s.c.nome, unidade: s.c.unidade, cpf: s.c.cpf_mascara }, loja: { id: s.l.id, nome: s.l.nome, empresa: e?.nome_exibicao ?? "", logo: await logoAssinado(e?.logo_path), cor: e?.cores?.principal ?? null, tema: e?.cores?.tema ?? null }, lojas, perm: s.perm, pagamento_teste: false, termos_ok: s.c.termos_versao === TERMOS_V });
+    return json({ cliente: { nome: s.c.nome, unidade: s.c.unidade, cpf: s.c.cpf_mascara, email: s.c.email ? mascaraEmail(s.c.email) : null }, loja: { id: s.l.id, nome: s.l.nome, empresa: e?.nome_exibicao ?? "", logo: await logoAssinado(e?.logo_path), cor: e?.cores?.principal ?? null, tema: e?.cores?.tema ?? null }, lojas, perm: s.perm, pagamento_teste: false, termos_ok: s.c.termos_versao === TERMOS_V });
   }
 
   // LGPD art. 18: o próprio cliente baixa uma cópia dos dados dele (cadastro, compras, avisos, anúncios vistos)
   if (acao === "meus_dados") {
     const [{ data: cad }, { data: vs }, { data: avs }, { count: anv }, { data: e }] = await Promise.all([
-      db.from("clientes_app").select("nome, unidade, cpf_mascara, criado_em, ultimo_acesso, termos_versao, termos_aceitos_em, compra_liberada").eq("id", s.c.id).single(),
+      db.from("clientes_app").select("nome, unidade, email, cpf_mascara, criado_em, ultimo_acesso, termos_versao, termos_aceitos_em, compra_liberada").eq("id", s.c.id).single(),
       db.from("vendas").select("id, status, origem, total, iniciada_em, finalizada_em, locais(nome), venda_itens(quantidade, preco_unit, produtos(nome))").eq("cliente_app_id", s.c.id).order("iniciada_em", { ascending: false }).limit(5000),
       db.from("avisos_estoque").select("criado_em, avisado_em, produtos(nome), locais(nome)").eq("cliente_app_id", s.c.id),
       db.from("midia_exibicoes").select("id", { count: "exact", head: true }).eq("cliente_app_id", s.c.id),
@@ -291,7 +318,7 @@ Deno.serve(async (req) => {
       const tk = String((await segredosPagamento(db, s.c.empresa_id, "mercadopago").catch(() => null))?.access_token ?? "").trim();
       if (tk) await fetch(`https://api.mercadopago.com/v1/customers/${encodeURIComponent(mpc.mp_customer_id)}`, { method: "DELETE", headers: { Authorization: `Bearer ${tk}` }, signal: AbortSignal.timeout(8000) }).catch(() => null);
     }
-    const { error } = await db.from("clientes_app").update({ mp_customer_id: null, nome: "Cliente excluído", unidade: "-", cpf_hash: "excluido:" + s.c.id, cpf_mascara: "***", pin_hash: await sha256(crypto.randomUUID()), pin_salt: sal,
+    const { error } = await db.from("clientes_app").update({ mp_customer_id: null, email: null, senha_pedida_em: null, senha_cod_hash: null, senha_cod_expira: null, nome: "Cliente excluído", unidade: "-", cpf_hash: "excluido:" + s.c.id, cpf_mascara: "***", pin_hash: await sha256(crypto.randomUUID()), pin_salt: sal,
       ativo: false, compra_liberada: false, tentativas: 0, bloqueado_ate: null }).eq("id", s.c.id);
     if (error) return erro("Não foi possível excluir agora. Tente de novo.", 500);
     await Promise.all([

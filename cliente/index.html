@@ -267,6 +267,7 @@ async function telaEntrada(modo,msg=''){$('#nav').style.display='none';
   <form id="fEnt" class="card" style="display:grid;gap:14px">
    ${modo==='cadastrar'?`<label class="campo">Seu nome<input name="nome" autocomplete="name" required maxlength="80"></label><label class="campo">Casa ou apartamento<input name="unidade" placeholder="Ex.: Apto 302, Bloco B" required maxlength="30"></label>`:''}
    <label class="campo">CPF<input name="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" required></label>
+   ${modo==='cadastrar'?'<label class="campo">E-mail<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="voce@exemplo.com" required><span class="dica">Para você criar outra senha se esquecer a sua.</span></label>':''}
    <label class="campo">${modo==='cadastrar'?'Crie uma senha de 4 números':'Senha de 4 números'}<input name="pin" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required></label>
    ${modo==='cadastrar'?'<label class="campo">Repita a senha<input name="pin2" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required></label>':''}
    ${modo==='cadastrar'?`<label class="aceite"><input type="checkbox" name="termos" required><span>Li e aceito os <a href="${termosUrl()}" target="_blank">Termos de uso</a> e a <a href="${termosUrl('#privacidade')}" target="_blank">Política de privacidade</a>, inclusive o aviso de câmeras e de voz da loja.</span></label>`:''}
@@ -279,19 +280,22 @@ async function telaEntrada(modo,msg=''){$('#nav').style.display='none';
  if($('#esq'))$('#esq').onclick=()=>telaSenha(cpf.value);
  $('#fEnt').onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),bt=e.target.querySelector('button[type=submit]');$('#msg').textContent='';
   if(!/^\d{4}$/.test(f.pin)){$('#msg').textContent='A senha deve ter 4 números';return}if(modo==='cadastrar'&&f.pin!==f.pin2){$('#msg').textContent='As senhas não são iguais';return}if(modo==='cadastrar'&&!f.termos){$('#msg').textContent='Para continuar, aceite os Termos e a Política de privacidade';return}
-  bt.disabled=true;try{const r=await api(modo,{loja:loja.id,nome:f.nome,unidade:f.unidade,cpf:f.cpf,pin:f.pin,termos:!!f.termos});token=r.token;ls.set('bc-token',token);await iniciar()}catch(err){$('#msg').textContent=err.message;bt.disabled=false}}}
+  bt.disabled=true;try{const r=await api(modo,{loja:loja.id,nome:f.nome,unidade:f.unidade,cpf:f.cpf,email:f.email,pin:f.pin,termos:!!f.termos});token=r.token;ls.set('bc-token',token);await iniciar()}catch(err){$('#msg').textContent=err.message;bt.disabled=false}}}
 
 // ---------- esqueci minha senha ----------
-// 1) o cliente pede; 2) o responsável pela loja gera o código no Painel › App do cliente; 3) o cliente cria a nova senha.
-function telaSenha(cpf0='',passo=1){
- $('#app').innerHTML=`${logoImg()}<div style="margin:22px 0 18px"><h1 style="font-size:26px">${passo===1?'Esqueceu a senha?':'Crie uma nova senha'}</h1><p class="mu">${passo===1?'Avise a loja pelo botão abaixo. O responsável envia um código para você criar outra senha.':'Digite o código de 6 números que o responsável pela loja enviou.'}</p></div>
+// 1) o cliente informa o CPF; 2) o código chega no e-mail do cadastro; 3) ele cria a nova senha.
+// Cadastro sem e-mail: o responsável pela loja gera o código no Painel › App do cliente.
+// envio: resposta do pedido ({envio:'email',email} ou {envio:'loja'}); vazio quando o cliente já tinha o código.
+function telaSenha(cpf0='',passo=1,envio=null){
+ const porEmail=envio?.envio==='email',sub=passo===1?'Informe seu CPF. Enviamos um código para o e-mail do seu cadastro.':porEmail?`Enviamos um código de 6 números para <b>${esc(envio.email)}</b>. Vale por 30 minutos. Se não chegar, olhe o spam.`:envio?'Não conseguimos enviar por e-mail: este CPF pode estar sem e-mail no cadastro. Fale com o responsável pela loja e digite aqui o código que ele gerar.':'Digite o código de 6 números que você recebeu.';
+ $('#app').innerHTML=`${logoImg()}<div style="margin:22px 0 18px"><h1 style="font-size:26px">${passo===1?'Esqueceu a senha?':'Crie uma nova senha'}</h1><p class="mu">${sub}</p></div>
   <form id="fSen" class="card" style="display:grid;gap:14px">
    <label class="campo">CPF<input name="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" value="${esc(cpfFmt(cpf0))}" required></label>
    ${passo===2?`<label class="campo">Código de 6 números<input name="codigo" class="pin" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
    <label class="campo">Nova senha de 4 números<input name="pin" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required></label>
    <label class="campo">Repita a nova senha<input name="pin2" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required></label>`:''}
-   <p class="msg" id="msg"></p><button class="btn y" type="submit">${passo===1?'Pedir código':'Salvar e entrar'}</button>
-   <button class="esq" type="button" id="outro">${passo===1?'Já tenho o código':'Pedir um código'}</button>
+   <p class="msg" id="msg"></p><button class="btn y" type="submit">${passo===1?'Enviar código':'Salvar e entrar'}</button>
+   <button class="esq" type="button" id="outro">${passo===1?'Já tenho o código':'Pedir outro código'}</button>
   </form><button class="esq" type="button" id="volta" style="width:100%;margin-top:14px">Voltar</button>`;
  const cpf=$('#fSen [name=cpf]');cpf.oninput=()=>{cpf.value=cpfFmt(cpf.value)};document.querySelectorAll('.pin').forEach(i=>i.oninput=()=>{i.value=i.value.replace(/\D/g,'').slice(0,i.maxLength)});
  $('#outro').onclick=()=>telaSenha(cpf.value,passo===1?2:1);$('#volta').onclick=()=>telaEntrada('entrar');
@@ -299,9 +303,21 @@ function telaSenha(cpf0='',passo=1){
   if(f.cpf.replace(/\D/g,'').length!==11){msg.textContent='Digite o CPF completo';return}
   if(passo===2){if(!/^\d{6}$/.test(f.codigo)){msg.textContent='O código tem 6 números';return}if(!/^\d{4}$/.test(f.pin)){msg.textContent='A senha deve ter 4 números';return}if(f.pin!==f.pin2){msg.textContent='As senhas não são iguais';return}}
   bt.disabled=true;try{
-   if(passo===1){await api('esqueci_senha',{loja:loja.id,cpf:f.cpf},API+'-senha');telaSenha(f.cpf,2);$('#fSen').insertAdjacentHTML('beforebegin','<div class="aviso-ok" role="status">Pedido enviado. Assim que receber o código, digite aqui.</div>')}
+   if(passo===1){const r=await api('esqueci_senha',{loja:loja.id,cpf:f.cpf},API+'-senha');telaSenha(f.cpf,2,r);$('#fSen [name=codigo]').focus()}
    else{const r=await api('nova_senha',{loja:loja.id,cpf:f.cpf,codigo:f.codigo,pin:f.pin},API+'-senha');token=r.token;ls.set('bc-token',token);await iniciar()}
   }catch(err){msg.textContent=err.message;bt.disabled=false}}}
+
+// ---------- e-mail do cadastro ----------
+// Quem se cadastrou antes do e-mail existir informa uma vez, ao abrir o app; "Agora não" volta a perguntar em 7 dias.
+const pedirEmail=()=>!me.cliente.email&&!me.perm.contingencia&&Date.now()-ls.get('bc-email-depois',0)>7*864e5;
+const camposEmail=()=>`<label class="campo">${me.cliente.email?'Novo e-mail':'E-mail'}<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="voce@exemplo.com" required></label>${me.cliente.email?'<label class="campo">Sua senha de 4 números<input name="pin" class="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required></label>':''}<p class="msg" role="alert"></p><button class="btn y" type="submit">Salvar e-mail</button>`;
+function ligarEmail(form,pronto){const p=form.pin;if(p)p.oninput=()=>{p.value=p.value.replace(/\D/g,'').slice(0,4)};
+ form.onsubmit=async e=>{e.preventDefault();const bt=form.querySelector('[type=submit]'),msg=form.querySelector('.msg');msg.textContent='';bt.disabled=true;
+  try{const r=await api('salvar_email',{email:form.email.value,pin:p?.value});me.cliente.email=r.email;toast('E-mail salvo');pronto()}catch(err){if(err.message==='sessão')return;msg.textContent=err.message;bt.disabled=false}}}
+function telaEmail(){$('#nav').style.display='none';window.scrollTo(0,0);
+ $('#app').innerHTML=`${logoImg()}<div style="margin:22px 0 18px"><h1 style="font-size:26px">Cadastre seu e-mail</h1><p class="mu">Se você esquecer a senha, o código para criar outra chega nele.</p></div>
+  <form id="fEma" class="card" style="display:grid;gap:14px">${camposEmail()}</form><button class="esq" type="button" id="depois" style="width:100%;margin-top:14px">Agora não</button>`;
+ ligarEmail($('#fEma'),iniciar);$('#depois').onclick=()=>{ls.set('bc-email-depois',Date.now());iniciar()}}
 
 // ---------- ficha do produto (QR da etiqueta) ----------
 // Quem lê o QR com a câmera do celular vê o produto na hora, com a marca da loja. Não pede cadastro.
@@ -322,7 +338,7 @@ async function telaFicha(cod){fichaCod=null;$('#nav').style.display='none';
 async function iniciar(){if(!token){telaEntrada(ls.get('bc-ja',false)?'entrar':'cadastrar');return}
  try{me=await api('me');ls.set('bc-ja',true);loja={...loja,id:me.loja.id,nome:me.loja.nome,logo:me.loja.logo||null,cor:me.loja.cor??loja.cor??null,tema:me.loja.tema??loja.tema??null,empresa:me.loja.empresa||loja.empresa};ls.set('bc-loja',loja);marcaDoApp()}catch(e){if(e.message!=='sessão')telaErro(e.message);return}
  if(!me.termos_ok){telaTermos();return}
- if(me.perm.contingencia)aba='ler';const px=ls.get('bc-pix',null);if(px){await carregarCat();telaPix(px);return}const mq=ls.get('bc-maq',null);if(mq){await carregarCat();telaMaq(mq);return}if(!lojaConfirmada()){telaLojas();return}if(cat)render();await Promise.all([carregarCat(),carregarPend(),carregarAds(),carregarCartao(),carregarMaqs()]);render()}
+ if(me.perm.contingencia)aba='ler';const px=ls.get('bc-pix',null);if(px){await carregarCat();telaPix(px);return}const mq=ls.get('bc-maq',null);if(mq){await carregarCat();telaMaq(mq);return}if(pedirEmail()){telaEmail();return}if(!lojaConfirmada()){telaLojas();return}if(cat)render();await Promise.all([carregarCat(),carregarPend(),carregarAds(),carregarCartao(),carregarMaqs()]);render()}
 // ---------- em qual loja você está? ----------
 // Quem lê o QR da loja ou do caixa já entra na loja certa. Sem QR recente, o cliente escolhe antes de comprar,
 // porque os preços, o estoque e a maquininha são os da loja escolhida.
@@ -718,7 +734,8 @@ async function telaConta(){$('#app').innerHTML=cabeca('Minha conta','Loja '+esc(
   <p class="mu sm" style="text-align:center;margin-top:16px"><a class="lnk" href="${termosUrl()}" target="_blank">Termos de uso e privacidade</a></p>`;
  $('#sair').onclick=async()=>{try{await api('sair')}catch(e){}token=null;me=null;cartaoCfg=null;cartaoSel=null;maqs=null;ls.del('bc-token');ls.del('bc-cat');ls.del('bc-carrinho');cat=null;carrinho=[];telaEntrada('entrar')};
  document.querySelectorAll('[data-dobra]').forEach(b=>b.onclick=()=>{const k=b.dataset.dobra,c=$('#dc-'+k),abrir=c.hidden;c.hidden=!abrir;b.setAttribute('aria-expanded',abrir);if(!abrir){c.innerHTML='';return}
-  if(k==='dados'){c.innerHTML=`<div class="linha-d"><span>Nome</span><b>${esc(me.cliente.nome)}</b></div><div class="linha-d"><span>Unidade</span><b>${esc(me.cliente.unidade)}</b></div><div class="linha-d"><span>CPF</span><b>${esc(me.cliente.cpf)}</b></div><div class="linha-d"><span>Compra pelo celular</span><b>${me.perm.contingencia?'Liberada (caixa sem internet)':me.perm.compra?'Liberada':me.perm.maquininha?'Na maquininha da loja':'No caixa da loja'}</b></div>`;return}
+  if(k==='dados'){c.innerHTML=`<div class="linha-d"><span>Nome</span><b>${esc(me.cliente.nome)}</b></div><div class="linha-d"><span>Unidade</span><b>${esc(me.cliente.unidade)}</b></div><div class="linha-d"><span>CPF</span><b>${esc(me.cliente.cpf)}</b></div><div class="linha-d"><span>E-mail</span><b>${esc(me.cliente.email||'Não cadastrado')}</b></div><div class="linha-d"><span>Compra pelo celular</span><b>${me.perm.contingencia?'Liberada (caixa sem internet)':me.perm.compra?'Liberada':me.perm.maquininha?'Na maquininha da loja':'No caixa da loja'}</b></div><button class="btn" id="trEmail" style="margin-top:14px">${me.cliente.email?'Trocar e-mail':'Cadastrar e-mail'}</button>`;
+   $('#trEmail').onclick=()=>{$('#trEmail').outerHTML=`<form id="fEma" class="card" style="display:grid;gap:14px;margin-top:14px">${camposEmail()}</form>`;ligarEmail($('#fEma'),telaConta);$('#fEma').email.focus()};return}
   if(k==='priv'){telaPriv(c);return}
   if(k==='cartoes'){telaCartoes(c);return}
   carregarHist(c)})}
