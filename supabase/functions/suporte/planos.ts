@@ -11,7 +11,7 @@ export const PASSOS_ACEITOS = {
   produto_alterar: "mudar produto: produto (nome, código ou id) e o que muda: nome, codigo_barras, categoria, ativo (true/false), maior18, esconder_lista",
   preco: "mudar preço: produto, preco (R$), lojas ('todas' ou nomes). Também põe o produto à venda numa loja onde ele ainda não estava",
   vender_na_loja: "ligar ou tirar o produto do caixa: produto, lojas, vender (true/false)",
-  minmax: "mínimo e máximo da prateleira: produto, loja, min, max",
+  minmax: "mínimo e máximo da prateleira: produto, loja, min, max. Mudou só um? Mande só ele: o outro fica como está",
   loja_nova: "criar loja: nome, endereco (só o dono)",
   codigo_caixa: "código de ativação de um caixa novo (vale 72 h)",
   convite: "convite de acesso: papel 'gerente' (Painel, só o dono pede) ou 'abastecedor' (app do abastecedor)",
@@ -164,7 +164,17 @@ async function passoDe(c: Ctx, x: any): Promise<{ passo?: any; aviso?: string; e
     const pr = await produtoDe(c, x.produto ?? x.produto_id ?? x.codigo_barras); if (pr.erro) return { erro: pr.erro };
     const lj = await lojasDe(c, x.loja ?? x.lojas); if (lj.erro) return { erro: lj.erro };
     if (lj.ids!.length !== 1) return { erro: "Mínimo e máximo é uma loja por passo" };
-    const min = Number(x.min), max = Number(x.max);
+    // Veio só um dos dois: o outro continua como está na loja, sem perguntar ao cliente.
+    const veio = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== "";
+    let min = veio(x.min) ? Number(x.min) : NaN, max = veio(x.max) ? Number(x.max) : NaN;
+    if (!veio(x.min) && !veio(x.max)) return { erro: "Diga o novo mínimo, o novo máximo ou os dois" };
+    if (!veio(x.min) || !veio(x.max)) {
+      const { data: h } = await c.db.from("precos_local").select("estoque_min, estoque_max").eq("empresa_id", c.emp).eq("produto_id", pr.p.id).eq("local_id", lj.ids![0]).maybeSingle();
+      const falta = veio(x.min) ? "máximo" : "mínimo", atual = veio(x.min) ? h?.estoque_max : h?.estoque_min;
+      if (atual == null) return { erro: `Em ${lj.nomes![0]} este produto ainda não tem ${falta}: pergunte só o ${falta}` };
+      if (veio(x.min)) max = Number(atual); else min = Number(atual);
+      if (max < min) return { erro: `Em ${lj.nomes![0]} o ${falta} atual é ${atual}, que não combina com o pedido: pergunte o novo ${falta}` };
+    }
     if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < min || max > 100000) return { erro: "min e max são números inteiros, com max maior ou igual ao min" };
     return { passo: { tipo, produto_id: pr.p.id, loja_id: lj.ids![0], min, max, descricao: `Em ${lj.nomes![0]}, "${pr.p.nome}" com mínimo ${min} e máximo ${max} na prateleira` } };
   }
