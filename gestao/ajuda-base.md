@@ -146,6 +146,9 @@ Tudo o que o app do abastecedor registra. Abas:
 - **Colaboradores:** cadastro (nome, função, loja, telefone, documento, **desconto de 0 a 100%** no consumo, ativo/inativo). **Preencher com a Inteligência** sugere quem já registra no app e não está na lista.
 - **Abastecedores:** link do app (copiar/abrir), **Gerar convite** (uso único, 7 dias; a pessoa só vê estoque e movimentação) e a lista "Quem abastece", com a chave **Gera a lista no celular** por pessoa.
 
+### Conferências (por amostragem)
+Pedido para contar alguns produtos de uma loja, sem contar a loja inteira. **Pedir conferência:** loja, quais produtos (**Maior risco**, **Sorteados**, **Mais vendidos**, **Maior valor** ou **Eu escolho**), quantos (1 a 100), prazo e recado; **Preencher com a Inteligência** sugere a loja que mais precisa. O pedido aparece no início do app do abastecedor de quem atende a loja. A contagem é às cegas: o app não mostra o saldo do sistema. Quando a contagem chega, **Ver** mostra sistema, contado, diferença e valor. O estoque só muda em **Acertar estoque** (escolhe o motivo do que falta: vira quebra; o que sobra entra como contagem; os dois se desfazem em Movimentações). **Cancelar pedido** vale enquanto espera a contagem. Filtros por situação, loja e busca; ordenar por prazo ou maior falta.
+
 ### Mínimo e máximo
 Quanto cada produto deve ter na prateleira de cada loja. **Máximo** = o que a prateleira comporta; **mínimo** = o menos que a loja pode ter (ex.: Coca-Cola mín 4, máx 10). Abas **Por loja** e **Sugestões da Inteligência** (compara o máximo com o ritmo real de venda; "Aplicar sugestões" muda só o máximo). Filtros: Portfólio da loja, Ajustados na loja, Sem padrão definido, Alterados. "Definir para os filtrados". **Salvar alterações** / Descartar. Enter vai para o produto de baixo. Valor "do portfólio" ou "ajustado na loja" ("Usar o do portfólio" volta ao padrão).
 
@@ -414,6 +417,9 @@ Quando o caixa da loja está fora do ar e a loja tem a opção 4 ligada, o app m
 - **Na primeira vez precisa de internet** para baixar os produtos.
 
 ## 8.2 Tela inicial (cards)
+
+### Conferência pedida pelo gerente
+Só aparece quando há pedido (Painel › Estoque › Conferências). Toque em **Contar N produtos**, bipe ou busque cada produto, digite quantos tem na loja (ou **Não tem nenhum**) e toque em **Enviar contagem**. O app não mostra o saldo do sistema, de propósito. Dá para parar e continuar depois: cada número fica guardado no aparelho. Sem internet, a contagem fica em Histórico › "Neste aparelho, para enviar" e vai sozinha. Enviar não muda o estoque: quem decide é o gerente, no Painel.
 
 ### Abastecer loja
 - **Lista do dia:** listas enviadas pelo Painel (Abastecimento › Enviar para o abastecedor) ou, se o dono ligou "Gera a lista no celular" para esta pessoa, **Gerar minha lista**: a Inteligência monta no celular, no CD, o que tirar para cada loja de hoje, na ordem da rota. Bipado sai da lista ("Já pegou"); "Tudo da lista pego. Confira e toque em Registrar." Itens **Urgente** destacados. Precisa de internet para gerar.
@@ -807,7 +813,8 @@ Painel › **Estoque** › Vencimentos.
 
 - **Quebras:** Painel › Estoque › Quebras. Mostra as perdas registradas pelo app do abastecedor (Movimentação de produto) com motivo: vencido, avariado, quebra, furto ou sumiço, consumo. Mostra valor de custo por loja e por produto.
 - **Consumo a descontar:** o que colaboradores consumiram, para descontar (com o desconto de cada colaborador).
-- **Conferência de estoque:** pelo app do abastecedor, conta-se o produto na prateleira. A diferença vira perda ou sobra, com produto, loja e data. Não é preciso contar a loja inteira.
+- **Conferência por amostragem:** o gerente pede em Painel › Estoque › **Conferências** › **Pedir conferência** (loja, critério, quantidade e prazo); quem abastece conta no app sem ver o saldo; o resultado volta para o Painel e o gerente decide se toca em **Acertar estoque**.
+- **Conferência de estoque (na hora, só dono ou gerente):** pelo app do abastecedor, conta-se o produto na prateleira. A diferença vira perda ou sobra, com produto, loja e data. Não é preciso contar a loja inteira.
 
 ## Atualizar o app dos tablets
 
@@ -825,7 +832,7 @@ O caixa se reinicia sozinho **a cada 3 dias, às 2h**, só se estiver parado (se
 Liga em Caixas e segurança › Aparelhos › caixa › Quiosque › **Trava antifurto** (precisa do quiosque ligado).
 - Dispara a sirene quando o tablet sai do carregador e se mexe, perde o Wi-Fi da loja depois de sair do carregador, ou é desligado sem PIN e religado fora do carregador. Desligar e religar no carregador (reiniciar no lugar) não toca a sirene: só manda o aviso ao dono na hora em que desliga.
 - Durante o alarme grava vídeo e áudio (até 3 minutos, guardados 30 dias, só dono e gerente veem) e avisa no celular.
-- **Desarmar ou fazer manutenção:** PIN do gerente no tablet (30 minutos de manutenção) ou pelo Painel.
+- **Desarmar ou fazer manutenção:** PIN do quiosque no tablet (30 minutos de manutenção) ou pelo Painel.
 - Bloquear o botão de desligar só funciona com o tablet em **proteção total** (tablet preparado do zero pelo QR de preparação).
 
 ## Produtos sem estoque no caixa

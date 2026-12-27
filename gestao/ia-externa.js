@@ -313,7 +313,7 @@ async function perguntar(C, q, o = {}) {
     if (o.extra === 'calendario') dados.calendario_14d = calendario();
     if (o.extra === 'vencimentos') dados.vencimentos_45d = await vencimentos(C);
     if (o.modo === 'ajuda') {
-      H.manual = H.manual || await fetch('./ajuda-base.md?v=8').then(r => r.text()).catch(() => '');
+      H.manual = H.manual || await fetch('./ajuda-base.md?v=9').then(r => r.text()).catch(() => '');
       dados = { manual: H.manual, dados_da_empresa: dados };
     }
     H.chat[H.chat.length - 1].t = 'Pensando…'; pintarChat(C);

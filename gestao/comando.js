@@ -51,6 +51,7 @@ const TELAS = [
   [/pedidos? (feitos?|a caminho)|pedido atrasado/, 'ped', 'Pedidos feitos'],
   [/fornecedor/, 'forn', 'Fornecedores'],
   [/colaborador|funcionario|equipe|abastecedor|convite/, 'eq', 'Equipe'],
+  [/conferencia|amostra|contagem|inventario/, 'camo', 'Conferências por amostragem'],
   [/moviment|perda|vencid|avariad|consumo/, 'mov', 'Movimentações'],
   [/desvio|prevencao|furto|alerta de camera/, 'prev', 'Prevenção › Alertas de desvio'],
   [/frigate|cameras? da loja|rtsp|mibo|intelbras/, 'cam', 'Prevenção › Câmeras'],
