@@ -356,7 +356,7 @@ Botão **≡** no canto de cima + **PIN**. 3 erros bloqueiam por 5 minutos. Opç
 
 - O CPF é usado só para entrar no app; não fica visível para outras pessoas (guardado de forma cifrada, só os últimos dígitos para reconhecer).
 - **5 senhas erradas bloqueiam o acesso por 15 minutos.** A loja também pode desbloquear (Painel › App do cliente › Clientes › Desbloquear).
-- Esqueceu a senha: não há recuperação automática no app. Escalar para a loja (ver Parte 15).
+- Esqueceu a senha: na entrada do app, **Esqueci minha senha** › CPF envia o pedido à loja. O dono ou gerente gera o código de 6 números em Painel › App do cliente › Clientes › **Nova senha** e manda ao morador, que digita o código e cria outra senha de 4 números.
 - Termos atualizados: o app pede o aceite de novo.
 
 ## 7.2 Abas do app
@@ -385,7 +385,8 @@ Anúncios de parceiros aparecem marcados como **"Patrocinado"** (ou "Oferta da l
 1. Carrinho › pagar. O app gera o Pix: **Copiar código Pix** › no app do banco, **Pix copia e cola** › colar › voltar para o app (a confirmação aparece sozinha). Ou ler o QR com outro celular.
 2. "Aguardando o pagamento…" › **Compra paga · Pode levar seus produtos** (tela verde).
 3. **Cancelar Pix** se desistir.
-- **Cartão no app ainda não existe.** No app, só Pix.
+- **Maquininha da loja pelo app** (opção 5 em Painel › App do cliente, por loja): Ler código › Carrinho › **Maquininha** › Crédito ou Débito › Pagar, e passar o cartão na maquininha ao lado do caixa.
+- **Cartão digitado no app:** só aparece se o dono cadastrou a Public Key do Mercado Pago.
 - Produto 18+: o app pede a confirmação de idade (vale só a declaração; **o celular não grava câmera**).
 
 ## 7.5 Compra com o caixa sem internet
@@ -469,7 +470,7 @@ Tudo o que é registrado sem internet fica guardado no celular e é reenviado so
 - **Crédito sempre à vista (1x)**, sem tela de parcelamento.
 - A maquininha desiste em 3 minutos; o caixa, em 4.
 - O extrato do Mercado Pago mostra o nome da loja/caixa configurado no app Mercado Pago para aquela Point.
-- **Cartão salvo no app do cliente não existe ainda.** No app, só Pix.
+- **App do cliente:** Pix sempre; cartão digitado só com a Public Key do Mercado Pago cadastrada; maquininha da loja se a loja ligou a opção 5.
 - A maquininha PagBank era usada antes e **não é mais usada**.
 
 ## 10.4 Taxas
@@ -716,7 +717,7 @@ Loja sem estoque lançado. O app só mostra esgotado quando a loja controla esto
 ## App do cliente
 
 **Não consigo entrar / senha errada**
-5 erros bloqueiam por 15 minutos. → Aguardar ou a loja desbloqueia (Painel › App do cliente › Clientes › Desbloquear). Esqueceu a senha: falar com a loja.
+5 erros bloqueiam por 15 minutos. → Aguardar ou a loja desbloqueia (Painel › App do cliente › Clientes › Desbloquear). Esqueceu a senha: no app, **Esqueci minha senha**; a loja gera o código em Clientes › **Nova senha**.
 
 **"A compra pelo celular não está liberada agora"**
 A loja não libera compra no app para este cliente agora. → Pagar no caixa da loja.
