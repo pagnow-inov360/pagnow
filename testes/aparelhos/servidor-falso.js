@@ -10,8 +10,12 @@
   });
 
   // o que o aparelho virtual entregou à página desde o último passo: separa engasgo do emulador de defeito do caixa
-  let teclas = [], toques = [], alvoAtual = null;
+  let teclas = [], toques = [], alvoAtual = null, rastro = [];
   addEventListener('keydown', e => teclas.push({ t: performance.now(), k: e.key, rep: e.repeat }), true);
+  // o que o campo do leitor recebeu, número a número: mostra quando o Android escreve a mais
+  const anotar = o => { if (rastro.length < 60) rastro.push(o + ' [' + (document.querySelector('#leitor')?.value ?? '') + '] ' + Math.round(performance.now())); };
+  for (const ev of ['keydown', 'input', 'focus', 'blur', 'compositionstart', 'compositionend']) addEventListener(ev, e => {
+    if (ev === 'keydown' || e.target?.id === 'leitor') anotar(ev + ' ' + (e.key ?? e.data ?? '') + (e.inputType ? ' ' + e.inputType : '') + (ev === 'keydown' ? '>' + (e.target?.id || e.target?.tagName) : '')); }, true);
   for (const ev of ['pointerdown', 'pointercancel', 'contextmenu', 'click']) addEventListener(ev, e => toques.push({ ev, caminho: e.composedPath() }), true);
 
   const LOJA = '33333333-3333-4333-8333-333333333333';
@@ -84,9 +88,10 @@
 
   window.__teste = {
     pagar() { pago = true; },
-    marcar() { teclas = []; toques = []; const t = document.querySelector('#toast'); if (t) t.textContent = ''; return true; },
+    marcar() { teclas = []; toques = []; rastro = []; const t = document.querySelector('#toast'); if (t) t.textContent = ''; return true; },
     teclas: () => ({ lidas: teclas.filter(x => /^\d$/.test(x.k)).map(x => x.k).join(''), enter: teclas.some(x => x.k === 'Enter'), repetidas: teclas.filter(x => x.rep).length,
       pausa: Math.round(Math.max(0, ...teclas.slice(1).map((x, i) => x.t - teclas[i].t))), aviso: document.querySelector('#toast')?.textContent || '' }),
+    rastro: () => rastro.join(' | '),
     toques: () => ({ clicou: toques.some(x => x.ev === 'click' && x.caminho.includes(alvoAtual)), vistos: toques.map(x => x.ev).join(', ') || 'nenhum' }),
     erros: () => ({ erros, fora }),
     // o que o cliente não conseguiria ver ou tocar nesta tela

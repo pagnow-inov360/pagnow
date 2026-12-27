@@ -127,6 +127,8 @@ class AparelhosTest {
         else WebResourceResponse("text/plain", "utf-8", 404, "Nao encontrado", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     }
 
+    private val rastros = JSONArray()
+
     private fun js(codigo: String): Any? {
         if (motorCaiu) throw IllegalStateException("o motor da página (WebView) caiu")
         val fim = CountDownLatch(1); var r: String? = null
@@ -162,14 +164,14 @@ class AparelhosTest {
                 val l = e.getJSONArray(chave); for (k in 0 until l.length()) problemas.put(texto + l.getString(k))
             }
         } catch (e: Throwable) { problemas.put("a página não respondeu no fim: ${e.message}") }
-        return JSONObject().put("app", nome).put("nome", r.getString("nome")).put("feitos", feitos).put("problemas", problemas).put("avisos", avisos)
+        return JSONObject().put("app", nome).put("nome", r.getString("nome")).put("feitos", feitos).put("problemas", problemas).put("avisos", avisos).put("leituras", rastros)
             .put("segundos", (SystemClock.elapsedRealtime() - inicio) / 1000)
     }
 
     private fun esperar(cond: String, diz: String) {
         val fim = SystemClock.elapsedRealtime() + 45_000
         while (SystemClock.elapsedRealtime() < fim) { if (js(cond) == true) return; SystemClock.sleep(300) }
-        val onde = js("location.href+' · tela '+(document.querySelector('.tela.on')||{}).id+' · servidor de teste '+typeof __teste+' · '+document.readyState+' · '+((document.querySelector('#contItens')||{}).textContent||'')+' · foco '+(document.activeElement||{}).id+' · '+JSON.stringify(__teste.teclas())")
+        val onde = js("location.href+' · tela '+(document.querySelector('.tela.on')||{}).id+' · servidor de teste '+typeof __teste+' · '+document.readyState+' · '+((document.querySelector('#contItens')||{}).textContent||'')+' · foco '+(document.activeElement||{}).id+' · '+JSON.stringify(__teste.teclas())+' · '+__teste.rastro()")
         throw IllegalStateException("não aconteceu: $diz ($onde)")
     }
 
@@ -201,6 +203,7 @@ class AparelhosTest {
         var t = JSONObject(); val fim = SystemClock.elapsedRealtime() + 8000
         do { SystemClock.sleep(300); t = js("__teste.teclas()") as JSONObject } while (!t.getBoolean("enter") && SystemClock.elapsedRealtime() < fim)
         val lidas = t.getString("lidas")
+        if (rastros.length() < 6) rastros.put("$codigo: ${js("__teste.rastro()")}")
         // o leitor de verdade não para no meio do código; o caixa fecha a leitura depois de 150 ms sem tecla
         return if (lidas == codigo && t.getBoolean("enter") && (t.getInt("pausa") < 140 || "não encontrado" !in t.getString("aviso"))) null
         else "chegou $lidas no lugar de $codigo (teclas repetidas pelo Android: ${t.getInt("repetidas")}, maior pausa ${t.getInt("pausa")} ms)"

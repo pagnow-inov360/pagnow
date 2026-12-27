@@ -50,6 +50,8 @@ adb emu kill > /dev/null || true
 [ -f "$SAIDA/resultado.json" ] || { echo "O app fechou antes de terminar"; grep -E 'beep|lowmemorykiller|AndroidRuntime|dying' "$SAIDA/logcat.log" | tail -40; exit 1; }
 jq -r '"Janela do app: \(.janela // "?") · WebView \(.webview)"' "$SAIDA/resultado.json"
 jq -r '.apps[]?|"\(.nome): \(.feitos|length) etapas, \(.problemas|length) problemas",(.problemas[]|"  - "+.),(.avisos[]?|"  (aviso) "+.)' "$SAIDA/resultado.json"
+# o que o campo do leitor recebeu em cada leitura, número a número
+jq -r '.apps[]?|.leituras[]?|"  (leitura) "+.' "$SAIDA/resultado.json"
 # quem abriu tela por cima do app durante o teste (só telas que não são do PagNow)
 telas_de_fora() { grep -E 'START u[0-9]+ ' "$SAIDA/logcat.log" | grep -v 'cmp=br.com.beep' | cut -c1-260 | tail -8; }
 if jq -e '[.apps[]?|.avisos[]?]|length>0' "$SAIDA/resultado.json" > /dev/null; then echo "Telas abertas por outros apps:"; telas_de_fora || true; fi
