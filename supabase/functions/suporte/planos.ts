@@ -212,6 +212,14 @@ export async function planejar(c: Ctx, base: Record<string, unknown>, b: any) {
     else { passos.push(r.passo); if (r.aviso) avisos.push(`Passo ${i + 1}: ${r.aviso}`); }
   }
   if (erros.length) return { status: 422, r: { erro: "O plano não foi montado. Corrija e mande de novo.", erros, passos_aceitos: PASSOS_ACEITOS } };
+  // O atendente não guarda o plano_id de uma mensagem para a outra e às vezes planeja de novo quando a pessoa já respondeu SIM:
+  // o mesmo pedido, ainda esperando, volta como o plano que ela já recebeu, com o mesmo código.
+  const { data: esperando } = await c.db.from("suporte_planos").select("id, passos, codigo, criado_em, expira_em").eq("empresa_id", c.emp).eq("tel_chave", base.tel_chave).eq("status", "aguardando")
+    .gte("expira_em", new Date().toISOString()).order("criado_em", { ascending: false }).limit(5);
+  const frases = (l: any[]) => (l ?? []).map((x: any) => x.descricao).join("|");
+  const igual = (esperando ?? []).find((x: any) => frases(x.passos) === frases(passos));
+  if (igual) return { status: 200, r: { ok: true, plano_id: igual.id, ja_enviado: true, expira_em: igual.expira_em,
+    leia: `A pessoa já recebeu este plano. Se ela respondeu SIM ${igual.codigo}, chame executar agora, com este plano_id, sem escrever nada antes. Se ainda não respondeu, peça só: responda SIM ${igual.codigo}.` } };
   const cod = codigo4();
   const expira = new Date(Date.now() + VALIDADE_MIN * 60_000);
   const resumo = [`Plano para ${c.empresaNome}:`, ...passos.map((p, i) => `${i + 1}. ${p.descricao}`),
@@ -227,10 +235,21 @@ export async function planejar(c: Ctx, base: Record<string, unknown>, b: any) {
     leia: "Mande texto_para_cliente ao cliente exatamente como está e espere a resposta. Só chame executar com a resposta que o cliente escreveu (SIM e o código). Nunca responda por ele." } };
 }
 
+/** O plano pedido pelo id ou, sem um id que exista, o mais recente desta pessoa nesta empresa (o do código que ela escreveu, se houver). */
+async function acharPlano(c: Ctx, tel: string, b: any, status: string, resposta = "") {
+  if (uuidOk(b.plano_id)) {
+    const { data } = await c.db.from("suporte_planos").select("*").eq("id", b.plano_id).eq("empresa_id", c.emp).maybeSingle();
+    if (data) return data;
+  }
+  const { data } = await c.db.from("suporte_planos").select("*").eq("empresa_id", c.emp).eq("tel_chave", tel).eq("status", status)
+    .gte("criado_em", new Date(Date.now() - 8 * 864e5).toISOString()).order("criado_em", { ascending: false }).limit(5);
+  const palavras = norm(resposta).split(" ");
+  return (data ?? []).find((p: any) => palavras.includes(p.codigo)) ?? data?.[0] ?? null;
+}
+
 export async function executar(c: Ctx, tel: string, b: any, quem: string) {
-  if (!uuidOk(b.plano_id)) return { status: 400, r: { erro: "Mande plano_id (veja em planejar ou planos)" } };
-  const { data: p } = await c.db.from("suporte_planos").select("*").eq("id", b.plano_id).eq("empresa_id", c.emp).maybeSingle();
-  if (!p) return { status: 404, r: { erro: "Plano não encontrado nesta empresa" } };
+  const p = await acharPlano(c, tel, b, "aguardando", String(b.autorizacao ?? b.resposta ?? "").slice(0, 300));
+  if (!p) return { status: 404, r: { erro: "Não há plano esperando resposta desta pessoa. Se ela já confirmou, veja em planos se já foi feito." } };
   if (p.tel_chave !== tel) return { status: 403, r: { erro: "Só quem recebeu o plano pode autorizar. Monte um plano novo nesta conversa." } };
   if (p.status !== "aguardando") return { status: 409, r: { erro: `Este plano já está ${p.status}`, situacao: p.status } };
   if (Date.parse(p.expira_em) < Date.now()) { await c.db.from("suporte_planos").update({ status: "expirado" }).eq("id", p.id).eq("status", "aguardando"); return { status: 410, r: { erro: "O plano venceu (30 minutos). Monte de novo com planejar." } }; }
@@ -257,19 +276,19 @@ export async function executar(c: Ctx, tel: string, b: any, quem: string) {
     texto_para_cliente: [...(linhas.length === 1 ? ["Pronto. " + linhas[0].replace(/^1\. /, "")] : ["Pronto, feito:", ...linhas]), "", "Se quiser voltar atrás, me avisa em até 7 dias."].join("\n"), por: quem } };
 }
 
-export async function desfazer(c: Ctx, b: any, por: string) {
-  if (!uuidOk(b.plano_id)) return { status: 400, r: { erro: "Mande plano_id (veja em planos)" } };
-  const { data: p } = await c.db.from("suporte_planos").select("id, status").eq("id", b.plano_id).eq("empresa_id", c.emp).maybeSingle();
-  if (!p) return { status: 404, r: { erro: "Plano não encontrado nesta empresa" } };
+export async function desfazer(c: Ctx, tel: string, b: any, por: string) {
+  const p = await acharPlano(c, tel, b, "executado");
+  if (!p) return { status: 404, r: { erro: "Não achei mudança feita por aqui para desfazer" } };
   const { data, error } = await c.db.rpc("suporte_plano_desfazer", { p_id: p.id, p_por: por });
   if (error) return { status: 422, r: { erro: String(error.message ?? "não deu para desfazer").slice(0, 300) } };
   const avisos = (data?.avisos ?? []) as string[];
   return { status: 200, r: { ok: true, plano_id: p.id, ...data, texto_para_cliente: ["Pronto, desfeito: tudo voltou como estava antes desse plano.", ...avisos.map((a) => "Atenção: " + a)].join("\n") } };
 }
 
-export async function cancelar(c: Ctx, b: any) {
-  if (!uuidOk(b.plano_id)) return { status: 400, r: { erro: "Mande plano_id" } };
-  const { data } = await c.db.from("suporte_planos").update({ status: "cancelado" }).eq("id", b.plano_id).eq("empresa_id", c.emp).eq("status", "aguardando").select("id");
+export async function cancelar(c: Ctx, tel: string, b: any) {
+  const p = await acharPlano(c, tel, b, "aguardando");
+  if (!p) return { status: 409, r: { erro: "Não há plano esperando autorização" } };
+  const { data } = await c.db.from("suporte_planos").update({ status: "cancelado" }).eq("id", p.id).eq("empresa_id", c.emp).eq("status", "aguardando").select("id");
   return data?.length ? { status: 200, r: { ok: true, mensagem: "Plano cancelado. Nada foi alterado." } } : { status: 409, r: { erro: "Esse plano não está esperando autorização" } };
 }
 
