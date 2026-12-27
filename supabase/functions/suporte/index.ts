@@ -535,9 +535,9 @@ Deno.serve(async (req) => {
     try {
       out = acao === "planejar" ? await planejar(ctx, base, b)
         : acao === "executar" ? await executar(ctx, tel!, b, k.nome)
-        : acao === "desfazer" ? await desfazer(ctx, b, `${k.nome} a pedido de ${c.nome}`)
+        : acao === "desfazer" ? await desfazer(ctx, tel!, b, `${k.nome} a pedido de ${c.nome}`)
         : acao === "foto_produto" ? await fotoProduto(ctx, b)
-        : acao === "cancelar_plano" ? await cancelar(ctx, b)
+        : acao === "cancelar_plano" ? await cancelar(ctx, tel!, b)
         : await planos(ctx, hora);
     } catch (e) {
       await registrar(k, c.empresa_id, telefone, acao, entrada, { erro: String((e as Error).message ?? e) }, false);
