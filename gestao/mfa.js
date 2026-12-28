@@ -5,7 +5,17 @@
 // - Perdeu o celular: o suporte PagNow apaga o fator (auth.mfa_factors) e a pessoa liga de novo.
 // O servidor também confere: ações sensíveis (credencial de pagamento, estorno) exigem a sessão com código (aal2).
 
+// - O QR não muda ao recarregar a página nem ao entrar de novo na mesma aba (vale 15 min): antes cada carregamento criava
+//   outro QR, e o código do QR anterior, já lido no celular, dava "errado".
+
 let C = null; // { sb, $, esc, logoPN }
+
+const GUARDA = 'pn_mfa_qr', VALE = 15 * 60 * 1000;
+const guardado = (uid) => {
+  try { const g = JSON.parse(sessionStorage.getItem(GUARDA)); return g && g.uid === uid && Date.now() - g.em < VALE ? g : null; } catch (e) { return null; }
+};
+const guardar = (g) => { try { g ? sessionStorage.setItem(GUARDA, JSON.stringify(g)) : sessionStorage.removeItem(GUARDA); } catch (e) { /* sem armazenamento: só não reaproveita o QR */ } };
+const usuario = async () => (await C.sb.auth.getSession()).data?.session?.user || {};
 
 const tela = (corpo) => {
   C.$('#raiz').innerHTML = `<div class="login"><div class="card">
@@ -20,7 +30,7 @@ const campoCodigo = `<label class="f">Código de 6 números do aplicativo
   <input type="text" name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required
     style="font-size:22px;letter-spacing:.35em;text-align:center;font-variant-numeric:tabular-nums" placeholder="000000"></label>`;
 
-async function verificar(form, factorId, depois) {
+async function verificar(form, factorId, depois, msgErro) {
   const f = new FormData(form), bt = form.querySelector('button[type=submit]'), er = form.querySelector('.erro');
   const code = String(f.get('codigo') || '').replace(/\D/g, '');
   er.textContent = '';
@@ -29,23 +39,30 @@ async function verificar(form, factorId, depois) {
   const { error } = await C.sb.auth.mfa.challengeAndVerify({ factorId, code });
   if (error) {
     bt.disabled = false;
-    er.textContent = /invalid|expired|code/i.test(error.message) ? 'Código errado ou vencido. Espere o próximo código no aplicativo e tente de novo.' : error.message;
+    if (error.code === 'mfa_factor_not_found' || /factor.*not found/i.test(error.message)) {
+      guardar(null);
+      er.textContent = 'Este QR foi trocado por outro mais novo. Atualize a página e leia o QR que aparecer.';
+      return;
+    }
+    er.textContent = /invalid|expired|code/i.test(error.message) ? msgErro : error.message;
     form.querySelector('[name=codigo]').select();
     return;
   }
+  guardar(null);
   await depois();
 }
 
 // pede o código de quem já ligou a verificação
 async function pedirCodigo(fator, depois) {
+  const { email = '' } = await usuario();
   tela(`<div><h1 style="font-size:24px">Confirme que é você</h1>
-    <p class="mu sm">Abra o aplicativo autenticador no celular e digite o código do <b>PagNow</b>.</p></div>
+    <p class="mu sm">Abra o aplicativo autenticador no celular e digite o código do <b>PagNow</b>${email ? ` com o e-mail <b style="overflow-wrap:anywhere">${C.esc(email)}</b>` : ''}.</p></div>
     <form id="fMfa" style="display:grid;gap:12px">${campoCodigo}<p class="erro"></p>
     <button class="btn pri" type="submit">Entrar</button></form>
     <p class="mu sm" style="text-align:center">Perdeu o celular? Fale com o suporte PagNow para liberar um novo.</p>`);
   const form = C.$('#fMfa');
   form.querySelector('[name=codigo]').focus();
-  form.onsubmit = (e) => { e.preventDefault(); verificar(form, fator.id, depois); };
+  form.onsubmit = (e) => { e.preventDefault(); verificar(form, fator.id, depois, `Código errado ou vencido. Confira se é o do PagNow${email ? ' com o e-mail ' + email : ''}, espere o próximo e tente de novo.`); };
 }
 
 // o Supabase devolve o QR como "data:image/svg+xml;utf-8,<svg ...>" com o SVG cru (aspas e # sem codificar):
@@ -58,11 +75,19 @@ const qrHtml = (q) => {
 
 // liga a verificação (mostra o QR para o aplicativo do celular)
 export async function ligar(depois, obrigatoria = true) {
+  const { id: uid, email = '' } = await usuario();
   const { data: lista } = await C.sb.auth.mfa.listFactors();
-  // tentativa anterior que não foi confirmada: descarta e começa de novo
-  for (const f of (lista?.all || []).filter((x) => x.factor_type === 'totp' && x.status !== 'verified')) await C.sb.auth.mfa.unenroll({ factorId: f.id });
-  const nome = 'PagNow ' + new Date().toLocaleDateString('pt-BR') + ' ' + Math.random().toString(36).slice(2, 6);
-  const { data, error } = await C.sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: nome, issuer: 'PagNow' });
+  const pendentes = (lista?.all || []).filter((x) => x.factor_type === 'totp' && x.status !== 'verified');
+  // mesmo QR de há pouco, se ele ainda existe no servidor
+  const g = guardado(uid);
+  let data = g && pendentes.some((f) => f.id === g.data.id) ? g.data : null, error = null;
+  // as outras tentativas que não foram confirmadas são descartadas
+  for (const f of pendentes) if (f.id !== data?.id) await C.sb.auth.mfa.unenroll({ factorId: f.id });
+  if (!data) {
+    const nome = 'PagNow ' + new Date().toLocaleDateString('pt-BR') + ' ' + Math.random().toString(36).slice(2, 6);
+    ({ data, error } = await C.sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: nome, issuer: 'PagNow' }));
+    if (!error) guardar({ uid, em: Date.now(), data: { id: data.id, totp: { qr_code: data.totp.qr_code, secret: data.totp.secret } } });
+  }
   if (error) {
     tela(`<div><h1 style="font-size:24px">Verificação em duas etapas</h1><p class="erro">Não foi possível começar agora: ${C.esc(error.message)}</p></div>
       <button class="btn pri" type="button" id="mfaDeNovo">Tentar de novo</button>`);
@@ -73,8 +98,9 @@ export async function ligar(depois, obrigatoria = true) {
     <p class="mu sm">${obrigatoria ? 'Para entrar no Painel, o dono da empresa usa senha e um código do celular. Leva um minuto, uma vez só por aparelho.' : 'Depois de ligada, o Painel pede senha e um código do celular.'}</p></div>
     <ol class="mu sm" style="margin:0;padding-left:18px;display:grid;gap:6px">
       <li>Instale no celular o <b>Google Authenticator</b> ou o <b>Microsoft Authenticator</b>.</li>
-      <li>No aplicativo, toque em <b>+</b> e leia este QR.</li>
-      <li>Digite abaixo o código de 6 números que aparecer.</li>
+      <li>Se já houver um <b>PagNow</b> com este mesmo e&#8209;mail no aplicativo, apague: ele é de um QR antigo.</li>
+      <li>Toque em <b>+</b> e leia este QR.</li>
+      <li>Digite abaixo o código do <b>PagNow</b>${email ? ` com o e&#8209;mail <b style="overflow-wrap:anywhere">${C.esc(email)}</b>` : ''}.</li>
     </ol>
     <div class="mfaqr" style="justify-self:center;display:grid;place-items:center;background:#fff;border-radius:12px;width:208px;height:208px;box-sizing:border-box;line-height:0;overflow:hidden">${qrHtml(data.totp.qr_code)}</div>
     <details class="mu sm"><summary style="cursor:pointer">Não consegue ler o QR? Digite a chave</summary>
@@ -82,7 +108,7 @@ export async function ligar(depois, obrigatoria = true) {
     <form id="fMfa" style="display:grid;gap:12px">${campoCodigo}<p class="erro"></p>
     <button class="btn pri" type="submit">Confirmar e entrar</button></form>`);
   const form = C.$('#fMfa');
-  form.onsubmit = (e) => { e.preventDefault(); verificar(form, data.id, depois); };
+  form.onsubmit = (e) => { e.preventDefault(); verificar(form, data.id, depois, 'Este código não é o deste QR ou já venceu. No aplicativo, apague o PagNow com este e-mail, leia de novo o QR acima e digite o código novo.'); };
 }
 
 // Portão do Painel: true = pode seguir; false = mostrou a tela do código (chama "depois" ao confirmar)
