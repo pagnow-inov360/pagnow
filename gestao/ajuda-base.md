@@ -876,3 +876,6 @@ O **dono** entra no Painel com e-mail, senha e o código de 6 números do app au
 - O Painel mostra quantos dias faltam. No fim do teste sem assinatura, os caixas e o app do cliente **pausam sozinhos** (os dados ficam guardados).
 - Para assinar ou prorrogar, fale com o suporte PagNow. A assinatura é liberada na hora.
 
+## Suporte rápido (WhatsApp)
+
+O botão **Suporte rápido** fica no canto de baixo, à direita, em todas as telas do Painel. Ele abre a conversa com o suporte PagNow no WhatsApp, 24 horas. Para o suporte ver os dados da empresa, o número precisa estar em Configurações › Suporte › Contatos do suporte.
