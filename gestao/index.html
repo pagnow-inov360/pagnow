@@ -511,7 +511,7 @@ function shell(){$('#raiz').innerHTML=`<div class="app"><aside class="side"><img
   <div class="navsec">Ajustes</div>
   <button class="nav" data-t="cfg">${ICON.cfg}Configurações</button>
   <div class="quem"><b style="color:var(--ink)">${esc(S.emp.nome_exibicao||S.emp.razao_social)}</b><br>${esc(S.user.email)} · ${S.papel==='dono'?'Dono':'Gerente'}<br>${seletorTema()}<button class="btn sm" id="sair" style="margin-top:10px">Sair</button><p id="irPagNow" hidden style="margin-top:12px"><a href="../pagnow/" style="color:var(--ink)">Administração do PagNow</a></p></div></aside><div class="mainw"><nav class="gnav" id="gnav" aria-label="Abas" hidden></nav><div id="licbar"></div><main id="main"></main></div></div>`;
- montarAcordeao(); document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>navegar(b.dataset.t));$('#navCmd').onclick=()=>abrirCmd();talvezAssistente();avisosPainel();import('./suporte-rapido.js?v=1').then(m=>m.suporteRapido(ctxBeep())).catch(()=>{});$('#sair').onclick=async()=>{await sb.auth.signOut();location.reload()};render()}
+ montarAcordeao(); document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>navegar(b.dataset.t));$('#navCmd').onclick=()=>abrirCmd();avisosPainel();import('./suporte-rapido.js?v=1').then(m=>m.suporteRapido(ctxBeep())).catch(()=>{});$('#sair').onclick=async()=>{await sb.auth.signOut();location.reload()};render()}
 // Acordeão do menu: agrupa cada .navsec com os itens abaixo dele (até a próxima categoria). Categoria nova no markup entra sozinha.
 const CHEV='<svg class="nsc" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 function montarAcordeao(){const side=document.querySelector('.side');if(!side)return;side.querySelectorAll('div.navsec').forEach((sec,i)=>{
@@ -532,14 +532,12 @@ function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.na
 
 // ---------- agente "Configurar minha loja" (arquivo próprio, carregado só quando abre a tela) ----------
 const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,precoSugerido,regra,lojas,carregar,render,
- ir:t=>ir(t),setFiltroProd:k=>{PR.filtroPend=k;PR.pag=0;if(LST.prod){LST.prod.chip=k;LST.prod.q=''}},setDiaVendas:d=>{VD.dia=d},setLocalEstoque:id=>{EST_LOCAL=id},setLojaAbs:id=>{ABS_LOJA=id},verSugestoesMM:()=>{AB.vista='sug'},contarAcoes:n=>{const e=$('#navAcoes');if(e){e.hidden=!n;e.textContent=n>99?'99+':n}},novoProduto:()=>prEditar(null),editarProduto:id=>prEditar(id),gerarCodigo,novaLoja,apiPag,apiNf,cartaoMp,cartaoNf,
+ ir:t=>ir(t),setFiltroProd:k=>{PR.filtroPend=k;PR.pag=0;if(LST.prod){LST.prod.chip=k;LST.prod.q=''}},setDiaVendas:d=>{VD.dia=d},setLocalEstoque:id=>{EST_LOCAL=id},setLojaAbs:id=>{ABS_LOJA=id},verSugestoesMM:()=>{AB.vista='sug'},contarAcoes:n=>{const e=$('#navAcoes');if(e){e.hidden=!n;e.textContent=n>99?'99+':n}},novoProduto:()=>prEditar(null),abrirProduto:async id=>{await prCarregarExtras();prEditar(id)},editarProduto:id=>prEditar(id),gerarCodigo,novaLoja,apiPag,apiNf,cartaoMp,cartaoNf,
  abrirAssistente:async e=>{const m=await import('./assistente.js?v=4');m.abrirAssistente(ctxBeep(),e)},resumoAssistente:async()=>{const m=await import('./assistente.js?v=3');return m.resumoAssistente(ctxBeep())}});
-// conta nova (sem produtos): abre os primeiros passos sozinho
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
 async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=34');m.iniciarAvisos(ctxBeep())}catch(e){}
  setTimeout(()=>import('./backup.js?v=1').then(m=>m.backupPasta({...ctxBeep(),SB_URL})).catch(()=>{}),8000);
  setTimeout(()=>import('./imagens.js?v=1').then(m=>m.receber(ctxBeep())).catch(()=>{}),10000)}
-async function talvezAssistente(){if(S.papel!=='dono'||S.produtos.length)return;try{const c=ctxBeep(),r=await c.resumoAssistente();if(!r.concluido)c.abrirAssistente()}catch(e){}}
 async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=8');if(S.tela!==t0)return;await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
 async function abrirCmd(t=''){try{const m=await import('./comando.js?v=6');m.abrirComando(ctxBeep(),t)}catch(e){toast('Não foi possível abrir: '+e.message)}}
@@ -1125,7 +1123,7 @@ async function prSalvar(pid,arquivo){
    await sb.from('produto_fotos').delete().eq('produto_id',id).eq('empresa_id',e).eq('principal',true);
    const r=await sb.from('produto_fotos').insert({empresa_id:e,produto_id:id,path,principal:true,ordem:0,padrao:FOTO_PADRAO.versao});if(r.error)throw r.error}
   fechar();toast(pid?'Produto salvo. Os caixas atualizam em até 10 minutos.':'Produto cadastrado. Os caixas recebem em até 10 minutos.');
-  await carregar();await prCarregarExtras(true);telaProd()}
+  await carregar();await prCarregarExtras(true);S.tela==='ini'?telaIni():telaProd()}
  catch(x){bt.disabled=false;bt.textContent=pid?'Salvar alterações':'Cadastrar produto';err('Não foi possível salvar: '+(x.message||x))}}
 
 // ---------- tela: etiquetas (Produtos › Etiquetas) ----------
@@ -1344,18 +1342,22 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
    at[at.length-1].fn=iaOk?()=>fotosComIA(sf.map(p=>p.id),()=>{if(S.tela==='ini')telaIni()}):()=>{PR.filtroPend='semfoto';PR.pag=0;if(LST.prod){LST.prod.chip='semfoto';LST.prod.q=''}ir('prod')}}}
  if(av.count)add('info',IC.pessoa,vez(av.count,'1 pedido de produto feito por cliente','# pedidos de produto feitos por clientes'),'Clientes pediram pelo app para avisar quando chegar.','Ver pedidos','app');
  const ordem={bad:0,warn:1,info:2};at.sort((a,b)=>ordem[a.nivel]-ordem[b.nivel]);
- $('#iAt').innerHTML=at.length?at.map((x,i)=>`<div class="at ${x.nivel}"><span class="dot">${x.icone}</span><div class="tx"><b>${esc(x.titulo)}</b><p>${esc(x.texto)}</p></div><button class="btn sm${x.nivel==='bad'?' pri':''}" data-at="${i}">${esc(x.botao)}</button></div>`).join('')
-  :`<div class="tudo"><span class="dot">${IC.ok}</span><div><b>Tudo em ordem</b><p class="mu sm">Caixas, pagamentos, notas fiscais e estoque sem pendências agora.</p></div></div>`;
  // primeiros passos: só aparece enquanto falta algo (cliente novo); some quando tudo estiver feito
  const passos=[[S.produtos.length>0,'Cadastrar os produtos','prod'],[disp.length>0,'Ativar o caixa em uma loja','cx'],[disp.some(d=>d.mp_terminal_id),'Ligar a maquininha a um caixa','cx'],[!!(mp&&mp.configurado),'Conectar a conta do Mercado Pago','cfg'],[vendas.length>0||hj.length>0,'Fazer a primeira venda real','cx']];
  const faltam=passos.filter(x=>!x[0]).length;
+ // no lugar da Central, empresa nova vê o check-list do primeiro produto e da venda teste (gestao/primeira-venda.js)
+ const molde=$('#iCentral').innerHTML;
+ const verCentral=()=>{if(S.tela!=='ini'||!$('#iCentral'))return;$('#iCentral').innerHTML=molde;
+ $('#iAt').innerHTML=at.length?at.map((x,i)=>`<div class="at ${x.nivel}"><span class="dot">${x.icone}</span><div class="tx"><b>${esc(x.titulo)}</b><p>${esc(x.texto)}</p></div><button class="btn sm${x.nivel==='bad'?' pri':''}" data-at="${i}">${esc(x.botao)}</button></div>`).join('')
+  :`<div class="tudo"><span class="dot">${IC.ok}</span><div><b>Tudo em ordem</b><p class="mu sm">Caixas, pagamentos, notas fiscais e estoque sem pendências agora.</p></div></div>`;
  $('#iPassos').innerHTML=faltam&&!vd.erro?`<section class="card" style="margin-top:16px"><div class="row"><h2 style="font-size:17px">Primeiros passos</h2><span class="sp"></span><span class="mu sm">Faltam ${faltam} de ${passos.length}</span></div><div style="margin-top:6px">${passos.map(([ok,t,go])=>`<div class="at ${ok?'':'info'}"><span class="dot" style="${ok?'background:rgba(34,197,94,.14);color:var(--okt)':''}">${ok?IC.ok:''}</span><div class="tx"><b style="${ok?'color:var(--mu);text-decoration:line-through':''}">${esc(t)}</b></div>${ok?'':`<button class="btn sm" data-ir2="${go}">Fazer agora</button>`}</div>`).join('')}</div></section>`:'';
  $('#iPassos').querySelectorAll('[data-ir2]').forEach(b=>b.onclick=()=>ir(b.dataset.ir2));
  $('#iAt').querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{const x=at[+b.dataset.at];x.fn?x.fn():ir(x.acao)});
  // Central de ações: junta estes avisos com as ordens da Inteligência (as repetidas ficam só uma vez). Se a análise falhar, fica a lista acima.
  const AREA={cfg:'sis',vend:'sis',pf:'cad',prod:'cad',cx:'cx',vid:'cx',est:'abs',abs:'abs',cp:'fin',nf:'compra',app:'loja'};
  const extras=at.filter(x=>!['cp','nf','cxoff','repor'].includes(x.chave)).map(x=>({id:'sis:'+x.acao+':'+x.titulo.replace(/\d+/g,'#'),area:AREA[x.acao]||'sis',nivel:x.nivel,quem:x.acao==='cp'?'Financeiro':x.acao==='nf'?'CD':x.acao==='cx'?'Responsável da loja':'Dono',titulo:x.titulo,texto:x.texto,botao:x.botao,ir:x.fn?{fn:x.fn,rotulo:x.botao}:{tela:x.acao}}));
- import('./inteligencia.js?v='+INT_V).then(m=>m.centralAcoes(ctxBeep(),$('#iCentral'),extras)).catch(()=>{});
+ import('./inteligencia.js?v='+INT_V).then(m=>m.centralAcoes(ctxBeep(),$('#iCentral'),extras)).catch(()=>{});};
+ import('./primeira-venda.js?v=1').then(m=>m.primeiraVenda(ctxBeep(),$('#iCentral'),{mp:mp?.configurado,verCentral})).catch(()=>false).then(tem=>{if(!tem)verCentral()});
 
  // lojas hoje: vendas e situação do caixa
  const st=l=>{const ds=disp.filter(d=>d.local_id===l.id);if(!ds.length)return '<span class="pill">Sem caixa</span>';const m=Math.min(...ds.map(min));return m<15?'<span class="pill ok">Online</span>':m<1440?`<span class="pill warn">Sem sinal há ${m<60?Math.round(m)+' min':Math.round(m/60)+' h'}</span>`:'<span class="pill bad">Offline</span>'};

@@ -109,6 +109,7 @@ Mapa do menu (dez/2026). As seções abaixo detalham cada tela; o caminho certo 
 
 ### Início
 - **Central de ações:** avisos do sistema e ordens da Inteligência num lugar só, da mais urgente para a menos. O botão de cada uma já resolve. Sem pendência: "Tudo em ordem". O número ao lado de "Início" no menu é a quantidade de ações.
+- **Primeiro produto e venda teste** (contas novas, só o dono): check-list de 4 passos no lugar da Central de ações até a primeira venda: cadastrar o produto com preço, informar quantas unidades estão na loja, ligar o caixa em modo teste e fazer a venda teste (no caixa: produto, Pagar, Pix, Aprovado; nada é cobrado). Cada passo se marca sozinho. Depois da venda, o modo teste desliga sozinho, o produto volta ao estoque e a Central de ações aparece com o que falta. "Ver os avisos do sistema" mostra a Central antes disso. Com o Mercado Pago já conectado, a primeira venda é cobrada de verdade e pode ser estornada em Vendas.
 - **Primeiros passos** (contas novas): o que falta configurar, com "Fazer agora".
 - **Resumo financeiro:** resultado do período, ritmo de vendas, formas de pagamento, lojas, gráfico de vendas por loja (atual, período anterior e ano passado). Botão "Abrir o financeiro completo".
 - **Lojas hoje:** cada loja com o caixa (Online/Offline/Sem caixa), vendas e total do dia. Tocar numa loja abre o estoque dela.
