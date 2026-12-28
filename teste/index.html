@@ -84,6 +84,7 @@ input:focus,select:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(11,12
 .mix .op{padding:14px 16px;gap:4px}
 .mix .op b{font-size:15px}
 .mix .op p{font-size:13px}
+.escolha{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 16px;padding:12px 16px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:14px;color:var(--ink2)}
 .aceite{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--ink2)}
 .aceite input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--ink)}
 .isca{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
@@ -158,9 +159,9 @@ input:focus,select:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(11,12
   <!-- 1: como testar -->
   <section id="p1">
    <h2>Como você quer testar?</h2>
-   <p class="dica">Dá para começar na demonstração e usar na loja depois.</p>
+   <p class="dica">Escolha uma das opções para continuar.</p>
    <div class="ops">
-    <button type="button" class="op" data-modo="simulado" aria-pressed="true"><span class="marca"></span>
+    <button type="button" class="op" data-modo="simulado" aria-pressed="false"><span class="marca"></span>
      <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0b0c0f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 13l3-3 2.5 2.5L17 8"/></svg></span>
      <b>Ambiente de demonstração</b>
      <p>Uma loja pronta para você explorar sem risco.</p>
@@ -170,15 +171,17 @@ input:focus,select:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(11,12
      <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0b0c0f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9M3 9h18M3 9v11h18V9M9 20v-6h6v6"/></svg></span>
      <b>Na minha loja</b>
      <p>Venda de verdade desde o primeiro dia.</p>
-     <ul><li>Pix e maquininha Mercado Pago</li><li>Seu estoque e suas vendas reais</li><li>Tudo continua se você assinar</li><li>Precisa do CNPJ da empresa</li></ul>
+     <ul><li>Pix e maquininha Mercado Pago</li><li>Começa zerada, sem dados de exemplo</li><li>Tudo continua se você assinar</li><li>Precisa do CNPJ da empresa</li></ul>
     </button>
    </div>
+   <p class="erro" id="erro1" role="alert"></p>
    <div class="rodape"><a class="lnk" href="../gestao/">Já tenho conta</a><button class="btn pri" id="ir2" type="button">Continuar</button></div>
   </section>
 
   <!-- 2: seu negócio -->
   <section id="p2" class="oculto">
    <h2>Seu negócio</h2>
+   <p class="escolha"><span data-escolha></span><button class="lnk" type="button" data-trocar>Trocar</button></p>
    <p class="dica" id="dica2">Digite o CNPJ e toque em <b>Preencher com a Inteligência</b>. Ou preencha à mão.</p>
    <div class="grade">
     <label class="f full"><span class="lt">CNPJ <small id="cnpjOpc">(opcional na demonstração)</small></span>
@@ -197,8 +200,8 @@ input:focus,select:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(11,12
      </div></div>
     <div class="f full" id="mixBox" style="display:grid;gap:8px"><span style="font-size:13px;font-weight:600;color:var(--ink2)">Produtos</span>
      <div class="mix">
-      <button type="button" class="op" data-mix="inteligencia" aria-pressed="true"><span class="marca"></span><b>A Inteligência monta o mix</b><p id="mixTxt">Os mais vendidos, com foto, NCM e preço sugerido.</p></button>
-      <button type="button" class="op" data-mix="vazio" aria-pressed="false"><span class="marca"></span><b>Começo do zero</b><p>Cadastro meus produtos ou importo a planilha.</p></button>
+      <button type="button" class="op" data-mix="inteligencia" aria-pressed="false"><span class="marca"></span><b>A Inteligência monta o mix</b><p id="mixTxt">Os mais vendidos, com foto, NCM e preço sugerido.</p></button>
+      <button type="button" class="op" data-mix="vazio" aria-pressed="true"><span class="marca"></span><b>Começo do zero</b><p>Cadastro meus produtos ou importo a planilha.</p></button>
      </div></div>
    </div>
    <p class="erro" id="erro2"></p>
@@ -208,10 +211,11 @@ input:focus,select:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(11,12
   <!-- 3: seu acesso -->
   <section id="p3" class="oculto">
    <h2>Seu acesso</h2>
+   <p class="escolha"><span data-escolha></span><button class="lnk" type="button" data-trocar>Trocar</button></p>
    <p class="dica">É o seu login de dono no Painel. Use um e-mail que você acessa.</p>
    <form id="f3" class="grade" autocomplete="on" novalidate>
     <label class="f full">Seu nome<input type="text" name="nome" autocomplete="name" maxlength="80" required></label>
-    <label class="f">WhatsApp<input type="tel" name="telefone" autocomplete="tel" inputmode="tel" placeholder="(85) 99999-9999" maxlength="16" required></label>
+    <label class="f">WhatsApp<input type="tel" name="telefone" autocomplete="tel" inputmode="tel" placeholder="(85) 99999-9999" maxlength="20" required></label>
     <label class="f">E-mail<input type="email" name="email" autocomplete="email" maxlength="120" required></label>
     <label class="f full"><span class="lt">Senha <small>(mínimo 8 caracteres)</small></span><input type="password" name="senha" autocomplete="new-password" minlength="8" required></label>
     <label class="isca" aria-hidden="true">Site<input type="text" name="site" tabindex="-1" autocomplete="off"></label>
@@ -255,7 +259,7 @@ const $ = (s) => document.querySelector(s);
 const soDig = (v) => String(v ?? '').replace(/\D/g, '');
 const UFS = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' ');
 $('#uf').insertAdjacentHTML('beforeend', UFS.map((u) => `<option>${u}</option>`).join(''));
-const S = { modo: 'simulado', segmento: 'condominio', mix: 'inteligencia', ia: null, origem: new URLSearchParams(location.search).get('utm_campaign') || new URLSearchParams(location.search).get('origem') || document.referrer.replace(/^https?:\/\//, '').split('/')[0] || 'direto' };
+const S = { modo: null, segmento: 'condominio', mix: 'vazio', ia: null, origem: new URLSearchParams(location.search).get('utm_campaign') || new URLSearchParams(location.search).get('origem') || document.referrer.replace(/^https?:\/\//, '').split('/')[0] || 'direto' };
 const MIX = { condominio: 120, conveniencia: 144, hotel: 60, empresa: 50 };
 
 function cnpjValido(c) {
@@ -264,7 +268,8 @@ function cnpjValido(c) {
   return calc(12) === +d[12] && calc(13) === +d[13];
 }
 const fmtCnpj = (v) => soDig(v).slice(0, 14).replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
-const fmtTel = (v) => { const d = soDig(v).slice(0, 11); return d.length > 10 ? d.replace(/^(\d{2})(\d{5})(\d{0,4}).*/, '($1) $2-$3') : d.replace(/^(\d{2})(\d{4})(\d{0,4}).*/, '($1) $2-$3').replace(/^\((\d{0,2})\) ?-?$/, '$1'); };
+// o celular preenche sozinho com +55 na frente: tira o país antes de cortar, senão perde os últimos números
+const fmtTel = (v) => { let d = soDig(v); if (/^\s*\+55/.test(v) || (d.length > 11 && d.startsWith('55'))) d = d.slice(2); d = d.slice(0, 11); return d.length > 10 ? d.replace(/^(\d{2})(\d{5})(\d{0,4}).*/, '($1) $2-$3') : d.replace(/^(\d{2})(\d{4})(\d{0,4}).*/, '($1) $2-$3').replace(/^\((\d{0,2})\) ?-?$/, '$1'); };
 
 async function api(acao, corpo) {
   let r; try { r = await fetch(SB_URL + '/functions/v1/teste', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SB_KEY }, body: JSON.stringify({ acao, ...corpo }) }); }
@@ -290,16 +295,22 @@ function ajustaModo() {
   const loja = S.modo === 'loja';
   $('#cnpjOpc').textContent = loja ? '(obrigatório para vender de verdade)' : '(opcional na demonstração)';
   $('#mixBox').classList.toggle('oculto', !loja);
-  if (!loja) S.mix = 'inteligencia';
+  // loja de verdade nasce zerada; produtos sugeridos só se a pessoa pedir no passo 2
+  S.mix = loja ? 'vazio' : 'inteligencia'; marcar('.mix .op', 'mix', S.mix);
+  document.querySelectorAll('[data-escolha]').forEach((x) => { x.innerHTML = loja ? 'Teste <b>na minha loja</b>, começando zerada' : 'Teste no <b>ambiente de demonstração</b>, com dados de exemplo'; });
   $('#loja').placeholder = loja ? 'Ex.: Condomínio Jardins' : 'Loja de demonstração';
 }
 function ajustaMix() { $('#mixTxt').textContent = `${MIX[S.segmento]} produtos que mais vendem, com foto, NCM e preço sugerido.`; }
-grupo('.ops .op', 'modo', (v) => { S.modo = v; ajustaModo(); });
+grupo('.ops .op', 'modo', (v) => { if (v === S.modo) return; S.modo = v; $('#erro1').textContent = ''; ajustaModo(); });
 grupo('#seg .chip', 'v', (v) => { S.segmento = v; ajustaMix(); });
 grupo('.mix .op', 'mix', (v) => { S.mix = v; });
-ajustaModo(); ajustaMix();
+ajustaMix();
 
-$('#ir2').onclick = () => passo(2);
+$('#ir2').onclick = () => {
+  if (!S.modo) { $('#erro1').textContent = 'Escolha como você quer testar.'; return; }
+  passo(2);
+};
+document.querySelectorAll('[data-trocar]').forEach((b) => { b.onclick = () => passo(1); });
 $('#volta1').onclick = () => passo(1);
 $('#volta2').onclick = () => passo(2);
 $('#cnpj').addEventListener('input', (e) => { e.target.value = fmtCnpj(e.target.value); });
@@ -320,7 +331,7 @@ $('#btIa').onclick = async () => {
     if (r.uf) $('#uf').value = r.uf;
     S.segmento = r.segmento; marcar('#seg .chip', 'v', r.segmento); ajustaMix();
     const ativa = /ativa/i.test(r.situacao || '');
-    nota.innerHTML = `<b>${r.razao}</b><span>${r.endereco || ''}</span><span>Tipo de negócio: <b>${r.segmento_nome}</b>${r.cnae_nome ? ' · ' + r.cnae_nome : ''}</span><span>Mix sugerido: <b>${r.mix} produtos</b> com foto padronizada.${ativa ? '' : ' Situação na Receita: ' + (r.situacao || 'não informada') + '.'}</span>`;
+    nota.innerHTML = `<b>${r.razao}</b><span>${r.endereco || ''}</span><span>Tipo de negócio: <b>${r.segmento_nome}</b>${r.cnae_nome ? ' · ' + r.cnae_nome : ''}</span>${ativa ? '' : `<span>Situação na Receita: ${r.situacao || 'não informada'}.</span>`}`;
     nota.classList.add('on');
   } catch (e) { $('#erro2').textContent = e.message; }
   finally { bt.disabled = false; bt.lastChild.textContent = txt; }
@@ -341,8 +352,7 @@ $('#ir3').onclick = () => {
 const ETAPAS = () => [
   'Criando seu acesso de dono',
   'Abrindo a empresa e a loja',
-  S.mix === 'vazio' && S.modo === 'loja' ? 'Preparando o cadastro de produtos' : `A Inteligência monta o mix de ${MIX[S.segmento]} produtos`,
-  'Copiando as fotos padronizadas',
+  ...(S.mix === 'vazio' ? ['Preparando o cadastro de produtos'] : [`A Inteligência monta o mix de ${MIX[S.segmento]} produtos`, 'Copiando as fotos padronizadas']),
   S.modo === 'simulado' ? 'Gerando 3 semanas de vendas de exemplo' : 'Preparando o caixa da loja',
 ];
 $('#criar').onclick = async () => {
@@ -377,7 +387,7 @@ async function pronto(r, corpo) {
   $('#okTit').textContent = `Pronto. Seu teste vai até ${ate}.`;
   $('#okSub').textContent = r.modo === 'simulado'
     ? `A loja de demonstração tem ${r.produtos} produtos com foto e 3 semanas de vendas para você explorar.`
-    : r.produtos ? `${r.produtos} produtos com foto já estão no cadastro. Ajuste preços e estoque no Painel.` : 'Cadastre seus produtos no Painel e ligue o caixa.';
+    : r.produtos ? `${r.produtos} produtos com foto já estão no cadastro. Ajuste preços e estoque no Painel.` : 'Sua loja está zerada. Cadastre seus produtos no Painel e ligue o caixa.';
   const link = location.origin + location.pathname.replace(/teste\/?.*$/, '') + '#c=' + r.codigo_caixa;
   $('#codCx').textContent = r.codigo_caixa; $('#abrirCaixa').href = link;
   try { const { default: QR } = await import('../vendor/qr-esm.js'); desenhaQR(QR, link); } catch { $('#qr').classList.add('oculto'); }
