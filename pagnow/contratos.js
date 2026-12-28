@@ -1,6 +1,6 @@
 // Contratos: monta o contrato do cliente, gera o link de "Li e aceito" e acompanha.
 // O link vai pelo WhatsApp e o código de 6 números pelo e-mail (sai sozinho de suporte@inov360.com.br, função `email`): quem assina precisa ter os dois.
-import { montar, desenhar, PAPEL, cpfOk, fmtCpf } from '../contrato/texto.js?v=2';
+import { montar, desenhar, PAPEL, CARTAO, CONNECTTEF_MES, cpfOk, fmtCpf } from '../contrato/texto.js?v=3';
 import { buscarCnpj, cnpjOk, fmtCnpj, fmtTel } from '../gestao/consulta-br.js';
 
 const so = v => String(v || '').replace(/\D/g, '');
@@ -85,7 +85,7 @@ function formulario(C, ult, depois, ini = {}, negocio = null) {
       <div class="row" style="align-items:end;gap:10px"><div style="flex:1">${f('cliente_doc', 'CNPJ ou CPF', 'inputmode="numeric" maxlength="18"')}</div><button class="btn" id="ctrBusca">Preencher pela Receita</button></div>
       <div style="${G}">${f('cliente_nome', 'Razão social ou nome', 'maxlength="160"')}${f('cliente_endereco', 'Endereço completo', 'maxlength="240"')}${f('cliente_rep', 'Quem assina (nome completo)', 'maxlength="120"')}${f('cliente_rep_cpf', 'CPF de quem assina', 'inputmode="numeric" maxlength="14" data-cpf')}${f('cliente_email', 'E-mail (recebe o código)', 'type="email" maxlength="120"')}${f('cliente_whats', 'WhatsApp com DDD (recebe o link)', 'inputmode="tel" maxlength="20"')}</div></div>
     <div style="display:grid;gap:12px"><h3 style="font-size:15px">Venda</h3>
-      <div style="${G}">${f('caixas', 'Quantidade de caixas', 'inputmode="numeric" maxlength="3"', '1')}${f('preco', 'Mensalidade por caixa (R$)', 'inputmode="decimal" maxlength="10" placeholder="0,00"', '169,00')}<label class="f">Forma de pagamento<select id="k_pagamento"><option>Pix</option><option>Boleto</option><option>Cartão</option></select></label>${f('inicio', 'Início da cobrança', 'type="date"')}<label class="f">Emissão de NFC-e<select id="k_nfce"><option>Não incluída</option><option>Incluída</option></select></label></div>
+      <div style="${G}">${f('caixas', 'Quantidade de caixas', 'inputmode="numeric" maxlength="3"', '1')}${f('preco', 'Mensalidade por caixa (R$)', 'inputmode="decimal" maxlength="10" placeholder="0,00"', '169,00')}<label class="f">Forma de pagamento<select id="k_pagamento"><option>Pix</option><option>Boleto</option><option>Cartão</option></select></label>${f('inicio', 'Início da cobrança', 'type="date"')}<label class="f">Emissão de NFC-e<select id="k_nfce"><option>Não incluída</option><option>Incluída</option></select></label><label class="f">Pagamento com cartão na loja<select id="k_cartao"><option value="">Escolha</option><option value="connecttef">ConnectTEF (R$ 30,00 por caixa)</option><option value="mercadopago">Mercado Pago Point Smart 2 (sem mensalidade)</option><option value="pix">Só Pix, sem cartão</option></select></label><div id="ctrTef" hidden>${f('tef', 'Caixas com ConnectTEF', 'inputmode="numeric" maxlength="3"')}</div></div>
       <label class="f">Endereço de cada loja (uma por linha)<textarea id="k_lojas" rows="3" maxlength="1200"></textarea></label>
       <p class="sm mu" id="ctrLojas" role="status"></p>
       <p class="sm">Mensalidade total: <b id="ctrTotal">R$ 0,00</b></p></div>
@@ -96,9 +96,12 @@ function formulario(C, ult, depois, ini = {}, negocio = null) {
     <div class="row" style="gap:10px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" id="ctrVolta" style="display:none">Voltar e corrigir</button><button class="btn pri" id="ctrVai">Conferir o contrato</button></div></div>`);
   for (const [id, val] of Object.entries(ini)) if (val) $('#k_' + id).value = val;
   const v = id => $('#k_' + id).value.trim(), erro = m => { $('#ctrErro').textContent = m || ''; };
-  const total = () => Math.max(0, parseInt(v('caixas'), 10) || 0) * valor(v('preco'));
-  ['caixas', 'preco'].forEach(i => $('#k_' + i).oninput = () => { $('#ctrTotal').textContent = reais(total()); });
-  $('#ctrTotal').textContent = reais(total());
+  const nCaixas = () => Math.max(0, parseInt(v('caixas'), 10) || 0);
+  // caixas com ConnectTEF: vazio vale para todos
+  const nTef = () => v('cartao') !== 'connecttef' ? 0 : v('tef') === '' ? nCaixas() : parseInt(v('tef'), 10) || 0;
+  const total = () => nCaixas() * valor(v('preco')) + nTef() * CONNECTTEF_MES;
+  const mostraTotal = () => { $('#ctrTef').hidden = v('cartao') !== 'connecttef'; $('#k_tef').placeholder = `Todos (${nCaixas()})`; $('#ctrTotal').textContent = reais(total()); };
+  ['caixas', 'preco', 'tef', 'cartao'].forEach(i => $('#k_' + i).oninput = mostraTotal); mostraTotal();
   // a licença só vale para as lojas escritas no contrato: avisa quando há menos lojas do que caixas
   const lojas = () => v('lojas').split('\n').map(l => l.trim()).filter(Boolean);
   const contaLojas = () => { const n = lojas().length, cx = parseInt(v('caixas'), 10) || 0; $('#ctrLojas').textContent = n && n < cx ? `São ${cx} caixas e ${n} ${n === 1 ? 'loja' : 'lojas'}. O contrato só vale para as lojas escritas aqui: confira se falta alguma.` : ''; };
@@ -127,9 +130,11 @@ function formulario(C, ult, depois, ini = {}, negocio = null) {
       if (![10, 11, 12, 13].includes(so(v('cliente_whats')).length)) { erro('WhatsApp do cliente inválido: use DDD e número.'); return; }
       const zapLocal = so(v('cliente_whats')).replace(/^55(?=\d{10,11}$)/, '');
       if (zapLocal.length === 10 && /[6-9]/.test(zapLocal[2])) { erro('Falta um número no WhatsApp do cliente: celular tem o 9 depois do DDD.'); $('#k_cliente_whats').focus(); return; }
-      if (!total()) { erro('Preencha a quantidade de caixas e a mensalidade.'); return; }
+      if (!v('cartao')) { erro('Escolha como a loja vai receber cartão.'); $('#k_cartao').focus(); return; }
+      if (v('cartao') === 'connecttef' && (nTef() < 1 || nTef() > nCaixas())) { erro(`Caixas com ConnectTEF: de 1 a ${nCaixas()}.`); $('#k_tef').focus(); return; }
+      if (!(nCaixas() * valor(v('preco')))) { erro('Preencha a quantidade de caixas e a mensalidade.'); return; }
       const d = Object.fromEntries(['cliente_doc', 'cliente_nome', 'cliente_endereco', 'cliente_rep', 'cliente_rep_cpf', 'cliente_email', 'cliente_whats', 'lojas', 'pagamento', 'contratada_endereco', 'contratada_rep', 'contratada_rep_cpf'].map(i => [i, v(i)]));
-      Object.assign(d, { lojas: lojas().join('; '), cliente_whats: fmtTel(zapLocal), caixas: String(parseInt(v('caixas'), 10)), preco: reais(valor(v('preco'))), total: reais(total()), inicio: v('inicio').split('-').reverse().join('/'), nfce: v('nfce') + ', conforme o estado da loja' });
+      Object.assign(d, { lojas: lojas().join('; '), cliente_whats: fmtTel(zapLocal), caixas: String(nCaixas()), cartao: v('cartao') === 'connecttef' ? CARTAO.connecttef(nTef()) : CARTAO[v('cartao')], preco: reais(valor(v('preco'))), total: reais(total()), inicio: v('inicio').split('-').reverse().join('/'), nfce: v('nfce') + ', conforme o estado da loja' });
       if (v('nfce') === 'Não incluída') d.nfce = 'Não incluída';
       pronto = { d, texto: montar(d) };
       $('#ctrPrev').innerHTML = desenhar(pronto.texto); ver(true); $('#ctrPrev').scrollTop = 0; return;

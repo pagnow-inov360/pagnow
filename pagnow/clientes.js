@@ -72,4 +72,4 @@ async function contatosSuporte(C, c, box) {
   };
   box.querySelectorAll('[data-tira]').forEach(b => b.onclick = () => { if (confirm('Tirar este contato? O suporte deixa de abrir os dados do cliente para ele.')) fazer(b, 'equipe_suporte_contato_tirar', { p_id: b.dataset.tira }, 'Contato tirado'); });
 }
-export const fazerContrato = (C, ini, negocio) => import('./contratos.js?v=7').then(m => m.contratoPara(C, ini, negocio)).catch(e => C.toast(e.message));
+export const fazerContrato = (C, ini, negocio) => import('./contratos.js?v=8').then(m => m.contratoPara(C, ini, negocio)).catch(e => C.toast(e.message));
