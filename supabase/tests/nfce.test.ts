@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { UF_CODIGO, WS, assinar, ibsCbsItem, ibsCbsItemRegular, qrCodeV2, montarInfNFe, montarNFe, tributoCentavos, type Item, type Nota } from "../functions/_shared/nfce.ts";
+import { CSC_TESTE_PROPRIO, UF_CODIGO, WS, assinar, ibsCbsItem, ibsCbsItemRegular, qrCodeV2, montarInfNFe, montarNFe, tributoCentavos, type Item, type Nota } from "../functions/_shared/nfce.ts";
 
 const emit = {
   cnpj: "12345678000195", razao: "EMPRESA TESTE LTDA", fantasia: "Loja Teste", ie: "071893202", crt: 1,
@@ -183,4 +183,25 @@ test("regime normal recusa o que ainda não emite certo", () => {
   assert.throws(() => montarInfNFe(nota({ ...base, itens: [normal({ cst_icms: "00" })] })), /falta a alíquota do ICMS/);
   assert.throws(() => montarInfNFe(nota({ ...base, itens: [normal({ cst_icms: "00", p_icms: 18 })], ibscbs: SN })), /só para o Simples/);
   assert.throws(() => montarInfNFe(nota({ emit: { ...emit, crt: 4 } })), /CRT 4/);
+});
+
+// Endereços publicados pela SEFAZ-SP em portal.fazenda.sp.gov.br/servicos/nfce/Paginas/WebServices.aspx (conferidos em 28/12/2026)
+test("São Paulo: endereços oficiais, chave começando em 35, QR Code e XML válidos nos dois ambientes", async () => {
+  const emitSp = { ...emit, ie: "110042490114", cod_municipio: "3550308", municipio: "Sao Paulo", uf: "SP", cep: "01001000" };
+  assert.ok(CSC_TESTE_PROPRIO.has("SP"));
+  for (const [amb, tpAmb, h, site] of [["homologacao", 2, "homologacao.nfce", "www.homologacao.nfce"], ["producao", 1, "nfce", "www.nfce"]] as const) {
+    const w = WS.SP[amb], base = `https://${h}.fazenda.sp.gov.br/ws/`;
+    assert.deepEqual(w, {
+      autorizacao: base + "NFeAutorizacao4.asmx", status: base + "NFeStatusServico4.asmx", consulta: base + "NFeConsultaProtocolo4.asmx",
+      evento: base + "NFeRecepcaoEvento4.asmx", qrcode: `https://${site}.fazenda.sp.gov.br/qrcode`, urlChave: `https://${site}.fazenda.sp.gov.br/NFCeConsultaPublica`,
+    });
+    const { xml, chave } = montarInfNFe(nota({ emit: emitSp, tpAmb }));
+    assert.match(chave, /^35\d{42}$/);
+    assert.ok(xml.includes("<cUF>35</cUF>") && xml.includes("<UF>SP</UF>"));
+    const sig = await assinar(xml, "NFe" + chave, (s) => sign("sha1", Buffer.from(s), privateKey).toString("base64"), "TUlJQ0VSVA==");
+    // o ID do CSC vai sem zeros à esquerda (a SEFAZ-SP mostra 000001)
+    const qr = await qrCodeV2(w.qrcode, chave, tpAmb, "000001", "CSC-DE-TESTE-0000000000");
+    assert.match(qr, new RegExp(`qrcode\\?p=${chave}\\|2\\|${tpAmb}\\|1\\|[0-9A-F]{40}$`));
+    validarXsd(montarNFe(xml, qr, w.urlChave, sig));
+  }
 });

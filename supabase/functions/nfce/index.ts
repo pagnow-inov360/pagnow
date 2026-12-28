@@ -7,7 +7,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import forge from "npm:node-forge@1.3.1";
 import {
-  AUTORIZADA, DENEGADA, TEMPORARIO, UF_CODIGO, WS, agoraBR, assinar, campo, codigoNumerico, consSitNFe, consStatServ,
+  AUTORIZADA, CSC_TESTE_PROPRIO, DENEGADA, TEMPORARIO, UF_CODIGO, WS, agoraBR, assinar, campo, codigoNumerico, consSitNFe, consStatServ,
   envEvento, infEventoCancelamento, loteAutorizacao, lerRetorno, montarInfNFe, montarNFe, qrCodeV2, so, soap,
   type IbsCbs, type Item, type Pagamento,
 } from "../_shared/nfce.ts";
@@ -59,7 +59,7 @@ function lerPfx(pfxB64: string, senha: string): Cert {
   };
 }
 
-const cache = new Map<string, { cert: Cert; csc: string; client: Deno.HttpClient; em: number }>();
+const cache = new Map<string, { cert: Cert; csc: string; cscHom: string; client: Deno.HttpClient; em: number }>();
 let caIcp: string[] | null = null;
 
 // raízes da ICP-Brasil (alguns servidores da SEFAZ usam certificado dessa cadeia)
@@ -95,13 +95,14 @@ function clienteHttp(cert: Cert, ca: string[] = []) {
 async function credencial(emp: string, forcarCa = false) {
   const c = cache.get(emp);
   if (c && !forcarCa && Date.now() - c.em < 10 * 60 * 1000) return c;
-  const { data } = await db.rpc("fiscal_ler_segredos", { p_empresa: emp });
+  const [{ data }, { data: hom }] = await Promise.all([
+    db.rpc("fiscal_ler_segredos", { p_empresa: emp }), db.rpc("fiscal_ler_csc_hom", { p_empresa: emp }),
+  ]);
   const s = Array.isArray(data) ? data[0] : data;
   if (!s?.pfx || !s?.senha) throw new Error("Certificado A1 não cadastrado no painel");
-  if (!s?.csc) throw new Error("CSC não cadastrado no painel");
   const cert = lerPfx(s.pfx, s.senha);
   const ca = forcarCa || caIcp ? await raizesIcp() : [];
-  const novo = { cert, csc: s.csc, client: clienteHttp(cert, ca), em: Date.now() };
+  const novo = { cert, csc: s.csc ?? "", cscHom: hom ?? "", client: clienteHttp(cert, ca), em: Date.now() };
   cache.set(emp, novo);
   return novo;
 }
@@ -140,10 +141,15 @@ async function configuracao(emp: string) {
 function faltando(f: any) {
   const faltam: string[] = [];
   if (!f) return ["configuração"];
-  for (const [k, n] of [["ie", "inscrição estadual"], ["logradouro", "endereço"], ["bairro", "bairro"], ["cod_municipio", "código do município"], ["municipio", "município"], ["cep", "CEP"], ["csc_id", "ID do CSC"], ["cert_validade", "certificado A1"]])
+  for (const [k, n] of [["ie", "inscrição estadual"], ["logradouro", "endereço"], ["bairro", "bairro"], ["cod_municipio", "código do município"], ["municipio", "município"], ["cep", "CEP"], ["cert_validade", "certificado A1"]])
     if (!f[k]) faltam.push(n);
+  if (!cscId(f)) faltam.push(f.ambiente === "producao" ? "CSC de produção" : "CSC de teste");
   return faltam;
 }
+
+// CSC do ambiente em uso. Em SP o ambiente de testes tem CSC próprio; nos outros estados, sem o de teste, vale o de produção.
+const usaCscHom = (f: any) => f.ambiente !== "producao" && (!!f.csc_id_hom || CSC_TESTE_PROPRIO.has(f.uf));
+const cscId = (f: any): string | null => (usaCscHom(f) ? f.csc_id_hom : f.csc_id) || null;
 
 // IBS/CBS (reforma tributária): obrigatório na NFC-e do Simples a partir de 01/03/2027 (Ato Conjunto RFB/CGIBS nº 7/2026).
 // Antes disso é opcional; a nota só leva os grupos quando o dono liga no painel e a data de início chegou.
@@ -266,7 +272,9 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
   if (pagTot < totalItens) pagamentos = [{ ...pagamentos[0], valor: pagamentos[0].valor + (totalItens - pagTot) }, ...pagamentos.slice(1)];
 
   // número da série: reservado uma vez e reaproveitado se a SEFAZ rejeitar e a nota for reenviada
-  let serie = n.serie, numero = n.numero;
+  // (número reservado em homologação não serve para produção, nem o contrário: reserva outro)
+  const mesmoAmbiente = !n.ambiente || n.ambiente === f.ambiente;
+  let serie = mesmoAmbiente ? n.serie : null, numero = mesmoAmbiente ? n.numero : null;
   if (!numero) {
     const { data: r } = await db.rpc("fiscal_reservar_numero", { p_empresa: emp });
     const x = Array.isArray(r) ? r[0] : r;
@@ -279,6 +287,8 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
 
   let cred;
   try { cred = await credencial(emp); } catch (err) { return falhaTemporaria(String((err as Error).message)); }
+  const csc = usaCscHom(f) ? cred.cscHom : cred.csc;
+  if (!csc) return falhaTemporaria(`CSC de ${f.ambiente === "producao" ? "produção" : "teste"} não cadastrado no painel`);
   const w = ws(f), amb = tpAmb(f), dhEmi = agoraBR();
   const rtc = ibsCbs(f, dhEmi);
   if (rtc.erro) return falhaTemporaria(rtc.erro);
@@ -292,7 +302,7 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
   } catch (err) { return rejeitar(String((err as Error).message)); }
   const signer = (s: string) => { const md = forge.md.sha1.create(); md.update(s, "utf8"); return forge.util.encode64(cred.cert.key.sign(md)); };
   const sig = await assinar(inf, "NFe" + chave, signer, cred.cert.certB64);
-  const qr = await qrCodeV2(w.qrcode, chave, amb, f.csc_id, cred.csc);
+  const qr = await qrCodeV2(w.qrcode, chave, amb, cscId(f)!, csc);
   const nfe = montarNFe(inf, qr, w.urlChave, sig);
   const pasta = `${emp}/${f.ambiente}/${dhEmi.slice(0, 7)}`;
   await guardarXml(`${pasta}/${chave}-nfe.xml`, nfe);
@@ -327,7 +337,7 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
       const cr = lerRetorno(c);
       if (AUTORIZADA.has(cr.cStat)) {
         // o QR também tem de ser o da nota adotada (o gerado agora aponta para uma chave que a SEFAZ não tem)
-        await atualizar({ status: "autorizada", chave: outra, qrcode_url: await qrCodeV2(w.qrcode, outra, amb, f.csc_id, cred.csc), protocolo: cr.protocolo, cstat: cr.cStat, ultimo_erro: "Autorizada em envio anterior", processando_ate: null });
+        await atualizar({ status: "autorizada", chave: outra, qrcode_url: await qrCodeV2(w.qrcode, outra, amb, cscId(f)!, csc), protocolo: cr.protocolo, cstat: cr.cStat, ultimo_erro: "Autorizada em envio anterior", processando_ate: null });
         return { status: "autorizada" };
       }
     } catch { /* cai na rejeição abaixo */ }
@@ -383,7 +393,7 @@ async function processar(vendaId: string | null) {
 }
 
 // ---------------- painel ----------------
-const CAMPOS = ["ie", "logradouro", "numero", "complemento", "bairro", "cod_municipio", "municipio", "uf", "cep", "fone", "csc_id"] as const;
+const CAMPOS = ["ie", "logradouro", "numero", "complemento", "bairro", "cod_municipio", "municipio", "uf", "cep", "fone", "csc_id", "csc_id_hom"] as const;
 const CAMPOS_REGIME = ["p_pis", "p_cofins"] as const;
 const CAMPOS_IBSCBS = ["ibscbs_modo", "ibscbs_inicio", "ibscbs_p_ibs", "ibscbs_p_cbs", "ibscbs_mes", "ibscbs_cativ", "ibscbs_reg_p_ibs_uf", "ibscbs_reg_p_ibs_mun", "ibscbs_reg_p_cbs"] as const;
 
@@ -394,7 +404,9 @@ async function statusPainel(emp: string, papel: string) {
     db.from("nfce").select("venda_id, status, serie, numero, chave, ultimo_erro, ambiente, atualizado_em, cstat").eq("empresa_id", emp).order("atualizado_em", { ascending: false }).limit(10),
     db.from("nfce").select("venda_id", { count: "exact", head: true }).eq("empresa_id", emp).eq("ambiente", "homologacao").eq("status", "autorizada"),
   ]);
-  const { data: s } = await db.rpc("fiscal_ler_segredos", { p_empresa: emp });
+  const [{ data: s }, { data: hom }] = await Promise.all([
+    db.rpc("fiscal_ler_segredos", { p_empresa: emp }), db.rpc("fiscal_ler_csc_hom", { p_empresa: emp }),
+  ]);
   const seg = Array.isArray(s) ? s[0] : s;
   const cfg: Record<string, unknown> = {};
   for (const k of CAMPOS) cfg[k] = f?.[k] ?? null;
@@ -407,7 +419,7 @@ async function statusPainel(emp: string, papel: string) {
     configurado: !!f, ativo: !!f?.ativo, ambiente: f?.ambiente ?? "homologacao", serie: f?.serie ?? 2, proximo_numero: f?.proximo_numero ?? 1,
     ...cfg, uf: f?.uf ?? e.uf,
     certificado: f?.cert_validade ? { titular: f.cert_titular, cnpj: f.cert_cnpj, validade: f.cert_validade } : null,
-    tem_csc: !!seg?.csc, faltando: faltando(f), autorizadas_homologacao: autorizadasHomolog ?? 0, ultimas: ult ?? [], pode_editar: papel === "dono", hoje,
+    tem_csc: !!seg?.csc, tem_csc_hom: !!hom, faltando: faltando(f), autorizadas_homologacao: autorizadasHomolog ?? 0, ultimas: ult ?? [], pode_editar: papel === "dono", hoje,
   };
 }
 
@@ -415,7 +427,7 @@ async function salvarPainel(emp: string, uid: string, b: any) {
   const { f, e } = await configuracao(emp);
   const upd: Record<string, unknown> = { empresa_id: emp, atualizado_em: agoraIso(), atualizado_por: uid };
   for (const k of CAMPOS) if (b[k] !== undefined) upd[k] = String(b[k] ?? "").trim().slice(0, 120) || null;
-  for (const k of ["ie", "cod_municipio", "cep", "fone", "csc_id"]) if (upd[k]) upd[k] = so(upd[k]) || null;
+  for (const k of ["ie", "cod_municipio", "cep", "fone", "csc_id", "csc_id_hom"]) if (upd[k]) upd[k] = so(upd[k]) || null;
   if (upd.uf) upd.uf = String(upd.uf).toUpperCase().slice(0, 2);
   if (upd.uf && !UF_CODIGO[String(upd.uf)]) return "UF inválida";
   // regime: 1 = Simples Nacional (CSOSN), 3 = regime normal (Lucro Presumido ou Real, ICMS pelo CST)
@@ -459,10 +471,12 @@ async function salvarPainel(emp: string, uid: string, b: any) {
     upd.cert_titular = c.titular; upd.cert_cnpj = c.cnpj; upd.cert_validade = c.validade.toISOString();
     cache.delete(emp);
   }
-  if (b.csc) {
-    const csc = String(b.csc).trim();
+  for (const [k, tipo] of [["csc", "csc"], ["csc_hom", "csc_hom"]] as const) {
+    if (!b[k]) continue;
+    const csc = String(b[k]).trim();
     if (csc.length < 16 || csc.length > 36) return "O CSC tem de 16 a 36 caracteres";
-    await db.rpc("fiscal_guardar_segredo", { p_empresa: emp, p_tipo: "csc", p_valor: csc });
+    const { error: e1 } = await db.rpc("fiscal_guardar_segredo", { p_empresa: emp, p_tipo: tipo, p_valor: csc });
+    if (e1) return "Não foi possível guardar o CSC";
     cache.delete(emp);
   }
   if (b.ativo !== undefined) upd.ativo = !!b.ativo;
@@ -500,13 +514,15 @@ async function salvarPainel(emp: string, uid: string, b: any) {
     if (b.ambiente === "producao" && f?.ambiente !== "producao") {
       const { count } = await db.from("nfce").select("venda_id", { count: "exact", head: true }).eq("empresa_id", emp).eq("ambiente", "homologacao").eq("status", "autorizada");
       if (!count) return "Antes de ligar em produção, emita pelo menos uma nota de teste autorizada em homologação";
+      const falta = faltando({ ...f, ...upd, ambiente: "producao" });
+      if (falta.length) return "Antes de ligar a produção, falta: " + falta.join(", ");
       if (b.confirmo !== true) return "Confirme que quer emitir notas com valor fiscal";
     }
     upd.ambiente = b.ambiente;
   }
   const { error } = await db.from("fiscal_nfce").upsert(upd, { onConflict: "empresa_id" });
   if (error) return "Não foi possível salvar: " + error.message;
-  if (upd.ativo === true || b.pfx || b.csc) {
+  if (upd.ativo === true || b.pfx || b.csc || b.csc_hom) {
     const { f: f2 } = await configuracao(emp);
     const falta = faltando(f2);
     if (f2?.ativo && falta.length) return { aviso: "Salvo, mas ainda falta: " + falta.join(", ") };
@@ -550,7 +566,9 @@ Deno.serve(async (req) => {
       }
     }
     if (b.acao === "testar" && uuidOk(b.empresa_id)) {
-      const { f } = await configuracao(b.empresa_id);
+      const { f: f0 } = await configuracao(b.empresa_id);
+      // uf e ambiente opcionais: a equipe confere se o servidor de outro estado responde, sem mexer no cadastro (só consulta)
+      const f = { ...f0, ...(UF_CODIGO[b.uf] ? { uf: b.uf } : {}), ...(["homologacao", "producao"].includes(b.ambiente) ? { ambiente: b.ambiente } : {}) };
       try {
         const r = await enviar(b.empresa_id, ws(f).status, "NFeStatusServico4", consStatServ(tpAmb(f), UF_CODIGO[f.uf]), "nfeStatusServicoNF");
         return json({ ok: true, cStat: campo(r, "cStat"), motivo: campo(r, "xMotivo") });

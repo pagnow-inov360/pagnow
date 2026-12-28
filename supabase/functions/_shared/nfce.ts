@@ -124,6 +124,10 @@ export const WS: Record<string, Record<string, Record<string, string>>> = {
   },
 };
 
+// Estados em que o ambiente de testes tem CSC próprio, diferente do de produção.
+// SP: portal.fazenda.sp.gov.br/servicos/nfce > Serviços > "Gerenciar Código de Segurança (ambiente de testes)".
+export const CSC_TESTE_PROPRIO = new Set(["SP"]);
+
 export const so = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 
 // texto dentro do XML (C14N escapa &, < e >; também tiramos acentos problemáticos de controle)
