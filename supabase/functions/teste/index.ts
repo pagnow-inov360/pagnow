@@ -1,8 +1,8 @@
 // Teste grátis de 30 dias do PagNow (página pública /teste/).
 // - "cnpj": a Inteligência lê o CNPJ na Receita (BrasilAPI) e sugere nome, endereço, fuso e o tipo de negócio.
 // - "criar": cria o login do dono, a empresa (licença 'teste' por 30 dias), a loja, o estoque central,
-//   os grupos fiscais do Simples, o mix inicial com fotos padronizadas e, no ambiente simulado,
-//   21 dias de vendas de demonstração. Devolve o código para ligar o caixa no tablet/celular.
+//   e os grupos fiscais do Simples. A loja de verdade nasce zerada (mix com fotos só se a pessoa pedir);
+//   a demonstração vem com o mix e 21 dias de vendas de exemplo. Devolve o código para ligar o caixa no tablet/celular.
 // Sem login (verify_jwt desligado): limita 3 cadastros por IP a cada 24 h e usa campo-isca contra robôs.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -102,11 +102,13 @@ Deno.serve(async (req) => {
   // ---------- cria o teste ----------
   if (b.acao === "criar") {
     if (texto(b.site, 50)) return json({ ok: true }); // campo-isca: robô preencheu
-    const modo = b.modo === "loja" ? "loja" : "simulado";
+    // sem escolha clara não cria nada: antes, qualquer falha virava demonstração sem a pessoa saber
+    if (b.modo !== "loja" && b.modo !== "simulado") return erro("Escolha como você quer testar: na sua loja ou na demonstração");
+    const modo: "loja" | "simulado" = b.modo;
     const nome = texto(b.nome, 80), email = texto(b.email, 120).toLowerCase(), senha = String(b.senha ?? "");
-    const tel = soDig(b.telefone).slice(0, 13), cnpj = soDig(b.cnpj);
+    const telDig = soDig(b.telefone), tel = (telDig.length > 11 && telDig.startsWith("55") ? telDig.slice(2) : telDig).slice(0, 11), cnpj = soDig(b.cnpj);
     const segmento = SEGMENTOS.includes(b.segmento) ? b.segmento : "condominio";
-    const produtos = b.produtos !== "vazio";
+    const produtos = b.produtos === "inteligencia"; // loja de verdade nasce zerada, a não ser que a pessoa peça o mix
     if (nome.length < 3) return erro("Informe seu nome");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return erro("E-mail inválido");
     if (senha.length < 8) return erro("A senha precisa ter pelo menos 8 caracteres");
