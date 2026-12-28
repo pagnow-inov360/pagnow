@@ -65,13 +65,30 @@ async function pedirCodigo(fator, depois) {
   form.onsubmit = (e) => { e.preventDefault(); verificar(form, fator.id, depois, `Código errado ou vencido. Confira se é o do PagNow${email ? ' com o e-mail ' + email : ''}, espere o próximo e tente de novo.`); };
 }
 
-// o Supabase devolve o QR como "data:image/svg+xml;utf-8,<svg ...>" com o SVG cru (aspas e # sem codificar):
-// dentro de um <img src> isso quebra. Por isso o SVG é colocado direto na página.
-const qrHtml = (q) => {
-  const t = String(q || ''), i = t.indexOf('<svg');
-  if (i >= 0) return t.slice(i).replace('<svg', '<svg width="184" height="184" style="display:block" role="img" aria-label="QR para o aplicativo autenticador"');
-  return `<img src="${C.esc(t)}" alt="QR para o aplicativo autenticador" width="184" height="184" style="width:184px;height:184px;max-width:none;display:block">`;
-};
+// O QR é desenhado aqui (vendor/qrcode.js), inteiro e com margem branca, para qualquer tamanho de e-mail. O SVG do Supabase vem
+// em tamanho fixo e sem viewBox: com e-mail comprido ele era cortado na caixa e nenhum celular lia.
+async function qrHtml(totp, email) {
+  const attr = 'width="232" height="232" style="display:block" role="img" aria-label="QR para o aplicativo autenticador"';
+  try {
+    const qrcode = (await import('../vendor/qr-esm.js')).default;
+    const uri = totp.uri || `otpauth://totp/PagNow:${encodeURIComponent(email)}?algorithm=SHA1&digits=6&issuer=PagNow&period=30&secret=${totp.secret}`;
+    const q = qrcode(0, 'L'); q.addData(uri); q.make();
+    const n = q.getModuleCount(), m = 4; let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n;) {
+      if (!q.isDark(r, c)) { c++; continue; }
+      let k = c; while (k < n && q.isDark(r, k)) k++;
+      d += `M${c + m} ${r + m}h${k - c}v1h${c - k}z`; c = k;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" ${attr}><path d="${d}" fill="#000"/></svg>`;
+  } catch (e) { // reserva: o SVG do Supabase, com viewBox para caber inteiro
+    const t = String(totp.qr_code || ''), i = t.indexOf('<svg');
+    if (i < 0) return '<p class="mu sm" style="line-height:1.4;padding:12px;text-align:center">Use a chave abaixo.</p>';
+    return t.slice(i).replace(/<svg([^>]*)>/, (_, x) => {
+      const med = (k) => (x.match(new RegExp(`\\s${k}="([\\d.]+)`)) || [])[1], w = med('width'), h = med('height');
+      return `<svg${x.replace(/\s(width|height)="[^"]*"/g, '')}${/viewBox=/.test(x) || !w || !h ? '' : ` viewBox="0 0 ${w} ${h}"`} ${attr}>`;
+    });
+  }
+}
 
 // liga a verificação (mostra o QR para o aplicativo do celular)
 export async function ligar(depois, obrigatoria = true) {
@@ -86,7 +103,7 @@ export async function ligar(depois, obrigatoria = true) {
   if (!data) {
     const nome = 'PagNow ' + new Date().toLocaleDateString('pt-BR') + ' ' + Math.random().toString(36).slice(2, 6);
     ({ data, error } = await C.sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: nome, issuer: 'PagNow' }));
-    if (!error) guardar({ uid, em: Date.now(), data: { id: data.id, totp: { qr_code: data.totp.qr_code, secret: data.totp.secret } } });
+    if (!error) guardar({ uid, em: Date.now(), data: { id: data.id, totp: { uri: data.totp.uri, qr_code: data.totp.qr_code, secret: data.totp.secret } } });
   }
   if (error) {
     tela(`<div><h1 style="font-size:24px">Verificação em duas etapas</h1><p class="erro">Não foi possível começar agora: ${C.esc(error.message)}</p></div>
@@ -94,6 +111,7 @@ export async function ligar(depois, obrigatoria = true) {
     C.$('#mfaDeNovo').onclick = () => location.reload();
     return;
   }
+  const qr = await qrHtml(data.totp, email);
   tela(`<div><h1 style="font-size:24px">${obrigatoria ? 'Proteja o acesso do dono' : 'Ligar verificação em duas etapas'}</h1>
     <p class="mu sm">${obrigatoria ? 'Para entrar no Painel, o dono da empresa usa senha e um código do celular. Leva um minuto, uma vez só por aparelho.' : 'Depois de ligada, o Painel pede senha e um código do celular.'}</p></div>
     <ol class="mu sm" style="margin:0;padding-left:18px;display:grid;gap:6px">
@@ -102,7 +120,7 @@ export async function ligar(depois, obrigatoria = true) {
       <li>Toque em <b>+</b> e leia este QR.</li>
       <li>Digite abaixo o código do <b>PagNow</b>${email ? ` com o e&#8209;mail <b style="overflow-wrap:anywhere">${C.esc(email)}</b>` : ''}.</li>
     </ol>
-    <div class="mfaqr" style="justify-self:center;display:grid;place-items:center;background:#fff;border-radius:12px;width:208px;height:208px;box-sizing:border-box;line-height:0;overflow:hidden">${qrHtml(data.totp.qr_code)}</div>
+    <div class="mfaqr" style="justify-self:center;display:grid;place-items:center;background:#fff;border-radius:12px;width:240px;height:240px;box-sizing:border-box;line-height:0;overflow:hidden">${qr}</div>
     <details class="mu sm"><summary style="cursor:pointer">Não consegue ler o QR? Digite a chave</summary>
       <p style="margin:8px 0 0;font-family:ui-monospace,monospace;letter-spacing:.08em;word-break:break-all;color:var(--ink)">${C.esc(data.totp.secret)}</p></details>
     <form id="fMfa" style="display:grid;gap:12px">${campoCodigo}<p class="erro"></p>
