@@ -59,7 +59,7 @@ function lerPfx(pfxB64: string, senha: string): Cert {
   };
 }
 
-const cache = new Map<string, { cert: Cert; csc: string; cscHom: string; client: Deno.HttpClient; em: number }>();
+const cache = new Map<string, { cert: Cert; csc: string; cscHom: string; client: Deno.HttpClient; clientH1: Deno.HttpClient; em: number }>();
 let caIcp: string[] | null = null;
 
 // raízes da ICP-Brasil (alguns servidores da SEFAZ usam certificado dessa cadeia)
@@ -84,11 +84,12 @@ async function raizesIcp() {
   return out;
 }
 
-function clienteHttp(cert: Cert, ca: string[] = []) {
+function clienteHttp(cert: Cert, ca: string[] = [], soHttp1 = false) {
   // nomes novos (cert/key) e antigos (certChain/privateKey), conforme a versão do Deno do Supabase
   // deno-lint-ignore no-explicit-any
   const opts: any = { cert: cert.certPem, key: cert.keyPem, certChain: cert.certPem, privateKey: cert.keyPem };
   if (ca.length) opts.caCerts = ca;
+  if (soHttp1) { opts.http1 = true; opts.http2 = false; }
   return Deno.createHttpClient(opts);
 }
 
@@ -102,7 +103,7 @@ async function credencial(emp: string, forcarCa = false) {
   if (!s?.pfx || !s?.senha) throw new Error("Certificado A1 não cadastrado no painel");
   const cert = lerPfx(s.pfx, s.senha);
   const ca = forcarCa || caIcp ? await raizesIcp() : [];
-  const novo = { cert, csc: s.csc ?? "", cscHom: hom ?? "", client: clienteHttp(cert, ca), em: Date.now() };
+  const novo = { cert, csc: s.csc ?? "", cscHom: hom ?? "", client: clienteHttp(cert, ca), clientH1: clienteHttp(cert, ca, true), em: Date.now() };
   cache.set(emp, novo);
   return novo;
 }
@@ -120,12 +121,14 @@ async function enviar(emp: string, url: string, servico: string, corpo: string, 
     if (!r.ok && !t.includes("cStat")) throw new Error(`SEFAZ respondeu HTTP ${r.status}: ${t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 200)}`);
     return t;
   };
+  // a SEFAZ-SP pede o certificado do cliente e recusa HTTP/2 ("endpoint requires HTTP/1.1")
+  const cli = (x: { client: Deno.HttpClient; clientH1: Deno.HttpClient }) => new URL(url).hostname.endsWith(".fazenda.sp.gov.br") ? x.clientH1 : x.client;
   let c = await credencial(emp);
-  try { return await ir(c.client); } catch (e) {
+  try { return await ir(cli(c)); } catch (e) {
     const m = String((e as Error)?.message ?? e);
     if (!/certificate|UnknownIssuer|tls|ssl/i.test(m) || caIcp?.length) throw e;
     c = await credencial(emp, true);
-    return await ir(c.client);
+    return await ir(cli(c));
   }
 }
 
