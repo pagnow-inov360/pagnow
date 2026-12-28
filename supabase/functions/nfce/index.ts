@@ -59,7 +59,7 @@ function lerPfx(pfxB64: string, senha: string): Cert {
   };
 }
 
-const cache = new Map<string, { cert: Cert; csc: string; cscHom: string; client: Deno.HttpClient; clientH1: Deno.HttpClient; em: number }>();
+const cache = new Map<string, { cert: Cert; csc: string; cscHom: string; client: Deno.HttpClient; em: number }>();
 let caIcp: string[] | null = null;
 
 // raízes da ICP-Brasil (alguns servidores da SEFAZ usam certificado dessa cadeia)
@@ -84,12 +84,11 @@ async function raizesIcp() {
   return out;
 }
 
-function clienteHttp(cert: Cert, ca: string[] = [], soHttp1 = false) {
+function clienteHttp(cert: Cert, ca: string[] = []) {
   // nomes novos (cert/key) e antigos (certChain/privateKey), conforme a versão do Deno do Supabase
   // deno-lint-ignore no-explicit-any
   const opts: any = { cert: cert.certPem, key: cert.keyPem, certChain: cert.certPem, privateKey: cert.keyPem };
   if (ca.length) opts.caCerts = ca;
-  if (soHttp1) { opts.http1 = true; opts.http2 = false; }
   return Deno.createHttpClient(opts);
 }
 
@@ -103,7 +102,7 @@ async function credencial(emp: string, forcarCa = false) {
   if (!s?.pfx || !s?.senha) throw new Error("Certificado A1 não cadastrado no painel");
   const cert = lerPfx(s.pfx, s.senha);
   const ca = forcarCa || caIcp ? await raizesIcp() : [];
-  const novo = { cert, csc: s.csc ?? "", cscHom: hom ?? "", client: clienteHttp(cert, ca), clientH1: clienteHttp(cert, ca, true), em: Date.now() };
+  const novo = { cert, csc: s.csc ?? "", cscHom: hom ?? "", client: clienteHttp(cert, ca), em: Date.now() };
   cache.set(emp, novo);
   return novo;
 }
@@ -111,24 +110,33 @@ async function credencial(emp: string, forcarCa = false) {
 // envia um SOAP à SEFAZ; se o TLS reclamar da cadeia do servidor, tenta de novo com as raízes da ICP-Brasil
 async function enviar(emp: string, url: string, servico: string, corpo: string, acaoSoap: string) {
   const env = soap(servico, corpo);
+  const tipo = `application/soap+xml; charset=utf-8; action="http://www.portalfiscal.inf.br/nfe/wsdl/${servico}/${acaoSoap}"`;
+  const conferir = (status: number, t: string) => {
+    if ((status < 200 || status > 299) && !t.includes("cStat")) throw new Error(`SEFAZ respondeu HTTP ${status}: ${t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 200)}`);
+    return t;
+  };
+  // SP pede o certificado no meio da conexão (renegociação do TLS), que o Deno não faz: vai pelo banco (nfce_enviar_sp)
+  if (new URL(url).hostname.endsWith("nfce.fazenda.sp.gov.br")) {
+    const { cert } = await credencial(emp);
+    const { data, error } = await db.rpc("nfce_enviar_sp", { p_url: url, p_tipo: tipo, p_corpo: env, p_cert: cert.certPem, p_chave: cert.keyPem });
+    if (error) throw new Error(error.message);
+    const x = Array.isArray(data) ? data[0] : data;
+    return conferir(Number(x?.status ?? 0), String(x?.conteudo ?? ""));
+  }
   const ir = async (cli: Deno.HttpClient) => {
     const r = await fetch(url, {
       method: "POST", client: cli, signal: AbortSignal.timeout(30_000),
-      headers: { "Content-Type": `application/soap+xml; charset=utf-8; action="http://www.portalfiscal.inf.br/nfe/wsdl/${servico}/${acaoSoap}"` },
+      headers: { "Content-Type": tipo },
       body: env,
     } as RequestInit);
-    const t = await r.text();
-    if (!r.ok && !t.includes("cStat")) throw new Error(`SEFAZ respondeu HTTP ${r.status}: ${t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 200)}`);
-    return t;
+    return conferir(r.status, await r.text());
   };
-  // a SEFAZ-SP pede o certificado do cliente e recusa HTTP/2 ("endpoint requires HTTP/1.1")
-  const cli = (x: { client: Deno.HttpClient; clientH1: Deno.HttpClient }) => new URL(url).hostname.endsWith(".fazenda.sp.gov.br") ? x.clientH1 : x.client;
   let c = await credencial(emp);
-  try { return await ir(cli(c)); } catch (e) {
+  try { return await ir(c.client); } catch (e) {
     const m = String((e as Error)?.message ?? e);
     if (!/certificate|UnknownIssuer|tls|ssl/i.test(m) || caIcp?.length) throw e;
     c = await credencial(emp, true);
-    return await ir(cli(c));
+    return await ir(c.client);
   }
 }
 
