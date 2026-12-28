@@ -4,6 +4,15 @@
 const limpo = v => String(v ?? '').replace(/[|*#\[\]\\`]/g, ' ').replace(/\s+/g, ' ').trim();
 const linhas = l => l.map(([a, b]) => `| ${a} | ${limpo(b)} |`).join('\n');
 
+// opções de cartão do Quadro (cláusula 2.4). A venda pelo site não cobra a ConnectTEF: lá vai o texto "depois".
+export const CONNECTTEF_MES = 30;
+export const CARTAO = {
+  connecttef: n => `ConnectTEF em ${n} ${n === 1 ? 'caixa' : 'caixas'}: R$ 30,00 por mês cada, já somados na mensalidade total`,
+  mercadopago: 'Mercado Pago, maquininha Point Smart 2 (modelo N950), sem custo mensal de integração',
+  pix: 'Não incluído: a loja recebe só por Pix',
+  depois: 'Mercado Pago, maquininha Point Smart 2 (modelo N950), sem custo mensal de integração. A ConnectTEF pode ser incluída depois, por R$ 30,00 por mês por caixa',
+};
+
 export function montar(d) {
   return `# Contrato de prestação de serviço do sistema PagNow
 
@@ -27,7 +36,7 @@ ${linhas([['Razão social ou nome', d.cliente_nome], ['CNPJ ou CPF', d.cliente_d
 
 | Item | Condição |
 | --- | --- |
-${linhas([['Quantidade de caixas (PDVs)', d.caixas], ['Endereço de cada loja', d.lojas], ['Mensalidade por caixa', d.preco], ['Mensalidade total', d.total], ['Taxa de implantação', 'Não há'], ['Forma de pagamento', d.pagamento], ['Vencimento', 'Dia 1º do mês de uso (pagamento antecipado)'], ['Início da cobrança', d.inicio], ['Emissão de NFC-e pelo PagNow', d.nfce]])}
+${linhas([['Quantidade de caixas (PDVs)', d.caixas], ['Endereço de cada loja', d.lojas], ['Mensalidade por caixa', d.preco], ['Pagamento com cartão', d.cartao || CARTAO.depois], ['Mensalidade total', d.total], ['Taxa de implantação', 'Não há'], ['Forma de pagamento', d.pagamento], ['Vencimento', 'Dia 1º do mês de uso (pagamento antecipado)'], ['Início da cobrança', d.inicio], ['Emissão de NFC-e pelo PagNow', d.nfce]])}
 
 ## 1. Objeto
 
@@ -59,6 +68,13 @@ ${linhas([['Quantidade de caixas (PDVs)', d.caixas], ['Endereço de cada loja', 
 - visitas ao local e desenvolvimentos sob medida, que dependem de orçamento aprovado antes.
 
 **2.3.** O suporte começa por atendimento automático. O que ele não resolver segue para a equipe técnica da CONTRATADA.
+
+**2.4.** **Pagamento com cartão.** Para receber cartão na loja, a CONTRATANTE escolhe uma destas opções, indicada no Quadro:
+
+- **ConnectTEF:** integração do PagNow com a maquininha feita pela ConnectTEF, por R$ 30,00 por mês para cada caixa que receber cartão, somados à mensalidade;
+- **Mercado Pago:** maquininha Point Smart 2 (modelo N950) ligada diretamente ao PagNow, sem custo mensal de integração.
+
+**2.5.** Nas duas opções, a compra da maquininha e as taxas de cada venda são pagas pela CONTRATANTE. O valor da ConnectTEF segue as mesmas regras de pagamento, reajuste e cancelamento da mensalidade. A opção pode ser trocada depois, por escrito; ao retirar a ConnectTEF, a CONTRATANTE paga esse valor só até o mês seguinte ao do aviso.
 
 ## 3. Preço e pagamento antecipado
 
@@ -125,7 +141,7 @@ ${linhas([['Quantidade de caixas (PDVs)', d.caixas], ['Endereço de cada loja', 
 
 **7.1.** O dinheiro das vendas vai direto para a conta da CONTRATANTE na instituição de pagamento. A CONTRATADA não recebe nem guarda esses valores.
 
-**7.2.** A CONTRATADA não responde por furtos, perdas de estoque ou falhas de internet, energia, equipamentos, instituições de pagamento ou Secretaria da Fazenda. Também não responde por erros nos dados cadastrados pela CONTRATANTE nem pela falta do backup que cabia a ela.
+**7.2.** A CONTRATADA não responde por furtos, perdas de estoque ou falhas de internet, energia, equipamentos, instituições de pagamento, ConnectTEF ou Secretaria da Fazenda. Também não responde por erros nos dados cadastrados pela CONTRATANTE nem pela falta do backup que cabia a ela.
 
 **7.3.** Os recursos de prevenção, como câmera e alertas, ajudam a reduzir perdas, mas não garantem que elas não ocorram.
 

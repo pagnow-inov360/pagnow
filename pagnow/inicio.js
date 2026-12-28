@@ -1,7 +1,7 @@
 // Início: como estão as vendas do PagNow e o que está esperando a equipe.
 import { reais, vezes, faltam } from './util.js';
-import { emTeste, venceu } from './clientes.js?v=5';
-import { paraHoje, filtrarCrm } from './crm.js?v=2';
+import { emTeste, venceu } from './clientes.js?v=6';
+import { paraHoje, filtrarCrm } from './crm.js?v=3';
 import { atrasada } from './assinaturas.js?v=2';
 
 export async function telaInicio(C, el) {
