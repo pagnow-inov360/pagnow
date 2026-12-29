@@ -41,9 +41,10 @@ label.f{display:grid;gap:6px;font-size:13px;color:var(--mu);font-weight:500}
 .mg{font-weight:600}.mg.baixa{color:var(--badt)}.mg.media{color:var(--warnt)}.mg.boa{color:var(--okt)}
 .mu{color:var(--mu)}.sm{font-size:13px}
 /* login */
-.login{min-height:100vh;display:grid;place-items:center;padding:24px}
-.login .card{width:min(420px,100%);padding:32px;display:grid;gap:16px}
-.login img{height:56px;width:auto;justify-self:start;object-fit:contain}
+.login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:24px}
+.login .card{width:min(420px,100%);padding:32px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.login img{height:56px;max-width:100%;width:auto;object-position:left center;justify-self:start;object-fit:contain}
+.login .tabs2{grid-template-columns:auto auto}.login .tabs2 button{white-space:nowrap;padding-left:8px;padding-right:8px}
 .tabs2{display:grid;grid-template-columns:1fr 1fr;background:var(--p2);border-radius:12px;padding:4px}
 .tabs2 button{min-height:38px;border-radius:9px;font-weight:600;color:var(--mu)}.tabs2 button.on{background:var(--p3);color:var(--ink)}
 .erro{color:var(--badt);font-size:13px;min-height:18px}
