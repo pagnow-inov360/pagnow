@@ -116,7 +116,7 @@ export async function cfgBackup(C, el) {
     <div style="display:grid;gap:12px;padding-top:16px;border-top:1px solid var(--line)" id="bkDrive">
       <p class="mu sm">Verificando o Google Drive…</p>
     </div>
-    ${dono ? '' : '<p class="mu sm">Só o dono baixa a cópia, escolhe a pasta e conecta o Google Drive.</p>'}
+    ${dono ? '' : '<p class="mu sm">Só o(a) dono(a) baixa a cópia, escolhe a pasta e conecta o Google Drive.</p>'}
   </div>`;
 
   const bx = el.querySelector('#bkBaixar');
@@ -146,7 +146,7 @@ export async function cfgBackup(C, el) {
 async function desenharDrive(C, box, dono) {
   const { esc, toast } = C;
   let st;
-  try { st = await chamar(C, 'estado'); } catch (e) { box.innerHTML = `<p class="mu sm">${esc(dono ? e.message : 'O estado do backup no Google Drive aparece só para o dono.')}</p>`; return; }
+  try { st = await chamar(C, 'estado'); } catch (e) { box.innerHTML = `<p class="mu sm">${esc(dono ? e.message : 'O estado do backup no Google Drive aparece só para o(a) dono(a).')}</p>`; return; }
   const d = st.drive, ligado = d && d.ativo;
   const pill = !st.liberado && !ligado ? '<span class="pill">Em liberação</span>'
     : !d ? '<span class="pill">Não conectado</span>'

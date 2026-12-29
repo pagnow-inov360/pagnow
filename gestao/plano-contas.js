@@ -79,7 +79,7 @@ async function salvarPlano(C, mudar) {
   const fin = atual?.financeiro || {}, p = { extras: [], ocultas: [], ...(fin.plano || {}) };
   mudar(p);
   const r = await C.sb.from('empresas').update({ financeiro: { ...fin, plano: p } }).eq('id', C.S.emp.id).select('id');
-  if (r.error || !r.data?.length) throw new Error(r.error?.message || 'Só o dono pode mudar o plano de contas');
+  if (r.error || !r.data?.length) throw new Error(r.error?.message || 'Só o(a) dono(a) pode mudar o plano de contas');
 }
 
 // <select> da categoria, agrupado pela DRE

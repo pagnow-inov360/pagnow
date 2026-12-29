@@ -146,7 +146,7 @@ export async function cfgImagens(C, el) {
       ${op('pasta', 'Pasta no computador', 'O computador com o Painel aberto recebe os vídeos.')}
       ${op('drive', 'Google Drive', drive.ok ? 'O tablet envia direto para o seu Drive. Não precisa de computador ligado.' : drive.liberado ? 'Conecte primeiro a sua conta em Configurações › Backup.' : 'Em liberação. Por enquanto, use o HD ou a pasta.', !drive.ok)}
       ${estado}
-      <p class="mu sm">${pend ? `<b style="color:var(--ink)">${pend} ${pend === 1 ? 'vídeo' : 'vídeos'}</b> no tablet esperando a entrega.` : 'Nenhum vídeo esperando no tablet.'} O que não for entregue em ${S.emp.dias_video || 3} ${(S.emp.dias_video || 3) === 1 ? 'dia' : 'dias'} é apagado do tablet (30 dias para o alarme antifurto).${dono ? '' : ' Só o dono muda o lugar.'}</p></div>`;
+      <p class="mu sm">${pend ? `<b style="color:var(--ink)">${pend} ${pend === 1 ? 'vídeo' : 'vídeos'}</b> no tablet esperando a entrega.` : 'Nenhum vídeo esperando no tablet.'} O que não for entregue em ${S.emp.dias_video || 3} ${(S.emp.dias_video || 3) === 1 ? 'dia' : 'dias'} é apagado do tablet (30 dias para o alarme antifurto).${dono ? '' : ' Só o(a) dono(a) muda o lugar.'}</p></div>`;
     C.mostrar?.();
     el.querySelectorAll('[name=imgDest]').forEach((r) => r.onchange = async () => {
       const { error } = await sb.from('empresas').update({ imagens_destino: r.value }).eq('id', emp);

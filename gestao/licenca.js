@@ -69,7 +69,7 @@ async function telaSuspensa({ $, esc, sb, logoPN }, emp) {
   $('#raiz').innerHTML = `<div class="login"><div class="card licfim">
     <img class="pnlogo" src="${logoPN()}" alt="PagNow">
     <div><h1>${fim ? 'Sua assinatura terminou' : 'Sua conta está suspensa'}</h1>
-    <p class="mu">${esc(emp.nome_exibicao || '')}: ${fim ? 'fale com a gente para voltar ou para baixar seus dados.' : a ? 'há mensalidade em aberto. Assim que o pagamento for confirmado, tudo volta como estava.' : 'peça ao dono da conta para entrar no Painel e regularizar.'}</p></div>
+    <p class="mu">${esc(emp.nome_exibicao || '')}: ${fim ? 'fale com a gente para voltar ou para baixar seus dados.' : a ? 'há mensalidade em aberto. Assim que o pagamento for confirmado, tudo volta como estava.' : 'peça ao(à) dono(a) da conta para entrar no Painel e regularizar.'}</p></div>
     ${a?.fatura ? `<a class="btn pri" style="text-decoration:none" href="../assinar/?a=${a.token}">Pagar ${reais(a.fatura.valor)}</a>` : ''}
     <a class="btn" target="_blank" rel="noopener" href="https://wa.me/5585999017203">Falar no WhatsApp</a>
     <button class="lnk" type="button" id="licSair" style="justify-self:center">Sair</button>

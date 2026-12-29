@@ -5,7 +5,7 @@ import { buscarCep, cepOk } from './consulta-br.js?v=1';
 
 export async function abrirNovaLoja(C) {
   const { sb, S, $, esc, toast, modal, fechar, carregar, depois } = C;
-  if (S.papel !== 'dono') return toast('Só o dono da empresa cria lojas');
+  if (S.papel !== 'dono') return toast('Só o(a) dono(a) da empresa cria lojas');
   const lojas = S.locais.filter(l => l.tipo === 'loja' && l.ativo);
   const nPrecos = id => S.precos.filter(p => p.local_id === id && p.ativo_no_mix).length;
   const port = id => S.portfolios.find(p => p.id === id)?.nome;

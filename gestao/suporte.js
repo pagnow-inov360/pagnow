@@ -20,7 +20,7 @@ async function contatos(C) {
   const dono = S.papel === 'dono';
   const { data, error } = await C.sb.from('suporte_contatos').select('id,nome,telefone,papel,criado_em').eq('empresa_id', S.emp.id).eq('ativo', true).order('nome');
   if (!$('#supContatos')) return;
-  const topo = `<h2 style="font-size:18px">Contatos do suporte</h2><p class="mu sm">Quem da sua empresa pode falar com o suporte do PagNow no WhatsApp e consultar os dados da conta: donos e gerentes. Outro número tira dúvidas do sistema, mas não vê nada da sua empresa. Não cadastre aqui quem compra na loja: o atendimento aos seus clientes é outro canal.</p>`;
+  const topo = `<h2 style="font-size:18px">Contatos do suporte</h2><p class="mu sm">Quem da sua empresa pode falar com o suporte do PagNow no WhatsApp e consultar os dados da conta: donos(as) e gerentes. Outro número tira dúvidas do sistema, mas não vê nada da sua empresa. Não cadastre aqui quem compra na loja: o atendimento aos seus clientes é outro canal.</p>`;
   if (error) { box.innerHTML = topo + `<p class="mu sm">${faltaTabela(error) ? 'O suporte está sendo ligado no servidor. Volte em alguns minutos.' : esc(error.message)}</p>`; return; }
   box.innerHTML = topo + (data.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Nome</th><th>WhatsApp</th><th>Papel</th><th></th></tr></thead><tbody>${data.map(c => `<tr>
       <td><b>${esc(c.nome)}</b></td><td class="num">${esc(telBonito(c.telefone))}</td><td>${c.papel === 'dono' ? 'Dono' : 'Gerente'}</td>
@@ -30,8 +30,8 @@ async function contatos(C) {
       <div class="row" style="gap:12px;flex-wrap:wrap;align-items:end;margin-top:12px">
         <label class="f" style="flex:1;min-width:180px">Nome<input id="supNome" maxlength="60" placeholder="Ex.: Ana Paula"></label>
         <label class="f" style="width:190px">WhatsApp com DDD<input id="supTel" inputmode="tel" placeholder="(85) 99999-9999"></label>
-        <label class="f" style="width:140px">Papel<select id="supPapel"><option value="gerente">Gerente</option><option value="dono">Dono</option></select></label>
-        <button class="btn pri" id="supAdd">Adicionar</button></div></details>` : '<p class="mu sm">Só o dono adiciona e tira contatos.</p>');
+        <label class="f" style="width:140px">Papel<select id="supPapel"><option value="gerente">Gerente</option><option value="dono">Dono(a)</option></select></label>
+        <button class="btn pri" id="supAdd">Adicionar</button></div></details>` : '<p class="mu sm">Só o(a) dono(a) adiciona e tira contatos.</p>');
   box.querySelectorAll('[data-tira]').forEach(b => b.onclick = async () => {
     if (!confirm('Tirar este contato? O suporte deixa de ver os dados da empresa quando ele chamar.')) return;
     const { error: e } = await C.sb.rpc('suporte_contato_tirar', { p_id: b.dataset.tira });
@@ -54,7 +54,7 @@ async function planosSup(C) {
   const { $, esc, S } = C, box = $('#supPlanos'); if (!box) return;
   const { data, error } = await C.sb.from('suporte_planos').select('id,atendente,contato_nome,telefone,resumo,status,autorizacao,criado_em,executado_em,desfeito_em,desfeito_por,expira_em,erro,resultado').eq('empresa_id', S.emp.id).order('criado_em', { ascending: false }).limit(30);
   if (!$('#supPlanos')) return;
-  const topo = `<h2 style="font-size:18px">Mudanças feitas pelo suporte</h2><p class="mu sm">Caio e Téo só mudam algo depois de mandar o plano no WhatsApp e o dono ou gerente responder SIM com o código. Tudo é feito de uma vez e dá para desfazer por 7 dias.</p>`;
+  const topo = `<h2 style="font-size:18px">Mudanças feitas pelo suporte</h2><p class="mu sm">Caio e Téo só mudam algo depois de mandar o plano no WhatsApp e o(a) dono(a) ou gerente responder SIM com o código. Tudo é feito de uma vez e dá para desfazer por 7 dias.</p>`;
   if (error) { box.innerHTML = topo + `<p class="mu sm">${faltaTabela(error) ? 'Esta parte está sendo ligada no servidor.' : esc(error.message)}</p>`; return; }
   const passos = r => String(r.resumo || '').split('\n').filter(l => /^\d+\. /.test(l));
   const sit = r => r.status === 'aguardando' && new Date(r.expira_em) < new Date() ? 'expirado' : r.status;

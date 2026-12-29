@@ -138,7 +138,7 @@ function verMov(C, m) {
 }
 function desfazer(C, m) {
   const { esc, modal, fechar, toast, sb, S } = C, t = TIPOS[m.tipo];
-  if (!['dono', 'gerente'].includes(S.papel)) { toast('Só dono ou gerente desfaz'); return; }
+  if (!['dono', 'gerente'].includes(S.papel)) { toast('Só dono(a) ou gerente desfaz'); return; }
   modal(`<h2>Desfazer: ${t.n}?</h2><p class="mu">O estoque volta como estava antes (${m.qtd_produtos} ${m.qtd_produtos === 1 ? 'produto' : 'produtos'}${m.destino_id ? `, ${esc(nomeLocal(S, m.destino_id))} devolve para ${esc(nomeLocal(S, m.origem_id))}` : ` ${m.qtd_produtos === 1 ? 'volta' : 'voltam'} para ${esc(nomeLocal(S, m.origem_id))}`}). Nada é apagado: o registro fica marcado como desfeito.</p>
     <label class="f" style="margin-top:12px">Motivo (opcional)<input id="dfMot" maxlength="200" placeholder="Ex.: quantidade errada"></label>
     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-close>Cancelar</button><button class="btn pri" id="dfOk">Desfazer</button></div>`);
@@ -285,7 +285,7 @@ function desenharVenc(C) {
   const pill = x => x.resolvido_em ? `<span class="pill">${esc(RESOL[x.resolucao] || 'Resolvido')}</span>` : `<span class="pill ${x.n < 0 ? 'bad' : x.n <= 7 ? 'warn' : x.n <= 30 ? 'new' : 'ok'}" style="white-space:nowrap">${quando(x.n)}</span>`;
   const naLoja = x => x.s == null ? '<span class="mu">—</span>' : x.s <= 0 ? `<span class="mu">0</span><div class="mu sm">provavelmente vendido</div>` : `<b class="num">${nf(x.s)}</b>`;
   el.innerHTML = `<section class="card" style="margin-bottom:16px"><div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h2 style="font-size:17px;margin:0 0 4px">Vencimento obrigatório no abastecimento</h2>
-     <p class="mu sm" style="margin:0">O app do abastecedor tem o campo de vencimento em todo abastecimento: foto da embalagem (o app lê a data) ou digitado. Nas lojas marcadas, ele só registra quando todo produto tiver a data ou estiver marcado como sem vencimento. ${ger ? '' : 'Só o dono ou o gerente muda esta opção.'}</p></div>
+     <p class="mu sm" style="margin:0">O app do abastecedor tem o campo de vencimento em todo abastecimento: foto da embalagem (o app lê a data) ou digitado. Nas lojas marcadas, ele só registra quando todo produto tiver a data ou estiver marcado como sem vencimento. ${ger ? '' : 'Só o(a) dono(a) ou o gerente muda esta opção.'}</p></div>
      <span class="pill ${ligadas ? 'ok' : ''}" style="white-space:nowrap">obrigatório em ${ligadas} de ${lojas.length}</span></div>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px">${lojas.map(l => `<label class="chk" style="padding:8px 12px"><input type="checkbox" data-vlj="${l.id}" ${l.conferir_validade ? 'checked' : ''} ${ger ? '' : 'disabled'}>${esc(l.nome)}</label>`).join('') || '<span class="mu sm">Nenhuma loja ativa.</span>'}</div></section>
    <div class="grid4" style="margin-bottom:16px">
@@ -334,7 +334,7 @@ function desenharVenc(C) {
 // registrar quebra à mão (Painel): escolhe a loja, bipa ou busca os produtos, informa quantos tem na prateleira
 function novaQuebra(C) {
   const { esc, brl, modal, fechar, toast, sb, S, bonito } = C;
-  if (!['dono', 'gerente'].includes(S.papel)) { toast('Só dono ou gerente registra quebra'); return; }
+  if (!['dono', 'gerente'].includes(S.papel)) { toast('Só dono(a) ou gerente registra quebra'); return; }
   const lojasQ = S.locais.filter(l => l.ativo).sort((a, b) => (a.tipo === 'cd') - (b.tipo === 'cd') || a.nome.localeCompare(b.nome, 'pt-BR'));
   if (!lojasQ.length) { toast('Cadastre uma loja primeiro'); return; }
   const N = { id: crypto.randomUUID(), loc: (lojasQ.find(l => l.id === G.qloc) || lojasQ[0]).id, itens: [], mot: 'furto', obs: '' };
@@ -537,7 +537,7 @@ async function abaAbs(C) {
     <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div id="abQr" style="width:160px;height:160px;background:#fff;border-radius:12px;padding:6px"></div>
     <div style="display:grid;gap:8px;flex:1;min-width:160px"><code style="font-size:12.5px;word-break:break-all;color:var(--mu)">${esc(link)}</code><button class="btn sm" id="abCop">Copiar link</button><a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">Abrir</a></div></div></div>
    <div class="card"><h3 style="font-size:18px">Convidar abastecedor</h3><p class="mu sm" style="margin:4px 0 14px">Gera um código de uso único, válido por 7 dias. No app, a pessoa toca em "Tenho um convite", digita o código, o e-mail e cria a senha. Ela só vê estoque e movimentação, sem financeiro nem cadastros.</p>
-    ${pode ? '<button class="btn pri" id="abConv">Gerar convite</button>' : '<p class="mu sm">Só dono ou gerente gera convite.</p>'}<div id="abCod" style="margin-top:14px"></div></div></div>
+    ${pode ? '<button class="btn pri" id="abConv">Gerar convite</button>' : '<p class="mu sm">Só dono(a) ou gerente gera convite.</p>'}<div id="abCod" style="margin-top:14px"></div></div></div>
    <div class="card" style="margin-top:16px"><h3 style="font-size:18px">Quem abastece</h3><p class="mu sm" style="margin:4px 0 14px">A lista do dia sai pelo Painel, em Abastecimento › Enviar para o abastecedor. Ligue "Gera a lista no celular" para a pessoa montar a lista sozinha no app, no CD, com um toque, pela mesma Inteligência (ela vê só quantidades, sem faturamento nem custo).</p>
     <div id="abLista"><p class="mu sm">Carregando…</p></div></div>`;
   qr(link).then(s => { const q = $('#abQr'); if (q) q.innerHTML = s; });

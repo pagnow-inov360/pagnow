@@ -239,7 +239,7 @@ const ACOES = {
 
   markup(it, R) {
     const { esc, brl } = C, ant = C.regra(), nova = { ...ant, divisor: Math.round(1 / (1 + it.valor / 100) * 10000) / 10000 };
-    if (C.S.papel !== 'dono') { R.innerHTML = cartao('Só o dono muda o markup', '<p class="mu">Peça para o dono da empresa.</p>'); return; }
+    if (C.S.papel !== 'dono') { R.innerHTML = cartao('Só o(a) dono(a) muda o markup', '<p class="mu">Peça para o(a) dono(a) da empresa.</p>'); return; }
     const ex = c => { const b = Math.ceil(c / nova.divisor), r = Math.floor(b / 100); let v = r * 100 + nova.terminacaoCentavos; if (v < b) v += 100; return v; };
     R.innerHTML = cartao(`Markup para ${it.valor}%?`, `<p class="mu sm">Hoje é ${Math.round((1 / ant.divisor - 1) * 100)}%. Vale para o preço sugerido de produtos novos (notas de compra e Configurar minha loja). Os preços atuais não mudam. Exemplo: custo ${brl(250)} → ${brl(ex(250))}.</p>`, `<button class="btn sm" data-close-cmd>Cancelar</button><button class="btn sm pri" id="cmdOk">Mudar markup</button>`);
     ligarCancelar(R);

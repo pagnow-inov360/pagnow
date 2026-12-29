@@ -212,7 +212,7 @@ input:focus,select:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(11,12
   <section id="p3" class="oculto">
    <h2>Seu acesso</h2>
    <p class="escolha"><span data-escolha></span><button class="lnk" type="button" data-trocar>Trocar</button></p>
-   <p class="dica">É o seu login de dono no Painel. Use um e-mail que você acessa.</p>
+   <p class="dica">É o seu login de dono(a) no Painel. Use um e-mail que você acessa.</p>
    <form id="f3" class="grade" autocomplete="on" novalidate>
     <label class="f full">Seu nome<input type="text" name="nome" autocomplete="name" maxlength="80" required></label>
     <label class="f">WhatsApp<input type="tel" name="telefone" autocomplete="tel" inputmode="tel" placeholder="(85) 99999-9999" maxlength="20" required></label>
@@ -325,7 +325,7 @@ $('#btIa').onclick = async () => {
   try {
     const r = await api('cnpj', { cnpj: c });
     S.ia = r;
-    if (r.ja_cliente) { nota.innerHTML = '<b>Este CNPJ já tem conta no PagNow.</b> <a href="../gestao/">Entre no Painel</a> com o login do dono.'; nota.classList.add('on'); return; }
+    if (r.ja_cliente) { nota.innerHTML = '<b>Este CNPJ já tem conta no PagNow.</b> <a href="../gestao/">Entre no Painel</a> com o login do(a) dono(a).'; nota.classList.add('on'); return; }
     $('#empresa').value = r.fantasia || r.razao || $('#empresa').value;
     if (!$('#loja').value && S.modo === 'loja') $('#loja').value = r.fantasia || '';
     if (r.uf) $('#uf').value = r.uf;
@@ -350,7 +350,7 @@ $('#ir3').onclick = () => {
 
 // cria o teste
 const ETAPAS = () => [
-  'Criando seu acesso de dono',
+  'Criando seu acesso de dono(a)',
   'Abrindo a empresa e a loja',
   ...(S.mix === 'vazio' ? ['Preparando o cadastro de produtos'] : [`A Inteligência monta o mix de ${MIX[S.segmento]} produtos`, 'Copiando as fotos padronizadas']),
   S.modo === 'simulado' ? 'Gerando 3 semanas de vendas de exemplo' : 'Preparando o caixa da loja',

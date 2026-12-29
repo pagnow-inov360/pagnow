@@ -202,7 +202,7 @@ export async function telaFinanceiro(C) {
   const porHora = F.per === 'dia';
   Cp.innerHTML = `${kpis(C, R, A, Y, P)}
    ${T.semCusto ? `<div class="aviso" style="margin-top:14px"><span>${T.semCusto} ${T.semCusto === 1 ? 'item vendido estava' : 'itens vendidos estavam'} sem custo no cadastro. O CPV aparece menor e o lucro maior do que o real até o custo ser preenchido (entra sozinho ao lançar a NF-e de compra).</span></div>` : ''}
-   ${!F.taxasSalvas ? `<div class="aviso info" style="margin-top:14px"><span>As taxas estão no padrão (Pix ${txt(TAXA_PADRAO.pix)}%, débito ${txt(TAXA_PADRAO.debito)}%, crédito ${txt(TAXA_PADRAO.credito)}%). ${dono ? 'Confira as do seu plano no Mercado Pago e ajuste em <b>Taxas</b>.' : 'O dono pode ajustar em Taxas.'}</span></div>` : ''}
+   ${!F.taxasSalvas ? `<div class="aviso info" style="margin-top:14px"><span>As taxas estão no padrão (Pix ${txt(TAXA_PADRAO.pix)}%, débito ${txt(TAXA_PADRAO.debito)}%, crédito ${txt(TAXA_PADRAO.credito)}%). ${dono ? 'Confira as do seu plano no Mercado Pago e ajuste em <b>Taxas</b>.' : 'O(a) dono(a) pode ajustar em Taxas.'}</span></div>` : ''}
    <div class="fnrow fnrow-ritmo">
     <section class="card fncard"><div class="fnch"><div><h2>Ritmo de vendas</h2><p class="mu sm">Faturamento acumulado, comparado com ${P.cheioAnt ? 'o ' + (P.rotAnt || 'ano anterior') + ' inteiro' : 'o período anterior'} e com o ano passado.</p></div><div class="fnleg" data-leg="ritmo"></div></div><div class="fnchart" data-ch="ritmo"></div></section>
     <section class="card fncard" data-ch="pace"></section>

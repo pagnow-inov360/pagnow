@@ -112,8 +112,8 @@ export async function ligar(depois, obrigatoria = true) {
     return;
   }
   const qr = await qrHtml(data.totp, email);
-  tela(`<div><h1 style="font-size:24px">${obrigatoria ? 'Proteja o acesso do dono' : 'Ligar verificação em duas etapas'}</h1>
-    <p class="mu sm">${obrigatoria ? 'Para entrar no Painel, o dono da empresa usa senha e um código do celular. Leva um minuto, uma vez só por aparelho.' : 'Depois de ligada, o Painel pede senha e um código do celular.'}</p></div>
+  tela(`<div><h1 style="font-size:24px">${obrigatoria ? 'Proteja o acesso do(a) dono(a)' : 'Ligar verificação em duas etapas'}</h1>
+    <p class="mu sm">${obrigatoria ? 'Para entrar no Painel, o(a) dono(a) da empresa usa senha e um código do celular. Leva um minuto, uma vez só por aparelho.' : 'Depois de ligada, o Painel pede senha e um código do celular.'}</p></div>
     <ol class="mu sm" style="margin:0;padding-left:18px;display:grid;gap:6px">
       <li>Instale no celular o <b>Google Authenticator</b> ou o <b>Microsoft Authenticator</b>.</li>
       <li>Se já houver um <b>PagNow</b> com este mesmo e&#8209;mail no aplicativo, apague: ele é de um QR antigo.</li>

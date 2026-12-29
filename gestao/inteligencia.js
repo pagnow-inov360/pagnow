@@ -1670,7 +1670,7 @@ async function salvarIntel(C, novo) {
   const { sb, S } = C;
   const { data: atual } = await sb.from('empresas').select('inteligencia').eq('id', S.emp.id).maybeSingle();
   const r = await sb.from('empresas').update({ inteligencia: { ...(atual?.inteligencia || {}), ...novo } }).eq('id', S.emp.id).select('id');
-  if (r.error || !r.data?.length) throw new Error(r.error?.message || 'sem permissão (só dono ou gerente)');
+  if (r.error || !r.data?.length) throw new Error(r.error?.message || 'sem permissão (só dono(a) ou gerente)');
 }
 async function salvarEssenciais(C, lista) {
   try { await salvarIntel(C, { essenciais: lista }); C.toast('Salvo'); G.aba = 'essencial'; G.det = true; telaInteligencia(C); }

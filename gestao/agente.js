@@ -533,7 +533,7 @@ function editarDic() {
      <div class="row"><input id="dTeste" placeholder="Teste: digite o nome de um produto" style="flex:1"><span id="dRes" class="sm"></span></div>
      <div class="tblwrap" style="max-height:52vh"><table class="tbl agdic"><thead><tr><th>Categoria</th><th>Subcategoria</th><th>Palavras no nome</th><th>Começo do NCM</th><th></th></tr></thead><tbody>${R.map(linha).join('')}</tbody></table></div>
      <p class="erro" id="dErr"></p>
-     <div class="row"><button class="btn sm" id="dAdd">Adicionar linha</button><button class="btn sm" id="dPadrao">Voltar ao padrão</button><span class="sp"></span><button class="btn" data-close>Fechar</button>${dono ? '<button class="btn pri" id="dSalvar">Salvar dicionário</button>' : '<span class="mu sm">Só o dono pode salvar.</span>'}</div>`);
+     <div class="row"><button class="btn sm" id="dAdd">Adicionar linha</button><button class="btn sm" id="dPadrao">Voltar ao padrão</button><span class="sp"></span><button class="btn" data-close>Fechar</button>${dono ? '<button class="btn pri" id="dSalvar">Salvar dicionário</button>' : '<span class="mu sm">Só o(a) dono(a) pode salvar.</span>'}</div>`);
     C.$('#modal').classList.add('wide');
     const tb = C.$('.agdic tbody');
     tb.addEventListener('input', e => { const i = +e.target.closest('tr').dataset.i, d = e.target.dataset.d; if (!d) return; const v = e.target.value; R[i][d] = d === 'p' ? v.split(',').map(x => x.trim()).filter(Boolean) : d === 'ncm' ? v.split(/[,\s]+/).map(soDig).filter(Boolean) : v; });
