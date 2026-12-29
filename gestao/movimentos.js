@@ -473,7 +473,7 @@ function editarColab(C, c) {
   c = c || { nome: '', funcao: '', telefone: '', documento: '', local_id: '', desconto_pct: 0, ativo: true };
   const funcoes = [...new Set(['Abastecedor', 'Operador de loja', 'Gerente', 'Vendedor', 'Limpeza', 'Entregador', ...G.colab.map(x => x.funcao).filter(Boolean)])];
   document.getElementById('modal').classList.remove('wide');
-  modal(`<h2>${novo ? 'Novo colaborador' : 'Editar colaborador'}</h2><p class="mu sm">O desconto vale no consumo dele registrado no app do abastecedor (e, quando ligado, nas compras).</p>
+  modal(`<h2>${novo ? 'Novo colaborador' : 'Editar colaborador'}</h2><p class="mu sm">O desconto vale no consumo dele registrado no app do abastecedor (e, quando ligado, nas compras). Este cadastro não dá acesso ao sistema: para entrar no Painel, use a aba Acesso ao Painel.</p>
     <div style="display:grid;gap:12px;margin-top:14px">
      <label class="f">Nome<input id="ceNome" maxlength="120" value="${esc(c.nome)}" placeholder="Nome completo"></label>
      <div class="row" style="gap:10px"><label class="f" style="flex:1">Função<input id="ceFun" list="ceFunL" maxlength="60" value="${esc(c.funcao || '')}" placeholder="Ex.: Abastecedor"><datalist id="ceFunL">${funcoes.map(f => `<option value="${esc(f)}">`).join('')}</datalist></label>

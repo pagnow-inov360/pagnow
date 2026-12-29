@@ -356,6 +356,7 @@ const SB_URL='https://gdnvjpmpfgautrmtkjmx.supabase.co', SB_KEY='sb_publishable_
 // endereço do sistema (raiz do site), seja qual for o domínio: github.io/beep-caixa/ hoje, app.pagnow.com.br/ depois
 const BASE=location.origin+location.pathname.replace(/gestao\/?.*$/,'');
 // link de "Esqueci minha senha" chega com #...type=recovery; guarda antes do cliente limpar o endereço
+let CONVITE=(location.hash.match(/convite=([A-Za-z0-9]{4}-?[A-Za-z0-9]{4})/)||[])[1]||''; // link do convite de dono ou gerente
 let RECUPERAR=/type=recovery/.test(location.hash);
 // "Manter conectado": sessão no localStorage (fica) ou no sessionStorage (sai ao fechar o navegador)
 const ls=(f,d)=>{try{return f()}catch(e){return d}};
@@ -390,10 +391,10 @@ const ICON={qr:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
  up:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'};
 
 // ---------- estado ----------
-const TELAS=['ini','ag','int','iae','iac','iat','comp','ped','nf','abs','est','mov','qb','camo','venc','mm','log','vend','vconf','cup','promo','fin','rec','cp','prod','etq','pf','forn','eq','eqab','cx','seg','prev','pvid','cam','rbl','app','ads','vid','cfg'];
+const TELAS=['ini','ag','int','iae','iac','iat','comp','ped','nf','abs','est','mov','qb','camo','venc','mm','log','vend','vconf','cup','promo','fin','rec','cp','prod','etq','pf','forn','eq','eqab','eqac','cx','seg','prev','pvid','cam','rbl','app','ads','vid','cfg'];
 // Menu pela ordem do dia (01/12): cada item do menu pode ter abas que abrem telas já existentes.
 // GRUPOS: item do menu -> abas [tela, nome]. VISTAS: recorte de telas com abas internas (Logística e Movimentações).
-const GRUPOS={comp:[['comp','Lista de compras'],['ped','Pedidos feitos']],est:[['est','Saldos'],['mm','Mínimo e máximo'],['mov','Movimentações'],['qb','Quebras'],['camo','Conferências'],['venc','Vencimentos']],vend:[['vend','Resumo do dia'],['vconf','Conferir com vídeo'],['vid','Vídeos de segurança']],promo:[['promo','Promoções'],['cup','Cupons de desconto']],fin:[['fin','Resultado'],['rec','Recebíveis'],['cp','Contas a pagar']],cx:[['cx','Aparelhos'],['seg','Segurança']],prev:[['prev','Alertas de desvio'],['rbl','Bloqueio facial'],['pvid','Enviar vídeos'],['cam','Câmeras']],app:[['app','Lojas e clientes'],['iat','Atendente']],prod:[['prod','Produtos'],['etq','Etiquetas'],['ag','Importar e organizar'],['iac','Organizar com IA']],eq:[['eq','Colaboradores'],['eqab','Abastecedores']]};
+const GRUPOS={comp:[['comp','Lista de compras'],['ped','Pedidos feitos']],est:[['est','Saldos'],['mm','Mínimo e máximo'],['mov','Movimentações'],['qb','Quebras'],['camo','Conferências'],['venc','Vencimentos']],vend:[['vend','Resumo do dia'],['vconf','Conferir com vídeo'],['vid','Vídeos de segurança']],promo:[['promo','Promoções'],['cup','Cupons de desconto']],fin:[['fin','Resultado'],['rec','Recebíveis'],['cp','Contas a pagar']],cx:[['cx','Aparelhos'],['seg','Segurança']],prev:[['prev','Alertas de desvio'],['rbl','Bloqueio facial'],['pvid','Enviar vídeos'],['cam','Câmeras']],app:[['app','Lojas e clientes'],['iat','Atendente']],prod:[['prod','Produtos'],['etq','Etiquetas'],['ag','Importar e organizar'],['iac','Organizar com IA']],eq:[['eq','Colaboradores'],['eqab','Abastecedores'],['eqac','Acesso ao Painel']]};
 const MENU_DE={};for(const [g,ts] of Object.entries(GRUPOS))for(const [t] of ts)MENU_DE[t]=g;MENU_DE.iae='int';
 const VISTAS={log:{abas:['agenda','rota','enderecos'],h1:'Agenda e rota',p:'Dias de compra, entrega e abastecimento de cada loja, e a rota do carro. A Inteligência usa essas datas para calcular o que comprar e o que levar.'},
  ped:{abas:['pedidos'],h1:'Pedidos feitos',p:'Pedidos aos fornecedores que estão a caminho, com a data prevista de chegada. Ao lançar a nota, o pedido sai daqui.'},
@@ -426,8 +427,8 @@ function telaLogin(modo='entrar',msg=''){
   <div><h1 style="font-size:24px">Gestão da loja</h1><p class="mu sm">Entrada de notas, portfólios e configurações.</p></div>
   <div class="tabs2"><button class="${modo==='entrar'?'on':''}" data-m="entrar">Entrar</button><button class="${modo==='convite'?'on':''}" data-m="convite">Tenho um convite</button></div>
   <form id="fLogin" style="display:grid;gap:12px">
-   ${modo==='convite'?`<label class="f">Código do convite<input type="text" name="codigo" placeholder="XXXX-XXXX" autocomplete="off" required style="text-transform:uppercase;letter-spacing:.12em"></label>`:''}
-   <label class="f">E-mail<input type="email" name="email" id="lEmail" autocomplete="username" value="${esc(ls(()=>localStorage.getItem('pn-email'),'')||'')}" required></label>
+   ${modo==='convite'?`<label class="f">Código do convite<input type="text" name="codigo" value="${esc(CONVITE)}" placeholder="XXXX-XXXX" autocomplete="off" required style="text-transform:uppercase;letter-spacing:.12em"></label>`:''}
+   <label class="f">E-mail<input type="email" name="email" id="lEmail" autocomplete="username" value="${esc(modo==='convite'?'':ls(()=>localStorage.getItem('pn-email'),'')||'')}" required></label>
    <label class="f">${modo==='convite'?'Crie uma senha (mínimo 8 caracteres)':'Senha'}<input type="password" name="senha" id="lSenha" autocomplete="${modo==='convite'?'new-password':'current-password'}" minlength="${modo==='convite'?8:1}" required></label>
    <label class="lembrar"><input type="checkbox" name="lembrar" ${LEMBRAR()?'checked':''}> Manter conectado e guardar a senha neste aparelho</label>
    <p class="erro" id="lErro">${esc(msg)}</p>
@@ -442,7 +443,7 @@ function telaLogin(modo='entrar',msg=''){
   $('#lOk').textContent='Se este e-mail tiver acesso, enviamos um link para criar uma nova senha. Confira também o spam.'};
  $('#fLogin').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),bt=e.target.querySelector('button');bt.disabled=true;$('#lErro').textContent='';
   try{const email=String(f.get('email')).trim(),senha=String(f.get('senha'));
-   if(modo==='convite'){const r=await fetch(SB_URL+'/functions/v1/gestao',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({acao:'aceitar_convite',codigo:f.get('codigo'),email,senha})});const j=await r.json();if(!r.ok)throw new Error(j.erro||'Não foi possível criar o acesso')}
+   if(modo==='convite'){const r=await fetch(SB_URL+'/functions/v1/gestao',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({acao:'aceitar_convite',codigo:f.get('codigo'),email,senha})});const j=await r.json();if(!r.ok)throw new Error(j.erro||'Não foi possível criar o acesso');CONVITE=''}
    const lembrar=!!f.get('lembrar');ls(()=>{localStorage.setItem('pn-lembrar',lembrar?'1':'0');if(lembrar)localStorage.setItem('pn-email',email);else{localStorage.removeItem('pn-email');Object.keys(localStorage).filter(k=>/^sb-.*auth-token/.test(k)).forEach(k=>localStorage.removeItem(k))}});
    const {error}=await sb.auth.signInWithPassword({email,password:senha});if(error)throw new Error(error.message.includes('Invalid')?'E-mail ou senha incorretos':error.message);
    // pede ao navegador para guardar a senha (Chrome/Android); nos outros o próprio navegador oferece ao enviar o formulário
@@ -474,6 +475,7 @@ async function carregar(){const e=S.emp.id;
  for(const r of [lc,pr,cd,cf,pc,pf,pi,gf])if(r.error)throw r.error;
  S.locais=lc.data;S.produtos=pr.data;S.codigos=cd.data;S.codForn=cf.data;S.precos=pc.data;S.portfolios=pf.data;S.pitens=pi.data;S.grupos=gf.data}
 async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)||[])[1];if(kit){try{const m=await import('./kit.js?v=6');return m.telaKit({sb,$,esc,bonito,SB_URL,iniciar},kit)}catch(e){}}
+ if(CONVITE){history.replaceState(null,'',location.pathname);telaLogin('convite');return}
  const {data:{session}}=await sb.auth.getSession();if(!session){telaLogin('entrar',RECUPERAR?'O link expirou ou já foi usado. Peça outro em "Esqueci minha senha".':'');RECUPERAR=false;return}if(RECUPERAR){telaNovaSenha();return}S.user=session.user;
  const {data:m}=await sb.from('membros').select('empresa_id,papel').eq('user_id',S.user.id).eq('ativo',true).in('papel',['dono','gerente']).limit(1);
  if(!m?.length){await sb.auth.signOut();telaLogin('entrar','Este login não tem acesso de dono ou gerente.');return}
@@ -512,7 +514,7 @@ function shell(){$('#raiz').innerHTML=`<div class="app"><aside class="side"><img
   <button class="nav" data-t="eq"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>Equipe</button>
   <div class="navsec">Ajustes</div>
   <button class="nav" data-t="cfg">${ICON.cfg}Configurações</button>
-  <div class="quem"><b style="color:var(--ink)">${esc(S.emp.nome_exibicao||S.emp.razao_social)}</b><br>${esc(S.user.email)} · ${S.papel==='dono'?'Dono':'Gerente'}<br>${seletorTema()}<button class="btn sm" id="sair" style="margin-top:10px">Sair</button><p id="irPagNow" hidden style="margin-top:12px"><a href="../pagnow/" style="color:var(--ink)">Administração do PagNow</a></p></div></aside><div class="mainw"><nav class="gnav" id="gnav" aria-label="Abas" hidden></nav><div id="licbar"></div><main id="main"></main></div></div>`;
+  <div class="quem"><b style="color:var(--ink)">${esc(S.emp.nome_exibicao||S.emp.razao_social)}</b><br>${esc(S.user.email)} · ${S.papel==='dono'?'Dono(a)':'Gerente'}<br>${seletorTema()}<button class="btn sm" id="sair" style="margin-top:10px">Sair</button><p id="irPagNow" hidden style="margin-top:12px"><a href="../pagnow/" style="color:var(--ink)">Administração do PagNow</a></p></div></aside><div class="mainw"><nav class="gnav" id="gnav" aria-label="Abas" hidden></nav><div id="licbar"></div><main id="main"></main></div></div>`;
  montarAcordeao(); document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>navegar(b.dataset.t));$('#navCmd').onclick=()=>abrirCmd();avisosPainel();import('./suporte-rapido.js?v=1').then(m=>m.suporteRapido(ctxBeep())).catch(()=>{});$('#sair').onclick=async()=>{await sb.auth.signOut();location.reload()};render()}
 // Acordeão do menu: agrupa cada .navsec com os itens abaixo dele (até a próxima categoria). Categoria nova no markup entra sozinha.
 const CHEV='<svg class="nsc" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
@@ -530,7 +532,7 @@ function navegar(t){if(S.tela==='mm'&&t!=='mm'&&AB.ed.size){if(!confirmar('Há a
 function abasGrupo(){const el=$('#gnav');if(!el)return;const g=MENU_DE[S.tela],ts=g&&GRUPOS[g];el.hidden=!ts;if(!ts){el.innerHTML='';return}
  el.innerHTML=ts.map(([t,n])=>`<button type="button" data-g="${t}" class="${t===S.tela?'on':''}" ${t===S.tela?'aria-current="page"':''}>${n}</button>`).join('');
  el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{if(b.dataset.g!==S.tela)navegar(b.dataset.g)})}
-function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));acordeaoDaTela(m);abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,iac:telaIAC,iat:telaIAT,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,vconf:telaVend,cup:telaCup,promo:telaPromo,fin:telaFin,rec:telaRec,cp:telaCp,prod:telaProd,etq:telaEtq,est:telaEst,mov:telaMov,qb:telaMov,camo:telaCamo,venc:telaMov,eq:telaMov,eqab:telaMov,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,prev:telaPrev,pvid:telaPrev,cam:telaPrev,rbl:telaPrev,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
+function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));acordeaoDaTela(m);abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,iac:telaIAC,iat:telaIAT,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,vconf:telaVend,cup:telaCup,promo:telaPromo,fin:telaFin,rec:telaRec,cp:telaCp,prod:telaProd,etq:telaEtq,est:telaEst,mov:telaMov,qb:telaMov,camo:telaCamo,venc:telaMov,eq:telaMov,eqab:telaMov,eqac:telaAcessos,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,prev:telaPrev,pvid:telaPrev,cam:telaPrev,rbl:telaPrev,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
 
 // ---------- agente "Configurar minha loja" (arquivo próprio, carregado só quando abre a tela) ----------
 const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,precoSugerido,regra,lojas,carregar,render,
@@ -542,7 +544,7 @@ async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serv
  setTimeout(()=>import('./imagens.js?v=1').then(m=>m.receber(ctxBeep())).catch(()=>{}),10000)}
 async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=8');if(S.tela!==t0)return;await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
-async function abrirCmd(t=''){try{const m=await import('./comando.js?v=6');m.abrirComando(ctxBeep(),t)}catch(e){toast('Não foi possível abrir: '+e.message)}}
+async function abrirCmd(t=''){try{const m=await import('./comando.js?v=7');m.abrirComando(ctxBeep(),t)}catch(e){toast('Não foi possível abrir: '+e.message)}}
 addEventListener('keydown',e=>{if(!S.emp||!$('#main'))return;const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k==='k'){e.preventDefault();abrirCmd()}else if(k==='/'&&!/input|textarea|select/i.test(document.activeElement?.tagName||'')&&!$('#modal').classList.contains('on')){e.preventDefault();abrirCmd()}});
 addEventListener('unhandledrejection',e=>{if($('#modal')?.classList.contains('cmdmodal'))toast(e.reason?.message||'Não deu certo')});
 
@@ -1417,6 +1419,7 @@ async function telaPrev(){const t0=S.tela;try{if(t0==='rbl'){const b=await impor
 async function telaSeg(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaSeguranca(ctxBeep())}catch(e){telaErro(e)}}
 async function telaPromo(){const t0=S.tela;try{const m=await import('./promocoes.js?v=1');if(S.tela!==t0)return;await m.telaPromocoes(ctxBeep())}catch(e){telaErro(e)}}
 async function telaCup(){const t0=S.tela;try{const m=await import('./cupons.js?v=2');if(S.tela!==t0)return;await m.telaCupons(ctxBeep())}catch(e){telaErro(e)}}
+async function telaAcessos(){const t0=S.tela;try{const m=await import('./acessos.js?v=1');if(S.tela!==t0)return;await m.telaAcessos(ctxBeep())}catch(e){telaErro(e)}}
 async function telaCamo(){const t0=S.tela;try{const m=await import('./amostra.js?v=1');if(S.tela!==t0)return;await m.telaAmostra(ctxBeep())}catch(e){telaErro(e)}}
 async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=12');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}
 async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=21');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}
