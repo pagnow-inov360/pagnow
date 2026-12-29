@@ -16,7 +16,7 @@ export const PASSOS_ACEITOS = {
   conferencia_nova: "pedir conferência por amostragem: loja, quantidade (1 a 100, padrão 15), criterio (risco, aleatorio, mais_vendidos, maior_valor), prazo_dias (0 = hoje, padrão 1), observacao (opcional)",
   loja_nova: "criar loja: nome, endereco (só o dono)",
   codigo_caixa: "código de ativação de um caixa novo (vale 72 h)",
-  convite: "convite de acesso: papel 'gerente' (Painel, só o dono pede) ou 'abastecedor' (app do abastecedor)",
+  convite: "convite de acesso: papel 'gerente' (Painel, só o dono pede) ou 'abastecedor' (app do abastecedor). Dono(a) não: a própria pessoa convida em Cadastros › Equipe › Acesso ao Painel",
 };
 const CRITERIOS: Record<string, string> = { risco: "maior risco de diferença", aleatorio: "sorteados", mais_vendidos: "mais vendidos", maior_valor: "maior valor em estoque" };
 const SO_DONO = new Set(["loja_nova"]);
@@ -237,8 +237,11 @@ async function passoDe(c: Ctx, x: any): Promise<{ passo?: any; aviso?: string; e
 
   // convite
   const papel = ["gerente"].includes(norm(x.papel)) ? "gerente" : ["abastecedor", "repositor"].includes(norm(x.papel)) ? "repositor" : null;
+  // Acesso de dono(a) nunca sai pelo WhatsApp: quem já é dono(a) convida na tela, com o próprio login.
+  if (/^(don|soci|proprietari)[oa]\b/.test(norm(x.papel)))
+    return { erro: "O acesso de dono(a) é criado na tela, por quem já é dono(a): Painel › Cadastros › Equipe › Acesso ao Painel › Convidar dono(a) ou gerente. Ensine esse caminho; não precisa de chamado." };
   if (!papel) return { erro: "papel é 'gerente' ou 'abastecedor'" };
-  if (papel === "gerente" && c.papel !== "dono") return { erro: "Só o dono pode convidar um gerente" };
+  if (papel === "gerente" && c.papel !== "dono") return { erro: "Só o(a) dono(a) pode convidar um gerente" };
   return { passo: { tipo, papel, descricao: papel === "gerente" ? "Criar um convite de acesso ao Painel como gerente (vale 7 dias)" : "Criar um convite para o app do abastecedor (vale 7 dias)" } };
 }
 
