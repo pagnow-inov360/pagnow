@@ -26,7 +26,7 @@ const ANALISES = [
   ['vencer', 'Vencimento com promoção', 'O que vence logo e a promoção para vender antes', 'Olhe vencimentos_45d (produto, loja, validade, quantidade). Liste o que vence primeiro e sugira, para cada um, uma promoção para vender antes de vencer (preço sugerido e texto curto para colocar no app ou na loja). Se vencimentos_45d estiver vazio, diga que a loja ainda não registra validade na entrada e explique em 2 frases como começar (na entrada da nota ou no app do abastecedor); use os produtos parados como os de maior risco.', false, 'vencimentos', ['copiar']],
   ['demanda', 'Previsão de demanda', 'Feriado, fim de semana e começo de mês: quanto vai vender', 'Faça a previsão de vendas dos próximos 14 dias por loja usando vendas_por_dia (padrão de cada dia da semana) e o calendario_14d (feriados, fins de semana, dias de pagamento). Diga em que dias a venda deve subir ou cair e quanto, e quais produtos reforçar no abastecimento e na compra antes desses dias (por produto, com quantidade). Termine com um gráfico da venda prevista por dia somando as lojas.', false, 'calendario'],
   ['pedido', 'Pedido ao fornecedor', 'Mensagem pronta por fornecedor, na embalagem certa e sem preço', 'Monte os pedidos de compra a partir de pedido_de_compra, separados por fornecedor. Para cada fornecedor escreva uma mensagem curta e educada de WhatsApp, pronta para copiar, com os produtos na embalagem de compra (caixas/fardos) e a quantidade. NÃO coloque preço nem valor nas mensagens. Produto sem fornecedor vai num grupo "Comprar no atacado". Separe cada mensagem com uma linha em branco e comece cada uma com o nome do fornecedor.', false, null, ['copiar', 'whats']],
-  ['mes', 'Relatório do mês', 'Para o dono ou o síndico: vendas, lucro, destaques e o que melhorar', 'Escreva o relatório do mês para o dono (e que pode ser mostrado a um síndico): vendas do mês por loja e total, comparação com o mês anterior quando houver dados, lucro bruto e margem, produtos campeões e os que menos venderam, faltas e perdas, ocorrências de segurança e os 3 pontos para melhorar no próximo mês. Linguagem simples e positiva, parágrafos curtos. Termine com um gráfico das vendas do mês por loja.', false, null, ['copiar', 'imprimir']],
+  ['mes', 'Relatório do mês', 'Para o(a) dono(a) ou o(a) síndico(a): vendas, lucro, destaques e o que melhorar', 'Escreva o relatório do mês para o dono (e que pode ser mostrado a um síndico): vendas do mês por loja e total, comparação com o mês anterior quando houver dados, lucro bruto e margem, produtos campeões e os que menos venderam, faltas e perdas, ocorrências de segurança e os 3 pontos para melhorar no próximo mês. Linguagem simples e positiva, parágrafos curtos. Termine com um gráfico das vendas do mês por loja.', false, null, ['copiar', 'imprimir']],
   ['abastecedor', 'Roteiro do abastecedor', 'Mensagem para quem abastece: o que levar a cada loja hoje', 'Monte a mensagem de hoje para o abastecedor, para mandar no WhatsApp: para cada loja (na ordem que fizer sentido), os produtos que deve levar do CD com a quantidade de cada um (use a sugestão de levar), começando pelos que estão em falta e pelos "não pode faltar", e um lembrete para conferir validade e organizar a frente da prateleira. Linguagem simples e direta, sem preço.', false, null, ['copiar', 'whats']],
   ['planograma', 'Planograma da loja', 'Onde cada produto fica na prateleira para vender mais', 'Sugira o planograma de cada loja: quais produtos ficam na altura dos olhos (os que mais vendem e dão mais lucro), quais vão perto do caixa (compra por impulso), o que agrupar junto (combinações que vendem juntas), o que pode ir para cima ou para baixo e o que tirar para abrir espaço (parados). Seja prático: por loja, no máximo 8 tópicos, citando produtos pelo nome.', false, null, ['copiar']],
   ['alerta', 'Alerta no WhatsApp', 'A mensagem do que é urgente agora, pronta para mandar', 'Escreva UM alerta curto para mandar agora no WhatsApp do dono ou do gerente com só o que é urgente hoje: caixas parados, lojas sem internet, ocorrências fora do normal, produtos "não pode faltar" em falta, contas vencendo hoje. No máximo 6 linhas, cada uma começando com a loja. Se não houver nada urgente, escreva "Tudo certo nas lojas agora" e uma linha com a venda de hoje. Sem gráfico.', false, null, ['copiar', 'whats']],
@@ -163,7 +163,7 @@ async function abaConfig(C) {
   <div class="card" style="display:grid;gap:16px">
     <div class="iae-st"><span class="iae-dot${ativo && ia.ok !== false ? ' ok' : ''}"></span><h2 style="font-size:18px">${ativo ? `Conectado ao ${PROV[ia.provedor].nome}` : 'Nenhuma IA conectada'}</h2>
       ${ativo ? `<span class="pill">${esc(ia.modelo || 'modelo padrão')}</span><span class="pill">chave …${esc(ia.fim || '')}</span>${ia.testado_em ? `<span class="pill ok">testado ${dataHora(ia.testado_em)}</span>` : ''}` : ''}</div>
-    ${dono ? '' : '<p class="mu sm">Só o dono muda a conexão. Você pode usar o Assistente normalmente.</p>'}
+    ${dono ? '' : '<p class="mu sm">Só o(a) dono(a) muda a conexão. Você pode usar o Assistente normalmente.</p>'}
     <div class="iae-prov">${Object.entries(PROV).map(([k, p]) => `<button type="button" class="iae-pv${k === prov ? ' on' : ''}" data-p="${k}" ${dono ? '' : 'disabled'}><span class="r"><span class="iae-mk" style="background:${p.cor}">${p.letra}</span><span><b>${p.nome}</b><br><small>${p.emp} · a chave começa com ${p.pre}</small></span></span></button>`).join('')}</div>
     ${dono ? `<label class="f">Chave da API do ${P.nome}<input class="iae-in" id="iaeChave" type="password" autocomplete="new-password" data-lpignore="true" spellcheck="false" placeholder="${ativo && ia.provedor === prov ? 'deixe em branco para manter a chave atual' : 'cole a chave aqui'}"></label>
     <p class="mu sm" style="margin-top:-8px">${esc(P.passos)} <a href="${P.site}" target="_blank" rel="noopener" style="color:var(--yt);font-weight:600">Abrir ${P.emp}</a></p>
@@ -313,7 +313,7 @@ async function perguntar(C, q, o = {}) {
     if (o.extra === 'calendario') dados.calendario_14d = calendario();
     if (o.extra === 'vencimentos') dados.vencimentos_45d = await vencimentos(C);
     if (o.modo === 'ajuda') {
-      H.manual = H.manual || await fetch('./ajuda-base.md?v=14').then(r => r.text()).catch(() => '');
+      H.manual = H.manual || await fetch('./ajuda-base.md?v=15').then(r => r.text()).catch(() => '');
       dados = { manual: H.manual, dados_da_empresa: dados };
     }
     H.chat[H.chat.length - 1].t = 'Pensando…'; pintarChat(C);
@@ -617,7 +617,7 @@ function pintarPrateleira(C, el) {
 }
 
 // ---------------- Atendente por assinatura ----------------
-const MODELOS_AT = [['cliente', 'Atendimento ao cliente da loja'], ['suporte', 'Suporte do sistema (para donos)'], ['vendas', 'Vendas do sistema']];
+const MODELOS_AT = [['cliente', 'Atendimento ao cliente da loja'], ['suporte', 'Suporte do sistema (para donos(as))'], ['vendas', 'Vendas do sistema']];
 function abaAtendente(C) {
   const { $, esc, S } = C, el = $('#iaeCorpo'), ia = H.intel.ia || {}, dono = S.papel === 'dono';
   if (!ia.ativo || !PROV[ia.provedor]) { el.innerHTML = `<div class="card" style="max-width:640px"><h2 style="font-size:18px">Conecte uma IA primeiro</h2><p class="mu" style="margin-top:6px">O atendente de teste usa a mesma conexão do ChatGPT ou do Claude. A atendente do WhatsApp (abaixo) usa a IA do INOV Chat e funciona sem ela.</p></div><div id="atWhats" style="margin-top:16px"></div>`; cardWhats(C); return; }
@@ -691,7 +691,7 @@ async function cardWhats(C) {
         <div class="f">Lojas que a atendente atende<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${lojas.map(l => `<label class="chk"><input type="checkbox" data-kl="${l.id}" checked> ${esc(l.nome)}</label>`).join('')}</div></div>
         <label class="chk" style="justify-self:start"><input type="checkbox" id="atKCob" checked> Pode cobrar por Pix</label>
         <div class="row" style="justify-content:flex-end"><button class="btn pri" id="atKCriar">Criar chave</button></div>
-      </div></details>` : '<p class="mu sm">Só o dono cria e desliga chaves.</p>'}
+      </div></details>` : '<p class="mu sm">Só o(a) dono(a) cria e desliga chaves.</p>'}
   </div>`;
   if ($('#atCopia')) $('#atCopia').onclick = async () => { try { await navigator.clipboard.writeText(nova); C.toast('Chave copiada'); } catch { C.toast('Selecione a chave e copie'); } };
   box.querySelectorAll('[data-cob]').forEach(i => i.onchange = async () => {

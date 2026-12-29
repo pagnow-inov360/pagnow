@@ -6,7 +6,7 @@
 
 ## O que é
 
-O **PagNow** é um sistema de autoatendimento para mercadinhos e lojas de conveniência (condomínios, hotéis, pousadas, empresas). O cliente da loja passa os produtos sozinho num tablet, paga no Pix ou no cartão (maquininha Mercado Pago) e leva. O dono acompanha tudo por um Painel na internet: vendas, estoque, compras, notas fiscais, financeiro e uma Inteligência que diz o que fazer.
+O **PagNow** é um sistema de autoatendimento para mercadinhos e lojas de conveniência (condomínios, hotéis, pousadas, empresas). O cliente da loja passa os produtos sozinho num tablet, paga no Pix ou no cartão (maquininha Mercado Pago) e leva. O(a) dono(a) acompanha tudo por um Painel na internet: vendas, estoque, compras, notas fiscais, financeiro e uma Inteligência que diz o que fazer.
 
 - Nasceu dentro da rede **Beep Smart Mercadinhos** (lojas próprias do fundador) e hoje é vendido para outras empresas.
 - É **white label**: as telas que o comprador final vê (caixa e app do cliente) mostram o logo e o nome da loja do cliente. O rodapé do caixa mostra "Desenvolvido por PagNow".
@@ -19,7 +19,7 @@ O **PagNow** é um sistema de autoatendimento para mercadinhos e lojas de conven
 |---|---|---|---|
 | Caixa de autoatendimento | app.pagnow.com.br | Comprador da loja | Tablet de 10" fixo na loja, com leitor de código de barras e maquininha |
 | PDV do vendedor | app.pagnow.com.br/vendedor/ | Vendedor(a) / atendente | Tablet deitado, com maquininha |
-| Painel de gestão | app.pagnow.com.br/gestao/ | Dono e gerente | Computador ou celular |
+| Painel de gestão | app.pagnow.com.br/gestao/ | Dono(a) e gerente | Computador ou celular |
 | App do cliente | Link próprio de cada loja (gerado no Painel › App do cliente, vai num QR impresso) | Morador / hóspede / comprador | Celular do comprador |
 | App do abastecedor | app.pagnow.com.br/abastecedor/ | Quem leva mercadoria do depósito para as lojas | Celular do abastecedor |
 | Relatório do anunciante | Link enviado pelo Painel › Anúncios | Empresa que anuncia no app | Qualquer navegador |
@@ -30,7 +30,7 @@ O **PagNow** é um sistema de autoatendimento para mercadinhos e lojas de conven
 
 | Perfil | Entra onde | Pode |
 |---|---|---|
-| **Dono** | Painel | Tudo. Só o dono troca credencial do Mercado Pago, configuração da nota fiscal, logo, câmera, markup, estorna vendas e salva o dicionário de categorias. |
+| **Dono(a)** | Painel | Tudo. Só o(a) dono(a) troca credencial do Mercado Pago, configuração da nota fiscal, logo, câmera, markup, estorna vendas e salva o dicionário de categorias. |
 | **Gerente** | Painel | Quase tudo do dia a dia. Não muda credenciais, nota fiscal, logo, câmera nem faz estorno. |
 | **Abastecedor (repositor)** | App do abastecedor | Só estoque e movimentação de produto. Não vê financeiro nem vendas. |
 | **Vendedor** | PDV do vendedor | Vende. O "Menu do gerente" do tablet pede o PIN do gerente. Hoje o vendedor é identificado pelo nome do aparelho (não há login por vendedor). |
@@ -45,7 +45,7 @@ Cada login do Painel abre **uma empresa só**. Quem cuida de duas empresas usa d
 - **Caixa / PDV / aparelho**: cada tablet ativado. Pode ser de autoatendimento ou de vendedor.
 - **Código de ativação**: 8 letras e números (formato XXXX-XXXX), gerado no Painel, vale uma vez só, por tempo limitado. Liga um tablet a uma loja.
 - **PIN do gerente**: 4 a 6 números criados na ativação de cada tablet. Abre o menu escondido do tablet.
-- **Convite**: código de 8 caracteres para criar o acesso ao Painel (dono/gerente) ou ao app do abastecedor.
+- **Convite**: código de 8 caracteres para criar o acesso ao Painel (dono(a)/gerente) ou ao app do abastecedor.
 - **Portfólio**: mix de produtos pronto (ex.: "Condomínio médio"). Cada loja usa um; o caixa vende e a reposição repõe só o que está nele.
 - **Mínimo e máximo**: quanto cada produto deve ter na prateleira de cada loja. Base do abastecimento.
 - **Abastecimento**: levar mercadoria do CD para a loja.
@@ -69,14 +69,14 @@ Cada login do Painel abre **uma empresa só**. Quem cuida de duas empresas usa d
 
 # Parte 4 · Painel de gestão: todos os menus
 
-> app.pagnow.com.br/gestao/ · computador ou celular · login de dono ou gerente. Conferido no código em 01/12/2026.
+> app.pagnow.com.br/gestao/ · computador ou celular · login de dono(a) ou gerente. Conferido no código em 01/12/2026.
 
 ## 4.1 Entrar
 
 - **Entrar:** e-mail e senha. Opção "Manter conectado e guardar a senha neste aparelho".
 - **Tenho um convite:** código XXXX-XXXX + e-mail + criar senha (mínimo 8 caracteres). O convite vale uma vez.
 - **Esqueci minha senha:** digite o e-mail e toque no link. Chega um e-mail para criar senha nova (olhar o spam). Pedidos seguidos: aguardar 1 minuto. Link vencido: pedir outro.
-- Login sem papel de dono ou gerente recebe "Este login não tem acesso de dono ou gerente."
+- Login sem papel de dono(a) ou gerente recebe "Este login não tem acesso de dono(a) ou gerente."
 - No canto de baixo do menu: nome da empresa, e-mail, papel, **Tema** (Escuro, Médio, Claro, vale só para aquele aparelho) e **Sair**.
 
 ## 4.2 Barra "Buscar" (Ctrl K) · "O que você quer fazer?"
@@ -87,13 +87,13 @@ Fica no topo do menu. Entende pedidos simples, em português, e **confirma antes
 - "quanto custa o guaraná 2l" · "estoque da heineken" · "o que repor na Loja Bloco A"
 - "vendas de hoje" · "vendas de ontem na Loja Bloco A" · "vendas da semana"
 - "desativar o produto pão de forma" · "produtos sem foto" · "produtos com margem abaixo de 25%"
-- "markup para 80%" (só o dono) · "cadastrar produto" · "novo caixa" · "lançar nota de compra" · "configurar minha loja" · "primeiros passos"
+- "markup para 80%" (só o(a) dono(a)) · "cadastrar produto" · "novo caixa" · "lançar nota de compra" · "configurar minha loja" · "primeiros passos"
 
 Se achar mais de um produto, pergunta qual. Se não entender, mostra exemplos ("ajuda").
 
 ## 4.3 Sino de avisos
 
-Avisos da Inteligência e do sistema (contas a vencer, abastecimento, compras), em pop-ups e no sino do Painel. A configuração fica em **Configurações › Avisos da inteligência** (dono): ligar/desligar avisos, **quem recebe**, **Notificação neste aparelho** (resumo todo dia às 8h e quando houver algo importante; ativar em cada celular/computador, com o Painel instalado), "Mandar um teste". Ali também fica a **Conexão com IA (opcional)**, ver Parte 12.
+Avisos da Inteligência e do sistema (contas a vencer, abastecimento, compras), em pop-ups e no sino do Painel. A configuração fica em **Configurações › Avisos da inteligência** (dono(a)): ligar/desligar avisos, **quem recebe**, **Notificação neste aparelho** (resumo todo dia às 8h e quando houver algo importante; ativar em cada celular/computador, com o Painel instalado), "Mandar um teste". Ali também fica a **Conexão com IA (opcional)**, ver Parte 12.
 
 ---
 
@@ -109,7 +109,7 @@ Mapa do menu (dez/2026). As seções abaixo detalham cada tela; o caminho certo 
 
 ### Início
 - **Central de ações:** avisos do sistema e ordens da Inteligência num lugar só, da mais urgente para a menos. O botão de cada uma já resolve. Sem pendência: "Tudo em ordem". O número ao lado de "Início" no menu é a quantidade de ações.
-- **Trilha sugerida: primeiro produto e venda teste** (contas novas, só o dono): trilha de 4 passos no topo do Início, acima da Central de ações, até a primeira venda: cadastrar o produto com preço, informar quantas unidades estão na loja, ligar o caixa em modo teste e fazer a venda teste (no caixa: produto, Pagar, Pix, Aprovado; nada é cobrado). Cada passo se marca sozinho. Depois da venda, o modo teste desliga sozinho, o produto volta ao estoque e a trilha sai do Início. Com o Mercado Pago já conectado, a primeira venda é cobrada de verdade e pode ser estornada em Vendas.
+- **Trilha sugerida: primeiro produto e venda teste** (contas novas, só o(a) dono(a)): trilha de 4 passos no topo do Início, acima da Central de ações, até a primeira venda: cadastrar o produto com preço, informar quantas unidades estão na loja, ligar o caixa em modo teste e fazer a venda teste (no caixa: produto, Pagar, Pix, Aprovado; nada é cobrado). Cada passo se marca sozinho. Depois da venda, o modo teste desliga sozinho, o produto volta ao estoque e a trilha sai do Início. Com o Mercado Pago já conectado, a primeira venda é cobrada de verdade e pode ser estornada em Vendas.
 - **Primeiros passos** (contas novas): o que falta configurar, com "Fazer agora".
 - **Resumo financeiro:** resultado do período, ritmo de vendas, formas de pagamento, lojas, gráfico de vendas por loja (atual, período anterior e ano passado). Botão "Abrir o financeiro completo".
 - **Lojas hoje:** cada loja com o caixa (Online/Offline/Sem caixa), vendas e total do dia. Tocar numa loja abre o estoque dela.
@@ -138,11 +138,11 @@ O que levar do CD para cada loja (tela única por loja), montado pela Inteligên
 - Botões: **Copiar lista**, **Imprimir**, **Registrar abastecimento** (confirma o que realmente saiu; tira do CD e põe na loja; erro se corrige pela Contagem de estoque, no app do abastecedor) e **Enviar para o abastecedor** (escolhe para quem: um ou todos os abastecedores).
 
 ### Estoque
-Saldo de cada produto em cada local. Esta tela só mostra o saldo; **para corrigir**, dono ou gerente abre o app do abastecedor › Movimentação de produto › **Contagem de estoque** (o saldo passa a ser o contado) ou **Conferência de estoque** (registra a quebra do que faltou). Filtros: Zerados, Negativos, Com saldo; Valor em estoque; Saldo no CD; Imprimir. Por loja: **Abaixo do mínimo**, **Acima do máximo**, **Para recolher** (fora do portfólio), "Mais urgente", "Falta para o máximo". O que levar fica em Abastecimento ("Montar abastecimento").
+Saldo de cada produto em cada local. Esta tela só mostra o saldo; **para corrigir**, dono(a) ou gerente abre o app do abastecedor › Movimentação de produto › **Contagem de estoque** (o saldo passa a ser o contado) ou **Conferência de estoque** (registra a quebra do que faltou). Filtros: Zerados, Negativos, Com saldo; Valor em estoque; Saldo no CD; Imprimir. Por loja: **Abaixo do mínimo**, **Acima do máximo**, **Para recolher** (fora do portfólio), "Mais urgente", "Falta para o máximo". O que levar fica em Abastecimento ("Montar abastecimento").
 
 ### Movimentações
 Tudo o que o app do abastecedor registra. Abas:
-- **Movimentações:** retorno ao CD, vencido, avariado, consumo de colaborador, troca de loja e abastecimento avulso. Filtros por tipo, local, pessoa, busca e ordenação. **Desfazer** (só dono ou gerente; pede motivo opcional; grava lançamentos contrários). Mostra as 500 primeiras.
+- **Movimentações:** retorno ao CD, vencido, avariado, consumo de colaborador, troca de loja e abastecimento avulso. Filtros por tipo, local, pessoa, busca e ordenação. **Desfazer** (só dono(a) ou gerente; pede motivo opcional; grava lançamentos contrários). Mostra as 500 primeiras.
 - **Consumo a descontar:** o que colaboradores consumiram (preço da loja com o desconto de cada um). **Marcar como descontado** quando descontar na folha ou receber; "Desmarcar o último".
 - **Colaboradores:** cadastro (nome, função, loja, telefone, documento, **desconto de 0 a 100%** no consumo, ativo/inativo). **Preencher com a Inteligência** sugere quem já registra no app e não está na lista.
 - **Abastecedores:** link do app (copiar/abrir), **Gerar convite** (uso único, 7 dias; a pessoa só vê estoque e movimentação) e a lista "Quem abastece", com a chave **Gera a lista no celular** por pessoa.
@@ -168,15 +168,15 @@ Agenda que a Inteligência usa para calcular compras e abastecimento. Abas:
 
 ### Vendas
 - **Resumo do dia:** escolha do dia, Faturamento, Ticket médio, Itens vendidos, tabela por forma de pagamento, **Vendas do dia** (hora, loja, itens, pagamento, nota fiscal, total) e **Não pagas**. Opção "Incluir vendas de teste" (vem desmarcada).
-  - **Estornar:** aparece em vendas pagas no cartão (débito/crédito) e Pix real. Devolve o dinheiro ao cliente e os produtos ao estoque. **Só o dono estorna.**
+  - **Estornar:** aparece em vendas pagas no cartão (débito/crédito) e Pix real. Devolve o dinheiro ao cliente e os produtos ao estoque. **Só o(a) dono(a) estorna.**
   - Coluna **Nota fiscal:** status (autorizada, enviando, rejeitada…), **Emitir**, **Reenviar**, **Ver na SEFAZ**.
 - **Conferir com vídeo:** para bater com a câmera da loja. Filtros por loja, caixa, pagamento, situação (pagas, não pagas, estornadas, pedem atenção). **Horário do vídeo › Achar atendimento**. Linha do tempo dos caixas (verde paga, vermelha não paga, atenção, estornada). Cada atendimento mostra produtos pagos, o que passou pelo carrinho e não foi pago, ID do Mercado Pago, vídeo. **Baixar planilha**.
 
 ### Financeiro
-Faturamento, CPV, margem, taxas e resultado, comparados ao período anterior e ao ano passado. Períodos Dia/Semana/Mês/Ano, filtro por loja, "Incluir testes". Blocos: Projeção e ritmo, vendas e resultado por dia, composição do faturamento, pagamentos (recebido, participação, taxa), lojas (lucro bruto, margem, compras), **Perdas e consumo** (vencidos, avariados, consumo de colaboradores), **Curva ABC** (A até 80%, B até 95%, C o resto; exportar), **Mapa de horários**, **Fechamento**. Botões **Taxas** (dono informa as % do plano Mercado Pago: Pix, débito, crédito à vista) e **Exportar planilha**.
+Faturamento, CPV, margem, taxas e resultado, comparados ao período anterior e ao ano passado. Períodos Dia/Semana/Mês/Ano, filtro por loja, "Incluir testes". Blocos: Projeção e ritmo, vendas e resultado por dia, composição do faturamento, pagamentos (recebido, participação, taxa), lojas (lucro bruto, margem, compras), **Perdas e consumo** (vencidos, avariados, consumo de colaboradores), **Curva ABC** (A até 80%, B até 95%, C o resto; exportar), **Mapa de horários**, **Fechamento**. Botões **Taxas** (dono(a) informa as % do plano Mercado Pago: Pix, débito, crédito à vista) e **Exportar planilha**.
 
 ### Contas a pagar
-Boletos e parcelas das notas de compra entram sozinhos ao lançar a nota; aluguel, energia e outras despesas o dono cadastra em **Nova conta** (descrição, fornecedor, categoria, centro de custo, rateio entre lojas, forma, código de barras, repetir todo mês/semana). Indicadores: Vencidas, Vencem hoje, Próximos 7 dias, Em aberto. Ações: **Pagar** (data e valor pago; recorrente cria a próxima), **Copiar código** (cola no app do banco), Desfazer pagamento, Editar, Excluir. Avisos de vencimento aparecem no Início.
+Boletos e parcelas das notas de compra entram sozinhos ao lançar a nota; aluguel, energia e outras despesas o(a) dono(a) cadastra em **Nova conta** (descrição, fornecedor, categoria, centro de custo, rateio entre lojas, forma, código de barras, repetir todo mês/semana). Indicadores: Vencidas, Vencem hoje, Próximos 7 dias, Em aberto. Ações: **Pagar** (data e valor pago; recorrente cria a próxima), **Copiar código** (cola no app do banco), Desfazer pagamento, Editar, Excluir. Avisos de vencimento aparecem no Início.
 
 ---
 
@@ -200,7 +200,7 @@ Mixes de produtos prontos (ex.: "Condomínio médio"). Cada loja usa um. Criar, 
 
 ### Caixas
 Aparelhos ativados em cada loja: nome, situação (online, sem sinal há X, desativado), quiosque, último sinal, ativado em.
-- **+ Nova loja** (só o dono): nome, CEP/endereço e **loja modelo**. A loja nasce com o mix, os preços, o mínimo e máximo e a configuração do caixa da modelo (tela, voz, produtos sem estoque, só Pix, app do cliente e contingência). Não copia estoque, caixas nem maquininha. **Preencher com a Inteligência** escolhe como modelo a loja que mais vendeu em 30 dias e completa o endereço pelo CEP. Também por "nova loja" na barra Buscar.
+- **+ Nova loja** (só o(a) dono(a)): nome, CEP/endereço e **loja modelo**. A loja nasce com o mix, os preços, o mínimo e máximo e a configuração do caixa da modelo (tela, voz, produtos sem estoque, só Pix, app do cliente e contingência). Não copia estoque, caixas nem maquininha. **Preencher com a Inteligência** escolhe como modelo a loja que mais vendeu em 30 dias e completa o endereço pelo CEP. Também por "nova loja" na barra Buscar.
 - **+ Ativar caixa novo:** gera QR e código (vale uma vez, até a hora mostrada). Para PDV do vendedor, usar o link `/vendedor/`.
 - **Desativar:** corta o acesso do aparelho na hora (ex.: celular perdido). Para voltar, ativa de novo com código novo.
 - **Quiosque:** liga/desliga, tela que abre (Autoatendimento/Vendedor), PIN.
@@ -221,16 +221,16 @@ Vídeos de segurança da câmera frontal do caixa. Filtros: Intercorrências, Ve
 ## Ajustes
 
 ### Configurar minha loja
-Monta o cadastro a partir das **notas de compra** (XMLs ou .zip, ou "Usar as notas recebidas da SEFAZ") ou da **planilha modelo** (Excel/CSV; só o nome é obrigatório). Nada é gravado até aprovar: revisão em tabela (Vão ser criados, Já cadastrados, Para conferir, Sem código de barras, Sem NCM), categoria pelo NCM, preço pelo markup, "Colocar à venda em" lojas, **Aprovar e gravar**. Relatório da importação, **Lista para o contador** (NCMs em planilha) e **Desfazer esta importação** (o que já teve venda/nota/estoque fica desativado, não apagado). Também: **Organizar categorias** dos produtos ativos, **Markup padrão da loja** (mostra o atual; muda em Configurações › Preço), **Dicionário de categorias** (dono salva).
+Monta o cadastro a partir das **notas de compra** (XMLs ou .zip, ou "Usar as notas recebidas da SEFAZ") ou da **planilha modelo** (Excel/CSV; só o nome é obrigatório). Nada é gravado até aprovar: revisão em tabela (Vão ser criados, Já cadastrados, Para conferir, Sem código de barras, Sem NCM), categoria pelo NCM, preço pelo markup, "Colocar à venda em" lojas, **Aprovar e gravar**. Relatório da importação, **Lista para o contador** (NCMs em planilha) e **Desfazer esta importação** (o que já teve venda/nota/estoque fica desativado, não apagado). Também: **Organizar categorias** dos produtos ativos, **Markup padrão da loja** (mostra o atual; muda em Configurações › Preço), **Dicionário de categorias** (dono(a) salva).
 
 ### Configurações
-- **Câmera de segurança do caixa:** Só intercorrências (canceladas, abandonadas, recusadas) · Gravar tudo · Não gravar. **Guardar os vídeos por** 1 a 30 dias. (Só o dono.)
+- **Câmera de segurança do caixa:** Só intercorrências (canceladas, abandonadas, recusadas) · Gravar tudo · Não gravar. **Guardar os vídeos por** 1 a 30 dias. (Só o(a) dono(a).)
 - **Aviso de câmera (LGPD):** imagem para imprimir e colar perto do caixa (botão **Imprimir imagem**).
-- **Logo da loja nas telas:** enviar (PNG, JPG, WebP ou SVG, até 5 MB) ou voltar ao padrão. Sem logo, aparece o nome da loja. (Só o dono.)
-- **Maquininha de cartão · Mercado Pago:** status da conta, webhook, caixas com maquininha; Access Token + assinatura do webhook, **Salvar e validar**, Remover. (Só o dono.)
-- **Nota fiscal do consumidor · NFC-e:** ambiente, série, próximo número, certificado A1, CSC, emitente, emissão automática, testar SEFAZ, ligar produção. (Só o dono.)
+- **Logo da loja nas telas:** enviar (PNG, JPG, WebP ou SVG, até 5 MB) ou voltar ao padrão. Sem logo, aparece o nome da loja. (Só o(a) dono(a).)
+- **Maquininha de cartão · Mercado Pago:** status da conta, webhook, caixas com maquininha; Access Token + assinatura do webhook, **Salvar e validar**, Remover. (Só o(a) dono(a).)
+- **Nota fiscal do consumidor · NFC-e:** ambiente, série, próximo número, certificado A1, CSC, emitente, emissão automática, testar SEFAZ, ligar produção. (Só o(a) dono(a).)
 - **Avisos da inteligência** e **Conexão com IA** (ver 4.3).
-- **Preço sugerido para produtos novos** (aba Preço): markup em % e terminação do preço (,00 ,49 ,90 ,99), com exemplo. Só o dono muda.
+- **Preço sugerido para produtos novos** (aba Preço): markup em % e terminação do preço (,00 ,49 ,90 ,99), com exemplo. Só o(a) dono(a) muda.
 
 Mudanças de configuração: os caixas aplicam em até 10 minutos.
 
@@ -259,7 +259,7 @@ A compra é guiada por **voz** ("Passe o código de barras dos seus produtos", "
 
 ## 5.3 Atendimento por áudio
 
-"Como prefere pedir?" › **Me guie** (o caixa pergunta e o cliente responde, um produto por vez) ou **Fazer o pedido direto** (fala tudo de uma vez: "duas Coca Zero lata e um Fini"). O caixa confirma antes de ir ao carrinho ("Confirmar e ir ao carrinho" / "Falar de novo"). Se o cliente pedir ajuda, o caixa registra o pedido de ajuda (aparece para o dono como ocorrência). O microfone é liberado uma vez pelo gerente (na ativação ou no menu), então o comprador nunca vê o pedido de permissão.
+"Como prefere pedir?" › **Me guie** (o caixa pergunta e o cliente responde, um produto por vez) ou **Fazer o pedido direto** (fala tudo de uma vez: "duas Coca Zero lata e um Fini"). O caixa confirma antes de ir ao carrinho ("Confirmar e ir ao carrinho" / "Falar de novo"). Se o cliente pedir ajuda, o caixa registra o pedido de ajuda (aparece para o(a) dono(a) como ocorrência). O microfone é liberado uma vez pelo gerente (na ativação ou no menu), então o comprador nunca vê o pedido de permissão.
 
 ## 5.4 Câmera de segurança
 
@@ -362,7 +362,7 @@ Botão **≡** no canto de cima + **PIN**. 3 erros bloqueiam por 5 minutos. Opç
 - O CPF é usado só para entrar no app; não fica visível para outras pessoas (guardado de forma cifrada, só os últimos dígitos para reconhecer).
 - **5 senhas erradas bloqueiam o acesso por 15 minutos.** A loja também pode desbloquear (Painel › App do cliente › Clientes › Desbloquear).
 - **Esqueceu a senha: o morador resolve sozinho.** Na entrada do app, **Já tenho cadastro** › **Esqueci minha senha** › CPF › **Enviar código**. O código de 6 números chega no e-mail do cadastro (olhar o spam), vale 30 minutos e uma vez. Ele digita o código, cria outra senha de 4 números e já entra. Também libera quem estava bloqueado por senha errada. Limite: 5 códigos por dia.
-- Cadastro antigo, sem e-mail: o app pede o e-mail ao abrir. Também dá para cadastrar ou trocar em **Minha conta** › **Dados do cadastro**. Se a pessoa esqueceu a senha e não tem e-mail no cadastro, o pedido vai para a loja: o dono ou gerente gera o código em Painel › App do cliente › Clientes › **Nova senha** e manda ao morador (vale 24 horas).
+- Cadastro antigo, sem e-mail: o app pede o e-mail ao abrir. Também dá para cadastrar ou trocar em **Minha conta** › **Dados do cadastro**. Se a pessoa esqueceu a senha e não tem e-mail no cadastro, o pedido vai para a loja: o(a) dono(a) ou gerente gera o código em Painel › App do cliente › Clientes › **Nova senha** e manda ao morador (vale 24 horas).
 - Termos atualizados: o app pede o aceite de novo.
 
 ## 7.2 Abas do app
@@ -392,7 +392,7 @@ Anúncios de parceiros aparecem marcados como **"Patrocinado"** (ou "Oferta da l
 2. "Aguardando o pagamento…" › **Compra paga · Pode levar seus produtos** (tela verde).
 3. **Cancelar Pix** se desistir.
 - **Maquininha da loja pelo app** (opção 5 em Painel › App do cliente, por loja): Ler código › Carrinho › **Maquininha** › Crédito ou Débito › Pagar, e passar o cartão na maquininha ao lado do caixa.
-- **Cartão digitado no app:** só aparece se o dono cadastrou a Public Key do Mercado Pago.
+- **Cartão digitado no app:** só aparece se o(a) dono(a) cadastrou a Public Key do Mercado Pago.
 - Produto 18+: o app pede a confirmação de idade (vale só a declaração; **o celular não grava câmera**).
 
 ## 7.5 Compra com o caixa sem internet
@@ -412,7 +412,7 @@ Quando o caixa da loja está fora do ar e a loja tem a opção 4 ligada, o app m
 
 ## 8.1 Acesso
 
-- O dono ou gerente gera o convite em Painel › Movimentações › **Abastecedores** › **Gerar convite** (uso único, 7 dias) e manda junto com o link do app.
+- O(a) dono(a) ou gerente gera o convite em Painel › Movimentações › **Abastecedores** › **Gerar convite** (uso único, 7 dias) e manda junto com o link do app.
 - No app: **Tenho um convite** › código + e-mail + criar senha. Depois, **Entrar** com e-mail e senha.
 - O abastecedor só vê estoque e movimentação. Sem financeiro, sem vendas.
 - Adicionar à tela inicial do celular. Funciona com leitor de código de barras ou com a câmera.
@@ -424,7 +424,7 @@ Quando o caixa da loja está fora do ar e a loja tem a opção 4 ligada, o app m
 Só aparece quando há pedido (Painel › Estoque › Conferências). Toque em **Contar N produtos**, bipe ou busque cada produto, digite quantos tem na loja (ou **Não tem nenhum**) e toque em **Enviar contagem**. O app não mostra o saldo do sistema, de propósito. Dá para parar e continuar depois: cada número fica guardado no aparelho. Sem internet, a contagem fica em Histórico › "Neste aparelho, para enviar" e vai sozinha. Enviar não muda o estoque: quem decide é o gerente, no Painel.
 
 ### Abastecer loja
-- **Lista do dia:** listas enviadas pelo Painel (Abastecimento › Enviar para o abastecedor) ou, se o dono ligou "Gera a lista no celular" para esta pessoa, **Gerar minha lista**: a Inteligência monta no celular, no CD, o que tirar para cada loja de hoje, na ordem da rota. Bipado sai da lista ("Já pegou"); "Tudo da lista pego. Confira e toque em Registrar." Itens **Urgente** destacados. Precisa de internet para gerar.
+- **Lista do dia:** listas enviadas pelo Painel (Abastecimento › Enviar para o abastecedor) ou, se o(a) dono(a) ligou "Gera a lista no celular" para esta pessoa, **Gerar minha lista**: a Inteligência monta no celular, no CD, o que tirar para cada loja de hoje, na ordem da rota. Bipado sai da lista ("Já pegou"); "Tudo da lista pego. Confira e toque em Registrar." Itens **Urgente** destacados. Precisa de internet para gerar.
 - **Levar do CD para a loja** (avulso): bipa o que levou, informa a quantidade, sai do CD e entra na loja.
 - **Ver produto na prateleira:** bipa e vê o **padrão desta loja**: quanto deveria ter na prateleira (máximo), o mínimo, o que o sistema diz que tem, **quanto falta para completar**, preço na loja e o saldo em cada local.
 
@@ -452,7 +452,7 @@ Tudo o que é registrado sem internet fica guardado no celular e é reenviado so
 - "Código não cadastrado" / "Produto fora do cadastro deste aparelho": produto sem cadastro ou cadastro desatualizado no celular (abrir com internet para atualizar).
 - "Nenhum colaborador cadastrado": cadastrar no Painel › Movimentações › Colaboradores.
 - "Nada para levar agora: as lojas estão abastecidas": a Inteligência não viu falta.
-- Registro errado: o dono ou gerente **desfaz** no Painel › Movimentações (o abastecedor não desfaz).
+- Registro errado: o(a) dono(a) ou gerente **desfaz** no Painel › Movimentações (o abastecedor não desfaz).
 
 # Parte 10 · Pagamentos
 
@@ -460,7 +460,7 @@ Tudo o que é registrado sem internet fica guardado no celular e é reenviado so
 
 ## 10.1 Como o dinheiro anda
 
-- Todo pagamento real passa pela **conta Mercado Pago do próprio cliente** (a credencial que o dono cadastra no Painel). O dinheiro cai direto para a loja; o PagNow não segura dinheiro.
+- Todo pagamento real passa pela **conta Mercado Pago do próprio cliente** (a credencial que o(a) dono(a) cadastra no Painel). O dinheiro cai direto para a loja; o PagNow não segura dinheiro.
 - O servidor confere o total da compra antes de cobrar (preço do cadastro, não o do tablet).
 - A venda só é gravada quando o **Mercado Pago confirma** o pagamento. Por isso "tela verde" é a prova de que pagou.
 - Proteções: o caixa cancela a cobrança antes de liberar outra forma de pagamento (nunca cobra duas vezes a mesma compra). Se mesmo assim entrarem dois pagamentos para a mesma compra, ou valor diferente, a cobrança fica marcada como **pagamento em dobro** ou **valor divergente**, para conferir e estornar no Mercado Pago.
@@ -484,12 +484,12 @@ Tudo o que é registrado sem internet fica guardado no celular e é reenviado so
 
 ## 10.4 Taxas
 
-O dono informa as taxas do seu plano Mercado Pago em Painel › Financeiro › **Taxas** (Pix, débito, crédito à vista). Servem para calcular o líquido e o resultado. A taxa real é a do contrato do cliente com o Mercado Pago (que pode mudar de faixa todo mês pelo faturamento); o atendente não informa taxas do Mercado Pago como garantidas: orienta a conferir no app ou site do Mercado Pago, em taxas e prazos.
+O(a) dono(a) informa as taxas do seu plano Mercado Pago em Painel › Financeiro › **Taxas** (Pix, débito, crédito à vista). Servem para calcular o líquido e o resultado. A taxa real é a do contrato do cliente com o Mercado Pago (que pode mudar de faixa todo mês pelo faturamento); o atendente não informa taxas do Mercado Pago como garantidas: orienta a conferir no app ou site do Mercado Pago, em taxas e prazos.
 
 ## 10.5 Estorno (devolver o dinheiro)
 
 - Onde: **Painel › Vendas › Resumo do dia › Estornar**, na venda paga (débito, crédito ou Pix real).
-- **Só o dono estorna.** (Se um gerente tentar, o servidor recusa.)
+- **Só o(a) dono(a) estorna.** (Se um gerente tentar, o servidor recusa.)
 - O estorno é **total**: devolve o valor inteiro no Pix ou no cartão do cliente e **os produtos voltam ao estoque**. A NFC-e da venda é **cancelada automaticamente** na SEFAZ.
 - Estorno feito direto no Mercado Pago também é reconhecido pelo sistema.
 - Prazo de o dinheiro aparecer para o cliente: segue as regras do Mercado Pago e do banco/cartão do cliente (não prometer prazo).
@@ -517,7 +517,7 @@ O dono informa as taxas do seu plano Mercado Pago em Painel › Financeiro › *
 - O **servidor** emite a NFC-e de **cada venda paga**, com o certificado A1 da empresa, direto na SEFAZ. O tablet não emite nada.
 - Venda **estornada** → a nota é **cancelada automaticamente**.
 - Produto marcado **"Não emite nota fiscal"** fica fora da nota; se todos os itens da venda forem assim, a venda fica "Sem nota" (não gasta número).
-- Configuração (só o dono): **Painel › Configurações › Nota fiscal do consumidor · NFC-e**:
+- Configuração (só o(a) dono(a)): **Painel › Configurações › Nota fiscal do consumidor · NFC-e**:
   1. **Empresa emitente** ("Preencher pelo CNPJ" e conferir o endereço).
   2. **Certificado digital A1** (.pfx) + senha + **CSC** (código de segurança, pedido pelo contador na SEFAZ). Ficam guardados só no servidor, num cofre criptografado; nunca voltam para o navegador nem para o tablet.
   3. **Numeração:** série e próximo número (combinar com o contador; não repetir série usada em outro emissor).
@@ -580,7 +580,7 @@ Ao lançar, o pedido daquele fornecedor na Agenda e rota fica "recebido" sozinho
 - **Inteligência:** as análises, em abas.
 - **Compras, Abastecimento, Mínimo e máximo, Agenda e rota, app do abastecedor:** as listas são calculadas por ela.
 - **Sino e notificação:** resumo diário às 8h e avisos importantes.
-- Botões **"Preencher com a Inteligência"** nos cadastros (colaboradores, agenda da logística, embalagens): ela sugere, o dono confere e grava.
+- Botões **"Preencher com a Inteligência"** nos cadastros (colaboradores, agenda da logística, embalagens): ela sugere, o(a) dono(a) confere e grava.
 
 ## 12.2 Abas
 
@@ -601,7 +601,7 @@ Caixa de pergunta no topo da Inteligência. Aceita texto ou **voz** ("Conversar 
 - A resposta mostra o trecho do manual e botões "Ajuda: …" com assuntos parecidos.
 - Pergunta de números: cite a loja e o período ("quanto vendeu ontem na Tríade?").
 
-**IA externa (opcional):** o dono pode conectar a própria conta de IA em Inteligência › IA externa. Sem a conexão, tudo funciona normalmente sem IA.
+**IA externa (opcional):** o(a) dono(a) pode conectar a própria conta de IA em Inteligência › IA externa. Sem a conexão, tudo funciona normalmente sem IA.
 
 ## 12.4 Ajustes da inteligência
 
@@ -615,13 +615,13 @@ As datas da **Agenda e rota** (dias de pedido e de entrega por fornecedor, dias 
 - Recomendações contam por **produto** ("3 produtos para levar"), com a quantidade de cada um no detalhe.
 - Produtos **inativos** ficam fora de tudo (compras, abastecimento, mín/máx, parados, avisos).
 - Pedido ao fornecedor sai na embalagem cadastrada e **sem preço**.
-- Ela **sugere**; quem decide e grava é o dono/gerente. Inativar produtos, por exemplo, é sempre confirmado item a item.
+- Ela **sugere**; quem decide e grava é o(a) dono(a)/gerente. Inativar produtos, por exemplo, é sempre confirmado item a item.
 
 ## 12.6 Dúvidas comuns
 
 - **"A lista está estranha / pede quantidade enorme":** conferir mínimo e máximo da loja, fator de embalagem do produto (caixa cadastrada como unidade distorce), e se o estoque do CD e das lojas está correto (notas lançadas, abastecimentos registrados).
-- **"Diz que está em falta, mas tem na prateleira":** o estoque do sistema está diferente do físico. Registrar o abastecimento que não foi registrado, ou acertar pela Contagem de estoque, no app do abastecedor (dono ou gerente).
-- **"Não recebo a notificação das 8h":** ativar em cada aparelho (Configurações › Avisos da inteligência › Notificação neste aparelho) com o Painel instalado, e o dono marcar a pessoa em "Quem recebe".
+- **"Diz que está em falta, mas tem na prateleira":** o estoque do sistema está diferente do físico. Registrar o abastecimento que não foi registrado, ou acertar pela Contagem de estoque, no app do abastecedor (dono(a) ou gerente).
+- **"Não recebo a notificação das 8h":** ativar em cada aparelho (Configurações › Avisos da inteligência › Notificação neste aparelho) com o Painel instalado, e o(a) dono(a) marcar a pessoa em "Quem recebe".
 - **"O botão de IA não aparece":** a conexão com IA não está cadastrada (é opcional). O Pergunte funciona sem ela.
 
 # Parte 14 · Solução de problemas (FAQ com casos reais)
@@ -631,7 +631,7 @@ As datas da **Agenda e rota** (dias de pedido e de entrega por fornecedor, dias 
 ## Pagamento
 
 **"Pagamento indisponível neste caixa agora" / "Pagamento indisponível. Ligue a maquininha no menu (≡)"**
-A Point não está vinculada a este tablet, ou o Mercado Pago não está configurado. → Ligar a Point, conferir que está logada na conta MP da loja, e no tablet: menu do gerente › Maquininha › Procurar maquininhas da conta › escolher › reiniciar a Point. Se a busca não acha nenhuma: o dono confere a credencial em Painel › Configurações › Maquininha (Parte 2.8).
+A Point não está vinculada a este tablet, ou o Mercado Pago não está configurado. → Ligar a Point, conferir que está logada na conta MP da loja, e no tablet: menu do gerente › Maquininha › Procurar maquininhas da conta › escolher › reiniciar a Point. Se a busca não acha nenhuma: o(a) dono(a) confere a credencial em Painel › Configurações › Maquininha (Parte 2.8).
 
 **A maquininha não recebe o valor (caso real, 24/11/2026)**
 Point fora do modo PDV ou sem loja/caixa no app MP. → No app Mercado Pago: criar loja + caixa para a Point, ativar modo PDV (integrado), escolher de novo no tablet e **reiniciar a Point**.
@@ -649,7 +649,7 @@ Passou do tempo (Pix 5 min, cartão 4 min) ou caiu a internet. → Conferir a te
 Recusa do banco/cartão. → Tentar de novo ou outra forma.
 
 **Gerente tenta estornar e dá erro "Só o dono pode mudar a credencial"**
-O estorno é só do dono (a mensagem do erro é genérica). → Pedir ao dono que entre no Painel e estorne.
+O estorno é só do(a) dono(a) (a mensagem do erro é genérica). → Pedir ao(à) dono(a) que entre no Painel e estorne.
 
 **Venda no extrato do Mercado Pago aparece como "Clientecaixa" (caso real, 30/11/2026)**
 Nome antigo do pagador Pix. Desde 30/11/2026 o Pix mostra o nome da loja. Na Point, o nome vem da loja/caixa configurados no app Mercado Pago (renomear lá). Para achar de qual loja é uma venda antiga: cruzar horário + valor + forma em Painel › Vendas.
@@ -710,7 +710,7 @@ Com o app PagNow, quando o tablet liga de novo o caixa abre sozinho. Deixar semp
 A loja precisa ter 2 ou mais categorias com produtos. → Painel › Configurar minha loja › **Organizar categorias**.
 
 **Produto aparece na categoria errada (caso real, 30/11/2026)**
-Categoria automática pelo nome/NCM. → Corrigir a categoria no cadastro do produto ou ajustar o Dicionário de categorias (dono) e Organizar de novo.
+Categoria automática pelo nome/NCM. → Corrigir a categoria no cadastro do produto ou ajustar o Dicionário de categorias (dono(a)) e Organizar de novo.
 
 ## Sem internet
 
@@ -742,8 +742,8 @@ A loja não libera compra no app para este cliente agora. → Pagar no caixa da 
 **Não recebo o e-mail de "Esqueci minha senha"**
 → Olhar o spam; aguardar 1 minuto entre pedidos; conferir o e-mail. Persistindo: escalar.
 
-**"Este login não tem acesso de dono ou gerente"**
-O login não é dono/gerente desta empresa (ou é de abastecedor). → Abastecedor usa o app do abastecedor. Dono pedindo acesso para alguém: ele mesmo convida em Cadastros › Equipe › **Acesso ao Painel**.
+**"Este login não tem acesso de dono(a) ou gerente"**
+O login não é dono(a)/gerente desta empresa (ou é de abastecedor). → Abastecedor usa o app do abastecedor. Dono(a) pedindo acesso para alguém: ele(a) mesmo(a) convida em Cadastros › Equipe › **Acesso ao Painel**.
 
 **"Atualizar notas" não traz a nota**
 A SEFAZ libera nova busca só depois de 15 min a 1 h; a nota pode estar "Aguardando XML". → Esperar, ou buscar pela chave de acesso, ou arrastar o XML. Nota antiga fora do prazo: pedir o XML ao fornecedor.
@@ -764,7 +764,7 @@ Venda sem entrada lançada (nota não lançada ou abastecimento não registrado)
 → Ver Parte 12.6.
 
 **Notificação no celular não chega**
-→ Configurações › Avisos da inteligência › Notificação neste aparelho › Ativar, com o Painel instalado no celular; o dono marca a pessoa em "Quem recebe"; "Mandar um teste".
+→ Configurações › Avisos da inteligência › Notificação neste aparelho › Ativar, com o Painel instalado no celular; o(a) dono(a) marca a pessoa em "Quem recebe"; "Mandar um teste".
 
 # Parte 15 · Novidades de dezembro de 2026
 
@@ -773,7 +773,7 @@ Venda sem entrada lançada (nota não lançada ou abastecimento não registrado)
 ## Maquininha Moderninha Smart pela ConnectTEF (padrão)
 
 Desde 18/12/2026 a maquininha padrão do PagNow é a **Moderninha Smart 2** (PagBank) ligada pela **ConnectTEF**. A Point do Mercado Pago continua aceita.
-- **Ligar a conta:** Painel › Configurações › cartão **ConnectTEF**: o dono cola a chave da API do portal ConnectTEF e salva. O Painel mostra uma vez o token do aviso; ele vai no portal ConnectTEF em Webhook (endereço terminado em cartao?wh=connecttef).
+- **Ligar a conta:** Painel › Configurações › cartão **ConnectTEF**: o(a) dono(a) cola a chave da API do portal ConnectTEF e salva. O Painel mostra uma vez o token do aviso; ele vai no portal ConnectTEF em Webhook (endereço terminado em cartao?wh=connecttef).
 - **Ligar a maquininha a um caixa:** Painel › Caixas e segurança › Aparelhos › escolher o caixa › Maquininha › ConnectTEF › número de série da Moderninha (está na etiqueta de trás). Cada série fica em um caixa só.
 - A maquininha precisa estar **ligada, no Wi-Fi e com o app da ConnectTEF aberto**. Cobrança que não chega na maquininha quase sempre é Wi-Fi desligado.
 - O valor vai sozinho para a maquininha: ninguém digita valor.
@@ -800,8 +800,8 @@ Painel › **Prevenção** › Bloqueio facial. Impede que uma pessoa com ocorr�
 - Só entra quem tem **ocorrência** (relato com data, hora, loja e vídeo). O cadastro vence em **12 meses**.
 - Cadastre pelo **vídeo da ocorrência**: o Painel tira vários rostos no mesmo formato da câmera do caixa (o ideal é 8 ou mais).
 - A comparação é feita no próprio tablet. Quem não está na lista não é guardado.
-- Quando bate, o caixa mostra "Compra não autorizada!", pede para devolver os produtos e avisa o dono e o gerente.
-- **Liberar** (ex.: a pessoa regularizou): dono, gerente ou suporte, na mesma tela. "Foi engano" tira a leitura errada.
+- Quando bate, o caixa mostra "Compra não autorizada!", pede para devolver os produtos e avisa o(a) dono(a) e o gerente.
+- **Liberar** (ex.: a pessoa regularizou): dono(a), gerente ou suporte, na mesma tela. "Foi engano" tira a leitura errada.
 - Liga e desliga por loja. O caixa mostra o aviso "Caixa equipado com reconhecimento facial".
 
 ## Vencimentos
@@ -816,7 +816,7 @@ Painel › **Estoque** › Vencimentos.
 - **Quebras:** Painel › Estoque › Quebras. Mostra as perdas registradas pelo app do abastecedor (Movimentação de produto) com motivo: vencido, avariado, quebra, furto ou sumiço, consumo. Mostra valor de custo por loja e por produto.
 - **Consumo a descontar:** o que colaboradores consumiram, para descontar (com o desconto de cada colaborador).
 - **Conferência por amostragem:** o gerente pede em Painel › Estoque › **Conferências** › **Pedir conferência** (loja, critério, quantidade e prazo); quem abastece conta no app sem ver o saldo; o resultado volta para o Painel e o gerente decide se toca em **Acertar estoque**.
-- **Conferência de estoque (na hora, só dono ou gerente):** pelo app do abastecedor, conta-se o produto na prateleira. A diferença vira perda ou sobra, com produto, loja e data. Não é preciso contar a loja inteira.
+- **Conferência de estoque (na hora, só dono(a) ou gerente):** pelo app do abastecedor, conta-se o produto na prateleira. A diferença vira perda ou sobra, com produto, loja e data. Não é preciso contar a loja inteira.
 
 ## Atualizar o app dos tablets
 
@@ -832,8 +832,8 @@ O caixa se reinicia sozinho **a cada 3 dias, às 2h**, só se estiver parado (se
 ## Trava antifurto do tablet
 
 Liga em Caixas e segurança › Aparelhos › caixa › Quiosque › **Trava antifurto** (precisa do quiosque ligado).
-- Dispara a sirene quando o tablet sai do carregador e se mexe, perde o Wi-Fi da loja depois de sair do carregador, ou é desligado sem PIN e religado fora do carregador. Desligar e religar no carregador (reiniciar no lugar) não toca a sirene: só manda o aviso ao dono na hora em que desliga.
-- Durante o alarme grava vídeo e áudio (até 3 minutos, guardados 30 dias, só dono e gerente veem) e avisa no celular.
+- Dispara a sirene quando o tablet sai do carregador e se mexe, perde o Wi-Fi da loja depois de sair do carregador, ou é desligado sem PIN e religado fora do carregador. Desligar e religar no carregador (reiniciar no lugar) não toca a sirene: só manda o aviso ao(à) dono(a) na hora em que desliga.
+- Durante o alarme grava vídeo e áudio (até 3 minutos, guardados 30 dias, só dono(a) e gerente veem) e avisa no celular.
 - **Desarmar ou fazer manutenção:** PIN do quiosque no tablet (30 minutos de manutenção) ou pelo Painel.
 - Bloquear o botão de desligar só funciona com o tablet em **proteção total** (tablet preparado do zero pelo QR de preparação).
 
@@ -867,7 +867,7 @@ Painel › **Produtos** › Etiquetas. Para produtos sem código de fábrica (ex
 
 ## Verificação em duas etapas no Painel
 
-O **dono** entra no Painel com e-mail, senha e o código de 6 números do app autenticador (Google Authenticator, Microsoft Authenticator ou similar).
+O(a) **dono(a)** entra no Painel com e-mail, senha e o código de 6 números do app autenticador (Google Authenticator, Microsoft Authenticator ou similar).
 - Primeiro acesso: o Painel mostra um QR para ler no app autenticador.
 - **Perdeu o celular do autenticador:** peça ao suporte PagNow para zerar a verificação; depois cadastre de novo.
 - Trocar credenciais de pagamento exige a verificação feita.

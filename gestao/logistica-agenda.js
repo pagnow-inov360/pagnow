@@ -206,7 +206,7 @@ export async function salvarLogistica(C, mudar) {
   // pedidos: guarda só os dos últimos 120 dias
   if (Array.isArray(log.pedidos)) { const lim = isoDe(new Date(Date.now() - 120 * DIA)); log.pedidos = log.pedidos.filter(p => p.feito >= lim).slice(-300); }
   const r = await sb.from('empresas').update({ inteligencia: { ...intel, logistica: log } }).eq('id', S.emp.id).select('id');
-  if (r.error || !r.data?.length) throw new Error(r.error?.message || 'sem permissão (só dono ou gerente)');
+  if (r.error || !r.data?.length) throw new Error(r.error?.message || 'sem permissão (só dono(a) ou gerente)');
   return lerAgenda({ logistica: log });
 }
 export const novoId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)).slice(0, 18);

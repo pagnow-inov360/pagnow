@@ -622,7 +622,7 @@ async function desenharZerar(){const el=$('#zRes'),loc=ZR.loc,nome=nomeLocal(loc
  const pos=data.filter(x=>+x.saldo>0),neg=data.filter(x=>+x.saldo<0);
  if(!data.length){el.innerHTML=`<div class="info" style="--c:var(--ok)">${I.ok.replace(/width="44" height="44"/,'width="18" height="18"')}<div><b>${esc(nome)} já está com o estoque zerado.</b> Nenhum produto com saldo.</div></div>`;return}
  el.innerHTML=`<div class="cards"><div class="loc"><b>Produtos com saldo</b><span class="s num">${data.length}</span><small>${pos.length} com saldo positivo (${nf(pos.reduce((s,x)=>s+ +x.saldo,0))} un.)${neg.length?` · ${neg.length} negativos (${nf(neg.reduce((s,x)=>s+ +x.saldo,0))} un.)`:''}</small></div></div>
-  <div class="info bad" style="margin-top:14px">${I.i}<div>Todos os ${data.length} produtos de <b>${esc(nome)}</b> ficam com saldo zero. As vendas e movimentações antigas não são apagadas. Se precisar, o dono ou o gerente desfaz em Painel › Movimentações.</div></div>
+  <div class="info bad" style="margin-top:14px">${I.i}<div>Todos os ${data.length} produtos de <b>${esc(nome)}</b> ficam com saldo zero. As vendas e movimentações antigas não são apagadas. Se precisar, o(a) dono(a) ou o gerente desfaz em Painel › Movimentações.</div></div>
   <button class="btn dang" id="zBtn">${I.zerar.replace('<svg','<svg width="22" height="22"')}Zerar estoque de ${esc(nome)}</button>`;
  $('#zBtn').onclick=async()=>{if(!confirm(`Zerar o estoque de ${nome}?\n\n${data.length} produtos vão ficar com saldo zero.`))return;
   const b=$('#zBtn');b.disabled=true;b.textContent='Zerando…';

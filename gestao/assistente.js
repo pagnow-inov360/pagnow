@@ -111,7 +111,7 @@ const CORPOS = {
       <div class="g2"><label class="f">Razão social<input name="razao" value="${esc(e.razao_social || '')}"></label><label class="f">Nome que aparece no caixa<input name="nome" value="${esc(e.nome_exibicao || '')}" placeholder="Ex.: Mercadinho Bela Vista"></label></div>
       <div class="g2"><label class="f">Nome da loja<input name="loja" value="${esc(loja?.nome || '')}" placeholder="Ex.: Condomínio Benvinda"></label><label class="f">Endereço da loja<input name="end" value="${esc(W.end || '')}" placeholder="Rua, número, bairro, cidade"></label></div>
       <input type="hidden" name="uf" value="${esc(e.uf || '')}">
-      <p class="erro" id="wzErr"></p>${dono ? '' : '<p class="mu sm">Só o dono pode mudar estes dados.</p>'}
+      <p class="erro" id="wzErr"></p>${dono ? '' : '<p class="mu sm">Só o(a) dono(a) pode mudar estes dados.</p>'}
       ${temCnpj ? '<p class="mu sm">O CNPJ não muda por aqui porque as notas fiscais já saem com ele. Para trocar, fale com o suporte PagNow.</p>' : ''}</form>`;
     const b = C.$('#wzCnpj'); if (b) b.onclick = buscarCnpj;
     if (loja) C.sb.from('locais').select('endereco').eq('id', loja.id).single().then(({ data }) => { const i = C.$('#wzConta [name=end]'); if (data?.endereco && i && !i.value) { i.value = data.endereco; W.end = data.endereco; } });

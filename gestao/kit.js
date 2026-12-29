@@ -29,7 +29,7 @@ function vencido() {
 function sair() { history.replaceState(null, '', location.pathname); }
 
 function criarConta(msg = '') {
-  tela(`${passos(0)}<div><h1 style="font-size:24px">Vamos abrir sua loja</h1><p class="mu sm">Crie o acesso do dono. Leva 2 minutos e o tablet se liga sozinho no fim.</p></div>
+  tela(`${passos(0)}<div><h1 style="font-size:24px">Vamos abrir sua loja</h1><p class="mu sm">Crie o acesso do(a) dono(a). Leva 2 minutos e o tablet se liga sozinho no fim.</p></div>
    <div class="tabs2"><button class="on">Criar conta</button><button id="kJa">Já tenho conta</button></div>
    <form id="kF" style="display:grid;gap:12px" autocomplete="on">
     <label class="f">CNPJ da empresa<div class="row" style="flex-wrap:nowrap"><input name="cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" required autocomplete="off"><button type="button" class="btn sm" id="kBusca" style="white-space:nowrap">Buscar</button></div></label>
@@ -73,7 +73,7 @@ async function buscar(f) {
 }
 
 function entrar(msg = '') {
-  tela(`${passos(0)}<div><h1 style="font-size:24px">Entrar</h1><p class="mu sm">Use o login de dono da loja.</p></div>
+  tela(`${passos(0)}<div><h1 style="font-size:24px">Entrar</h1><p class="mu sm">Use o login de dono(a) da loja.</p></div>
    <div class="tabs2"><button id="kNova">Criar conta</button><button class="on">Já tenho conta</button></div>
    <form id="kE" style="display:grid;gap:12px"><label class="f">E-mail<input name="email" type="email" autocomplete="username" required></label><label class="f">Senha<input name="senha" type="password" autocomplete="current-password" required></label><p class="erro" id="kErr">${C.esc(msg)}</p><button class="btn pri" type="submit">Entrar</button></form>`);
   C.$('#kNova').onclick = () => criarConta();
@@ -88,7 +88,7 @@ function entrar(msg = '') {
 async function escolherLoja() {
   const { sb } = C, { data: { session } } = await sb.auth.getSession();
   const { data: m } = await sb.from('membros').select('empresa_id').eq('user_id', session.user.id).eq('papel', 'dono').eq('ativo', true);
-  if (!m?.length) { await sb.auth.signOut(); return entrar('Este login não é de dono. Entre com o login do dono da loja.'); }
+  if (!m?.length) { await sb.auth.signOut(); return entrar('Este login não é de dono(a). Entre com o login do(a) dono(a) da loja.'); }
   const { data: lojas } = await sb.from('locais').select('id,nome,empresa_id').in('empresa_id', m.map(x => x.empresa_id)).eq('tipo', 'loja').eq('ativo', true).order('nome');
   tela(`${passos(1)}<div><h1 style="font-size:24px">Em qual loja fica este tablet?</h1><p class="mu sm">Ele vai vender os produtos e preços desta loja.</p></div>
    <div style="display:grid;gap:8px;max-height:44vh;overflow:auto">${(lojas || []).map((l, i) => `<label class="opt"><input type="radio" name="lj" value="${l.id}" ${i === 0 ? 'checked' : ''}><span><b>${C.esc(l.nome)}</b></span></label>`).join('')}
