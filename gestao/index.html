@@ -1271,6 +1271,7 @@ const inicioDia=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
 const vez=(n,um,varios)=>n===1?um:varios.replace('#',n.toLocaleString('pt-BR'));
 async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
  M.innerHTML=`<div class="head"><div><h1>${saud}</h1><p>${esc(S.emp.nome_exibicao||S.emp.razao_social)} · como estão as lojas agora e o que precisa de você.</p></div><div class="row"><span class="mu sm" id="iHora"></span><button class="btn" id="iAtualizar">Atualizar</button></div></div>
+  <div id="iTrilha"></div>
   <div class="ini"><section class="card" id="iCentral"><h2>Central de ações</h2><p class="mu sm">Avisos do sistema e ordens da Inteligência num lugar só, da mais urgente para a menos. O botão de cada uma já resolve.</p><div id="iAt" style="margin-top:8px"><div class="at"><span class="dot"></span><div class="tx"><i class="sk" style="width:70%"></i><i class="sk" style="width:45%;margin-top:8px"></i></div></div></div></section>
   <section class="card" style="padding:0;overflow:hidden"><div style="padding:20px 20px 10px"><h2>Lojas hoje</h2><p class="mu sm">Toque numa loja para ver o estoque dela.</p></div><div id="iLj"><p class="vazio">Carregando…</p></div></section></div>
   <div id="iDash" class="fndash" style="margin-top:22px"></div>
@@ -1347,9 +1348,6 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
  // primeiros passos: só aparece enquanto falta algo (cliente novo); some quando tudo estiver feito
  const passos=[[S.produtos.length>0,'Cadastrar os produtos','prod'],[disp.length>0,'Ativar o caixa em uma loja','cx'],[disp.some(d=>d.mp_terminal_id),'Ligar a maquininha a um caixa','cx'],[!!(mp&&mp.configurado),'Conectar a conta do Mercado Pago','cfg'],[vendas.length>0||hj.length>0,'Fazer a primeira venda real','cx']];
  const faltam=passos.filter(x=>!x[0]).length;
- // no lugar da Central, empresa nova vê o check-list do primeiro produto e da venda teste (gestao/primeira-venda.js)
- const molde=$('#iCentral').innerHTML;
- const verCentral=()=>{if(S.tela!=='ini'||!$('#iCentral'))return;$('#iCentral').innerHTML=molde;
  $('#iAt').innerHTML=at.length?at.map((x,i)=>`<div class="at ${x.nivel}"><span class="dot">${x.icone}</span><div class="tx"><b>${esc(x.titulo)}</b><p>${esc(x.texto)}</p></div><button class="btn sm${x.nivel==='bad'?' pri':''}" data-at="${i}">${esc(x.botao)}</button></div>`).join('')
   :`<div class="tudo"><span class="dot">${IC.ok}</span><div><b>Tudo em ordem</b><p class="mu sm">Caixas, pagamentos, notas fiscais e estoque sem pendências agora.</p></div></div>`;
  $('#iPassos').innerHTML=faltam&&!vd.erro?`<section class="card" style="margin-top:16px"><div class="row"><h2 style="font-size:17px">Primeiros passos</h2><span class="sp"></span><span class="mu sm">Faltam ${faltam} de ${passos.length}</span></div><div style="margin-top:6px">${passos.map(([ok,t,go])=>`<div class="at ${ok?'':'info'}"><span class="dot" style="${ok?'background:rgba(34,197,94,.14);color:var(--okt)':''}">${ok?IC.ok:''}</span><div class="tx"><b style="${ok?'color:var(--mu);text-decoration:line-through':''}">${esc(t)}</b></div>${ok?'':`<button class="btn sm" data-ir2="${go}">Fazer agora</button>`}</div>`).join('')}</div></section>`:'';
@@ -1358,8 +1356,9 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
  // Central de ações: junta estes avisos com as ordens da Inteligência (as repetidas ficam só uma vez). Se a análise falhar, fica a lista acima.
  const AREA={cfg:'sis',vend:'sis',pf:'cad',prod:'cad',cx:'cx',vid:'cx',est:'abs',abs:'abs',cp:'fin',nf:'compra',app:'loja'};
  const extras=at.filter(x=>!['cp','nf','cxoff','repor'].includes(x.chave)).map(x=>({id:'sis:'+x.acao+':'+x.titulo.replace(/\d+/g,'#'),area:AREA[x.acao]||'sis',nivel:x.nivel,quem:x.acao==='cp'?'Financeiro':x.acao==='nf'?'CD':x.acao==='cx'?'Responsável da loja':'Dono',titulo:x.titulo,texto:x.texto,botao:x.botao,ir:x.fn?{fn:x.fn,rotulo:x.botao}:{tela:x.acao}}));
- import('./inteligencia.js?v='+INT_V).then(m=>m.centralAcoes(ctxBeep(),$('#iCentral'),extras)).catch(()=>{});};
- import('./primeira-venda.js?v=1').then(m=>m.primeiraVenda(ctxBeep(),$('#iCentral'),{mp:mp?.configurado,verCentral})).catch(()=>false).then(tem=>{if(!tem)verCentral()});
+ import('./inteligencia.js?v='+INT_V).then(m=>m.centralAcoes(ctxBeep(),$('#iCentral'),extras)).catch(()=>{});
+ // empresa nova: trilha sugerida do primeiro produto e da venda teste no topo; "Primeiros passos" espera ela terminar (gestao/primeira-venda.js)
+ const trilha=$('#iTrilha');if(trilha)import('./primeira-venda.js?v=2').then(m=>m.primeiraVenda(ctxBeep(),trilha,{mp:mp?.configurado,aoFechar:()=>telaIni()})).then(tem=>{if(tem&&trilha.isConnected)$('#iPassos').hidden=true}).catch(()=>{});
 
  // lojas hoje: vendas e situação do caixa
  const st=l=>{const ds=disp.filter(d=>d.local_id===l.id);if(!ds.length)return '<span class="pill">Sem caixa</span>';const m=Math.min(...ds.map(min));return m<15?'<span class="pill ok">Online</span>':m<1440?`<span class="pill warn">Sem sinal há ${m<60?Math.round(m)+' min':Math.round(m/60)+' h'}</span>`:'<span class="pill bad">Offline</span>'};

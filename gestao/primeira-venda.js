@@ -1,4 +1,4 @@
-// Check-list "Primeiro produto e venda teste": no Início de empresa nova, fica no lugar da Central de ações
+// Trilha sugerida "Primeiro produto e venda teste": no topo do Início de empresa nova, acima da Central de ações,
 // até a primeira venda. Cada passo se marca sozinho pelos dados de verdade (produto, estoque, caixa e venda).
 // Modo teste (locais.teste): ligado no passo 3 com o botão, desligado sozinho depois da venda, e a unidade volta ao estoque.
 // Fica anotado em empresas.agente.onboarding: venda_teste {local, em} enquanto o modo teste está ligado e primeira_venda {em, venda} no fim.
@@ -65,16 +65,16 @@ async function concluir(C, d) {
 function passos(C, d) {
   const { esc, brl, bonito } = C, nome = d.prod ? esc(bonito(d.prod.nome)) : '', simula = d.demo || d.teste || !d.caixa;
   return [
-    { t: 'Cadastre o primeiro produto', ok: !!d.prod, feito: `${nome}, ${brl(d.preco || 0)}.`,
+    { c: 'Primeiro produto', t: 'Cadastre o primeiro produto', ok: !!d.prod, feito: `${nome}, ${brl(d.preco || 0)}.`,
       p: d.semPreco ? `Falta o preço de ${esc(bonito(d.semPreco.nome))} em ${esc(d.loja.nome)}. Sem preço ele não aparece no caixa.` : `Bastam o nome e o preço em ${esc(d.loja.nome)}. Foto, código de barras e dados fiscais podem entrar depois.`,
       a: `<button class="btn sm pri" data-pv="produto">${d.semPreco ? 'Pôr o preço' : 'Cadastrar produto'}</button>` },
-    { t: 'Informe quantas unidades estão na loja', ok: d.estoque, feito: d.prod?.nao_controla_estoque ? 'Este produto não controla estoque.' : `${(d.saldo || 0).toLocaleString('pt-BR')} de ${nome} em ${esc(d.loja.nome)}.`,
+    { c: 'Unidades na loja', t: 'Informe quantas unidades estão na loja', ok: d.estoque, feito: d.prod?.nao_controla_estoque ? 'Este produto não controla estoque.' : `${(d.saldo || 0).toLocaleString('pt-BR')} de ${nome}.`,
       p: `O caixa só vende o que tem estoque. Conte ${nome || 'o produto'} e digite a quantidade.`,
       a: '<form class="pv-qtd" data-pv="estoque"><input name="q" inputmode="numeric" maxlength="6" placeholder="Ex.: 10" aria-label="Quantidade na loja" required><button class="btn sm pri">Salvar</button></form>' },
-    { t: d.mp || d.demo ? 'Ligue o caixa' : 'Ligue o caixa em modo teste', ok: !!d.caixa, feito: `${esc(d.caixa?.nome || 'Caixa')} ligado em ${esc(d.loja.nome)}.`,
+    { c: d.mp || d.demo ? 'Caixa ligado' : 'Caixa em modo teste', t: d.mp || d.demo ? 'Ligue o caixa' : 'Ligue o caixa em modo teste', ok: !!d.caixa, feito: `${esc(d.caixa?.nome || 'Caixa')} ligado.`,
       p: `Pode ser um tablet ou o seu celular. O botão ${d.mp || d.demo ? '' : 'liga o modo teste, em que nada é cobrado, e '}mostra o QR que abre o caixa.`,
       a: '<button class="btn sm pri" data-pv="caixa">Mostrar o QR</button>' },
-    { t: d.mp ? 'Faça a primeira venda' : 'Faça a venda teste', ok: false,
+    { c: d.mp ? 'Primeira venda' : 'Venda teste', t: d.mp ? 'Faça a primeira venda' : 'Faça a venda teste', ok: false,
       p: d.mp ? 'Sua conta do Mercado Pago já está conectada, então a cobrança é de verdade. Venda um item barato e, se quiser, devolva em Vendas, no botão Estornar.'
         : simula ? `No caixa, escolha ${nome || 'o produto'}, toque em Pagar, depois em Pix e em Aprovado. Nada é cobrado. A venda aparece aqui sozinha.`
           : 'Ligue o modo teste para o caixa aceitar um pagamento de mentira. O caixa muda em até 10 minutos, ou na hora se você fechar e abrir de novo.',
@@ -85,35 +85,39 @@ function passos(C, d) {
 function css() {
   if (document.getElementById('pvCss')) return;
   const s = document.createElement('style'); s.id = 'pvCss';
-  s.textContent = `.pv-h{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}.pv-h h2{margin:0;flex:1 1 auto}
+  s.textContent = `.pv-h{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}.pv-h h2{margin:0;font-size:17px;line-height:24px;flex:1 1 auto}
 .pv-prog{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mu);font-weight:600;white-space:nowrap}.pv-prog i{display:block;width:120px;height:6px;border-radius:99px;background:var(--p3);overflow:hidden}.pv-prog b{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .3s}
-.pv-l{list-style:none;padding:0;margin:12px 0 0}.pv-l li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
-.pv-n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:700 13px/1 Manrope,Inter,sans-serif;background:var(--p3);color:var(--mu);align-self:start}
+.pv-l{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.pv-l li{position:relative;padding-right:20px;min-width:0}
+.pv-l li:not(:last-child)::before{content:"";position:absolute;left:36px;right:8px;top:13px;height:2px;border-radius:2px;background:var(--line)}.pv-l li.ok:not(:last-child)::before{background:var(--ok)}
+.pv-n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:700 13px/1 Manrope,Inter,sans-serif;background:var(--p3);color:var(--mu)}
 .pv-l .agora .pv-n{background:var(--y);color:#111}.pv-l .ok .pv-n{background:var(--ok);color:#06200f}
-.pv-t b{display:block;font-size:14.5px;line-height:22px;padding:3px 0}.pv-t p{color:var(--mu);font-size:13px;max-width:62ch}.pv-l li:not(.ok):not(.agora) b{color:var(--mu)}
+.pv-l b{display:block;font-size:14px;line-height:20px;margin-top:10px}.pv-l li:not(.ok):not(.agora) b{color:var(--mu)}
+.pv-l p{color:var(--mu);font-size:12.5px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pv-d{display:flex;align-items:center;gap:12px 24px;margin-top:18px;padding:16px 18px;border-radius:14px;background:var(--p3)}.pv-t{flex:1;min-width:0}.pv-t b{display:block;font-size:15px;line-height:22px}.pv-t p{color:var(--mu);font-size:13px;line-height:20px;margin-top:2px;max-width:78ch}
 .pv-qtd{display:flex;gap:8px}.pv-qtd input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]){width:92px;min-height:34px;height:34px;text-align:center}
 .pv-esp i{width:7px;height:7px;border-radius:50%;background:var(--y);animation:pvp 1.4s ease-in-out infinite}@keyframes pvp{50%{opacity:.25}}
-.pv-pe{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--line)}.pv-pe .lnk:last-child{margin-left:auto}
+.pv-pe{display:flex;align-items:center;gap:8px 16px;margin-top:14px}
 .pv-fim{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px;padding:18px;border-radius:14px;background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.22)}.pv-fim>div{flex:1 1 240px;min-width:0}
 .pv-fim .pv-n{background:var(--ok);color:#06200f;align-self:center}
-@media(max-width:560px){.pv-prog{width:100%}.pv-prog i{flex:1}.pv-l li{grid-template-columns:28px minmax(0,1fr)}.pv-a{grid-column:2;margin-top:8px}.pv-pe .lnk:last-child{margin-left:0}}
+@media(max-width:720px){.pv-prog{width:100%}.pv-prog i{flex:1}.pv-l{grid-template-columns:1fr 1fr 1fr 28px}.pv-l li{padding:0}.pv-l b,.pv-l p{display:none}.pv-d{flex-direction:column;align-items:stretch}.pv-a>.btn{width:100%}.pv-qtd input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]){flex:1;width:auto;min-width:0}}
 @media(prefers-reduced-motion:reduce){.pv-esp i{animation:none}.pv-prog b{transition:none}}`;
   document.head.appendChild(s);
 }
 
-const topo = (n, total) => `<div class="pv-h"><h2>Primeiro produto e venda teste</h2><span class="pv-prog">${n} de ${total} feitos<i><b style="width:${n / total * 100}%"></b></i></span></div>`;
+const topo = (n, total) => `<div class="pv-h"><h2>Trilha sugerida: primeiro produto e venda teste</h2><span class="pv-prog">${n} de ${total} feitos<i><b style="width:${n / total * 100}%"></b></i></span></div>`;
 
-// Devolve true se o check-list ocupou o lugar da Central. verCentral() desenha a Central no mesmo lugar.
-export async function primeiraVenda(C, el, { mp, verCentral }) {
+// el: espaço reservado no topo do Início. Devolve true se a trilha está na tela. aoFechar() roda quando ela sai, depois da venda.
+export async function primeiraVenda(C, el, { mp, aoFechar }) {
   clearInterval(relogio);
   if (C.S.papel !== 'dono' || C.S.pvFora) return false;
   let d = await ler(C, mp);
   if (!d) { C.S.pvFora = true; return false; }
   if (!el.isConnected) return true;
   css();
+  el.innerHTML = '<section class="card" style="margin-bottom:16px"></section>'; el = el.firstElementChild;
   const { esc, brl, toast } = C, erro = x => toast('Não foi possível concluir: ' + x.message);
   let fora = false;
-  const sair = () => { fora = true; clearInterval(relogio); verCentral(); };
+  const sair = () => { fora = true; clearInterval(relogio); el.remove(); aoFechar(); };
 
   const fim = async () => {
     clearInterval(relogio);
@@ -127,16 +131,16 @@ export async function primeiraVenda(C, el, { mp, verCentral }) {
     if (!el.isConnected) return;
     el.innerHTML = `${topo(4, 4)}<div class="pv-fim"><span class="pv-n">${OK}</span><div><b>${teste ? 'Venda teste' : 'Primeira venda'} de ${brl(d.venda.total)} recebida</b><p class="mu sm">${volta ? 'O modo teste foi desligado e o produto voltou ao estoque. Para cobrar de verdade, falta conectar o pagamento.' : 'O caminho do produto até o Painel está funcionando.'}</p></div><button class="btn sm pri" data-seguir>Ver o que falta</button></div>`;
     el.querySelector('[data-seguir]').onclick = sair;
-    C.contarAcoes?.(0);
   };
 
   const pintar = () => {
     if (d.venda) return fim();
     const L = passos(C, d), agora = L.findIndex(x => !x.ok), n = L.filter(x => x.ok).length;
-    el.innerHTML = `${topo(n, L.length)}<p class="mu sm" style="margin-top:4px">Quatro passos para ver a loja vendendo. Cada um se marca sozinho quando fica pronto.</p>
-      <ol class="pv-l">${L.map((x, i) => `<li class="${x.ok ? 'ok' : i === agora ? 'agora' : ''}"${i === agora ? ' aria-current="step"' : ''}><span class="pv-n">${x.ok ? OK : i + 1}</span><div class="pv-t"><b>${x.t}</b><p>${x.ok ? x.feito : x.p}</p></div>${i === agora ? `<div class="pv-a">${x.a}</div>` : ''}</li>`).join('')}</ol>
-      <div class="pv-pe">${d.teste && !d.demo ? '<span class="pill warn">Modo teste ligado</span><button class="lnk" data-pv="desligar">Desligar</button>' : ''}<button class="lnk" data-pv="central">Ver os avisos do sistema</button></div>`;
-    C.contarAcoes?.(L.length - n);
+    const x = L[agora];
+    el.innerHTML = `${topo(n, L.length)}
+      <ol class="pv-l">${L.map((y, i) => `<li class="${y.ok ? 'ok' : i === agora ? 'agora' : ''}"${i === agora ? ' aria-current="step"' : ''}><span class="pv-n">${y.ok ? OK : i + 1}</span><b>${y.c}</b>${y.ok ? `<p>${y.feito}</p>` : ''}</li>`).join('')}</ol>
+      <div class="pv-d"><div class="pv-t"><b>${x.t}</b><p>${x.p}</p></div><div class="pv-a">${x.a}</div></div>
+      ${d.teste && !d.demo ? '<div class="pv-pe"><span class="pill warn">Modo teste ligado</span><button class="lnk" data-pv="desligar">Desligar</button></div>' : ''}`;
     const on = (k, f) => el.querySelectorAll(`[data-pv="${k}"]`).forEach(b => { b[b.tagName === 'FORM' ? 'onsubmit' : 'onclick'] = async e => {
       e.preventDefault(); const bt = b.tagName === 'FORM' ? b.querySelector('button') : b; bt.disabled = true;
       try { await f(b); } catch (x) { erro(x); } bt.disabled = false; }; });
@@ -151,7 +155,6 @@ export async function primeiraVenda(C, el, { mp, verCentral }) {
     on('caixa', async () => { if (!d.mp && !d.demo && !d.teste) { await modoTeste(C, d.loja.id, true); await reler(); } await C.gerarCodigo(); });
     on('teste', async () => { await modoTeste(C, d.loja.id, true); await reler(); });
     on('desligar', async () => { await modoTeste(C, d.loja.id, false); await reler(); });
-    on('central', async () => sair()); // volta ao abrir o Início de novo
   };
   pintar();
 
