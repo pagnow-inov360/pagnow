@@ -50,6 +50,7 @@ const TELAS = [
   [/minimo|maximo|min e max|minmax/, 'mm', 'Mínimo e máximo'],
   [/pedidos? (feitos?|a caminho)|pedido atrasado/, 'ped', 'Pedidos feitos'],
   [/fornecedor/, 'forn', 'Fornecedores'],
+  [/acesso (ao|do) painel|(convidar|convite|novo|outro).*(dono|gerente|socio)|usuario/, 'eqac', 'Equipe › Acesso ao Painel'],
   [/colaborador|funcionario|equipe|abastecedor|convite/, 'eq', 'Equipe'],
   [/conferencia|amostra|contagem|inventario/, 'camo', 'Conferências por amostragem'],
   [/moviment|perda|vencid|avariad|consumo/, 'mov', 'Movimentações'],

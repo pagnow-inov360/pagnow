@@ -103,7 +103,7 @@ Mapa do menu (dez/2026). As seções abaixo detalham cada tela; o caminho certo 
 - **Início** · **Inteligência** (botão **IA externa** dentro dela) · **Financeiro** (abas **Resultado** e **Contas a pagar**)
 - **Comprar e abastecer:** **Compras** (abas Lista de compras e Pedidos feitos) · **Entrada de notas** · **Abastecimento** · **Estoque** (abas Saldos, Mínimo e máximo, Movimentações) · **Agenda e rota**
 - **Vender:** **Vendas** (abas Resumo do dia, Conferir com vídeo, Vídeos de segurança) · **Caixas e segurança** (abas Aparelhos e Segurança) · **Prevenção** (abas Alertas de desvio, Enviar vídeos e Câmeras: em Câmeras cadastra cada câmera e marca na imagem o que é fora da loja e a área de produtos; em Enviar vídeos manda no fim do dia os vídeos baixados do app Mibo, que o navegador analisa (hora gravada na imagem, pessoa, área de produtos, IA conta itens); opcional: Frigate num computador da loja; cada visita é cruzada com as vendas e quem sai sem compra aprovada vira alerta com vídeo de 7 dias; sem reconhecimento facial) · **App do cliente** (abas Lojas e clientes, Anúncios)
-- **Cadastros:** **Produtos** (abas Produtos e Importar e organizar) · **Portfólios** · **Fornecedores** · **Equipe** (abas Colaboradores e Abastecedores)
+- **Cadastros:** **Produtos** (abas Produtos e Importar e organizar) · **Portfólios** · **Fornecedores** · **Equipe** (abas Colaboradores, Abastecedores e Acesso ao Painel)
 - **Ajustes:** **Configurações** (abas Empresa e marca, Pagamento, Nota fiscal, Câmera e LGPD, Preço, Avisos e IA)
 - O tema do Painel (claro, médio, escuro) fica no pé do menu, junto do nome da empresa e do botão Sair.
 
@@ -146,6 +146,7 @@ Tudo o que o app do abastecedor registra. Abas:
 - **Consumo a descontar:** o que colaboradores consumiram (preço da loja com o desconto de cada um). **Marcar como descontado** quando descontar na folha ou receber; "Desmarcar o último".
 - **Colaboradores:** cadastro (nome, função, loja, telefone, documento, **desconto de 0 a 100%** no consumo, ativo/inativo). **Preencher com a Inteligência** sugere quem já registra no app e não está na lista.
 - **Abastecedores:** link do app (copiar/abrir), **Gerar convite** (uso único, 7 dias; a pessoa só vê estoque e movimentação) e a lista "Quem abastece", com a chave **Gera a lista no celular** por pessoa.
+- **Acesso ao Painel** (Cadastros › Equipe › Acesso ao Painel; só o(a) dono(a)): convidar outro(a) dono(a), sócio(a) ou gerente. **Convidar dono(a) ou gerente** › nome › escolher **Dono(a)** ou **Gerente** › **Gerar convite** › **Enviar no WhatsApp** (uso único, 7 dias). A pessoa abre o link, digita o e-mail dela (que ainda não tenha login no PagNow) e cria a senha. Na mesma tela: cancelar convite, **Tirar acesso** e **Devolver acesso**. A empresa nunca fica sem dono(a): para trocar, convide a nova pessoa, espere ela entrar e só então tire o acesso antigo. Cadastrar em Colaboradores não dá acesso ao sistema.
 
 ### Conferências (por amostragem)
 Pedido para contar alguns produtos de uma loja, sem contar a loja inteira. **Pedir conferência:** loja, quais produtos (**Maior risco**, **Sorteados**, **Mais vendidos**, **Maior valor** ou **Eu escolho**), quantos (1 a 100), prazo e recado; **Preencher com a Inteligência** sugere a loja que mais precisa. O pedido aparece no início do app do abastecedor de quem atende a loja. A contagem é às cegas: o app não mostra o saldo do sistema. Quando a contagem chega, **Ver** mostra sistema, contado, diferença e valor. O estoque só muda em **Acertar estoque** (escolhe o motivo do que falta: vira quebra; o que sobra entra como contagem; os dois se desfazem em Movimentações). **Cancelar pedido** vale enquanto espera a contagem. Filtros por situação, loja e busca; ordenar por prazo ou maior falta.
@@ -742,7 +743,7 @@ A loja não libera compra no app para este cliente agora. → Pagar no caixa da 
 → Olhar o spam; aguardar 1 minuto entre pedidos; conferir o e-mail. Persistindo: escalar.
 
 **"Este login não tem acesso de dono ou gerente"**
-O login não é dono/gerente desta empresa (ou é de abastecedor). → Abastecedor usa o app do abastecedor. Dono pedindo acesso para alguém: escalar (convites de gerente são gerados pela equipe PagNow).
+O login não é dono/gerente desta empresa (ou é de abastecedor). → Abastecedor usa o app do abastecedor. Dono pedindo acesso para alguém: ele mesmo convida em Cadastros › Equipe › **Acesso ao Painel**.
 
 **"Atualizar notas" não traz a nota**
 A SEFAZ libera nova busca só depois de 15 min a 1 h; a nota pode estar "Aguardando XML". → Esperar, ou buscar pela chave de acesso, ou arrastar o XML. Nota antiga fora do prazo: pedir o XML ao fornecedor.
