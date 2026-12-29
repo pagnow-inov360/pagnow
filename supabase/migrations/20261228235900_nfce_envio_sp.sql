@@ -20,8 +20,8 @@ begin
     perform extensions.http_set_curlopt('CURLOPT_SSLKEY_BLOB', p_chave);
     perform extensions.http_set_curlopt('CURLOPT_CONNECTTIMEOUT', '8');
     perform extensions.http_set_curlopt('CURLOPT_TIMEOUT', '20');
-    -- não deixa a conexão (já com o certificado de uma empresa) aberta para a próxima chamada
-    perform extensions.http_set_curlopt('CURLOPT_FORBID_REUSE', '1');
+    -- a conexão fecha a cada chamada (a extensão só mantém aberta com http.keepalive ligado): nunca passa de uma empresa a outra
+    perform set_config('http.keepalive', 'off', true);
     r := extensions.http(('POST', p_url, null, p_tipo, p_corpo)::extensions.http_request);
   exception when others then
     v_erro := sqlerrm;

@@ -11,6 +11,7 @@ import {
   envEvento, infEventoCancelamento, loteAutorizacao, lerRetorno, montarInfNFe, montarNFe, qrCodeV2, so, soap,
   type IbsCbs, type Item, type Pagamento,
 } from "../_shared/nfce.ts";
+import { postar } from "../_shared/tls/cliente.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -115,13 +116,11 @@ async function enviar(emp: string, url: string, servico: string, corpo: string, 
     if ((status < 200 || status > 299) && !t.includes("cStat")) throw new Error(`SEFAZ respondeu HTTP ${status}: ${t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 200)}`);
     return t;
   };
-  // SP pede o certificado no meio da conexão (renegociação do TLS), que o Deno não faz: vai pelo banco (nfce_enviar_sp)
+  // SP pede o certificado no meio da conexão (renegociação do TLS), que o Deno não faz: vai pelo mbedTLS (_shared/tls)
   if (new URL(url).hostname.endsWith("nfce.fazenda.sp.gov.br")) {
     const { cert } = await credencial(emp);
-    const { data, error } = await db.rpc("nfce_enviar_sp", { p_url: url, p_tipo: tipo, p_corpo: env, p_cert: cert.certPem, p_chave: cert.keyPem });
-    if (error) throw new Error(error.message);
-    const x = Array.isArray(data) ? data[0] : data;
-    return conferir(Number(x?.status ?? 0), String(x?.conteudo ?? ""));
+    const r = await postar({ url, tipo, corpo: env, cert: cert.certPem, chave: cert.keyPem, ca: await raizesIcp() });
+    return conferir(r.status, r.texto);
   }
   const ir = async (cli: Deno.HttpClient) => {
     const r = await fetch(url, {
