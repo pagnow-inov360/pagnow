@@ -11,6 +11,7 @@ import {
   envEvento, infEventoCancelamento, loteAutorizacao, lerRetorno, montarInfNFe, montarNFe, qrCodeV2, so, soap,
   type IbsCbs, type Item, type Pagamento,
 } from "../_shared/nfce.ts";
+import { postar } from "../_shared/tls/cliente.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -110,15 +111,24 @@ async function credencial(emp: string, forcarCa = false) {
 // envia um SOAP à SEFAZ; se o TLS reclamar da cadeia do servidor, tenta de novo com as raízes da ICP-Brasil
 async function enviar(emp: string, url: string, servico: string, corpo: string, acaoSoap: string) {
   const env = soap(servico, corpo);
+  const tipo = `application/soap+xml; charset=utf-8; action="http://www.portalfiscal.inf.br/nfe/wsdl/${servico}/${acaoSoap}"`;
+  const conferir = (status: number, t: string) => {
+    if ((status < 200 || status > 299) && !t.includes("cStat")) throw new Error(`SEFAZ respondeu HTTP ${status}: ${t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 200)}`);
+    return t;
+  };
+  // SP pede o certificado no meio da conexão (renegociação do TLS), que o Deno não faz: vai pelo mbedTLS (_shared/tls)
+  if (new URL(url).hostname.endsWith("nfce.fazenda.sp.gov.br")) {
+    const { cert } = await credencial(emp);
+    const r = await postar({ url, tipo, corpo: env, cert: cert.certPem, chave: cert.keyPem, ca: await raizesIcp() });
+    return conferir(r.status, r.texto);
+  }
   const ir = async (cli: Deno.HttpClient) => {
     const r = await fetch(url, {
       method: "POST", client: cli, signal: AbortSignal.timeout(30_000),
-      headers: { "Content-Type": `application/soap+xml; charset=utf-8; action="http://www.portalfiscal.inf.br/nfe/wsdl/${servico}/${acaoSoap}"` },
+      headers: { "Content-Type": tipo },
       body: env,
     } as RequestInit);
-    const t = await r.text();
-    if (!r.ok && !t.includes("cStat")) throw new Error(`SEFAZ respondeu HTTP ${r.status}: ${t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 200)}`);
-    return t;
+    return conferir(r.status, await r.text());
   };
   let c = await credencial(emp);
   try { return await ir(c.client); } catch (e) {
