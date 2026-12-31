@@ -84,7 +84,7 @@ const TELAS = {
   contratos: ['Contratos', ic('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 14h8M8 18h5"/>'), () => import('./contratos.js?v=8').then(m => m.telaContratos)],
   assinaturas: ['Assinaturas', ic('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>'), () => import('./assinaturas.js?v=2').then(m => m.telaAssinaturas)],
   clientes: ['Clientes', ic('<path d="M4 10v10h16V10M2 10l2.5-6h15L22 10z"/><path d="M9 20v-5h6v5"/>'), () => import('./clientes.js?v=6').then(m => m.telaClientes), 'Atender'],
-  suporte: ['Suporte', ic('<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/>'), () => import('./suporte.js?v=2').then(m => m.telaSuporte)],
+  suporte: ['Suporte', ic('<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/>'), () => import('./suporte.js?v=3').then(m => m.telaSuporte)],
   kits: ['Kits de fábrica', ic('<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>'), () => import('./kits.js?v=1').then(m => m.telaKits)],
   config: ['Cobrança e preço', ic('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'), () => import('./assinaturas.js?v=2').then(m => m.telaConfig), 'Ajustar'],
 };

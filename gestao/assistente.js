@@ -109,7 +109,7 @@ const CORPOS = {
       <div class="g2"><label class="f">CNPJ<div class="row" style="flex-wrap:nowrap"><input name="cnpj" inputmode="numeric" value="${esc(fmtCnpj(e.cnpj))}" ${temCnpj ? 'readonly' : ''} placeholder="00.000.000/0000-00">${temCnpj ? '' : '<button type="button" class="btn sm" id="wzCnpj" style="white-space:nowrap">Buscar dados</button>'}</div></label>
       <label class="f">Responsável<input name="resp" value="${esc(W.ob.responsavel || '')}" placeholder="Nome de quem cuida da loja"></label></div>
       <div class="g2"><label class="f">Razão social<input name="razao" value="${esc(e.razao_social || '')}"></label><label class="f">Nome que aparece no caixa<input name="nome" value="${esc(e.nome_exibicao || '')}" placeholder="Ex.: Mercadinho Bela Vista"></label></div>
-      <div class="g2"><label class="f">Nome da loja<input name="loja" value="${esc(loja?.nome || '')}" placeholder="Ex.: Condomínio Benvinda"></label><label class="f">Endereço da loja<input name="end" value="${esc(W.end || '')}" placeholder="Rua, número, bairro, cidade"></label></div>
+      <div class="g2"><label class="f">Nome da loja<input name="loja" value="${esc(loja?.nome || '')}" placeholder="Ex.: Condomínio Jardins"></label><label class="f">Endereço da loja<input name="end" value="${esc(W.end || '')}" placeholder="Rua, número, bairro, cidade"></label></div>
       <input type="hidden" name="uf" value="${esc(e.uf || '')}">
       <p class="erro" id="wzErr"></p>${dono ? '' : '<p class="mu sm">Só o(a) dono(a) pode mudar estes dados.</p>'}
       ${temCnpj ? '<p class="mu sm">O CNPJ não muda por aqui porque as notas fiscais já saem com ele. Para trocar, fale com o suporte PagNow.</p>' : ''}</form>`;

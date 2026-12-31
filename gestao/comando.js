@@ -52,6 +52,7 @@ const TELAS = [
   [/fornecedor/, 'forn', 'Fornecedores'],
   [/acesso (ao|do) painel|(convidar|convite|novo|outro).*(dono|gerente|socio)|usuario/, 'eqac', 'Equipe › Acesso ao Painel'],
   [/colaborador|funcionario|equipe|abastecedor|convite/, 'eq', 'Equipe'],
+  [/manual|tutorial|passo a passo/, 'man', 'Manual'],
   [/conferencia|amostra|contagem|inventario/, 'camo', 'Conferências por amostragem'],
   [/moviment|perda|vencid|avariad|consumo/, 'mov', 'Movimentações'],
   [/desvio|prevencao|furto|alerta de camera/, 'prev', 'Prevenção › Alertas de desvio'],
@@ -69,15 +70,16 @@ const TELAS = [
   [/config|mercado pago|maquininha|certificado|nfc-?e|nota do consumidor|markup|regra de preco|lgpd|cartaz/, 'cfg', 'Configurações'],
   [/produto|cadastro|catalogo|foto|ncm|preco/, 'prod', 'Produtos']
 ];
-const EXEMPLOS = [
+// {loja} vira o nome da primeira loja da própria empresa
+const EXEMPLOS_BASE = [
   'mudar o preço da coca lata para 5,90',
-  'preço do bis xtra na Benvinda para 3,49',
+  'preço do bis xtra na {loja} para 3,49',
   'quanto custa o guaraná 2l',
   'vendas de hoje',
-  'vendas de ontem na Benvinda',
+  'vendas de ontem na {loja}',
   'vendas da semana',
   'estoque da heineken',
-  'o que repor na Benvinda',
+  'o que repor na {loja}',
   'desativar o produto pão de forma',
   'produtos sem foto',
   'produtos com margem abaixo de 25%',
@@ -88,6 +90,7 @@ const EXEMPLOS = [
   'configurar minha loja',
   'primeiros passos'
 ];
+const exemplos = () => EXEMPLOS_BASE.map(e => e.replace('{loja}', C.lojas()[0]?.nome || 'loja'));
 
 function entender(txt) {
   const n = limpa(txt);
@@ -177,11 +180,11 @@ const nomeLoja = id => C.S.locais.find(l => l.id === id)?.nome || '—';
 
 const ACOES = {
   ajuda(it, R) {
-    R.innerHTML = cartao('Peça do seu jeito', `<p class="mu sm">Escreva o que precisa, como falaria com alguém da loja. Alguns exemplos:</p><div class="cmdchips">${EXEMPLOS.map(e => `<button class="cmdchip" data-ex="${C.esc(e)}">${C.esc(e)}</button>`).join('')}</div>`);
+    R.innerHTML = cartao('Peça do seu jeito', `<p class="mu sm">Escreva o que precisa, como falaria com alguém da loja. Alguns exemplos:</p><div class="cmdchips">${exemplos().map(e => `<button class="cmdchip" data-ex="${C.esc(e)}">${C.esc(e)}</button>`).join('')}</div>`);
     ligarEx(R);
   },
   nao(it, R) {
-    const qs = palavras(it.texto), perto = EXEMPLOS.map(e => ({ e, s: palavras(e).filter(w => qs.some(q => w.startsWith(q.slice(0, 4)))).length })).filter(x => x.s).sort((a, b) => b.s - a.s).slice(0, 4).map(x => x.e);
+    const qs = palavras(it.texto), perto = exemplos().map(e => ({ e, s: palavras(e).filter(w => qs.some(q => w.startsWith(q.slice(0, 4)))).length })).filter(x => x.s).sort((a, b) => b.s - a.s).slice(0, 4).map(x => x.e);
     R.innerHTML = cartao('Não entendi esse pedido', `<p class="mu sm">Tente escrever de outro jeito${perto.length ? ', por exemplo:' : '. Veja exemplos em "ajuda".'}</p>${perto.length ? `<div class="cmdchips">${perto.map(e => `<button class="cmdchip" data-ex="${C.esc(e)}">${C.esc(e)}</button>`).join('')}</div>` : ''}`, `<button class="btn sm" data-ex="ajuda">Ver o que sei fazer</button>`);
     ligarEx(R);
   },

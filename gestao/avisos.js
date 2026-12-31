@@ -86,7 +86,7 @@ async function montar(C, cfg) {
   }
   if (cfg.tipos.vencimentos) {
     try {
-      const m = await import('./contas.js?v=2'), a = await m.avisosContas(C);
+      const m = await import('./contas.js?v=4'), a = await m.avisosContas(C);
       if (a) {
         if (a.vencidas) out.push({ id: 'cp-venc', tipo: 'vencimentos', nivel: 'bad', titulo: `${a.vencidas} ${a.vencidas === 1 ? 'conta vencida' : 'contas vencidas'}`, texto: `${C.brl(a.vencidasValor)} em atraso. Pague ou marque como paga.`, tela: 'cp' });
         if (a.proximas) out.push({ id: 'cp-prox', tipo: 'vencimentos', nivel: a.hoje ? 'warn' : 'info', titulo: a.hoje ? `${a.hoje} ${a.hoje === 1 ? 'conta vence' : 'contas vencem'} hoje` : `${a.proximas} ${a.proximas === 1 ? 'conta vence' : 'contas vencem'} em até 3 dias`, texto: `${C.brl(a.proximasValor)} nos próximos dias.`, tela: 'cp' });
@@ -95,7 +95,7 @@ async function montar(C, cfg) {
   }
   if (cfg.tipos.estrategico || cfg.tipos.abastecimento) {
     try {
-      const m = await import('./inteligencia.js?v=41'), { A, ins } = await m.analiseParaAvisos(C);
+      const m = await import('./inteligencia.js?v=42'), { A, ins } = await m.analiseParaAvisos(C);
       const R = A.resumo, abs = A.itensLoja.filter(x => x.levar > 0 && x.status !== 'parado').length;
       if (cfg.tipos.estrategico) for (const x of ins.filter(x => x.tipo !== 'compra').slice(0, 4)) out.push({ id: 'ig-' + x.titulo, tipo: 'estrategico', nivel: x.nivel, titulo: x.titulo, texto: x.texto, tela: 'int' });
       if (cfg.tipos.abastecimento && (abs || R.compraItens)) out.push({ id: 'ig-abs-' + abs + '-' + R.compraItens, tipo: 'abastecimento', nivel: R.compraUrgente ? 'warn' : 'info', titulo: 'Abastecimento e compras', texto: `${abs ? `${abs} produtos para levar às lojas` : ''}${abs && R.compraItens ? ' e ' : ''}${R.compraItens ? `pedido de compra de ${C.brl(Math.round(R.compraValor))}${R.compraUrgente ? ` (${R.compraUrgente} urgentes)` : ''}` : ''}.`, tela: abs ? 'abs' : 'comp' });

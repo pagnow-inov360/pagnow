@@ -3,7 +3,7 @@ import { fuso, hojeNoFuso, inicioDoDia } from './fuso.js?v=1';
 // Os números vêm do banco (rpc inteligencia_base) e as contas ficam no motor (inteligencia-motor.js), sem IA externa.
 
 import { analisar, insights, quandoTxt, ritmoTxt, CFG_PADRAO } from './inteligencia-motor.js?v=14';
-import { montarDiario, metas, vigilancia, plano, conversar, pedidoItens, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=14';
+import { montarDiario, metas, vigilancia, plano, conversar, pedidoItens, diaDe, AREAS, SUGESTOES, fraseCompra, qtdCompra } from './inteligencia-comando.js?v=15';
 import { lerAgenda, temAgendaCompra, janelaLoja, diaTxt, conciliarPedidos, situacaoPedido, dataDe, salvarLogistica, novoId, isoDe, chegada, EMB, embNome, embPadrao, sugerirEmbalagens, qtdNoFornecedor, fatorDaNota, raizCnpj } from './logistica-agenda.js?v=5';
 import { iaDisponivel, perguntarIA } from './inteligencia-ia.js?v=2';
 import { pacoteDados } from './inteligencia-ia.js?v=2';
@@ -12,7 +12,7 @@ import { carregarAjuda, responderAjuda, PEDE_AJUDA } from './ajuda-local.js?v=1'
 
 // listas para executar moram em telas próprias do menu Mercadoria (abrem pela mesma análise)
 // a IA externa (ChatGPT ou Claude), quando conectada: análises prontas dentro de cada tela
-const iaX = () => import('./ia-externa.js?v=7');
+const iaX = () => import('./ia-externa.js?v=8');
 const IA_CHIPS = ['resumo', 'comparar', 'demanda', 'preco', 'vencer', 'mes', 'planograma', 'alerta'];
 const TELA_DE = { abs: 'abs', compra: 'comp', minmax: 'mm', seg: 'seg' };
 const AREAS2 = { ...AREAS, sis: 'Sistema e fiscal' };
@@ -457,7 +457,7 @@ async function carregarOperacao(C, hoje) {
     seguro(sb.from('dispositivos').select('id,nome,local_id,ultimo_sinal').eq('empresa_id', e).eq('ativo', true).then(r => r.data || [])),
     seguro(pag(() => sb.from('eventos_seguranca').select('local_id,dispositivo_id,tipo,ocorrido_em').eq('empresa_id', e).gte('ocorrido_em', new Date(Date.now() - 31 * 864e5).toISOString()).order('ocorrido_em'))),
     seguro(sb.from('contingencias').select('id,local_id,inicio,fim').eq('empresa_id', e).is('fim', null).then(r => r.data || [])),
-    seguro(import('./contas.js?v=2').then(m => m.avisosContas(C))),
+    seguro(import('./contas.js?v=4').then(m => m.avisosContas(C))),
     seguro(sb.from('nfe_recebidas').select('id', { count: 'exact', head: true }).eq('empresa_id', e).eq('status', 'xml').then(r => r.count || 0)),
     seguro(import('./movimentos.js?v=12').then(m => Promise.all([m.resumoMovimentos(C, 30), m.resumoMovimentos(C, 90)]))),
   ]);
@@ -641,7 +641,7 @@ function desenhar(C) {
   // os avisos sobre os dados viram uma linha só (o detalhe abre se quiser)
   const resumoAviso = !R.lojasComDados ? aviso[0] : R.incerto.length ? `Previsão aproximada em ${R.incerto.length} ${R.incerto.length === 1 ? 'loja' : 'lojas'}: estoque ainda não conferido pelo PagNow.` : aviso.length ? 'Alguns dados ainda vêm do sistema antigo.' : '';
 
-  $('#igCorpo').innerHTML = `<form class="ig-ask" id="igAsk" autocomplete="off">${svg('ask', 20)}<input id="igQ" placeholder="Pergunte ou peça: o que falta no Benvinda? inativar coca lata…" aria-label="Pergunte à inteligência" enterkeyhint="send"><button type="button" class="ig-ib" id="igFala" title="Responder falando" aria-pressed="${G.falar ? 'true' : 'false'}">${svg(G.falar ? 'som' : 'mudo', 18)}</button>${iaDisponivel(G.intel) ? `<button type="button" class="ig-ia-b${usarIA() ? ' on' : ''}" id="igIA" title="Responder com IA (cruza todos os dados)" aria-pressed="${usarIA()}">IA</button>` : ''}<button type="button" class="ig-ib" id="igMic" title="Conversar por voz">${svg('mic', 18)}</button><button class="btn sm pri" type="submit">Perguntar</button></form>
+  $('#igCorpo').innerHTML = `<form class="ig-ask" id="igAsk" autocomplete="off">${svg('ask', 20)}<input id="igQ" placeholder="Pergunte ou peça: o que falta na loja? inativar coca lata…" aria-label="Pergunte à inteligência" enterkeyhint="send"><button type="button" class="ig-ib" id="igFala" title="Responder falando" aria-pressed="${G.falar ? 'true' : 'false'}">${svg(G.falar ? 'som' : 'mudo', 18)}</button>${iaDisponivel(G.intel) ? `<button type="button" class="ig-ia-b${usarIA() ? ' on' : ''}" id="igIA" title="Responder com IA (cruza todos os dados)" aria-pressed="${usarIA()}">IA</button>` : ''}<button type="button" class="ig-ib" id="igMic" title="Conversar por voz">${svg('mic', 18)}</button><button class="btn sm pri" type="submit">Perguntar</button></form>
     <div class="ig-chips" id="igChips">${SUGESTOES.map(t => `<button type="button">${esc(t)}</button>`).join('')}</div>
     ${iaDisponivel(G.intel) ? `<div class="ig-chips ig-chips-ia" id="igChipsIA"><span>${svg('ia', 14)}Com IA</span>${IA_CHIPS.map(k => `<button type="button" data-iax="${k}">…</button>`).join('')}</div><div id="igIAx"></div>` : ''}<div id="igResp"></div>
     ${resumoAviso ? `<details class="ig-dq"><summary>${svg('bad', 16)}${esc(resumoAviso)} <span>Ver por quê</span></summary>${aviso.map(t => `<p>${esc(t)}</p>`).join('')}</details>` : ''}
@@ -1603,7 +1603,7 @@ async function abaCompraForn(C) {
   };
   $('#igGerar').onclick = gerar;
   const cf = $('#igCadForn');
-  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=21'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
+  if (cf) cf.onclick = async () => { try { const m = await import('./logistica.js?v=22'); await m.cadastrarFornecedoresDasNotas(C, async () => { G.fb = null; G.ag = lerAgenda((await C.sb.from('empresas').select('inteligencia').eq('id', C.S.emp.id).maybeSingle()).data?.inteligencia || {}); if (G.compraModo === 'forn') abaCompraForn(C); }); } catch (e) { C.toast('Não foi possível abrir: ' + e.message); } };
   // orçamento: produtos com mais de um fornecedor nas notas e sem escolha; uma cotação por fornecedor
   const orc = $('#igOrc');
   if (orc) orc.onclick = () => {
