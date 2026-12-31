@@ -599,7 +599,7 @@ Caixa de pergunta no topo da Inteligência. Aceita texto ou **voz** ("Conversar 
 
 - Dúvida de uso: comece com "como", "onde" ou "não consigo". Exemplos: "como estorno uma venda?", "onde ligo a maquininha no caixa?", "não consigo entrar no Painel".
 - A resposta mostra o trecho do manual e botões "Ajuda: …" com assuntos parecidos.
-- Pergunta de números: cite a loja e o período ("quanto vendeu ontem na Tríade?").
+- Pergunta de números: cite a loja e o período ("quanto vendeu ontem na Loja Centro?").
 
 **IA externa (opcional):** o(a) dono(a) pode conectar a própria conta de IA em Inteligência › IA externa. Sem a conexão, tudo funciona normalmente sem IA.
 
@@ -881,3 +881,7 @@ O(a) **dono(a)** entra no Painel com e-mail, senha e o código de 6 números do 
 ## Suporte rápido (WhatsApp)
 
 O botão **Suporte rápido** fica no canto de baixo, à direita, em todas as telas do Painel. Ele abre a conversa com o suporte PagNow no WhatsApp, 24 horas. Para o suporte ver os dados da empresa, o número precisa estar em Configurações › Suporte › Contatos do suporte.
+
+## Manual ilustrado (Ajuda › Manual)
+
+O Painel tem um manual com a tela de cada passo. Abra **Ajuda › Manual** no menu. Dá para buscar por palavra, filtrar por parte do sistema (Painel, Caixa, App do cliente, Abastecedor, Vendedor e Problemas) e tocar em **Abrir esta tela** para ir direto ao lugar. O mesmo manual abre no celular em app.pagnow.com.br/manual/.

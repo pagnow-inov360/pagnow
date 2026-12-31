@@ -386,13 +386,13 @@ const modal=h=>{$('#mbox').innerHTML=h;$('#modal').classList.add('on')};
 const fechar=()=>{$('#modal').classList.remove('on','wide','cmdmodal')};
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))fechar()});
 const bonito=n=>String(n||'').toLowerCase().replace(/(^|[\s\-(\/])([a-zà-ú])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\b(\d+)\s?(ml|g|kg|l|un)\b/gi,(m,a,b)=>a+b.toLowerCase());
-const ICON={qr:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3M21 14v.01M17 21h4v-4M14 18v3"/></svg>',nf:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
+const ICON={man:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 3.500 4.500v14c3.500 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2v-14c-3.500 0-6.500.5-8.500 2z"/><path d="M12 6.500v14"/></svg>',qr:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3M21 14v.01M17 21h4v-4M14 18v3"/></svg>',nf:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
  pf:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
  cfg:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
  up:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'};
 
 // ---------- estado ----------
-const TELAS=['ini','ag','int','iae','iac','iat','comp','ped','nf','abs','est','mov','qb','camo','venc','mm','log','vend','vconf','cup','promo','fin','rec','cp','prod','etq','pf','forn','eq','eqab','eqac','cx','seg','prev','pvid','cam','rbl','app','ads','vid','cfg'];
+const TELAS=['ini','ag','int','iae','iac','iat','comp','ped','nf','abs','est','mov','qb','camo','venc','mm','log','vend','vconf','cup','promo','fin','rec','cp','prod','etq','pf','forn','eq','eqab','eqac','cx','seg','prev','pvid','cam','rbl','app','ads','vid','cfg','man'];
 // Menu pela ordem do dia (01/12): cada item do menu pode ter abas que abrem telas já existentes.
 // GRUPOS: item do menu -> abas [tela, nome]. VISTAS: recorte de telas com abas internas (Logística e Movimentações).
 const GRUPOS={comp:[['comp','Lista de compras'],['ped','Pedidos feitos']],est:[['est','Saldos'],['mm','Mínimo e máximo'],['mov','Movimentações'],['qb','Quebras'],['camo','Conferências'],['venc','Vencimentos']],vend:[['vend','Resumo do dia'],['vconf','Conferir com vídeo'],['vid','Vídeos de segurança']],promo:[['promo','Promoções'],['cup','Cupons de desconto']],fin:[['fin','Resultado'],['rec','Recebíveis'],['cp','Contas a pagar']],cx:[['cx','Aparelhos'],['seg','Segurança']],prev:[['prev','Alertas de desvio'],['rbl','Bloqueio facial'],['pvid','Enviar vídeos'],['cam','Câmeras']],app:[['app','Lojas e clientes'],['iat','Atendente']],prod:[['prod','Produtos'],['etq','Etiquetas'],['ag','Importar e organizar'],['iac','Organizar com IA']],eq:[['eq','Colaboradores'],['eqab','Abastecedores'],['eqac','Acesso ao Painel']]};
@@ -405,7 +405,7 @@ const VISTAS={log:{abas:['agenda','rota','enderecos'],h1:'Agenda e rota',p:'Dias
  qb:{abas:['qb'],h1:'Quebras de estoque',p:'Produto que sumiu da loja sem passar no caixa: furto, consumo sem registro ou erro de contagem. Cada quebra baixa o saldo, entra como perda pelo custo e pode ser desfeita.'},
  eq:{abas:['col'],h1:'Equipe',p:'Quem trabalha com você e o desconto de cada um no consumo.'},
  eqab:{abas:['abs'],h1:'Equipe',p:'Quem abastece as lojas: link do app, convites e quem pode montar a lista no celular.'}};
-const INT_V='41';
+const INT_V='42';
 // fator de compra pela unidade da nota (CX010, FD12…) e código de embalagem; carrega junto com o painel
 let LAG=null;import('./logistica-agenda.js?v=5').then(m=>LAG=m).catch(()=>{});
 const UN_LIKE=/^(U|UN|UND|UNID|UNIDADE|UNI|KG|KGS|G|GR|L|LT|ML|M|MT|M2|M3|PAR|PR)$/;
@@ -515,6 +515,8 @@ function shell(){$('#raiz').innerHTML=`<div class="app"><aside class="side"><img
   <button class="nav" data-t="eq"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>Equipe</button>
   <div class="navsec">Ajustes</div>
   <button class="nav" data-t="cfg">${ICON.cfg}Configurações</button>
+  <div class="navsec">Ajuda</div>
+  <button class="nav" data-t="man">${ICON.man}Manual</button>
   <div class="quem"><b style="color:var(--ink)">${esc(S.emp.nome_exibicao||S.emp.razao_social)}</b><br>${esc(S.user.email)} · ${S.papel==='dono'?'Dono(a)':'Gerente'}<br>${seletorTema()}<button class="btn sm" id="sair" style="margin-top:10px">Sair</button><p id="irPagNow" hidden style="margin-top:12px"><a href="../pagnow/" style="color:var(--ink)">Administração do PagNow</a></p></div></aside><div class="mainw"><nav class="gnav" id="gnav" aria-label="Abas" hidden></nav><div id="licbar"></div><main id="main"></main></div></div>`;
  montarAcordeao(); document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>navegar(b.dataset.t));$('#navCmd').onclick=()=>abrirCmd();avisosPainel();import('./suporte-rapido.js?v=1').then(m=>m.suporteRapido(ctxBeep())).catch(()=>{});$('#sair').onclick=async()=>{await sb.auth.signOut();location.reload()};render()}
 // Acordeão do menu: agrupa cada .navsec com os itens abaixo dele (até a próxima categoria). Categoria nova no markup entra sozinha.
@@ -533,19 +535,24 @@ function navegar(t){if(S.tela==='mm'&&t!=='mm'&&AB.ed.size){if(!confirmar('Há a
 function abasGrupo(){const el=$('#gnav');if(!el)return;const g=MENU_DE[S.tela],ts=g&&GRUPOS[g];el.hidden=!ts;if(!ts){el.innerHTML='';return}
  el.innerHTML=ts.map(([t,n])=>`<button type="button" data-g="${t}" class="${t===S.tela?'on':''}" ${t===S.tela?'aria-current="page"':''}>${n}</button>`).join('');
  el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{if(b.dataset.g!==S.tela)navegar(b.dataset.g)})}
-function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));acordeaoDaTela(m);abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,iac:telaIAC,iat:telaIAT,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,vconf:telaVend,cup:telaCup,promo:telaPromo,fin:telaFin,rec:telaRec,cp:telaCp,prod:telaProd,etq:telaEtq,est:telaEst,mov:telaMov,qb:telaMov,camo:telaCamo,venc:telaMov,eq:telaMov,eqab:telaMov,eqac:telaAcessos,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,prev:telaPrev,pvid:telaPrev,cam:telaPrev,rbl:telaPrev,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg})[S.tela]()}
+function render(){const m=MENU_DE[S.tela]||S.tela;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.t===m));acordeaoDaTela(m);abasGrupo();({ini:telaIni,ag:telaAg,int:telaInt,iae:telaIAE,iac:telaIAC,iat:telaIAT,comp:telaComp,ped:telaLog,abs:telaAbsLista,mm:telaMM,log:telaLog,vend:telaVend,vconf:telaVend,cup:telaCup,promo:telaPromo,fin:telaFin,rec:telaRec,cp:telaCp,prod:telaProd,etq:telaEtq,est:telaEst,mov:telaMov,qb:telaMov,camo:telaCamo,venc:telaMov,eq:telaMov,eqab:telaMov,eqac:telaAcessos,nf:telaNF,pf:telaPF,forn:telaLog,cx:telaCx,seg:telaSeg,prev:telaPrev,pvid:telaPrev,cam:telaPrev,rbl:telaPrev,app:telaApp,ads:telaAds,vid:telaVid,cfg:telaCfg,man:telaMan})[S.tela]()}
 
 // ---------- agente "Configurar minha loja" (arquivo próprio, carregado só quando abre a tela) ----------
 const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,fechar,bonito,lerNFe,grupoDe,precoSugerido,regra,lojas,carregar,render,
  ir:t=>ir(t),setFiltroProd:k=>{PR.filtroPend=k;PR.pag=0;if(LST.prod){LST.prod.chip=k;LST.prod.q=''}},setDiaVendas:d=>{VD.dia=d},setLocalEstoque:id=>{EST_LOCAL=id},setLojaAbs:id=>{ABS_LOJA=id},verSugestoesMM:()=>{AB.vista='sug'},contarAcoes:n=>{const e=$('#navAcoes');if(e){e.hidden=!n;e.textContent=n>99?'99+':n}},novoProduto:()=>prEditar(null),abrirProduto:async id=>{await prCarregarExtras();prEditar(id)},editarProduto:id=>prEditar(id),gerarCodigo,novaLoja,apiPag,apiNf,cartaoMp,cartaoNf,
- abrirAssistente:async e=>{const m=await import('./assistente.js?v=4');m.abrirAssistente(ctxBeep(),e)},resumoAssistente:async()=>{const m=await import('./assistente.js?v=3');return m.resumoAssistente(ctxBeep())}});
+ abrirAssistente:async e=>{const m=await import('./assistente.js?v=5');m.abrirAssistente(ctxBeep(),e)},resumoAssistente:async()=>{const m=await import('./assistente.js?v=5');return m.resumoAssistente(ctxBeep())}});
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
-async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=34');m.iniciarAvisos(ctxBeep())}catch(e){}
+async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=35');m.iniciarAvisos(ctxBeep())}catch(e){}
  setTimeout(()=>import('./backup.js?v=1').then(m=>m.backupPasta({...ctxBeep(),SB_URL})).catch(()=>{}),8000);
  setTimeout(()=>import('./imagens.js?v=1').then(m=>m.receber(ctxBeep())).catch(()=>{}),10000)}
 async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=8');if(S.tela!==t0)return;await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
-async function abrirCmd(t=''){try{const m=await import('./comando.js?v=7');m.abrirComando(ctxBeep(),t)}catch(e){toast('Não foi possível abrir: '+e.message)}}
+// Manual ilustrado: o mesmo de app.pagnow.com.br/manual/. O assunto aberto fica no histórico, para o botão voltar funcionar.
+async function telaMan(){const el=$('#main');el.innerHTML='<div id="telaManual"><p class="mu">Abrindo o manual…</p></div>';
+ try{const m=await import('../manual/manual.js?v=1');await m.estiloManual();const alvo=$('#telaManual');if(S.tela!=='man'||!alvo)return;
+  m.montarManual(alvo,{painel:true,toast,ir:navegar,ler:()=>history.state&&history.state.man||'',gravar:id=>history.pushState({man:id},'','#man')})}
+ catch(e){const alvo=$('#telaManual');if(alvo)alvo.innerHTML='<p class="mu">Não foi possível abrir o manual. Confira a internet e tente de novo.</p>'}}
+async function abrirCmd(t=''){try{const m=await import('./comando.js?v=16');m.abrirComando(ctxBeep(),t)}catch(e){toast('Não foi possível abrir: '+e.message)}}
 addEventListener('keydown',e=>{if(!S.emp||!$('#main'))return;const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k==='k'){e.preventDefault();abrirCmd()}else if(k==='/'&&!/input|textarea|select/i.test(document.activeElement?.tagName||'')&&!$('#modal').classList.contains('on')){e.preventDefault();abrirCmd()}});
 addEventListener('unhandledrejection',e=>{if($('#modal')?.classList.contains('cmdmodal'))toast(e.reason?.message||'Não deu certo')});
 
@@ -1295,7 +1302,7 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
   seguro(sb.from('avisos_estoque').select('produto_id',{count:'exact',head:true}).eq('empresa_id',e).is('avisado_em',null)),
   seguro(apiNf('status')),seguro(apiPag('status')),
   seguro(sb.from('nfce').select('status,criado_em').eq('empresa_id',e).in('status',['rejeitada','fila','contingencia']).limit(500)),
-  seguro(import('./contas.js?v=3').then(m=>m.avisosContas(ctxBeep()))),
+  seguro(import('./contas.js?v=4').then(m=>m.avisosContas(ctxBeep()))),
   seguro(fotosTodas()),iaConectada()]);
  if(S.tela!=='ini'||!$('#iLj'))return;
  $('#iHora').textContent='Atualizado às '+hora(new Date().toISOString());
@@ -1405,10 +1412,10 @@ async function telaVend(){const M=$('#main');VD.dia=VD.dia||hojeISO();const conf
 
 // ---------- tela: financeiro (arquivo próprio, carregado só quando abre a tela) ----------
 async function telaRec(){const t0=S.tela;try{const m=await import('./recebiveis.js?v=1');if(S.tela!==t0)return;await m.telaRecebiveis(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
-async function telaCp(){const t0=S.tela;try{const m=await import('./contas.js?v=3');if(S.tela!==t0)return;await m.telaContas(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
-async function telaIAC(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=7');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'cad')}catch(e){telaErro(e)}}
-async function telaIAT(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=7');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'ate')}catch(e){telaErro(e)}}
-async function telaIAE(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=7');if(S.tela!==t0)return;await m.telaIAExterna(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaCp(){const t0=S.tela;try{const m=await import('./contas.js?v=4');if(S.tela!==t0)return;await m.telaContas(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
+async function telaIAC(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=8');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'cad')}catch(e){telaErro(e)}}
+async function telaIAT(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=8');if(S.tela!==t0)return;await m.telaIAEm(ctxBeep(),'ate')}catch(e){telaErro(e)}}
+async function telaIAE(){const t0=S.tela;try{const m=await import('./ia-externa.js?v=8');if(S.tela!==t0)return;await m.telaIAExterna(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaInt(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaInteligencia(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 async function telaFin(){const t0=S.tela;try{const m=await import('./financeiro.js?v=7');if(S.tela!==t0)return;await m.telaFinanceiro(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 
@@ -1423,7 +1430,7 @@ async function telaCup(){const t0=S.tela;try{const m=await import('./cupons.js?v
 async function telaAcessos(){const t0=S.tela;try{const m=await import('./acessos.js?v=1');if(S.tela!==t0)return;await m.telaAcessos(ctxBeep())}catch(e){telaErro(e)}}
 async function telaCamo(){const t0=S.tela;try{const m=await import('./amostra.js?v=1');if(S.tela!==t0)return;await m.telaAmostra(ctxBeep())}catch(e){telaErro(e)}}
 async function telaMov(){const t0=S.tela;try{const m=await import('./movimentos.js?v=12');if(S.tela!==t0)return;await m.telaMovimentos(ctxBeep())}catch(e){telaErro(e)}}
-async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=21');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}
+async function telaLog(){const t0=S.tela;try{const m=await import('./logistica.js?v=22');if(S.tela!==t0)return;await m.telaLogistica(ctxBeep())}catch(e){telaErro(e)}}
 async function telaComp(){const t0=S.tela;try{const m=await import('./inteligencia.js?v='+INT_V);if(S.tela!==t0)return;await m.telaOperacao(ctxBeep(),'compra')}catch(e){telaErro(e)}}
 
 // ---------- tela: estoque ----------
@@ -2165,7 +2172,7 @@ function telaCfg(){try{const a=sessionStorage.getItem('cfgAba');if(a){CFG_ABA=a;
  import('./suporte.js?v=6').then(m=>{const el=$('#cfgSuporte');if(el)return m.cfgSuporte({...ctxBeep(),mostrar:cfgMostrar},el)}).catch(()=>{});
  import('./assinaturas.js?v=2').then(async m=>{const C={...ctxBeep(),SB_URL,mostrar:cfgMostrar},ver=await m.abaAssinatura(C),el=$('#cfgAssinatura'),abas=$('#cfgAbas');if(!ver||!el||!abas?.isConnected)return;abas.insertAdjacentHTML('beforeend',`<button type="button" data-ca="ass" class="${CFG_ABA==='ass'?'on':''}">Assinatura</button>`);abas.lastElementChild.onclick=e=>{CFG_ABA='ass';abas.querySelectorAll('[data-ca]').forEach(x=>x.classList.toggle('on',x===e.currentTarget));cfgMostrar()};return ver(el)}).catch(()=>{});
  import('./backup.js?v=1').then(m=>{const el=$('#cfgBackup');if(el){const p=m.cfgBackup({...ctxBeep(),SB_URL},el);cfgMostrar();return p}}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
- import('./avisos.js?v=34').then(m=>{const el=$('#cfgAvisos');if(el)return m.cfgAvisos(ctxBeep(),el)}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
+ import('./avisos.js?v=35').then(m=>{const el=$('#cfgAvisos');if(el)return m.cfgAvisos(ctxBeep(),el)}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
  M.querySelectorAll('[data-ca]').forEach(b=>b.onclick=()=>{CFG_ABA=b.dataset.ca;M.querySelectorAll('[data-ca]').forEach(x=>x.classList.toggle('on',x===b));cfgMostrar()});cfgMostrar();
  $('#cartazCam').onclick=async()=>{const dias=S.emp.dias_video||3,g=S.emp.gravacao||'intercorrencias';$('#modal').classList.add('wide');
   modal(`<div id="cartaz" style="display:grid;gap:16px;justify-items:center;text-align:center;padding:10px">${await logoCartaz(52)}<div style="width:110px;height:110px;border-radius:30px;background:var(--y);display:grid;place-items:center"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><rect x="2" y="7" width="14" height="10" rx="2"/><path d="M16 11l6-3v8l-6-3"/><circle cx="9" cy="12" r="2.2"/></svg></div>

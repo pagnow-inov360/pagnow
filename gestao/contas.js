@@ -123,7 +123,7 @@ async function editar(C, c, fornMap) {
   const locs = S.locais.filter(l => l.ativo), sel = (v, o) => v === o ? 'selected' : '';
   const cc = c ? (c.local_id || (c.rateio === 'geral_igual' ? 'geral_igual' : 'geral_faturamento')) : (locs.find(l => l.tipo === 'cd')?.id || 'geral_faturamento');
   modal(`<h2>${c ? 'Editar conta' : 'Nova conta'}</h2>
-   <label class="f">Descrição<input id="ceD" maxlength="120" value="${esc(c?.descricao || '')}" placeholder="Ex.: Aluguel da loja Tríade"></label>
+   <label class="f">Descrição<input id="ceD" maxlength="120" value="${esc(c?.descricao || '')}" placeholder="Ex.: Aluguel da loja Centro"></label>
    <div class="grid2"><label class="f">Categoria<select id="ceC">${c?.categoria ? '' : '<option value="" selected disabled>Escolha</option>'}${selectCategorias(esc, plano, c?.categoria || '')}</select></label>
     <label class="f">Fornecedor<select id="ceF"><option value="">Nenhum</option>${(forns || []).map(f => `<option value="${f.id}" ${sel(c?.fornecedor_id, f.id)}>${esc(C.bonito(f.nome_fantasia || f.razao_social))}</option>`).join('')}</select></label></div>
    <div class="grid2"><label class="f">Vencimento<input type="date" id="ceV" value="${esc(c?.vencimento || '')}"></label><label class="f">Valor<input id="ceR" class="num" inputmode="decimal" value="${reais(c?.valor)}" placeholder="0,00"></label></div>

@@ -7,7 +7,7 @@ const numeroDe = id => String(parseInt(id.slice(0, 8), 16) % 1000000).padStart(6
 let chaveNova = null;
 
 export async function telaSuporte(C, el) {
-  el.innerHTML = C.cab('Suporte', 'O que Caio e Téo mandaram para a equipe e os avisos de clientes que a Bia passou ao suporte.') + '<div class="card"><div class="cab"><h2>Chamados</h2></div><div id="supChamados"><p class="mu sm">Carregando…</p></div></div><div class="card" id="supChaves"></div>';
+  el.innerHTML = C.cab('Suporte', 'O que Caio e Téo mandaram para a equipe e os avisos de clientes que a Bia passou ao suporte.', '<a class="btn" href="../manual/" target="_blank" rel="noopener">Abrir o manual</a>') + '<div class="card"><div class="cab"><h2>Chamados</h2></div><div id="supChamados"><p class="mu sm">Carregando…</p></div></div><div class="card" id="supChaves"></div>';
   await Promise.all([chamados(C, el), chaves(C, el)]);
 }
 
