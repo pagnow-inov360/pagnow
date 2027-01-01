@@ -22,7 +22,7 @@ Sistema próprio de autoatendimento dos mercadinhos Beep. Roda primeiro nas loja
 
 ## Como funciona hoje
 - Tablet de 10" fixo, leitor de código de barras externo e maquininha só no pagamento.
-- Maquininha: saindo da PagBank, indo para a Mercado Pago Point Smart 2. Cartão é obrigatório; Pix na tela também.
+- Maquininha: o padrão é a Moderninha Smart 2 (PagBank) pela ConnectTEF, R$ 30 por mês por caixa; a outra opção é a Mercado Pago Point Smart 2. Na primeira vez o cliente manda ao suporte o código de trás da maquininha, digitado, e uma foto, e a equipe PagNow conecta. Cartão é obrigatório; Pix na tela também.
 - Venda guiada por voz. Tela final verde (finalizada) ou vermelha (cancelada/não finalizada), visível nas câmeras.
 - Câmera frontal: gravação opcional por cliente (tudo ou só intercorrências).
 - Produtos importados do SAC Varejo. NCM e dados fiscais gravados no cadastro, com lista para o contador revisar.
@@ -38,7 +38,6 @@ Sistema próprio de autoatendimento dos mercadinhos Beep. Roda primeiro nas loja
 
 ## Pendências
 - Parte fiscal e tela de entrada de NF-e (listar notas do CNPJ, baixar XML, revisar, alerta de aumento de custo, dar entrada no CD).
-- Conexão com a Point Smart 2.
 - Categorias e subcategorias no cadastro de produtos.
 - Cadastro de usuários e de fornecedores.
 - **Módulo de abastecimento:**
