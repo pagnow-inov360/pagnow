@@ -22,7 +22,7 @@ export function paradosDeVerdade<T extends Caixa>(caixas: T[], agora: number): T
   return [...porLoja.values()];
 }
 
-// a cópia do banco roda de madrugada, mas o GitHub às vezes atrasa até o fim da manhã: a conferência é às 11h30,
+// a cópia do banco roda de madrugada, mas o GitHub às vezes atrasa até o fim da manhã: a conferência é às 15h30,
 // e ali a cópia de hoje já tem que existir (a de ontem teria mais de 24 h)
 export const backupAtrasado = (ultima: string | null, agora: number, horas = 24) => !ultima || agora - Date.parse(ultima) > horas * 3600000;
 

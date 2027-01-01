@@ -44,3 +44,42 @@ test("tokenValido", () => {
   assert.equal(tokenValido("", ""), false);
   assert.equal(tokenValido("ab", "abc"), false);
 });
+
+// ---------- cobrança aprovada nunca pode virar cancelada (20/12/2026, Villa Umbria) ----------
+import { decidirRemocao, maquininhaMuda } from "../functions/_shared/connecttef.ts";
+const aceita = { ok: true, status: 202, corpo: { status: "remocao_solicitada", targets: [{ smartposId: "P", status: "enviado" }] } };
+const naoChegou = { ok: true, status: 202, corpo: { status: "falha_remocao", targets: [{ smartposId: "P", status: "falha" }] } };
+const erroApi = (status: number, codigo: string) => ({ ok: false, status, corpo: { erro: { codigo } } });
+
+test("retirada: só é cancelado quando o cliente desiste antes de dar tempo de aprovar", () => {
+  assert.equal(decidirRemocao(aceita, 5_000), "cancelado");
+  assert.equal(decidirRemocao(aceita, 10_000), "sem_confirmacao");
+  assert.equal(decidirRemocao(aceita, 66_000), "sem_confirmacao"); // o caso das 10h56 de 20/12
+});
+test("retirada: o 202 com falha na maquininha não é cancelamento", () => {
+  assert.equal(decidirRemocao(naoChegou, 3_000), "sem_confirmacao");
+  assert.equal(decidirRemocao({ ok: true, status: 202, corpo: { status: "remocao_solicitada", targets: [{ status: "enviado" }, { status: "falha" }] } }, 3_000), "sem_confirmacao");
+});
+test("retirada: já executada espera o aviso e depois solta a maquininha", () => {
+  assert.equal(decidirRemocao(erroApi(409, "OPERACAO_JA_EXECUTADA"), 30_000), "esperar");
+  assert.equal(decidirRemocao(erroApi(409, "OPERACAO_JA_EXECUTADA"), 80_000), "sem_confirmacao");
+  assert.equal(decidirRemocao({ ok: false, status: 0, corpo: {} }, 60_000), "esperar");
+  assert.equal(decidirRemocao({ ok: false, status: 0, corpo: {} }, 240_000), "sem_confirmacao");
+});
+test("lerCtef: sem confirmação não é cancelado, e o aprovado atrasado continua valendo", () => {
+  const o = lerCtef({ status: "sem_confirmacao" });
+  assert.deepEqual([o.status, o.status_detail], ["falhou", "sem_confirmacao"]);
+  assert.equal(lerCtef(APROVADO).status, "aprovado");
+});
+const T = Date.parse("2026-12-20T14:20:00Z");
+const cob = (min: number, dur: number, det: string | null = "sem_confirmacao", wh: boolean | null = null) => ({ criado_em: new Date(T - min * 60_000).toISOString(), atualizado_em: new Date(T - min * 60_000 + dur * 1000).toISOString(), status: wh ? "aprovado" : "falhou", status_detail: det, webhook_ok: wh });
+test("maquininha muda: duas seguidas param o cartão por 30 minutos", () => {
+  assert.equal(maquininhaMuda([cob(3, 77)], T), false);
+  assert.equal(maquininhaMuda([cob(3, 77), cob(23, 66)], T), true);
+  assert.equal(maquininhaMuda([cob(33, 77), cob(53, 66)], T), false, "depois de 30 min deixa uma compra testar");
+  assert.equal(maquininhaMuda([cob(3, 77), cob(5, 20, null, true), cob(23, 66)], T), false, "respondeu no meio: está viva");
+  assert.equal(maquininhaMuda([cob(3, 12), cob(4, 15)], T), false, "desistência rápida não conta");
+  assert.equal(maquininhaMuda([cob(1, 5, "canceled_by_api"), cob(3, 77), cob(23, 66)], T), true);
+  assert.equal(maquininhaMuda([cob(3, 77), cob(130, 66)], T), false, "só olha as últimas 2 horas");
+  assert.equal(maquininhaMuda([], T), false);
+});

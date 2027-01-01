@@ -48,6 +48,46 @@ export function corpoCtef(c: { id: string; valor: number; forma: string; termina
   };
 }
 
+// Cobrança que saiu da tela sem resposta da maquininha. O cartão pode ter sido aprovado: em 20/12/2026 uma Moderninha
+// aprovou 12 compras e o aviso nunca chegou; o pedido de retirada foi aceito e elas ficaram como "cancelado".
+export const SEM_CONFIRMACAO = "sem_confirmacao";
+// a aprovação mais rápida em 574 vendas levou 10,4 s: retirada antes de 8 s é desistência de verdade
+export const DESISTENCIA_MS = 8_000;
+const AVISO_ATRASADO_MS = 75_000; // o ConnectTEF tenta entregar o aviso por até 60 s
+const TETO_MS = 180_000; // depois disso não prende mais a maquininha
+
+// O que fazer com a resposta do pedido de retirada (/v1/queue-removals).
+// O código 202 só diz que o pedido foi aceito; quem diz se chegou na maquininha é "status" e "targets[].status".
+export function decidirRemocao(r: { ok: boolean; status: number; corpo: any }, idadeMs: number): "cancelado" | "sem_confirmacao" | "esperar" {
+  const c = r.corpo ?? {};
+  if (r.ok) {
+    const alvos = Array.isArray(c.targets) ? c.targets : [];
+    const chegou = c.status !== "falha_remocao" && !alvos.some((t: any) => String(t?.status ?? "") === "falha");
+    return chegou && idadeMs < DESISTENCIA_MS ? "cancelado" : SEM_CONFIRMACAO;
+  }
+  const cod = String(c.erro?.codigo ?? c.codigo ?? "");
+  // a maquininha já executou: o resultado vem pelo aviso, que pode atrasar
+  return idadeMs < (cod === "OPERACAO_JA_EXECUTADA" ? AVISO_ATRASADO_MS : TETO_MS) ? "esperar" : SEM_CONFIRMACAO;
+}
+
+// Maquininha muda: 2 cobranças seguidas esperaram 40 s ou mais e nenhum aviso chegou. O cartão para por 30 min
+// (o caixa oferece o Pix), depois uma compra testa de novo. Nos dados de 16/12 a 01/01 isto evitaria 27 cobranças na
+// maquininha com defeito e mandaria para o Pix 3 vendas que teriam dado certo.
+export const MUDA_MS = 30 * 60_000;
+// ultimas: cobranças desta maquininha, da mais nova para a mais antiga
+export function maquininhaMuda(ultimas: { criado_em: string; atualizado_em: string; status: string; status_detail: string | null; webhook_ok: boolean | null }[], agoraMs: number): boolean {
+  let n = 0, ult = 0;
+  for (const c of ultimas) {
+    const ini = Date.parse(c.criado_em), fim = Date.parse(c.atualizado_em);
+    if (agoraMs - ini > 2 * 3600_000) break;
+    if (c.webhook_ok) break; // ela respondeu depois disso: está viva
+    if (c.status_detail !== SEM_CONFIRMACAO || fim - ini < 40_000) continue;
+    n++; ult = Math.max(ult, fim);
+    if (n >= 2) return agoraMs - ult < MUDA_MS;
+  }
+  return false;
+}
+
 // traduz para o mesmo formato do Mercado Pago (lerOrdem), para usar a mesma regra de gravação.
 // Serve para: resposta do pedido (status "processando"), aviso pagamento.aprovado / pagamento.recusado,
 // e o cancelamento aceito (marca local "cancelado_api").
@@ -62,6 +102,8 @@ export function lerCtef(x: any): Ordem {
     status = "recusado";
     det = String(d.resultadoSmartPOS?.mensagemOperador ?? "recusado").slice(0, 80);
   } else if (x?.status === "cancelado_api") { status = "cancelado"; det = "canceled_by_api"; }
+  // parou de esperar sem saber o resultado: nunca é "cancelado" (ver decidirRemocao)
+  else if (x?.status === SEM_CONFIRMACAO) { status = "falhou"; det = SEM_CONFIRMACAO; }
   const valor = status === "aprovado" ? d.valorCentavos : null;
   return {
     status,
