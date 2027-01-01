@@ -1,7 +1,7 @@
 // Painel do PagNow: administração e vendas do sistema, separado do Painel da loja (gestao/).
 // Entra só quem está em kit_admins e confirmou o código do celular; o banco confere as duas coisas em cada consulta.
 import { createClient } from '../vendor/supabase-2.120.0.js';
-import { portao } from '../gestao/mfa.js?v=7';
+import { portao } from '../gestao/mfa.js?v=8';
 
 const SB_URL = 'https://gdnvjpmpfgautrmtkjmx.supabase.co', SB_KEY = 'sb_publishable_z-GGao9BiSTEUgMi1xAHCQ_5Vh5e3FY';
 const ls = (f, d) => { try { return f(); } catch { return d; } };

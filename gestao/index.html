@@ -359,6 +359,7 @@ const BASE=location.origin+location.pathname.replace(/gestao\/?.*$/,'');
 // link de "Esqueci minha senha" chega com #...type=recovery; guarda antes do cliente limpar o endereço
 let CONVITE=(location.hash.match(/convite=([A-Za-z0-9]{4}-?[A-Za-z0-9]{4})/)||[])[1]||''; // link do convite de dono ou gerente
 let RECUPERAR=/type=recovery/.test(location.hash);
+let LINKVENCIDO=/error_code=otp_expired/.test(location.hash); // link de e-mail vencido ou já usado
 // "Manter conectado": sessão no localStorage (fica) ou no sessionStorage (sai ao fechar o navegador)
 const ls=(f,d)=>{try{return f()}catch(e){return d}};
 const LEMBRAR=()=>ls(()=>localStorage.getItem('pn-lembrar')!=='0',true);
@@ -465,6 +466,7 @@ function telaNovaSenha(){
  $('#fNova').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),bt=e.target.querySelector('button');$('#nErro').textContent='';
   if(f.get('s1')!==f.get('s2')){$('#nErro').textContent='As duas senhas não são iguais.';return}
   bt.disabled=true;const {error}=await sb.auth.updateUser({password:String(f.get('s1'))});
+  if(error?.code==='insufficient_aal'){toast('Confirme o código do celular para trocar a senha');await iniciar();return}
   if(error){bt.disabled=false;$('#nErro').textContent=/different|same/i.test(error.message)?'Escolha uma senha diferente da antiga.':/expired|invalid|session/i.test(error.message)?'O link expirou. Volte e peça outro em "Esqueci minha senha".':error.message;return}
   RECUPERAR=false;history.replaceState(null,'',location.pathname);toast('Senha alterada');await iniciar()}};
 
@@ -477,7 +479,8 @@ async function carregar(){const e=S.emp.id;
  S.locais=lc.data;S.produtos=pr.data;S.codigos=cd.data;S.codForn=cf.data;S.precos=pc.data;S.portfolios=pf.data;S.pitens=pi.data;S.grupos=gf.data}
 async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)||[])[1];if(kit){try{const m=await import('./kit.js?v=6');return m.telaKit({sb,$,esc,bonito,SB_URL,iniciar},kit)}catch(e){}}
  if(CONVITE){history.replaceState(null,'',location.pathname);telaLogin('convite');return}
- const {data:{session}}=await sb.auth.getSession();if(!session){telaLogin('entrar',RECUPERAR?'O link expirou ou já foi usado. Peça outro em "Esqueci minha senha".':'');RECUPERAR=false;return}if(RECUPERAR){telaNovaSenha();return}S.user=session.user;
+ const {data:{session}}=await sb.auth.getSession();if(!session){telaLogin('entrar',RECUPERAR||LINKVENCIDO?'O link expirou ou já foi usado. Peça outro em "Esqueci minha senha".':'');RECUPERAR=LINKVENCIDO=false;return}
+ if(RECUPERAR){const mf=await import('./mfa.js?v=8');if(await mf.portaoNovaSenha({sb,$,esc,logoPN},iniciar))telaNovaSenha();return}S.user=session.user;
  const {data:m}=await sb.from('membros').select('empresa_id,papel').eq('user_id',S.user.id).eq('ativo',true).in('papel',['dono','gerente']).limit(1);
  if(!m?.length){await sb.auth.signOut();telaLogin('entrar','Este login não tem acesso de dono(a) ou gerente.');return}
  S.papel=m[0].papel;
@@ -486,7 +489,7 @@ async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)|
  const {data:lic}=await sb.from('empresas').select('nome_exibicao,razao_social,licenca,teste_ate,teste_modo').eq('id',m[0].empresa_id).single();
  if(lic&&LIC.estado(lic).tipo==='fim'){LIC.telaFim({$,esc,sb,logoPN},lic);return}
  // verificação em duas etapas (obrigatória para o dono): gestao/mfa.js
- {const mf=await import('./mfa.js?v=7');if(!(await mf.portao({sb,$,esc,logoPN},S.papel,iniciar,lic?.teste_modo==='simulado'&&lic?.licenca==='teste')))return}
+ {const mf=await import('./mfa.js?v=8');if(!(await mf.portao({sb,$,esc,logoPN},S.papel,iniciar,lic?.teste_modo==='simulado'&&lic?.licenca==='teste')))return}
  const {data:emp}=await sb.from('empresas').select('id,nome_exibicao,razao_social,cnpj,regra_preco,gravacao,dias_video,logo_path,mascote,mascote_nome,mascote_path,fuso,privacidade,licenca,teste_ate,teste_modo,imagens_servidor,imagens_destino').eq('id',m[0].empresa_id).single();S.emp=emp;window.fusoEmpresa=emp?.fuso||'America/Fortaleza';
  try{await carregar()}catch(e){$('#raiz').innerHTML=`<div class="login"><div class="card"><h2>Não foi possível carregar</h2><p class="mu">${esc(e.message)}</p><button class="btn" onclick="location.reload()">Tentar de novo</button></div></div>`;return}
  shell();sb.from('kit_admins').select('user_id').eq('user_id',S.user.id).maybeSingle().then(({data})=>{const a=$('#irPagNow');if(a&&!data)a.remove();else if(a)a.hidden=false});LIC.faixa(S.emp,$('#licbar'));if(S.papel==='dono'&&S.emp?.licenca==='ativa')LIC.faixaMensalidade(sb,$('#licbar')).catch(()=>{})}
@@ -549,7 +552,7 @@ async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
 // Manual ilustrado: o mesmo de app.pagnow.com.br/manual/. O assunto aberto fica no histórico, para o botão voltar funcionar.
 async function telaMan(){const el=$('#main');el.innerHTML='<div id="telaManual"><p class="mu">Abrindo o manual…</p></div>';
- try{const m=await import('../manual/manual.js?v=2');await m.estiloManual();const alvo=$('#telaManual');if(S.tela!=='man'||!alvo)return;
+ try{const m=await import('../manual/manual.js?v=3');await m.estiloManual();const alvo=$('#telaManual');if(S.tela!=='man'||!alvo)return;
   m.montarManual(alvo,{painel:true,toast,ir:navegar,ler:()=>history.state&&history.state.man||'',gravar:id=>history.pushState({man:id},'','#man')})}
  catch(e){const alvo=$('#telaManual');if(alvo)alvo.innerHTML='<p class="mu">Não foi possível abrir o manual. Confira a internet e tente de novo.</p>'}}
 async function abrirCmd(t=''){try{const m=await import('./comando.js?v=16');m.abrirComando(ctxBeep(),t)}catch(e){toast('Não foi possível abrir: '+e.message)}}
@@ -2164,7 +2167,7 @@ function telaCfg(){try{const a=sessionStorage.getItem('cfgAba');if(a){CFG_ABA=a;
    <ol class="sm" style="margin:0;padding-left:20px;display:grid;gap:4px"><li>PagNow: Painel e caixa</li><li>Tablet: abrir sozinho, quiosque e travas</li><li>Maquininha: Moderninha Smart 2 (ConnectTEF) e Point Smart</li><li>Teste final de queda de energia e de internet</li></ol>
    <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end"><a class="btn" style="flex:1 1 120px;max-width:200px;justify-content:center;text-align:center;text-decoration:none;color:var(--ink)" href="https://claude.ai/artifact/GTmVAou3piHeNtnmPR7oDn" target="_blank" rel="noopener">Versão online</a><a class="btn pri" style="flex:1 1 120px;max-width:200px;justify-content:center;text-align:center;text-decoration:none" href="./docs/protocolo-instalacao.pdf" target="_blank" rel="noopener">Abrir PDF</a></div></div>`:''}
   <div id="cfgAvisos"></div><div id="cfgBackup"></div><div id="cfgAssinatura"></div><div id="cfgSuporte"></div>`;
- import('./mfa.js?v=7').then(async mf=>{const st=await mf.estado({sb,$,esc,logoPN}),pe=$('#mfaEstado'),co=$('#mfaCorpo');if(!pe||!co)return;
+ import('./mfa.js?v=8').then(async mf=>{const st=await mf.estado({sb,$,esc,logoPN}),pe=$('#mfaEstado'),co=$('#mfaCorpo');if(!pe||!co)return;
   pe.textContent=st.ligada?'Ligada':'Desligada';pe.className='pill '+(st.ligada?'ok':'warn');
   co.innerHTML=st.ligada?`<p class="mu sm">${st.nesteAparelho?'Este aparelho já confirmou o código.':'Este aparelho ainda não confirmou o código.'} Trocou de celular ou perdeu o aplicativo? Fale com o suporte PagNow para liberar um novo.</p>`:`<div class="row"><span class="sp"></span><button class="btn pri" id="mfaLigar">Ligar verificação em duas etapas</button></div>`;
   if($('#mfaLigar'))$('#mfaLigar').onclick=()=>mf.ligar(()=>location.reload(),false)}).catch(()=>{const pe=$('#mfaEstado');if(pe)pe.textContent='Indisponível'});
@@ -2236,7 +2239,7 @@ window.beep={
   const r=await fetch(SB_URL+'/functions/v1/gestao',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+session.access_token},body:JSON.stringify({acao:'importar_foto',produto_id:produtoId,url})});const j=await r.json();if(!r.ok)throw new Error(j.erro||'Falhou');return j},
  async sugerirNcm(produtoId,ncm,fonte){if(!S.emp)throw new Error('Faça login no painel');if(!/^\d{8}$/.test(String(ncm)))throw new Error('NCM precisa ter 8 dígitos');const r=await sb.from('produtos').update({ncm_sugerido:String(ncm),ncm_fonte:String(fonte||'assistente').slice(0,200)}).eq('id',produtoId).eq('empresa_id',S.emp.id).select('id');if(r.error)throw r.error;if(!r.data.length)throw new Error('Produto não encontrado');return {ok:true}}
 };
-sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT')telaLogin();if(ev==='PASSWORD_RECOVERY'&&!RECUPERAR){RECUPERAR=true;telaNovaSenha()}});
+sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT')telaLogin();if(ev==='PASSWORD_RECOVERY'&&!RECUPERAR){RECUPERAR=true;setTimeout(iniciar)}});
 iniciar();
 </script>
 </body>
