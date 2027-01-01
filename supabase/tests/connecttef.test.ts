@@ -46,7 +46,7 @@ test("tokenValido", () => {
 });
 
 // ---------- cobrança aprovada nunca pode virar cancelada (20/12/2026, Villa Umbria) ----------
-import { decidirRemocao, maquininhaMuda } from "../functions/_shared/connecttef.ts";
+import { decidirRemocao, maquininhaMuda, msgCtef } from "../functions/_shared/connecttef.ts";
 const aceita = { ok: true, status: 202, corpo: { status: "remocao_solicitada", targets: [{ smartposId: "P", status: "enviado" }] } };
 const naoChegou = { ok: true, status: 202, corpo: { status: "falha_remocao", targets: [{ smartposId: "P", status: "falha" }] } };
 const erroApi = (status: number, codigo: string) => ({ ok: false, status, corpo: { erro: { codigo } } });
@@ -64,6 +64,7 @@ test("retirada: já executada espera o aviso e depois solta a maquininha", () =>
   assert.equal(decidirRemocao(erroApi(409, "OPERACAO_JA_EXECUTADA"), 30_000), "esperar");
   assert.equal(decidirRemocao(erroApi(409, "OPERACAO_JA_EXECUTADA"), 80_000), "sem_confirmacao");
   assert.equal(decidirRemocao({ ok: false, status: 0, corpo: {} }, 60_000), "esperar");
+  assert.equal(decidirRemocao(erroApi(404, "OPERACAO_NAO_ENCONTRADA"), 5_000), "sem_confirmacao");
   assert.equal(decidirRemocao({ ok: false, status: 0, corpo: {} }, 240_000), "sem_confirmacao");
 });
 test("lerCtef: sem confirmação não é cancelado, e o aprovado atrasado continua valendo", () => {
@@ -82,4 +83,9 @@ test("maquininha muda: duas seguidas param o cartão por 30 minutos", () => {
   assert.equal(maquininhaMuda([cob(1, 5, "canceled_by_api"), cob(3, 77), cob(23, 66)], T), true);
   assert.equal(maquininhaMuda([cob(3, 77), cob(130, 66)], T), false, "só olha as últimas 2 horas");
   assert.equal(maquininhaMuda([], T), false);
+  assert.equal(maquininhaMuda([cob(3, 32), cob(5, 34)], T), true, "trocou para o Pix aos 30 s");
+  const viu = { ...cob(3, 12), erro: "cliente viu APROVADO [falha do sistema]" };
+  assert.equal(maquininhaMuda([viu, { ...viu, criado_em: cob(6, 1).criado_em, atualizado_em: cob(6, 12).atualizado_em }], T), true);
+  assert.equal(maquininhaMuda([{ ...cob(3, 77), cliente_app_id: "x" }, { ...cob(9, 77), cliente_app_id: "x" }], T), false, "celular do cliente não para o cartão da loja");
 });
+test("msgCtef: erro em objeto vira texto", () => assert.equal(msgCtef({ status: 409, corpo: { erro: { codigo: "X", mensagem: "Terminal ocupado" } } }), "Terminal ocupado"));

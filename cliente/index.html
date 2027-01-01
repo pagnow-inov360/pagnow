@@ -665,14 +665,22 @@ function telaMaq(mq){emPix=true;clearTimeout(maqLoop);$('#nav').style.display='n
    if(r.status==='aprovado'&&r.venda_gravada){pago(r.total,mq.venda,maqForNome(mq.forma)+(r.bandeira?' · '+nomeBand(r.bandeira):''));return}
    if(r.status==='aprovado')$('#maqStT').textContent='Aprovado! Registrando a compra…';
    else if(r.status==='verificar')$('#maqStT').textContent='Confira a tela da maquininha';
+   if(r.detalhe==='sem_confirmacao'){perguntarMaq(mq);return}
    if(['recusado','cancelado','expirado','estornado','falhou'].includes(r.status)){fimMaq(r.mensagem||'O pagamento não foi concluído');return}}
   catch(e){if(e.status===404){fimMaq('Pagamento não encontrado');return}if(e.message==='sessão')return;const x=$('#maqStT');if(x&&!navigator.onLine)x.textContent='Sem internet no celular. Se o cartão for aprovado, a compra é registrada mesmo assim.'}
   maqLoop=setTimeout(passo,2500)};
  maqLoop=setTimeout(passo,2000);pixPasso=()=>{clearTimeout(maqLoop);passo()}}
+// a maquininha não respondeu: pergunta a quem está na frente dela antes de oferecer outra forma, para ninguém pagar duas vezes
+function perguntarMaq(mq,praPix){emPix=true;clearTimeout(maqLoop);const pix=!!me?.perm?.compra||!!mq.venda;
+ $('#app').innerHTML=cabeca('Olhe a maquininha','Loja '+esc(mq.loja||me.loja.nome))+`<div class="pix maq"><div class="card maq-valor"><span class="mu">${maqForNome(mq.forma)}</span><b class="num">${brl(mq.total)}</b></div><p style="font-size:20px;font-weight:700;text-align:center;margin:8px 0 4px">Ela mostrou a palavra APROVADO?</p><button class="btn y" id="maqViu">Sim, aprovou</button><button class="btn" id="maqNao">Não apareceu</button></div>`;
+ const ver=async()=>{if(!$('#maqViu'))return;try{const r=await apiPag('app_status',{cobranca:mq.cobranca});if($('#maqViu')&&r.status==='aprovado'&&r.venda_gravada){pago(r.total,mq.venda,maqForNome(mq.forma));return}}catch(e){if(e.message==='sessão')return}maqLoop=setTimeout(ver,3000)};maqLoop=setTimeout(ver,3000);
+ $('#maqViu').onclick=()=>{apiPag('app_cliente_viu',{cobranca:mq.cobranca}).catch(()=>{});if(!mq.venda){carrinho=[];salvarCar();ls.del('bc-pedido');ls.del('bc-18em');cupomApp=null;cupomAberto=false}fimMaq('Tudo certo. A loja vai conferir o pagamento.')};
+ $('#maqNao').onclick=()=>{fimMaq('O cartão não foi aprovado');if(praPix&&pix){formaSel='pix';render();pagar(mq.venda)}}}
 async function cancelarMaq(mq,msg,praPix){clearTimeout(maqLoop);document.querySelectorAll('#maqCancelar,#maqPix').forEach(b=>b.disabled=true);const b=$('#maqCancelar');if(b)b.textContent='Cancelando…';
  const segue=t=>{toast(t);telaMaq({...mq,desde:Math.max(mq.desde,Date.now()-MAQ_LIMITE+45000)})};
  try{const r=await apiPag('app_cancelar',{cobranca:mq.cobranca});
   if(r.status==='aprovado'){if(r.venda_gravada){pago(r.total,mq.venda,maqForNome(mq.forma));return}return segue('O cartão foi aprovado. Registrando a compra…')}
+  if(r.detalhe==='sem_confirmacao')return perguntarMaq(mq,praPix);
   if(!['recusado','cancelado','expirado','estornado','falhou'].includes(r.status))return segue('Cancele também na maquininha, no botão vermelho (X).')}
  catch(e){if(e.message==='sessão')return;if(e.status!==404)return segue('Não consegui cancelar agora. Tente de novo.')}
  fimMaq(msg);if(praPix){formaSel='pix';render();pagar(mq.venda)}}

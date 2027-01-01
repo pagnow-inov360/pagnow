@@ -253,7 +253,7 @@ async function conferirCaixas(empId: string): Promise<Aviso | null> {
   const desde = new Date(Date.now() - 86400000).toISOString();
   const { data: sinais } = await db.from("point_sinais").select("dispositivo_id,chegou").in("dispositivo_id", caixas.map((d: any) => d.id)).gte("criado_em", desde).not("mp_order_id", "is", null);
   const { data: semResp } = await db.from("cobrancas_cartao").select("dispositivo_id").in("dispositivo_id", caixas.map((d: any) => d.id)).gte("criado_em", desde).like("erro", "Maquininha não respondeu%");
-  const { data: semConf } = await db.from("cobrancas_cartao").select("dispositivo_id,valor,atualizado_em,criado_em").in("dispositivo_id", caixas.map((d: any) => d.id)).gte("criado_em", desde).eq("status_detail", "sem_confirmacao");
+  const { data: semConf } = await db.from("cobrancas_cartao").select("dispositivo_id,terminal_id,valor").eq("empresa_id", empId).gte("criado_em", desde).eq("status_detail", "sem_confirmacao");
   const ult = await versoesAtuais();
   const linhas: string[] = [];
   for (const d of caixas as any[]) {
@@ -279,7 +279,7 @@ async function conferirCaixas(empId: string): Promise<Aviso | null> {
     if (falhas) p.push(`maquininha não respondeu ${falhas} ${falhas === 1 ? "vez" : "vezes"} nas últimas 24 h`);
     const semR = (semResp || []).filter((x: any) => x.dispositivo_id === d.id).length;
     if (semR) p.push(`maquininha não pegou ${semR} ${semR === 1 ? "compra" : "compras"} a tempo nas últimas 24 h`);
-    const conf = (semConf || []).filter((x: any) => x.dispositivo_id === d.id);
+    const conf = (semConf || []).filter((x: any) => x.dispositivo_id === d.id || (!x.dispositivo_id && x.terminal_id === d.connecttef_smartpos));
     if (conf.length) p.push(`${conf.length} ${conf.length === 1 ? "cobrança sem confirmação da maquininha" : "cobranças sem confirmação da maquininha"} (${(conf.reduce((s: number, x: any) => s + x.valor, 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}): confira no extrato`);
     if (p.length) linhas.push(`${d.locais.nome}: ${p.join(", ")}.`);
   }
@@ -341,7 +341,8 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
     const [forma, valor, prov, cob, ...resto] = tipoIn.split(":");
     const v = Number(valor), qual = forma === "pix" ? "Pix" : forma === "debito" ? "débito" : forma === "credito" ? "crédito" : "cartão";
     const onde = prov === "connecttef" ? "Na maquininha: abra o app ConnectTEF e deixe ele na tela, confira o Wi-Fi e a tomada." : prov === "mercadopago" && forma !== "pix" ? "Confira se a maquininha está ligada, acesa e com internet." : "Se repetir, confira a internet da loja e o Painel › Caixas.";
-    av = { titulo: `Falha no pagamento: ${nome}`, texto: `Uma compra${Number.isFinite(v) && v > 0 ? ` de ${brlC(v)}` : ""} no ${qual} às ${quando} não foi concluída por falha do sistema: ${resto.join(":") || "erro sem detalhe"}. O caixa pediu ao cliente para tentar de novo. ${onde}`, tela: "cx", chave: "cartao-" + (cob || d.id) };
+    if (resto.join(":").includes("cliente viu APROVADO")) av = { titulo: `Confira um cartão: ${nome}`, texto: `A maquininha não confirmou uma compra${Number.isFinite(v) && v > 0 ? ` de ${brlC(v)}` : ""} no ${qual} às ${quando}, mas o cliente disse que ela mostrou APROVADO e levou os produtos. Procure esse valor no extrato da maquininha. O vídeo está em Vendas › Conferir com vídeo.`, tela: "cx", chave: "cartao-" + (cob || d.id) };
+    else av = { titulo: `Falha no pagamento: ${nome}`, texto: `Uma compra${Number.isFinite(v) && v > 0 ? ` de ${brlC(v)}` : ""} no ${qual} às ${quando} não foi concluída por falha do sistema: ${resto.join(":") || "erro sem detalhe"}. O caixa pediu ao cliente para tentar de novo. ${onde}`, tela: "cx", chave: "cartao-" + (cob || d.id) };
   }
   else if (evento === "sistema") av = { titulo: `Sistema fora do ar: ${nome}`, texto: `O PagNow saiu da tela às ${quando} e o tablet está liberado. Confira a câmera da loja e volte o PagNow para a tela.`, tela: "cx", chave };
   else av = {
