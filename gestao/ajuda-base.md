@@ -778,7 +778,7 @@ Venda sem entrada lançada (nota não lançada ou abastecimento não registrado)
 ## Maquininha Moderninha Smart pela ConnectTEF (padrão)
 
 Desde 18/12/2026 a maquininha padrão do PagNow é a **Moderninha Smart 2** (PagBank) ligada pela **ConnectTEF**. A Point do Mercado Pago continua aceita.
-- **Ligar a conta:** Painel › Configurações › cartão **ConnectTEF**: o(a) dono(a) cola a chave da API do portal ConnectTEF e salva. O Painel mostra uma vez o token do aviso; ele vai no portal ConnectTEF em Webhook (endereço terminado em cartao?wh=connecttef).
+- **Conectar na ConnectTEF:** quem faz é o nosso time. Mande ao suporte do PagNow o código que fica atrás da maquininha, digitado, e uma foto dele por garantia.
 - **Ligar a maquininha a um caixa:** Painel › Caixas e segurança › Aparelhos › escolher o caixa › Maquininha › ConnectTEF › número de série da Moderninha (está na etiqueta de trás). Cada série fica em um caixa só.
 - A maquininha precisa estar **ligada, no Wi-Fi e com o app da ConnectTEF aberto**. Cobrança que não chega na maquininha quase sempre é Wi-Fi desligado.
 - O valor vai sozinho para a maquininha: ninguém digita valor.
