@@ -37,7 +37,9 @@ export const CAPITULOS = [
     { id: "entrar-3-esqueci-senha", t: "Criar outra senha", cam: "app.pagnow.com.br/gestao", passos: [
       "Digite o **e-mail** da sua conta.",
       "Toque em **Esqueci minha senha**.",
-      "Abra o link que chega no e-mail e crie a senha nova."], dica: "Não chegou? Olhe o spam e espere 1 minuto antes de pedir outro.", img: [["entrar-3-esqueci-senha", 760, 717]], k: "perdi a senha recuperar redefinir" },
+      "Abra o link que chega no e-mail.",
+      "Se o seu login usa o código do celular, digite os 6 números do aplicativo e toque em **Continuar**.",
+      "Crie a senha nova e toque em **Salvar e entrar**."], dica: "Não chegou? Olhe o spam e espere 1 minuto antes de pedir outro.", img: [["entrar-3-esqueci-senha", 760, 717]], k: "perdi a senha recuperar redefinir" },
     { id: "equipe-5-entrar-com-convite", t: "Entrar com um convite", cam: "app.pagnow.com.br/gestao", passos: [
       "Abra o link do convite e toque em **Tenho um convite**.",
       "Confira o **código**. Pelo link, ele já vem preenchido.",

@@ -75,7 +75,7 @@ Cada login do Painel abre **uma empresa só**. Quem cuida de duas empresas usa d
 
 - **Entrar:** e-mail e senha. Opção "Manter conectado e guardar a senha neste aparelho".
 - **Tenho um convite:** código XXXX-XXXX + e-mail + criar senha (mínimo 8 caracteres). O convite vale uma vez.
-- **Esqueci minha senha:** digite o e-mail e toque no link. Chega um e-mail para criar senha nova (olhar o spam). Pedidos seguidos: aguardar 1 minuto. Link vencido: pedir outro.
+- **Esqueci minha senha:** digite o e-mail e toque no link. Chega um e-mail para criar senha nova (olhar o spam). Login com código do celular: ao abrir o link, a tela pede primeiro os 6 números do aplicativo autenticador e só depois a senha nova. Pedidos seguidos: aguardar 1 minuto. Link vencido: pedir outro.
 - Login sem papel de dono(a) ou gerente recebe "Este login não tem acesso de dono(a) ou gerente."
 - No canto de baixo do menu: nome da empresa, e-mail, papel, **Tema** (Escuro, Médio, Claro, vale só para aquele aparelho) e **Sair**.
 

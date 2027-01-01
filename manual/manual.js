@@ -1,6 +1,6 @@
 // Manual do PagNow. A mesma tela serve o Painel (Ajuda › Manual) e a página app.pagnow.com.br/manual/#assunto.
 // O texto e as imagens ficam em conteudo.js. Aqui só tem a leitura: índice, busca, filtros e o passo a passo.
-import { CAPITULOS, TRILHA, PROBLEMAS, PALAVRAS } from './conteudo.js?v=2';
+import { CAPITULOS, TRILHA, PROBLEMAS, PALAVRAS } from './conteudo.js?v=3';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
