@@ -63,3 +63,14 @@ revoke all on public.backup_noturno from public, anon, authenticated;
 grant select, insert, update on public.backup_noturno to service_role;
 -- a cópia de 01/01/2027 terminou às 11h14 UTC, antes desta tabela existir
 insert into public.backup_noturno (dia, feito_em, resumo) values ('2027-01-01', '2027-01-01 11:14:31+00', 'registro inicial') on conflict (dia) do nothing;
+
+-- confere todo dia às 11h30 de Brasília se a cópia da madrugada existe (chama a função "avisos", ação "backup")
+create or replace function public.avisos_backup() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform net.http_post(url := 'https://gdnvjpmpfgautrmtkjmx.supabase.co/functions/v1/avisos', body := '{"acao":"backup"}'::jsonb,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-beep-interno', public.fiscal_chave_interna()), timeout_milliseconds := 60000);
+end $$;
+revoke all on function public.avisos_backup() from public, anon, authenticated;
+grant execute on function public.avisos_backup() to service_role;
+select cron.schedule('avisos-backup', '30 14 * * *', $$select public.avisos_backup()$$);

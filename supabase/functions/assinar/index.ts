@@ -46,17 +46,28 @@ const FUSO: Record<string, string> = {
 const linkDe = (a: any) => PAGINA + "?a=" + a.token;
 async function avisar(a: any, chave: string, carta: { assunto: string; texto: string; html: string }): Promise<boolean> {
   const { error } = await db.from("assinatura_avisos").insert({ assinatura_id: a.id, chave });
-  if (error) return false; // já foi
+  if (error) { // já foi, ou começou e parou no meio (aí vale tentar de novo depois de 1 hora)
+    const { data: meio } = await db.from("assinatura_avisos").update({ em: agora() }).eq("assinatura_id", a.id).eq("chave", chave).is("enviado_em", null).lt("em", new Date(Date.now() - 3600_000).toISOString()).select("chave");
+    if (!meio?.length) return false;
+  }
   try {
     const { data } = await db.rpc("email_segredo");
     const c = Array.isArray(data) ? data[0] : data;
     if (!c?.usuario || !c?.senha) throw new Error("e-mail desligado");
     await enviarCarta({ host: "smtp.titan.email", porta: 465, usuario: String(c.usuario), senha: String(c.senha) }, { de: "PagNow", para: a.dados.cliente_email, ...carta });
+    await db.from("assinatura_avisos").update({ enviado_em: agora() }).eq("assinatura_id", a.id).eq("chave", chave);
     return true;
   } catch (e) {
     console.error("aviso", chave, String((e as any)?.message ?? e));
     await db.from("assinatura_avisos").delete().eq("assinatura_id", a.id).eq("chave", chave);
     return false;
+  }
+}
+async function avisarEquipe(a: any, f: any) {
+  const { data: equipe } = await db.from("kit_admins").select("user_id");
+  for (const { user_id } of equipe ?? []) {
+    const { data: u } = await db.auth.admin.getUserById(user_id);
+    if (u?.user?.email) await avisar({ ...a, dados: { cliente_email: u.user.email } }, `devolvida:${f.competencia}:${user_id}`, CARTAS.devolvida(a.dados.cliente_nome, f));
   }
 }
 async function avisarMensalidades(hoje: string) {
@@ -65,7 +76,7 @@ async function avisarMensalidades(hoje: string) {
   for (const a of (data ?? []) as any[]) {
     if (Date.now() > fim) break; // o resto sai na próxima rodada
     const f = a.assinatura_faturas.filter((x: any) => x.status === "aberta").sort((x: any, y: any) => x.competencia < y.competencia ? -1 : 1)[0];
-    if (a.status === "encerrada") { if (a.encerrada_em >= antes(7)) await avisar(a, "encerrada", CARTAS.encerrada(linkDe(a))); continue; }
+    if (a.status === "encerrada") { if (a.encerrada_em >= antes(7)) await avisar(a, "encerrada", CARTAS.encerrada(linkDe(a), a.assinatura_faturas.filter((x: any) => x.status === "aberta").reduce((s: number, x: any) => s + x.valor, 0))); continue; }
     if (!f) continue;
     if (a.status === "suspensa") { await avisar(a, "suspensa:" + f.competencia, CARTAS.suspensa(f, linkDe(a))); continue; }
     if (f.vencimento <= antes(3)) {
@@ -131,6 +142,8 @@ const SEM_AUTOMATICO = "A cobrança automática no cartão ainda não está liga
 async function devolvida(f: any) {
   if (f.status === "paga") await db.from("assinatura_faturas").update({ status: "estornada" }).eq("id", f.id);
   await db.from("assinaturas").update({ erro: `Mensalidade ${String(f.competencia).slice(5, 7)}/${String(f.competencia).slice(0, 4)} devolvida ou contestada no Mercado Pago. Fale com o cliente.` }).eq("id", f.assinatura_id);
+  const { data: a } = await db.from("assinaturas").select("*").eq("id", f.assinatura_id).maybeSingle();
+  if (a) await avisarEquipe(a, f).catch((e) => console.error("devolvida", String(e?.message ?? e)));
 }
 // antes de abrir outra cobrança da mesma fatura: a anterior precisa estar morta
 async function encerrarAnterior(tk: string, f: any) {
@@ -240,11 +253,15 @@ async function registrarMensalidade(o: any) {
     await devolvida(f);
   }
 }
-async function sincronizarCartao(a: any, tk: string) {
-  if (!a.mp_preapproval_id) return;
+// true = sabemos o que aconteceu com todas as cobranças; false = o Mercado Pago não respondeu ou há uma em análise
+async function sincronizarCartao(a: any, tk: string): Promise<boolean> {
+  if (!a.mp_preapproval_id) return true;
   const r = await mp(tk, `/authorized_payments/search?preapproval_id=${encodeURIComponent(a.mp_preapproval_id)}`);
-  for (const o of (r.ok ? r.corpo?.results ?? [] : []).slice(-24)) await registrarMensalidade(o);
+  const os = (r.ok ? r.corpo?.results ?? [] : []).slice(-24);
+  for (const o of os) await registrarMensalidade(o);
+  return r.ok && !os.map(lerMensalidade).some((m: any) => m.pagamento && m.situacao === "andamento");
 }
+const EM_ANALISE = "O Mercado Pago ainda está analisando a cobrança no cartão. Espere alguns minutos e tente de novo, para não pagar duas vezes.";
 
 // ---------- pagamento confirmado: abre (ou libera) a conta ----------
 async function abrirConta(id: string) {
@@ -373,8 +390,9 @@ async function criar(req: Request, b: any, ipHash: string) {
   if (atual) {
     if (ms![0].papel !== "dono") falha("Este login é de funcionário. Quem assina é o dono da conta.", 403);
     // assinatura que terminou: assina de novo e volta para a mesma conta, com tudo o que estava lá
-    const { data: velhas } = atual.licenca === "bloqueada" ? await db.from("assinaturas").select("status").eq("empresa_id", atual.id) : { data: null };
+    const { data: velhas } = atual.licenca === "bloqueada" ? await db.from("assinaturas").select("id, status").eq("empresa_id", atual.id) : { data: null };
     const voltou = !!velhas?.length && velhas.every((x) => x.status === "encerrada");
+    for (const x of voltou ? velhas! : []) if (await faturaAberta(x.id)) falha("Falta pagar a mensalidade que venceu antes do encerramento. Abra o Painel, pague e volte aqui para assinar.", 409);
     if (!voltou && !["teste", "vencida"].includes(atual.licenca)) falha("Esta conta já tem assinatura. Entre no Painel para ver as mensalidades.", 409);
     if (atual.teste_modo === "simulado") substitui = atual.id;
     else if (atual.cnpj !== c.cnpj) falha(`Sua loja está no CNPJ ${fmtCnpj(atual.cnpj)}. Use o mesmo CNPJ para assinar.`, 409);
@@ -412,7 +430,7 @@ async function criar(req: Request, b: any, ipHash: string) {
 // confirma o recebimento por e-mail (4.4) e diz até quando usa
 async function confirmarCancelamento(id: string, ultima: string) {
   const { data: a } = await db.from("assinaturas").select("*").eq("id", id).maybeSingle();
-  if (a) await avisar(a, "cancelada", CARTAS.cancelada(ultima, linkDe(a)));
+  if (a) await avisar(a, "cancelada", CARTAS.cancelada(ultima, linkDe(a), await rpc("assinatura_hoje") as string));
 }
 
 // ---------- Painel ----------
@@ -498,6 +516,15 @@ async function rotina() {
     const { data: abertas } = await db.from("assinatura_faturas").select("mp_order_id, assinaturas!inner(*)").eq("status", "aberta").in("assinaturas.status", ["aguardando", "ativa", "suspensa"]).limit(500);
     for (const f of (abertas ?? []) as any[]) { if (f.mp_order_id) await conferirOrdem(tk, f.mp_order_id); if (f.assinaturas.forma === "cartao") await sincronizarCartao(f.assinaturas, tk); }
   }
+  // pedido não pago que virou o mês: o valor proporcional era do mês passado. A cobrança cai no Mercado Pago antes;
+  // cartão em análise fica esperando a resposta
+  const mesAtual = (await rpc("assinatura_hoje") as string).slice(0, 8) + "01";
+  const { data: parados } = await db.from("assinaturas").select("*").eq("status", "aguardando").limit(500);
+  for (const a of parados ?? []) {
+    const f = await faturaAberta(a.id);
+    if (!f || f.competencia >= mesAtual) continue;
+    try { if (!f.mp_order_id || (tk && !await encerrarAnterior(tk, f))) await db.from("assinaturas").update({ status: "abandonada" }).eq("id", a.id).eq("status", "aguardando"); } catch { /* ainda em andamento: fica para amanhã */ }
+  }
   const r = await rpc("assinaturas_rotina");
   const { data: semConta } = await db.from("assinaturas").select("id").eq("status", "ativa").is("empresa_id", null);
   for (const a of semConta ?? []) await abrirConta(a.id);
@@ -580,9 +607,9 @@ Deno.serve(async (req) => {
           // só quem está com o cartão recusado ou em atraso paga aqui: antes, a cobrança automática velha é desligada
           if (b.acao !== "cartao" || !(f.recusa || f.vencimento < hoje)) falha("Esta mensalidade é cobrada no cartão. Troque o cartão ou mude para Pix.", 409);
           if (!tokenCartaoOk(b.token) || !tokenCartaoOk(b.token_mensal) || !metodoOk(b.metodo)) falha("Confira os dados do cartão");
-          await sincronizarCartao(a, tk);
+          if (!await sincronizarCartao(a, tk)) falha(EM_ANALISE, 409);
           if (!await desligarRecorrente(a, tk)) falha("O Mercado Pago não respondeu. Tente de novo em instantes.", 502);
-          await sincronizarCartao(a, tk);
+          if (!await sincronizarCartao(a, tk)) falha(EM_ANALISE, 409);
           await db.from("assinaturas").update({ forma: "pix", cartao_aviso: SEM_AUTOMATICO }).eq("id", a.id);
           a = await porToken(b.token_assinatura);
           const g = await faturaAberta(a.id);
@@ -604,9 +631,9 @@ Deno.serve(async (req) => {
         }
       }
       if (b.acao === "mudar_pix" && a.forma === "cartao") {
-        await sincronizarCartao(a, tk); // cobrança que acabou de passar
+        if (!await sincronizarCartao(a, tk)) falha(EM_ANALISE, 409); // cobrança que acabou de passar
         if (!await desligarRecorrente(a, tk)) falha("O Mercado Pago não respondeu. Tente de novo em instantes.", 502);
-        await sincronizarCartao(a, tk);
+        if (!await sincronizarCartao(a, tk)) falha(EM_ANALISE, 409);
         await db.from("assinaturas").update({ forma: "pix", cartao_aviso: null }).eq("id", a.id);
       }
       a = await porToken(b.token_assinatura);

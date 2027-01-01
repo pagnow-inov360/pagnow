@@ -301,6 +301,7 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
   // valor dos itens na nota já com o desconto do cupom (vDesc)
   const totalItens = linhas.reduce((a, l) => a + l.quantidade * l.preco_unit - (l.desconto || 0), 0);
   let pagamentos = await pagamentosDaNota(emp, n.venda_id, pags ?? []);
+  if (n.semTerminal) pagamentos = pagamentos.map((p) => ({ ...p, terminal: null }));
   if (!pagamentos.length) return rejeitar("Venda sem pagamento aprovado");
   // com itens fora da nota, o pagamento declarado na nota vai só até o valor dos itens que estão nela
   // (sem isso a diferença viraria "troco" em cartão/Pix, o que a SEFAZ não espera)
@@ -387,6 +388,11 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
   if (DENEGADA.has(r.cStat)) {
     await atualizar({ status: "rejeitada", cstat: r.cStat, ultimo_erro: `Denegada (${r.cStat}): ${r.motivo}. Este número não pode ser usado de novo.`, processando_ate: null });
     return { status: "rejeitada", motivo: r.motivo };
+  }
+  // o identificador da maquininha é informação a mais: se a SEFAZ recusar a nota com ele, tenta uma vez sem, com o mesmo número
+  if (!n.semTerminal && pagamentos.some((p) => p.terminal)) {
+    console.error("nfce: recusada com idTermPag, tentando sem", r.cStat, r.motivo.slice(0, 160));
+    return await emitir({ ...n, serie, numero, ambiente: f.ambiente, semTerminal: true });
   }
   return rejeitar(`Rejeição ${r.cStat}: ${r.motivo}`, r.cStat);
 }

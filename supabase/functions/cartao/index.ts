@@ -902,7 +902,7 @@ Deno.serve(async (req) => {
   const d = await aparelho(req);
   if (!d) return erro("Aparelho não autorizado. Ative de novo.", 401);
   // cobrança que já estava na maquininha quando a pausa entrou: acompanha e cancela normalmente
-  if (!d.ativo && !["status", "cancelar", "sem_resposta"].includes(acao)) return json({ erro: PAUSADA, pausada: true }, 423);
+  if (!d.ativo && !["status", "cancelar", "sem_resposta"].includes(b.acao)) return json({ erro: PAUSADA, pausada: true }, 423);
   const acao = b.acao;
   const tk = (await credencial(d.empresa_id)).token; // token desta empresa, só nesta requisição
   const temToken = tk.length > 20;
