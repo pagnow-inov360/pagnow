@@ -15,7 +15,7 @@ let carregando = null;
 function rosto() {
   if (window.PagNowRosto) return Promise.resolve(window.PagNowRosto);
   return carregando || (carregando = new Promise((ok, falha) => {
-    const s = document.createElement('script'); s.src = new URL('../rosto.js?v=3', import.meta.url).href;
+    const s = document.createElement('script'); s.src = new URL('../rosto.js?v=4', import.meta.url).href;
     s.onload = () => ok(window.PagNowRosto); s.onerror = () => { carregando = null; falha(new Error('Não carregou o leitor de rosto')) };
     document.head.appendChild(s);
   }));

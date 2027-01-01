@@ -947,7 +947,7 @@ setInterval(()=>{if(rostoLigando||document.visibilityState!=='visible'||!telaCom
 var rostoDists=[];var rostoCfg={ligado:false,lista:[],limiar:.48,forte:.40,em:0},rostoLendo=false,rostoHits={},rostoLivres=0,rostoTick=0,rostoBloqAte=0,rostoVolta=null,rostoCarregando=null,rostoMelhor=null,rostoDiag=0,rostoLidas=0,rostoVer=null,rostoPronto=false;
 // quem se esconde da câmera: último rosto visto, toques/bipes no caixa e o aviso
 var rostoVisto=0,rostoToques=[],rostoEscAviso=0,rostoEscAvisos=0,rostoEscBloq=0;
-function scriptRosto(){if(window.PagNowRosto)return Promise.resolve();return rostoCarregando||(rostoCarregando=new Promise((ok,falha)=>{const s=document.createElement('script');s.src='rosto.js?v=3';s.onload=ok;s.onerror=()=>{rostoCarregando=null;falha(new Error('rosto.js'))};document.head.appendChild(s)}))}
+function scriptRosto(){if(window.PagNowRosto)return Promise.resolve();return rostoCarregando||(rostoCarregando=new Promise((ok,falha)=>{const s=document.createElement('script');s.src='rosto.js?v=4';s.onload=ok;s.onerror=()=>{rostoCarregando=null;falha(new Error('rosto.js'))};document.head.appendChild(s)}))}
 const ROSTO_MAX=3600e3;var rostoPend=false,rostoPedido=0;
 const ROSTO_SEM={ligado:false,lista:[],limiar:.48,forte:.40,em:0};
 function aplicarRosto(){const on=!!(cat&&cat.rosto);const a=$('#avisoRosto');if(a)a.hidden=!on;if(!on){rostoCfg={...ROSTO_SEM};ls.set('bp-rosto',null);return}
@@ -957,7 +957,16 @@ function aplicarRosto(){const on=!!(cat&&cat.rosto);const a=$('#avisoRosto');if(
 // a lista só é baixada quando muda: o aviso vem pelo Realtime ou pela versão no sinal de 30 s. Se o download falhar, tenta de novo a cada minuto.
 // reserva: de hora em hora baixa mesmo sem aviso (bloqueio que venceu no dia sai da lista)
 setInterval(()=>{if(cat&&cat.rosto&&document.visibilityState==='visible'&&(rostoPend||!rostoCfg.baixada||Date.now()-rostoCfg.em>ROSTO_MAX))carregarListaRosto()},60000);
-function prepararLeitor(){scriptRosto().then(()=>window.PagNowRosto.carregar()).then(()=>window.PagNowRosto.aquecer()).then(()=>{rostoPronto=true}).catch(()=>{})}
+// liga o leitor e confere se ele lê; se não ligou, tenta de novo (1, 2, 4… até 10 min), nunca no meio de uma compra.
+// modo 'wasm' = reserva sem placa de vídeo (rosto.js). Modo, motivo e tentativas vão no diagnóstico (infoCaixa).
+var rostoPrep=false,rostoModo=null,rostoErro=null,rostoTent=0,rostoTentT=null,rostoLeErro=0,rostoLeMs=0,rostoLeEm=0;
+function prepararLeitor(){if(rostoPronto||rostoPrep)return;clearTimeout(rostoTentT);rostoPrep=true;rostoTent++;
+ scriptRosto().then(()=>window.PagNowRosto.preparar()).then(r=>{rostoPronto=true;rostoModo=r.modo;rostoErro=r.motivo||null;rostoLeErro=0;rostoLeMs=0;rostoVisto=Date.now()})
+ .catch(e=>{rostoErro=String(e&&e.message||e).slice(0,160);const ms=Math.min(600000,60000*2**Math.min(4,rostoTent-1)),de=()=>{if(!rostoCfg.ligado)return;if(carrinho.length){rostoTentT=setTimeout(de,20000);return}prepararLeitor()};rostoTentT=setTimeout(de,ms)})
+ .finally(()=>{rostoPrep=false;telaEstado('na_tela')})}
+// a leitura parou de responder ou deu erro 3 vezes seguidas: troca para o modo reserva (ou liga de novo, se já estiver nele)
+function rostoLeituraRuim(e){if(++rostoLeErro<3&&!(e&&e.parou))return;rostoPronto=false;rostoLeErro=0;try{if(window.PagNowRosto.modo()==='webgl')window.PagNowRosto.reserva(e)}catch(x){}prepararLeitor()}
+const lerComPrazo=(v,o)=>{let t;return Promise.race([window.PagNowRosto.ler(v,o),new Promise((_,f)=>{t=setTimeout(()=>f(Object.assign(new Error('a leitura parou de responder'),{parou:true})),20000)})]).finally(()=>clearTimeout(t))};
 async function carregarListaRosto(){const n=++rostoPedido;rostoPend=true;try{const r=await api('rosto_lista');if(n!==rostoPedido)return;rostoPend=false;rostoCfg={ligado:!!r.ligado,lista:Array.isArray(r.lista)?r.lista:[],limiar:Number(r.limiar)||.45,forte:Number(r.forte)||.36,em:Date.now(),baixada:true};
   ls.set('bp-rosto',rostoCfg.ligado?{ligado:true,lista:rostoCfg.lista,limiar:rostoCfg.limiar,forte:rostoCfg.forte,em:rostoCfg.em}:null);if(rostoCfg.ligado)prepararLeitor()}catch(e){}}
 // aviso na hora (cadastro novo, liberado ou loja ligada/desligada): Realtime "rosto" ou versão nova no sinal de 30 s
@@ -971,8 +980,10 @@ function escAviso(on){const el=$('#escAviso');if(!el)return;if(on===!el.hidden)r
 setInterval(async()=>{if(!rostoCfg.ligado||!window.PagNowRosto||!rostoPronto||rostoLendo||rostoParado||document.visibilityState!=='visible'||!telaComRosto()||!rostoVivo())return;
  // lê sem parar (próxima leitura em até 0,7 s); depois de 20 leituras sem ninguém da lista, uma sim, outra não (poupa o tablet)
  if(rostoLivres>=20&&(++rostoTick%2))return;
- const v=$('#vRosto');if(!v||v.readyState<2||v.paused)return;rostoLendo=true;
- try{const r=await window.PagNowRosto.ler(v,{tamanho:224,nota:.35,minimo:44});
+ // tablet lento: descansa 2x o tempo da última leitura (até 3 s), para a tela não engasgar
+ if(Date.now()-rostoLeEm<Math.min(3000,rostoLeMs*2))return;
+ const v=$('#vRosto');if(!v||v.readyState<2||v.paused)return;rostoLendo=true;const ini=Date.now();
+ try{const r=await lerComPrazo(v,{tamanho:224,nota:.35,minimo:44,soAchar:!rostoCfg.lista.length});rostoLeErro=0;
   if(r){rostoVisto=Date.now();if(rostoEscAviso){rostoEscAviso=0;escAviso(false)}}
   else{rostoEscondido();return}
   if(!rostoCfg.lista.length)return;
@@ -983,7 +994,7 @@ setInterval(async()=>{if(!rostoCfg.ligado||!window.PagNowRosto||!rostoPronto||ro
   if(m.dist<rostoCfg.limiar){const h=rostoHits[m.id];rostoHits[m.id]=h&&Date.now()-h.t<10000?{n:h.n+1,t:Date.now()}:{n:1,t:Date.now()};
    // muito parecido (< forte) num rosto firme: 1ª leitura; até o limiar: 2 leituras em 10 s
    if(rostoHits[m.id].n>=2||(m.firme&&m.dist<rostoCfg.forte))bloquearTela({id:m.id,dist:m.dist,d:Array.from(window.PagNowRosto.curto(m.d))})}else rostoLivres++}
- catch(e){}finally{rostoLendo=false}},700);
+ catch(e){rostoLeituraRuim(e)}finally{rostoLeEm=Date.now();rostoLeMs=rostoLeEm-ini;rostoLendo=false}},700);
 // Regra de quem se esconde: com produto no carrinho, mexendo no caixa e nenhum rosto na câmera (câmera funcionando):
 //  - 8 s sem rosto e tocou/bipou nos últimos 5 s → aviso "Por favor, posicione-se à frente do caixa" (some quando o rosto aparece);
 //  - não bloqueia mais (Tom, 19/12): quem sai para pegar outro produto e volta ficava bloqueado. A tela vermelha de
@@ -1843,7 +1854,7 @@ function rtLigar(lojaId){if(!lojaId||!('WebSocket' in window))return;const tp='r
  ws.onerror=()=>{try{ws.close()}catch(e){}}}
 window.addEventListener('online',()=>{if(rtTopico)rtLigar(rtTopico.slice(17))});
 // "Sistema fora do ar": o caixa avisa na hora em que o PagNow abre, sai da tela ou volta (o servidor manda o aviso se ficar fora mais de 1 min)
-async function infoCaixa(){const i={web:1};try{if(camLeitor())i.cam=window.camDiag()}catch(e){}try{if(cat&&cat.rosto)i.rosto={n:rostoCfg.lista.length,lig:rostoCfg.ligado,ha:rostoCfg.em?Math.round((Date.now()-rostoCfg.em)/1000):null,mod:!!window.PagNowRosto,cam:rostoVivo(),melhor:rostoMelhor,lidas:rostoLidas%1000,pequenos:Math.floor(rostoLidas/1000),pronto:rostoPronto,esc_avisos:rostoEscAvisos,esc_bloq:rostoEscBloq};const u=ls.get('bp-rosto-ult',null);if(u)i.rosto_ult=u}catch(e){}try{const N=window.BeepNativo;if(N&&N.disponivel){i.v=N.versao();i.q=JSON.parse(N.quiosqueEstado());if(N.bateriaLivre)i.bat=!!N.bateriaLivre()}}catch(e){}try{const ks=await caches.keys();const n=ks.map(k=>+((/^beep-caixa-v(\d+)$/.exec(k)||[])[1]||0));if(n.length)i.sw=Math.max(...n)}catch(e){}return i}
+async function infoCaixa(){const i={web:1};try{if(camLeitor())i.cam=window.camDiag()}catch(e){}try{if(cat&&cat.rosto)i.rosto={n:rostoCfg.lista.length,lig:rostoCfg.ligado,ha:rostoCfg.em?Math.round((Date.now()-rostoCfg.em)/1000):null,mod:!!window.PagNowRosto,cam:rostoVivo(),melhor:rostoMelhor,lidas:rostoLidas%1000,pequenos:Math.floor(rostoLidas/1000),pronto:rostoPronto,modo:rostoModo,erro:rostoErro,tent:rostoTent,ms:rostoLeMs,esc_avisos:rostoEscAvisos,esc_bloq:rostoEscBloq};const u=ls.get('bp-rosto-ult',null);if(u)i.rosto_ult=u}catch(e){}try{const N=window.BeepNativo;if(N&&N.disponivel){i.v=N.versao();i.q=JSON.parse(N.quiosqueEstado());if(N.bateriaLivre)i.bat=!!N.bateriaLivre()}}catch(e){}try{const ks=await caches.keys();const n=ks.map(k=>+((/^beep-caixa-v(\d+)$/.exec(k)||[])[1]||0));if(n.length)i.sw=Math.max(...n)}catch(e){}return i}
 async function telaEstado(e){if(!token)return;const info=e==='fora'?null:await infoCaixa();try{fetch(SB_URL+'/rest/v1/rpc/caixa_tela',{method:'POST',keepalive:true,headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token,p_estado:e,p_info:info})}).catch(()=>{})}catch(x){}}
 window.beepSaiuTela=()=>telaEstado('fora');
 // Reinício de madrugada (app Android): só reinicia com o caixa parado, sem compra começada nem cobrança.
