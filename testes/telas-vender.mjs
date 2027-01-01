@@ -12,7 +12,7 @@ async function abrir(tam, url, { mock = {}, raiz = '.', host = 'app.pagnow.com.b
   pg.on('pageerror', e => er.push(e.message)); pg.on('dialog', d => d.accept());
   await ctx.route('**/*', async r => { const u = new URL(r.request().url());
     if (/fonts\.g/.test(u.hostname)) return r.continue();
-    if (u.hostname === host) { let p = decodeURIComponent(u.pathname); if (p.endsWith('/')) p += 'index.html'; if (mock[p]) return r.fulfill({ body: mock[p], contentType: 'text/html' }); const f = join(raiz, p); if (existsSync(f) && !statSync(f).isDirectory()) return r.fulfill({ body: readFileSync(f), contentType: T[extname(f)] || 'application/octet-stream' }); return r.fulfill({ status: 404 }); }
+    if (u.hostname === host) { let p = decodeURIComponent(u.pathname); if (p.endsWith('/')) p += 'index.html'; if (mock[p]) return r.fulfill({ body: mock[p], contentType: 'text/html' }); const f = join(raiz, p); if (existsSync(f) && !statSync(f).isDirectory()) return r.fulfill({ body: p === '/index.html' && raiz === '.' ? (h => { const i = h.lastIndexOf('</script>'); return h.slice(0, i) + ';window.__p={mostrar,pausar,sincronizar};' + h.slice(i); })(readFileSync(f, 'utf8')) : readFileSync(f), contentType: T[extname(f)] || 'application/octet-stream' }); return r.fulfill({ status: 404 }); }
     if (/supabase\.co/.test(u.hostname)) { const fn = (u.pathname.match(/functions\/v1\/([\w-]+)/) || [])[1]; let b = {}; try { b = JSON.parse(r.request().postData() || '{}'); } catch {} const m = fn && mock[fn + ':' + b.acao]; const x = m ? m(b) : {}; return r.fulfill({ status: x?.st ?? 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify(x?.corpo ?? x) }); }
     return r.fulfill({ status: 404 }); });
   if (init) await ctx.addInitScript(init.f, init.a);
@@ -29,13 +29,13 @@ for (const t of ['tab', 'tabd', 'cel']) {
   await a.pg.waitForTimeout(1500); ok('pausa mostra a tela', await tela() === 'pausaT', await tela()); ok('guarda acesso, PIN e loja', await ls('bp-token') && await ls('bp-pin') && await ls('bp-loja')); await a.foto('caixa-pausa');
   await a.pg.keyboard.type('7891234567895'); await a.pg.keyboard.press('Enter'); await a.pg.waitForTimeout(400); ok('leitor não abre compra na pausa', await tela() === 'pausaT', await tela());
   await a.pg.reload(); await a.pg.waitForTimeout(1500); ok('reiniciou e segue em pausa', await tela() === 'pausaT', await tela());
-  for (let i = 0; i < 5; i++) await a.pg.click('#pausaLogo'); await a.pg.waitForTimeout(300); ok('gerente ainda entra pelo logo', await tela() === 'pinT', await tela()); await a.pg.evaluate(() => mostrar('espera'));
-  pausa = false; await a.pg.evaluate(() => sincronizar(true, true)); await a.pg.waitForTimeout(900); ok('liberou: volta sozinho', await tela() === 'espera', await tela()); ok('marca da pausa saiu', !(await ls('bp-pausa')));
+  for (let i = 0; i < 5; i++) await a.pg.click('#pausaLogo'); await a.pg.waitForTimeout(300); ok('gerente ainda entra pelo logo', await tela() === 'pinT', await tela()); await a.pg.evaluate(() => __p.mostrar('espera'));
+  pausa = false; await a.pg.evaluate(() => __p.sincronizar(true, true)); await a.pg.waitForTimeout(900); ok('liberou: volta sozinho', await tela() === 'espera', await tela()); ok('marca da pausa saiu', !(await ls('bp-pausa')));
   ok('venda guardada foi enviada', vendas.length === 1 && await ls('bp-fila') === '[]', vendas.length + ' ' + await ls('bp-fila')); await a.foto('caixa-voltou');
   // pausou, desligou o tablet, pagou, ligou: volta já na abertura, mesmo com a lista guardada igual
   await a.pg.evaluate(() => localStorage.setItem('bp-pausa', 'true')); await a.pg.reload(); await a.pg.waitForTimeout(1500); ok('pagou com o tablet desligado: abre vendendo', await tela() === 'espera', await tela());
   // pausa no meio do pagamento não derruba a tela
-  await a.pg.evaluate(() => { mostrar('pagamento'); pausar(true); }); await a.pg.waitForTimeout(5500); ok('não corta quem está pagando', await tela() === 'pagamento', await tela()); await a.pg.evaluate(() => mostrar('ok')); await a.pg.waitForTimeout(300); await a.pg.evaluate(() => mostrar('espera')); ok('depois da compra entra em pausa', await tela() === 'pausaT', await tela());
+  await a.pg.evaluate(() => { __p.mostrar('pagamento'); __p.pausar(true); }); await a.pg.waitForTimeout(5500); ok('não corta quem está pagando', await tela() === 'pagamento', await tela()); await a.pg.evaluate(() => __p.mostrar('ok')); await a.pg.waitForTimeout(300); await a.pg.evaluate(() => __p.mostrar('espera')); ok('depois da compra entra em pausa', await tela() === 'pausaT', await tela());
   await a.fim('caixa');
 }
 // ---- aparelho realmente desligado continua limpando
