@@ -42,6 +42,8 @@ async function abrirCaixa(b, base, cen) {
     localStorage.setItem('bp-token', JSON.stringify('token-de-teste'));
     localStorage.setItem('bp-loja', JSON.stringify({ id: 'teste', nome: 'Loja Teste' }));
     localStorage.setItem('bp-voz', 'false');
+    // como no tablet: app instalado, sem o aviso "Instale o caixa para usar"
+    const mm = window.matchMedia.bind(window); window.matchMedia = q => /display-mode/.test(q) ? { matches: true, media: q, addEventListener() {}, addListener() {}, removeEventListener() {} } : mm(q);
   });
   // encurta os 2 min de inatividade para 6 s neste cenário
   if (cen.inatividadeCurta) await ctx.addInitScript(() => { const st = window.setTimeout; window.setTimeout = (fn, ms, ...a) => st(fn, ms === 120000 ? 6000 : ms, ...a); });
@@ -140,6 +142,7 @@ const CENARIOS = [
   const b = await chromium.launch();
   let falhas = 0;
   for (const [nome, fazCen, passos] of CENARIOS) {
+    if (process.env.SO && !new RegExp(process.env.SO, 'i').test(nome)) continue;
     const cen = fazCen();
     const { ctx, pg, reg } = await abrirCaixa(b, base, cen);
     let ok = false, det = '';
