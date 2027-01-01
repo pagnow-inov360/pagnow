@@ -8,7 +8,7 @@ const falso = readFileSync('testes/aparelhos/servidor-falso.js', 'utf8');
 const nav = await chromium.launch();
 const TAM = { cel: { width: 390, height: 844 }, pc: { width: 1366, height: 860 }, tab: { width: 800, height: 1280 }, tabd: { width: 1280, height: 800 } };
 async function abrir(tam, url, { mock = {}, raiz = '.', host = 'app.pagnow.com.br', init } = {}) {
-  const ctx = await nav.newContext({ viewport: TAM[tam], hasTouch: tam !== 'pc', isMobile: tam === 'cel', deviceScaleFactor: 1 }); const pg = await ctx.newPage(), er = [];
+  const ctx = await nav.newContext({ serviceWorkers: 'block', viewport: TAM[tam], hasTouch: tam !== 'pc', isMobile: tam === 'cel', deviceScaleFactor: 1 }); const pg = await ctx.newPage(), er = [];
   pg.on('pageerror', e => er.push(e.message)); pg.on('dialog', d => d.accept());
   await ctx.route('**/*', async r => { const u = new URL(r.request().url());
     if (/fonts\.g/.test(u.hostname)) return r.continue();
