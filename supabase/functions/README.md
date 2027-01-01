@@ -20,7 +20,8 @@ suporte@inov360.com.br (Titan, SMTP 465). Senha no Vault, cadastrada em `pagnow/
 conta de envio da função `email`, com o nome da empresa da loja. Sem e-mail no cadastro, a loja gera o código no Painel.
 
 `painel-senha` (sem verificação de JWT): "Esqueci minha senha" do Painel. Envia o link com a marca PagNow pela mesma conta da função
-`email`, 1 por minuto e 5 por dia para cada login. Se falhar, o Painel pede o e-mail padrão do Supabase. Carta em `carta.ts`.
+`email`, 1 por minuto e 5 por dia para cada login. Se falhar, o Painel pede o e-mail padrão do Supabase. Carta em `carta.ts`. O e-mail padrão (reserva)
+usa o mesmo texto: `supabase/emails/nova-senha-reserva.html`, colado em Supabase › Authentication › Emails › Reset password.
 
 `suporte` (sem verificação de JWT; a função confere a chave do atendente): Caio e Téo, do INOV Chat. `quem` devolve também
 `teste_gratis`, com a etapa da trilha onde a pessoa parou (`teste_trilha`, no banco). Chamado e pedido de ajuda avisam por

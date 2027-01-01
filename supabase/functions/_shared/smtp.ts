@@ -1,7 +1,7 @@
 // Envio de e-mail por SMTP com TLS direto (porta 465; o Supabase bloqueia 25 e 587).
 export type Conta = { host: string; porta: number; usuario: string; senha: string };
 export type Carta = { de: string; para: string; assunto: string; texto: string; html: string };
-export class ErroSmtp extends Error { constructor(m: string, public codigo: number) { super(m); } }
+export class ErroSmtp extends Error { constructor(m: string, public codigo: number, public detalhe = "") { super(m); } }
 
 const b64 = (t: string) => { const b = new TextEncoder().encode(t); let s = ""; for (const x of b) s += String.fromCharCode(x); return btoa(s); };
 const linhas = (t: string) => b64(t).replace(/.{76}/g, "$&\r\n");
@@ -28,11 +28,11 @@ export async function enviar(conta: Conta, carta?: Carta): Promise<void> {
     con = await Deno.connectTls({ hostname: conta.host, port: conta.porta });
     if (venceu) throw new Error("tempo");
     const c = con, ler = new TextDecoder(), buf = new Uint8Array(4096);
-    let resto = "";
+    let resto = "", dito = "";
     const resposta = async (): Promise<number> => {
       for (;;) {
         const fim = resto.match(/^(?:\d{3}-[^\n]*\n)*(\d{3})(?: [^\n]*)?\n/);
-        if (fim) { resto = resto.slice(fim[0].length); return Number(fim[1]); }
+        if (fim) { dito = fim[0]; resto = resto.slice(fim[0].length); return Number(fim[1]); }
         const n = await c.read(buf);
         if (n === null) throw new Error("conexão fechada");
         resto += ler.decode(buf.subarray(0, n), { stream: true });
@@ -42,7 +42,7 @@ export async function enviar(conta: Conta, carta?: Carta): Promise<void> {
     const passo = async (cmd: string | null, ok: number, nome: string) => {
       if (cmd !== null) await mandar(cmd + "\r\n");
       const r = await resposta();
-      if (Math.floor(r / 100) !== ok) throw new ErroSmtp(nome, r); // o comando nunca entra na mensagem: pode ser a senha
+      if (Math.floor(r / 100) !== ok) throw new ErroSmtp(nome, r, nome === "login" ? "" : dito.replace(/\s+/g, " ").trim().slice(0, 200)); // o comando nunca entra na mensagem: pode ser a senha
     };
     await passo(null, 2, "saudação"); await passo("EHLO app.pagnow.com.br", 2, "ehlo");
     await passo("AUTH LOGIN", 3, "login"); await passo(b64(conta.usuario), 3, "login"); await passo(b64(conta.senha), 2, "login");
