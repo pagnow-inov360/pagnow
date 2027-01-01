@@ -270,12 +270,25 @@ export const CAPITULOS = [
       "No menu, abra **Vender** e toque em **Caixas e segurança**.",
       "Toque em **Sem sinal** para ver só os caixas parados.",
       "**Situação** mostra há quanto tempo o caixa não responde."], dica: "Caixa sem sinal? Confira a energia, o Wi-Fi e se o PagNow está aberto no tablet.", menu: ["caixas-1-situacao-menu", 396, 578], img: [["caixas-1-situacao", 984, 955]], k: "O caixa está fora do ar? sem sinal, offline, tablet desligado, ocorrências" },
-    { id: "caixas-3-maquininha", t: "Ligar a maquininha ao caixa", cam: "Vender › Caixas e segurança › Maquininha", tela: "cx", passos: [
+    { id: "maquininha-1-escolher", t: "Escolher como receber: Moderninha, Point ou só Pix", cam: "Vender › Caixas e segurança", tela: "cx", passos: [
+      "**Moderninha Smart 2** (modo TEF, padrão): Pix na tela e cartão na maquininha do PagBank, ligada pela ConnectTEF. Custa R$ 30 por mês por caixa.",
+      "**Point Smart 2** (modo Smart Point): Pix na tela e cartão na maquininha do Mercado Pago. Sem mensalidade de integração.",
+      "**Só Pix**: sem maquininha. O cliente paga pelo QR na tela do tablet."], dica: "Cada caixa usa o seu jeito, e você pode trocar quando quiser. O Pix cai na conta do **Mercado Pago** da empresa.", img: [["maquininha-1-escolher", 984, 754]], k: "Qual maquininha funciona? modos, tef, smart point, pagbank, mercado pago, qual maquininha comprar, sem maquininha" },
+    { id: "maquininha-2-codigo", t: "Conectar a Moderninha Smart 2", cam: "Modo TEF › ConnectTEF", passos: [
+      "Ache o **número de série**, na etiqueta de trás da maquininha.",
+      "Mande ao suporte o número **digitado** e uma **foto** da etiqueta. O nosso time faz a conexão na ConnectTEF."], dica: "O número digitado evita erro de leitura, e a foto confirma. Depois de conectada, ligue a maquininha ao caixa no Painel.", img: [["maquininha-2-codigo", 984, 712]], k: "moderninha pagbank tef connecttef código atrás serial foto etiqueta configurar maquininha nova chegou" },
+    { id: "caixas-3-maquininha", t: "Ligar a Moderninha ao caixa", cam: "Vender › Caixas e segurança › Maquininha", tela: "cx", passos: [
       "No menu, abra **Vender** e toque em **Caixas e segurança**.",
       "Na linha do caixa, toque em **Maquininha**.",
       "Digite o **número de série** da maquininha.",
-      "Escolha a **maquininha principal**.",
-      "Toque em **Salvar**. O valor passa a ir sozinho para ela."], dica: "Cada maquininha fica em um caixa só. Deixe-a ligada, no Wi-Fi e com o aplicativo de pagamento aberto.", menu: ["nova-loja-1-abrir-menu", 396, 578], img: [["caixas-3-maquininha", 984, 1400]], k: "moderninha point stone serial cartão débito crédito pinpad" },
+      "Em Maquininha principal, escolha **Moderninha Smart 2**.",
+      "Toque em **Salvar**. O valor passa a ir sozinho para ela."], dica: "Cada maquininha fica em um caixa só. Deixe-a ligada, no Wi-Fi e com o aplicativo **ConnectTEF** aberto.", menu: ["nova-loja-1-abrir-menu", 396, 578], img: [["caixas-3-maquininha", 984, 1400]], k: "moderninha point stone serial cartão débito crédito pinpad" },
+    { id: "maquininha-3-point", t: "Ligar a Point Smart 2", cam: "Tablet do caixa › Maquininha de cartão", passos: [
+      "No tablet, toque **5 vezes no logo da loja** e digite o **PIN do gerente**.",
+      "Toque em **Maquininha de cartão**.",
+      "Toque em **Procurar maquininhas da conta**.",
+      "Toque na **sua Point** para ligar a este caixa.",
+      "**Desligue e ligue a Point**. Só depois disso ela recebe o valor."], dica: "Antes, conecte o Mercado Pago em Configurações › Pagamento. A Point precisa estar ligada, com internet e na **mesma conta**.", img: [["maquininha-3-point", 984, 1094], ["maquininha-3-point-2", 984, 573]], k: "smart point mercado pago maquininha modo caixa pdv procurar parear" },
     { id: "caixas-4-tela-de-produtos", t: "Escolher como o caixa mostra os produtos", cam: "Vender › Caixas e segurança", tela: "cx", passos: [
       "**Produtos sem estoque**: aparecem apagados, saem da prateleira ou só entra na tela o que tem estoque.",
       "**Tela de produtos**: por categorias, em lista única ou só no toque, sem leitor."], dica: "As opções ficam mais abaixo em Aparelhos, uma por loja. O caixa recebe a mudança em até 10 minutos.", img: [["caixas-4-tela-de-produtos", 984, 2895]], k: "só toque sem leitor lista categorias produto em falta apagado esconder" },
@@ -427,7 +440,7 @@ export const CAPITULOS = [
       "Toque em **Salvar e validar**."], dica: "Os dois ficam no site do Mercado Pago, em **Suas integrações**, dentro da sua aplicação: Credenciais de produção e Webhooks. São senhas: não envie por WhatsApp.", img: [["mercado-pago-2-credenciais", 984, 586]], k: "Como ligo o Mercado Pago? Pix, cartão, receber, token, credencial" },
     { id: "conta-1-connecttef", t: "Conectar a ConnectTEF", cam: "Ajustes › Configurações › Pagamento", tela: "cfg", passos: [
       "No menu, abra **Ajustes** e toque em **Configurações**. Abra a aba **Pagamento**.",
-      "No cartão **ConnectTEF**, cole a **chave da API**. Ela fica no portal da ConnectTEF.",
+      "O nosso time faz esta parte com você. No cartão **ConnectTEF**, entra a **chave da API**. Ela fica no portal da ConnectTEF.",
       "Toque em **Salvar**. O Painel mostra o código do aviso uma única vez.",
       "No portal da ConnectTEF, em Webhook, cole o **endereço** e esse **código**."], dica: "É a conexão da Moderninha Smart 2. A chave é uma senha: não envie por WhatsApp.", menu: ["mercado-pago-1-abrir-menu", 396, 167], img: [["conta-1-connecttef", 984, 618]], k: "moderninha pagbank tef chave api webhook" },
   ] },
@@ -667,7 +680,7 @@ export const TRILHA = [
 { t: 'Faça a venda teste', d: 'Um produto, o caixa em modo teste e nada cobrado.', ver: 'trilha-1-produto' },
 { t: 'Cadastre os produtos', d: 'Um por um, pelas notas de compra ou por planilha.', ver: 'produto-1-novo' },
 { t: 'Conte o estoque', d: 'O caixa só vende o que tem saldo na loja.', ver: 'abastecedor-10-contagem' },
-{ t: 'Receba o pagamento', d: 'Conecte o Mercado Pago e ligue a maquininha.', ver: 'mercado-pago-1-abrir' },
+{ t: 'Receba o pagamento', d: 'Escolha entre Moderninha, Point ou só Pix.', ver: 'maquininha-1-escolher' },
 { t: 'Ligue o tablet', d: 'Um código do Painel transforma o tablet em caixa.', ver: 'ativar-caixa-1-gerar-codigo' },
 { t: 'Configure a nota fiscal', d: 'Certificado, CSC e grupos, junto com o contador.', ver: 'nota-fiscal-1-abrir' },
 { t: 'Chame a equipe', d: 'Convide gerente e abastecedor, cada um com o seu acesso.', ver: 'equipe-3-convidar-dono' },
@@ -677,8 +690,8 @@ export const TRILHA = [
 export const PROBLEMAS = [
 { nome: 'Pagamento', itens: [
   { id: 'pix-pago-sem-tela-verde', p: 'O cliente pagou o Pix e a tela não ficou verde', r: ['Espere 1 minuto. O aviso do banco pode atrasar.', 'No caixa, toque em **Consultar de novo**. Se o Pix foi pago, a venda entra sozinha.', 'Confira em **Vender**, **Vendas**. Em 10 minutos não apareceu? Mande o horário e o valor para o suporte.', 'Só entregue o produto com a **tela verde**.'], ver: ['caixa-7-tela-verde-ou-vermelha', 'vendas-1-resumo'], k: 'pix não caiu paguei e não liberou' },
-  { id: 'maquininha-nao-recebe', p: 'O valor não chega na maquininha', r: ['Veja se ela está **ligada, no Wi-Fi e com o aplicativo de pagamento aberto**. Quase sempre é o Wi-Fi.', 'Confira no Painel se ela está ligada a **este caixa**.', 'Desligue e ligue a maquininha e tente de novo.'], ver: ['caixas-3-maquininha', 'conta-1-connecttef'], k: 'moderninha point cartão não passa não aparece' },
-  { id: 'pagamento-indisponivel', p: 'O caixa mostra "Pagamento indisponível"', r: ['A maquininha não está ligada a este caixa ou a conta de pagamento não foi conectada.', 'Em **Configurações**, aba **Pagamento**, veja se a conta aparece como conectada.', 'Depois ligue a maquininha ao caixa.'], ver: ['mercado-pago-1-abrir', 'caixas-3-maquininha'], k: 'erro pagamento' },
+  { id: 'maquininha-nao-recebe', p: 'O valor não chega na maquininha', r: ['Veja se ela está **ligada, no Wi-Fi e com o aplicativo de pagamento aberto**. Quase sempre é o Wi-Fi.', 'Confira no Painel se ela está ligada a **este caixa**.', 'Desligue e ligue a maquininha e tente de novo.'], ver: ['caixas-3-maquininha', 'maquininha-3-point'], k: 'moderninha point cartão não passa não aparece' },
+  { id: 'pagamento-indisponivel', p: 'O caixa mostra "Pagamento indisponível"', r: ['A maquininha não está ligada a este caixa ou a conta de pagamento não foi conectada.', 'Em **Configurações**, aba **Pagamento**, veja se a conta aparece como conectada.', 'Depois ligue a maquininha ao caixa.'], ver: ['mercado-pago-1-abrir', 'caixas-3-maquininha', 'maquininha-3-point'], k: 'erro pagamento' },
   { id: 'pagamento-recusado', p: 'O pagamento foi recusado', r: ['Quem recusa é o banco do cliente. Tente de novo ou use outra forma.', 'Nada foi cobrado enquanto a tela verde não aparecer.'], ver: ['caixa-6-cartao'], k: 'cartão negado' },
   { id: 'cobrou-duas-vezes', p: 'O cliente diz que pagou duas vezes', r: ['Procure as duas cobranças em **Vendas**, pelo horário e pelo valor.', 'Se houver duas vendas pagas, estorne uma delas.', 'Se só uma aparecer, mande o comprovante para o suporte.'], ver: ['vendas-2-estornar'], k: 'dobro duplicado' },
   { id: 'nao-consigo-estornar', p: 'Não consigo estornar uma venda', r: ['Só o login de **dono(a)** devolve o dinheiro. Gerente vê a venda, mas não estorna.'], ver: ['vendas-2-estornar'], k: 'devolver dinheiro gerente' },
