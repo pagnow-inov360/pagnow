@@ -158,7 +158,7 @@ async function testeDe(emp: string) {
 }
 
 // avisa a equipe sem fazer o atendente esperar
-const NOME_TIPO: Record<string, string> = { erro_sistema: "Erro do sistema", dinheiro: "Dinheiro", loja_parada: "Loja parada", pessoa: "Pediu uma pessoa", comercial: "Comercial", outro: "Precisa de você" };
+const NOME_TIPO: Record<string, string> = { erro_sistema: "Erro do sistema", dinheiro: "Dinheiro", loja_parada: "Loja parada", pessoa: "Pediu uma pessoa", acesso: "Recuperar acesso ao Painel", comercial: "Comercial", outro: "Precisa de você" };
 function avisar(p: Pedido) {
   const t = avisarEquipe(db, p);
   (globalThis as any).EdgeRuntime?.waitUntil?.(t);
@@ -397,7 +397,7 @@ async function acOcorrencias(empresa: string | null) {
   };
 }
 
-const TIPOS = ["erro_sistema", "dinheiro", "loja_parada", "pessoa", "comercial", "outro"];
+const TIPOS = ["erro_sistema", "dinheiro", "loja_parada", "pessoa", "acesso", "comercial", "outro"];
 const SEM_TELEFONE = ["ocorrencias", "resolver_ocorrencia", "pedir_ajuda"];
 
 Deno.serve(async (req) => {
@@ -483,8 +483,9 @@ Deno.serve(async (req) => {
 
   // chamado para a equipe PagNow: vale até para número desconhecido
   if (acao === "chamado") {
-    const tipo = TIPOS.includes(b.tipo) ? b.tipo : "outro";
     const resumo = String(b.resumo ?? "").trim().slice(0, 500);
+    // o atendente manda tipo pessoa com "Recuperar acesso: ..." no resumo; a liberação é da equipe, em /pagnow/ (função acesso)
+    const tipo = /^recuperar acesso/i.test(resumo) ? "acesso" : TIPOS.includes(b.tipo) ? b.tipo : "outro";
     if (resumo.length < 5) return json({ erro: "Escreva o resumo do problema em resumo" }, 400);
     const emp = contatos.length === 1 ? contatos[0].empresa_id : contatos.find((c) => c.empresa_id === b.empresa_id)?.empresa_id ?? doCnpj?.id ?? null;
     const empresa = emp ? { id: emp, nome: contatos.find((x) => x.empresa_id === emp)?.empresa_nome ?? doCnpj?.nome ?? "Empresa" } : null;

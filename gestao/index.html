@@ -358,6 +358,7 @@ const SB_URL='https://gdnvjpmpfgautrmtkjmx.supabase.co', SB_KEY='sb_publishable_
 const BASE=location.origin+location.pathname.replace(/gestao\/?.*$/,'');
 // link de "Esqueci minha senha" chega com #...type=recovery; guarda antes do cliente limpar o endereço
 let CONVITE=(location.hash.match(/convite=([A-Za-z0-9]{4}-?[A-Za-z0-9]{4})/)||[])[1]||''; // link do convite de dono ou gerente
+let NOVASENHA=(location.hash.match(/recuperar=([A-Za-z0-9_-]{20,200})/)||[])[1]||''; // link da nova senha enviado pelo suporte (função acesso)
 let RECUPERAR=/type=recovery/.test(location.hash);
 let LINKVENCIDO=/error_code=otp_expired/.test(location.hash); // link de e-mail vencido ou já usado
 // "Manter conectado": sessão no localStorage (fica) ou no sessionStorage (sai ao fechar o navegador)
@@ -479,6 +480,7 @@ async function carregar(){const e=S.emp.id;
  S.locais=lc.data;S.produtos=pr.data;S.codigos=cd.data;S.codForn=cf.data;S.precos=pc.data;S.portfolios=pf.data;S.pitens=pi.data;S.grupos=gf.data}
 async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)||[])[1];if(kit){try{const m=await import('./kit.js?v=6');return m.telaKit({sb,$,esc,bonito,SB_URL,iniciar},kit)}catch(e){}}
  if(CONVITE){history.replaceState(null,'',location.pathname);telaLogin('convite');return}
+ if(NOVASENHA){const t=NOVASENHA;NOVASENHA='';history.replaceState(null,'',location.pathname);await sb.auth.signOut({scope:'local'});RECUPERAR=true;const {error}=await sb.auth.verifyOtp({token_hash:t,type:'recovery'});if(error){RECUPERAR=false;telaLogin('entrar',/fetch/i.test(error.message)?'Sem internet. Abra o link de novo.':'O link expirou ou já foi usado. Peça outro em "Esqueci minha senha".');return}}
  const {data:{session}}=await sb.auth.getSession();if(!session){telaLogin('entrar',RECUPERAR||LINKVENCIDO?'O link expirou ou já foi usado. Peça outro em "Esqueci minha senha".':'');RECUPERAR=LINKVENCIDO=false;return}
  if(RECUPERAR){const mf=await import('./mfa.js?v=8');if(await mf.portaoNovaSenha({sb,$,esc,logoPN},iniciar))telaNovaSenha();return}S.user=session.user;
  const {data:m}=await sb.from('membros').select('empresa_id,papel').eq('user_id',S.user.id).eq('ativo',true).in('papel',['dono','gerente']).limit(1);
@@ -552,7 +554,7 @@ async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
 // Manual ilustrado: o mesmo de app.pagnow.com.br/manual/. O assunto aberto fica no histórico, para o botão voltar funcionar.
 async function telaMan(){const el=$('#main');el.innerHTML='<div id="telaManual"><p class="mu">Abrindo o manual…</p></div>';
- try{const m=await import('../manual/manual.js?v=3');await m.estiloManual();const alvo=$('#telaManual');if(S.tela!=='man'||!alvo)return;
+ try{const m=await import('../manual/manual.js?v=4');await m.estiloManual();const alvo=$('#telaManual');if(S.tela!=='man'||!alvo)return;
   m.montarManual(alvo,{painel:true,toast,ir:navegar,ler:()=>history.state&&history.state.man||'',gravar:id=>history.pushState({man:id},'','#man')})}
  catch(e){const alvo=$('#telaManual');if(alvo)alvo.innerHTML='<p class="mu">Não foi possível abrir o manual. Confira a internet e tente de novo.</p>'}}
 async function abrirCmd(t=''){try{const m=await import('./comando.js?v=16');m.abrirComando(ctxBeep(),t)}catch(e){toast('Não foi possível abrir: '+e.message)}}
