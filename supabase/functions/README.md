@@ -19,6 +19,9 @@ suporte@inov360.com.br (Titan, SMTP 465). Senha no Vault, cadastrada em `pagnow/
 `cliente-senha` (sem verificação de JWT): "Esqueci minha senha" do app do cliente. O código vai para o e-mail do cadastro, pela mesma
 conta de envio da função `email`, com o nome da empresa da loja. Sem e-mail no cadastro, a loja gera o código no Painel.
 
+`painel-senha` (sem verificação de JWT): "Esqueci minha senha" do Painel. Envia o link com a marca PagNow pela mesma conta da função
+`email`, 1 por minuto e 5 por dia para cada login. Se falhar, o Painel pede o e-mail padrão do Supabase. Carta em `carta.ts`.
+
 `suporte` (sem verificação de JWT; a função confere a chave do atendente): Caio e Téo, do INOV Chat. `quem` devolve também
 `teste_gratis`, com a etapa da trilha onde a pessoa parou (`teste_trilha`, no banco). Chamado e pedido de ajuda avisam por
 e-mail quem está em `kit_admins`, com o link do WhatsApp do cliente. O WhatsApp do cadastro do teste vira contato sozinho.
