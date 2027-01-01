@@ -59,6 +59,7 @@ export const MOTIVOS: Record<string, string> = {
   card_expired: "Cartão vencido",
   invalid_pin: "Senha incorreta",
   canceled_by_api: "Cancelado",
+  pagamento_em_dobro: "Esta compra já estava paga. Não pague de novo: fale com a loja para receber este segundo pagamento de volta",
   sem_confirmacao: "A maquininha não confirmou o pagamento",
   canceled_on_terminal: "Cancelado na maquininha",
   expired: "Tempo esgotado",
