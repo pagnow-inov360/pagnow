@@ -305,6 +305,7 @@ async function enviarOrdem(c: any, tk: string) {
     if (r.status === 0 || r.status >= 500) r = await ctef(chave, "/v1/payments", corpoCtef(c, cnpj));
     // "referência duplicada" = o primeiro pedido chegou: a cobrança está na maquininha
     if (!r.ok && codigoCtef(r) === "REFERENCIA_DUPLICADA") r = { ok: true, status: 202, corpo: { status: "processando" } };
+    if (r.status >= 500) r = { ...r, status: 0, ok: false }; // erro do lado deles: o pedido pode ter chegado, não é "não recebeu"
     if (r.ok) r = { ...r, corpo: { ...r.corpo, id: c.id } };
     return r;
   }
@@ -436,6 +437,15 @@ async function webhookCtef(req: Request) {
   const er = (globalThis as any).EdgeRuntime;
   if (er?.waitUntil) er.waitUntil(processar); else await processar;
   return new Response("ok", { status: 200 });
+}
+
+// a venda desta cobrança (ainda aberta) já foi paga por outra tentativa? Encerra esta (maquininha ou QR do Pix) e devolve a paga
+async function jaPaga(c: any, tk: string) {
+  if (FINAIS.has(c.status)) return null;
+  const { data: paga } = await db.from("cobrancas_cartao").select("*").eq("venda_id", c.venda_id).eq("status", "aprovado").neq("id", c.id).maybeSingle();
+  if (!paga) return null;
+  await encerrarAnterior(c, tk);
+  return await atualizar(paga, tk);
 }
 
 async function encerrarAnterior(a: any, tk: string) {
@@ -779,7 +789,7 @@ async function appCliente(req: Request, b: Record<string, any>) {
   if (b.acao === "app_status") {
     const c = await minha(b.cobranca);
     if (!c) return erro("Pagamento não encontrado", 404);
-    return json(resposta(await atualizar(c, tk)));
+    return json(resposta(await jaPaga(c, tk) ?? await atualizar(c, tk)));
   }
 
   if (b.acao === "app_cancelar") {
@@ -1193,11 +1203,8 @@ Deno.serve(async (req) => {
     const { data: c } = await db.from("cobrancas_cartao").select("*").eq("id", b.cobranca).eq("dispositivo_id", d.id).maybeSingle();
     if (!c) return erro("Cobrança não encontrada", 404);
     // o aprovado atrasado da tentativa anterior chegou com a segunda na tela: tira a segunda da maquininha e termina a compra
-    if (c.provedor === "connecttef" && !FINAIS.has(c.status)) {
-      const { data: paga } = await db.from("cobrancas_cartao").select("*").eq("venda_id", c.venda_id).eq("status", "aprovado").maybeSingle();
-      if (paga) { await encerrarAnterior(c, tk); return json(resposta(await atualizar(paga, tk))); }
-    }
-    return json(resposta(await atualizar(c, tk)));
+    const paga = await jaPaga(c, tk);
+    return json(resposta(paga ?? await atualizar(c, tk)));
   }
 
   // 3) cancelar (o cliente desistiu ou o caixa expirou)
@@ -1215,7 +1222,7 @@ Deno.serve(async (req) => {
     // 200 = cancelado na hora; 202 = pedido aceito (a maquininha confirma em seguida, pela consulta ou pelo aviso)
     if (r.ok && r.corpo?.status) c = await aplicarOrdem(c, r.corpo);
     if (!FINAIS.has(c.status)) c = await atualizar(c, tk);
-    if (c.status_detail === SEM_CONFIRMACAO && c.terminal_id && await estaMuda(c.terminal_id)) noFundo(avisarFalha(d, c, c.provedor, "a maquininha não está respondendo ao caixa. O cartão parou por 30 minutos e o caixa oferece o Pix. Reinicie a maquininha e confira o extrato"));
+    if (c.status_detail === SEM_CONFIRMACAO && c.terminal_id && await estaMuda(c.terminal_id)) noFundo(avisarFalha(d, c, c.provedor, "a maquininha não está respondendo ao caixa. O cartão parou por 30 minutos e o caixa oferece o Pix. Reinicie a maquininha e confira o extrato", true));
     return json({ ...resposta(c), pedido: FINAIS.has(c.status) ? "ok" : r.status === 202 ? "cancelamento_pedido" : "nao_cancelou" });
   }
 

@@ -1321,7 +1321,7 @@ function avisoCtef(p){if(pagReal!==p||p.cancelando||p.parado||p.forma==='pix'||$
 const ANT_Q92='<p class="pag-q92-ant" id="pagAntQ92">Se aparecer a compra anterior, clique no <b>botão vermelho (X)</b> da maquininha para cancelar a impressão anterior.</p>';
 const CANCELA_Q92='Para cancelar, aperte o botão vermelho (X) da maquininha.';
 // maquininha não pegou a cobrança em 20 s (tela apagada/suspensa, desligada ou sem internet): avisa e oferece Pix
-function mpSemResposta(p,st){if(p.forma==='pix')return;if(st&&st!=='aguardando'&&st!=='criando'){p.viu=true;$('#pagGuia')?.remove();if(!p.paraPix)$('#pagParaPix')?.remove();return}
+function mpSemResposta(p,st){if(p.forma==='pix')return;if(st&&st!=='aguardando'&&st!=='criando'){p.viu=true;$('#pagGuia')?.remove();if(!p.paraPix&&!ctef(p))$('#pagParaPix')?.remove();return}
  if(p.viu||p.avisouSem||p.cancelando||Date.now()-p.inicio<20000)return;p.avisouSem=true;
  // caixa com duas maquininhas: a principal não pegou, manda sozinho para a reserva (cancela antes, para nunca cobrar duas vezes)
  if(!p.reserva&&mpCfg&&mpCfg.reserva){p.cancelando=true;p.paraReserva=true;const m0=$('#pagMsg'),s0=$('#pagSub');if(m0)m0.textContent='Mandando para a outra maquininha…';if(s0)s0.textContent='Um instante';$('#pagCancelar')&&($('#pagCancelar').disabled=true);
@@ -1366,6 +1366,7 @@ function mpTratar(c){const p=pagReal;if(!p)return true;const st=c.status;
  if(st==='aprovado'&&c.venda_gravada){pagReal=null;const tot=c.total,xq=!!p.q92;$('#okTxt').textContent=brl(tot)+' · '+(c.bandeira?c.bandeira.toUpperCase()+' · ':'')+'obrigado!';mostrar('ok');$('#okQ92').hidden=!xq;falar(xq?'Pagamento aprovado. Aperte o botão vermelho da maquininha para fechar o comprovante. Obrigado e volte sempre!':'Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!');navigator.vibrate?.([60,40,60]);pararGravacao('paga');baixaLocal();limpar();setTimeout(()=>mostrar('espera'),xq?9000:5000);return true}
  if(st==='aprovado'){const m=$('#pagMsg');if(m)m.textContent='Aprovado! Registrando a venda…';return false}
  if(st==='falhou'&&c.detalhe==='sem_confirmacao'){perguntarAprovado(p,c);return true}
+ if(c.detalhe==='pagamento_em_dobro'){pagReal=null;telaCobranca('Esta compra já está paga',c.mensagem);$('.pag-anel')?.remove();falar('Esta compra já está paga. Não pague de novo.');limpar();setTimeout(()=>mostrar('espera'),15000);return true}
  if(['recusado','cancelado','expirado','falhou','estornado'].includes(st)){pagReal=null;
   if(st==='recusado')api('evento',{tipo:'pagamento_negado',venda_id:vendaId,itens:carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}))}).catch(()=>{});
   if(st==='cancelado'&&p.paraReserva){cobrarMP(p.forma,'reserva');return true}
