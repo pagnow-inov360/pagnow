@@ -11,6 +11,9 @@ import {
   envEvento, infEventoCancelamento, loteAutorizacao, lerRetorno, montarInfNFe, montarNFe, qrCodeV2, so, soap,
   type IbsCbs, type Item, type Pagamento,
 } from "../_shared/nfce.ts";
+import { referencia } from "../_shared/mp.ts";
+import { autorizacaoMp, caminhoMp, processadora, terminalDaNota } from "../_shared/nota-pagamento.ts";
+import { segredosPagamento } from "../_shared/segredos.ts";
 import { postar } from "../_shared/tls/cliente.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -29,6 +32,34 @@ function igual(a: string, b: string) {
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
+}
+
+// ---------------- pagamento que vai na nota ----------------
+// Junta a cobrança (maquininha e terminal) e, no Mercado Pago, busca o número da autorização que o pedido não traz.
+// Qualquer falha aqui deixa a nota sair como sempre saiu: nunca segura nem recusa a emissão.
+async function pagamentosDaNota(emp: string, vendaId: string, pags: any[]): Promise<Pagamento[]> {
+  let cobs: any[] = [];
+  try {
+    const { data } = await db.from("cobrancas_cartao").select("id, provedor, forma, valor, terminal_id, nsu, autorizacao").eq("venda_id", vendaId).eq("status", "aprovado");
+    cobs = data ?? [];
+  } catch { /* segue sem a cobrança */ }
+  return await Promise.all(pags.map(async (p: any) => {
+    const c = cobs.find((x) => x.nsu && x.nsu === p.nsu) ?? (cobs.length === 1 && pags.length === 1 ? cobs[0] : null);
+    let autorizacao = p.autorizacao || c?.autorizacao || null;
+    if (!autorizacao && c && (c.provedor ?? "mercadopago") === "mercadopago") autorizacao = await autorizacaoNoMp(emp, c).catch(() => null);
+    return { forma: p.forma, valor: p.valor, bandeira: p.bandeira, nsu: p.nsu, autorizacao, provedor: processadora(c ? c.provedor ?? "mercadopago" : null, p.nsu), terminal: c ? terminalDaNota(p.forma, c.terminal_id) : null };
+  }));
+}
+async function autorizacaoNoMp(emp: string, c: any) {
+  const tk = String((await segredosPagamento(db, emp, "mercadopago"))?.access_token ?? "").trim();
+  if (!tk) return null;
+  const alvo = { forma: c.forma, valor: c.valor, nsu: c.nsu, referencia: referencia(c.id) };
+  const r = await fetch("https://api.mercadopago.com" + caminhoMp(alvo), { headers: { authorization: "Bearer " + tk }, signal: AbortSignal.timeout(3000) });
+  if (!r.ok) return null;
+  const j = await r.json();
+  const a = (Array.isArray(j?.results) ? j.results : [j]).map((p: any) => autorizacaoMp(p, alvo)).find(Boolean) ?? null;
+  if (a) await db.from("cobrancas_cartao").update({ autorizacao: a }).eq("id", c.id).is("autorizacao", null);
+  return a;
 }
 
 // ---------------- certificado ----------------
@@ -269,7 +300,7 @@ async function emitir(n: any): Promise<{ status: string; motivo?: string }> {
   }
   // valor dos itens na nota já com o desconto do cupom (vDesc)
   const totalItens = linhas.reduce((a, l) => a + l.quantidade * l.preco_unit - (l.desconto || 0), 0);
-  let pagamentos: Pagamento[] = (pags ?? []).map((p: any) => ({ forma: p.forma, valor: p.valor, bandeira: p.bandeira, autorizacao: p.autorizacao, nsu: p.nsu, provedor: /^\d{6}$/.test(String(p.nsu ?? "")) ? "pagbank" : "mercadopago" }));
+  let pagamentos = await pagamentosDaNota(emp, n.venda_id, pags ?? []);
   if (!pagamentos.length) return rejeitar("Venda sem pagamento aprovado");
   // com itens fora da nota, o pagamento declarado na nota vai só até o valor dos itens que estão nela
   // (sem isso a diferença viraria "troco" em cartão/Pix, o que a SEFAZ não espera)

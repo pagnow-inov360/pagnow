@@ -69,6 +69,8 @@ label.f{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--ink2);al
 .selo{width:52px;height:52px;border-radius:50%;background:var(--ok);display:grid;place-items:center;margin-bottom:16px}
 dl.res{margin:0;display:grid;gap:0}dl.res div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}dl.res div:last-child{border:0;padding-bottom:0}dl.res div:first-child{padding-top:0}dl.res dt{color:var(--ink3)}dl.res dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
 .acoes{display:flex;gap:10px;flex-wrap:wrap}.ajuda{margin:28px 0 0;text-align:center;color:var(--ink3);font-size:14px}
+.maq{list-style:none;margin:14px 0 0;padding:0;border:1.5px solid var(--line);border-radius:var(--r);background:#fff}.maq li{display:grid;gap:4px;padding:16px 20px}.maq li+li{border-top:1px solid var(--line)}.maq b{font-size:15px}.maq span{color:var(--ink3);font-size:14px;line-height:1.5}
+.nfuf{margin:8px 0 0}.nfuf[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 @media(max-width:1020px){.pag{grid-template-columns:minmax(0,1fr)}.lado{position:static;height:auto;padding:24px 20px;gap:20px}.lado h1{font-size:26px}.lado .sub,.regras{display:none}.conta{padding:18px 20px;gap:10px}.form{padding:28px 20px 48px}}
 @media(max-width:620px){.conta s{display:none}.ops,.grade,.comia,.pix{grid-template-columns:minmax(0,1fr)}.pix{justify-items:center}.pix>div:last-child{width:100%}.rodape{flex-direction:column-reverse;align-items:stretch}.rodape .btn{width:100%;margin:0}.rodape .lnk{align-self:center}.qtd{padding:18px}.passo{grid-template-columns:48px 48px 48px}.folha{padding:20px 18px}.passos li{font-size:12px}.acoes .btn{width:100%}}
@@ -90,7 +92,8 @@ dl.res{margin:0;display:grid;gap:0}dl.res div{display:flex;justify-content:space
 </div>
 <script type="module">
 import { createClient } from '../vendor/supabase-2.120.0.js';
-import { desenhar, PAPEL, cpfOk, fmtCpf } from '../contrato/texto.js?v=3';
+import { desenhar, PAPEL, cpfOk, fmtCpf, CONNECTTEF_MES } from '../contrato/texto.js?v=3';
+import { nfceProvada } from '../contrato/estados.js?v=1';
 import { buscarCnpj, cnpjOk, fmtCnpj, fmtTel } from '../gestao/consulta-br.js';
 const TESTE_API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api');
 const SB_URL = 'https://gdnvjpmpfgautrmtkjmx.supabase.co', SB_KEY = 'sb_publishable_z-GGao9BiSTEUgMi1xAHCQ_5Vh5e3FY';
@@ -126,7 +129,7 @@ async function ocupado(b, txt, f) { const t = b.textContent; b.disabled = true; 
 function passo(n) { $('#passos').hidden = !n; document.querySelectorAll('#passos li').forEach((l, i) => { l.className = i + 1 < n ? 'ok' : i + 1 === n ? 'on' : ''; i + 1 === n ? l.setAttribute('aria-current', 'step') : l.removeAttribute('aria-current'); }); }
 const topo = () => scrollTo({ top: innerWidth <= 1020 ? $('.form').offsetTop : 0, behavior: 'smooth' });
 const CERTO = '<svg viewBox="0 0 24 24" fill="none" stroke="#FFD60A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-$('#regras').innerHTML = ['Sem taxa de implantação', 'Sem fidelidade e sem multa para cancelar', 'NFC-e, atualizações e suporte incluídos'].map(t => `<li>${CERTO}<span>${t}</span></li>`).join('');
+$('#regras').innerHTML = ['Sem taxa de implantação', 'Sem fidelidade e sem multa para cancelar', 'Atualizações e suporte incluídos'].map(t => `<li>${CERTO}<span>${t}</span></li>`).join('');
 
 // o servidor manda os valores; aqui só a conta de quantos caixas
 function primeiro() { const [a, m, d] = I.hoje.split('-').map(Number), n = new Date(a, m, 0).getDate(); return Math.max(100, Math.round(I.preco * D.caixas * (n - d + 1) / n)); }
@@ -145,6 +148,8 @@ function p1() {
     <div class="qtd"><div><h3>Caixas</h3><p>${brl(I.preco)} por mês cada um</p></div><div class="passo" role="group" aria-label="Quantidade de caixas"><button type="button" id="menos" aria-label="Tirar um caixa">−</button><output id="n" aria-live="polite"></output><button type="button" id="mais" aria-label="Incluir um caixa">+</button></div></div>
     <h3 id="fp">Como prefere pagar as mensalidades?</h3>
     <div class="ops" role="radiogroup" aria-labelledby="fp"><button type="button" class="op" role="radio" data-f="cartao"><b>Cartão de crédito</b><span>Cobrança automática todo dia 1º.</span></button><button type="button" class="op" role="radio" data-f="pix"><b>Pix</b><span>Você paga pelo Painel até o dia 1º de cada mês.</span></button></div>
+    <h3 style="margin-top:28px">Maquininha de cartão</h3><p class="dica" style="margin:4px 0 0">A loja compra a maquininha e escolhe uma das duas. Também dá para vender só no Pix, sem maquininha.</p>
+    <ul class="maq"><li><b>Mercado Pago Point Smart 2</b><span>Sem custo mensal de integração. É a opção que vai no contrato.</span></li><li><b>PagBank Moderninha Smart 2, pela ConnectTEF</b><span>Mais ${brl(CONNECTTEF_MES * 100)} por mês em cada caixa com cartão. É a que usamos nas nossas lojas. Para incluir, fale com a gente depois de assinar.</span></li></ul>
     <p class="dica" style="margin:20px 0 0">Hoje você paga só os dias que faltam para acabar o mês: <b style="color:var(--ink)" id="hj"></b>.</p>
     <div class="rodape"><button class="btn pri" id="vai">Continuar</button></div>`;
   const ver = () => { $('#n').textContent = D.caixas; $('#menos').disabled = D.caixas <= 1; $('#mais').disabled = D.caixas >= 50; $('#hj').textContent = brl(primeiro()); document.querySelectorAll('.op').forEach(o => o.setAttribute('aria-checked', String(o.dataset.f === D.forma))); resumo(); salvar(); };
@@ -162,6 +167,7 @@ function p2() {
     <div class="full comia" style="align-items:end">${c('cnpj', 'CNPJ', 'inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" autocomplete="off"')}<button type="button" class="btn esc" id="busca">Preencher</button></div>
     ${c('razao', 'Razão social', 'maxlength="120" autocomplete="organization"', 'full')}${c('fantasia', 'Nome da loja', 'maxlength="60"', '', 'como aparece no caixa')}
     <label class="f"><span>Estado</span><select id="c_uf"><option value="">Escolha</option>${UFS.map(u => `<option${D.uf === u ? ' selected' : ''}>${u}</option>`).join('')}</select></label>
+    <p class="full nota nfuf" id="nfuf" role="status" hidden></p>
     ${c('endereco', 'Endereço completo', 'maxlength="240" autocomplete="street-address"', 'full')}
     ${D.caixas > 1 ? c('lojas', 'Endereço das outras lojas', 'maxlength="600"', 'full', 'se houver mais de uma') : ''}
     <h3 class="full">Quem assina</h3>
@@ -175,12 +181,13 @@ function p2() {
   const campos = ['cnpj', 'razao', 'fantasia', 'endereco', 'lojas', 'rep', 'email', 'whats'], ler = () => { for (const k of campos) if ($('#c_' + k)) D[k] = $('#c_' + k).value.trim(); D.uf = $('#c_uf').value; cpf = $('#c_cpf').value; senha = $('#c_senha')?.value || ''; salvar(); };
   $('#fe').addEventListener('input', e => { if (e.target.id === 'c_cpf') e.target.value = fmtCpf(e.target.value); if (e.target.id === 'c_cnpj') { const n = so(e.target.value).slice(0, 14); e.target.value = n.length === 14 ? fmtCnpj(n) : n; } ler(); });
   $('#c_whats').onblur = e => { e.target.value = fmtTel(e.target.value); ler(); };
-  $('#c_uf').onchange = ler;
+  const nota = () => { const u = $('#c_uf').value, p = $('#nfuf'); p.hidden = !u || nfceProvada(u); p.textContent = p.hidden ? '' : `Nota fiscal em ${u}: o PagNow já emite no Ceará. No seu estado, ligamos a NFC-e depois de uma nota de teste autorizada pela SEFAZ. Até lá, o caixa vende sem emitir a nota. Se você precisa dela no primeiro dia, fale com a gente antes de assinar.`; };
+  $('#c_uf').onchange = () => { ler(); nota(); }; nota();
   $('#volta').onclick = () => { ler(); p1(); topo(); };
   if ($('#outro')) $('#outro').onclick = () => { ler(); sessao = null; p2(); };
   $('#busca').onclick = e => ocupado(e.target, 'Buscando…', async () => {
     erro(); if (!cnpjOk($('#c_cnpj').value)) return erro('CNPJ inválido. Confira os números.', '#c_cnpj');
-    try { const j = await buscarCnpj($('#c_cnpj').value); $('#c_razao').value = j.razao_social || ''; $('#c_fantasia').value = (j.nome_fantasia || j.razao_social || '').slice(0, 60); $('#c_endereco').value = j.endereco || ''; $('#c_uf').value = j.uf || ''; if (!$('#c_email').value) $('#c_email').value = j.email || ''; if (!$('#c_whats').value) $('#c_whats').value = fmtTel(j.telefone); ler(); }
+    try { const j = await buscarCnpj($('#c_cnpj').value); $('#c_razao').value = j.razao_social || ''; $('#c_fantasia').value = (j.nome_fantasia || j.razao_social || '').slice(0, 60); $('#c_endereco').value = j.endereco || ''; $('#c_uf').value = j.uf || ''; nota(); if (!$('#c_email').value) $('#c_email').value = j.email || ''; if (!$('#c_whats').value) $('#c_whats').value = fmtTel(j.telefone); ler(); }
     catch { erro('Não conseguimos consultar a Receita agora. Preencha os dados à mão.'); }
   });
   $('#fe').onsubmit = e => { e.preventDefault(); $('#vai').click(); };
@@ -301,18 +308,22 @@ const SIT = { ativa: 'Ativa', suspensa: 'Suspensa por falta de pagamento', encer
 function minha() {
   const f = V.fatura, nova = V.faturas.length <= 2 && V.faturas.some(x => x.pago_em && Date.now() - new Date(x.pago_em) < 3600e3) && V.status === 'ativa' && !V.cancelado_em;
   contaDaFatura(); $('#tit').textContent = nova ? 'Bem-vindo ao PagNow.' : 'Sua assinatura do PagNow.'; $('#sub').textContent = V.cliente; $('#regras').hidden = true;
-  const automatico = V.forma === 'cartao';
+  const automatico = V.forma === 'cartao', devendo = !!f && (f.atrasada || !!f.recusa);
   T.innerHTML = `${nova ? `<span class="selo"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h2>Pagamento confirmado</h2><p class="dica">${V.conta_aberta ? `Sua conta está aberta. Entre no Painel com <b>${esc(V.email)}</b> e a senha que você criou.` : 'Estamos abrindo sua conta. Leva alguns segundos.'}</p>
-      ${V.conta_aberta ? '<a class="btn pri" href="../gestao/">Entrar no Painel</a>' : '<p class="espera">Abrindo sua conta…</p>'}` : `<h2>Minha assinatura</h2><p class="dica">${esc(V.cliente)}</p>`}
+      ${V.conta_aberta ? '<div class="acoes"><a class="btn pri" href="../gestao/">Entrar no Painel</a><a class="btn" href="../instalar/">Guia de instalação</a></div>' : '<p class="espera">Abrindo sua conta…</p>'}` : `<h2>Minha assinatura</h2><p class="dica">${esc(V.cliente)}</p>`}
     ${V.cartao_aviso ? `<p class="nota" style="margin:20px 0 0">${esc(V.cartao_aviso)}</p>` : ''}
-    ${f && automatico && f.recusa ? `<p class="nota ruim" style="margin:20px 0 0">O cartão não passou na mensalidade de ${mes(f.competencia)}: ${esc(f.recusa)} Troque o cartão ou mude para Pix.</p>` : ''}
+    ${f && automatico && f.recusa ? `<p class="nota ruim" style="margin:20px 0 0">O cartão não passou na mensalidade de ${mes(f.competencia)}: ${esc(f.recusa)} Pague com outro cartão ou mude para Pix.</p>` : ''}
     ${f && !automatico ? `<div class="painel"><div><h3>Mensalidade de ${mes(f.competencia)}: ${brl(f.valor)}</h3><p style="margin:4px 0 0;color:var(--ink3)">Vencimento em ${dia(f.vencimento)}</p></div><div class="acoes"><button class="btn pri" id="pagar">Pagar agora</button></div></div>` : ''}
     <div class="painel"><dl class="res"><div><dt>Situação</dt><dd>${V.cancelado_em && V.status !== 'encerrada' ? 'Cancelada, em uso até o fim de ' + mes(V.ultima_competencia) : SIT[V.status]}</dd></div><div><dt>Plano</dt><dd>${V.caixas} ${V.caixas === 1 ? 'caixa' : 'caixas'}, ${brl(V.total)} por mês</dd></div><div><dt>Pagamento</dt><dd>${automatico ? 'Cartão automático' : 'Pix'}</dd></div></dl>
-      <div class="acoes">${V.status !== 'encerrada' && (automatico || !V.cancelado_em) ? `<button class="btn" id="trocar">${automatico ? 'Trocar cartão' : 'Pagar no cartão automático'}</button>` : ''}${automatico && V.status !== 'encerrada' ? '<button class="btn" id="paraPix">Mudar para Pix</button>' : ''}${V.contrato ? `<a class="btn" href="../contrato/?c=${esc(V.contrato)}" target="_blank" rel="noopener">Ver contrato</a>` : ''}</div></div>
+      <div class="acoes">${V.status !== 'encerrada' && (automatico || !V.cancelado_em) ? `<button class="btn" id="trocar">${automatico ? (devendo ? 'Pagar com outro cartão' : 'Trocar cartão') : 'Pagar no cartão automático'}</button>` : ''}${automatico && V.status !== 'encerrada' ? '<button class="btn" id="paraPix">Mudar para Pix</button>' : ''}${V.contrato ? `<a class="btn" href="../contrato/?c=${esc(V.contrato)}" target="_blank" rel="noopener">Ver contrato</a>` : ''}</div></div>
     <div class="painel" id="cx" hidden></div><p class="erro" id="erro" role="alert"></p>
-    <div class="painel"><h3>Pagamentos</h3><dl class="res">${V.faturas.map(x => `<div><dt>${mes(x.competencia)}</dt><dd>${brl(x.valor)} · ${x.status === 'paga' ? 'paga' : x.status === 'estornada' ? 'devolvida' : 'em aberto'}</dd></div>`).join('')}</dl></div>`;
+    <div class="painel"><h3>Pagamentos</h3><dl class="res">${V.faturas.map(x => `<div><dt>${mes(x.competencia)}</dt><dd>${brl(x.valor)} · ${x.status === 'paga' ? 'paga' : x.status === 'estornada' ? 'devolvida' : x.status === 'cancelada' ? 'cancelada' : 'em aberto'}</dd></div>`).join('')}</dl></div>`;
   if ($('#pagar')) $('#pagar').onclick = () => { forma = null; pagar(); topo(); };
-  if ($('#trocar')) $('#trocar').onclick = () => { $('#cx').hidden = false; cartao(async a => { V = await doCliente('trocar_cartao', { token: a.id }); mostrar(); topo(); }, 'Salvar cartão'); $('#cx').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  if ($('#trocar')) $('#trocar').onclick = () => { $('#cx').hidden = false;
+    // cartão recusado ou mensalidade vencida: paga agora e o cartão novo já fica no automático
+    automatico && devendo ? cartao(async (a, b) => { V = await doCliente('cartao', { token: a.id, token_mensal: b.id, metodo, cpf: $('#ccCpf').value }); if (V.fatura?.processando) acompanhar('Confirmando com o banco…'); else { mostrar(); topo(); } }, `Pagar ${brl(f.valor)}`)
+      : cartao(async a => { V = await doCliente('trocar_cartao', { token: a.id }); mostrar(); topo(); }, 'Salvar cartão');
+    $('#cx').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   if ($('#paraPix')) $('#paraPix').onclick = e => { if (confirm('Desligar a cobrança automática no cartão e passar a pagar por Pix?')) ocupado(e.target, 'Mudando…', async () => { try { V = await doCliente('mudar_pix'); mostrar(); } catch (x) { erro(x.message); } }); };
   if (!V.conta_aberta && V.status === 'ativa') timer = setInterval(async () => { try { const n = await doCliente('status'); if (n.conta_aberta) { V = n; mostrar(); } } catch { /* tenta de novo */ } }, 4000);
 }

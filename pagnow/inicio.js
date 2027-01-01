@@ -2,7 +2,7 @@
 import { reais, vezes, faltam } from './util.js';
 import { emTeste, venceu } from './clientes.js?v=6';
 import { paraHoje, filtrarCrm } from './crm.js?v=3';
-import { atrasada } from './assinaturas.js?v=2';
+import { atrasada } from './assinaturas.js?v=3';
 
 export async function telaInicio(C, el) {
   const { esc, sb } = C, mes = Date.now() - 30 * 864e5, novo = t => t && new Date(t) > mes;

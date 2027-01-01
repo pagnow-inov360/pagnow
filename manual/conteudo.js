@@ -468,7 +468,7 @@ export const CAPITULOS = [
       "No menu, abra **Ajustes** e toque em **Configurações**.",
       "Toque na aba **Avisos e IA**.",
       "Deixe **Ligar avisos** marcado, escolha os tipos e salve.",
-      "No celular, abra esta mesma tela e toque em **Ativar neste aparelho**."], menu: ["config-4-avisos-menu", 396, 167], img: [["config-4-avisos", 984, 597], ["config-4-avisos-2", 984, 382]], k: "Como recebo avisos no celular? notificação, alerta, aviso" },
+      "No celular, abra esta mesma tela e toque em **Ativar neste aparelho**."], dica: "Deixe **Avisar também por e-mail** marcado: se um caixa parar, o aviso chega mesmo com o celular sem notificação.", menu: ["config-4-avisos-menu", 396, 167], img: [["config-4-avisos", 984, 597], ["config-4-avisos-2", 984, 382]], k: "Como recebo avisos no celular? notificação, alerta, aviso" },
   ] },
   { nome: "Backup e suporte", itens: [
     { id: "config-5-backup", t: "Baixar uma cópia dos dados", cam: "Ajustes › Configurações › Backup", tela: "cfg", passos: [
@@ -706,8 +706,8 @@ export const PROBLEMAS = [
   { id: 'nota-rejeitada', p: 'A nota fiscal da venda foi rejeitada', r: ['Leia o motivo, que aparece embaixo da situação da nota.', 'Mande o motivo ao contador e corrija o cadastro do produto.', 'Toque em **Reenviar**.'], ver: ['nota-fiscal-6-ver-na-venda', 'ncm-2-preencher'], k: 'nfc-e erro ncm' },
   { id: 'estoque-negativo', p: 'O estoque está negativo', r: ['Houve venda sem entrada lançada. Falta uma nota de compra ou um abastecimento.', 'Lance o que faltou ou faça a contagem para acertar o saldo.'], ver: ['entrada-nota-1-atualizar', 'abastecedor-10-contagem'], k: 'saldo menos errado' },
   { id: 'sem-acesso', p: 'Aparece "Este login não tem acesso de dono(a) ou gerente"', r: ['Quem abastece usa o **app do abastecedor**, não o Painel.', 'Para dar acesso ao Painel, um(a) dono(a) envia o convite.'], ver: ['equipe-3-convidar-dono', 'abastecedor-1-entrar'], k: 'permissão entrar' },
-  { id: 'aviso-nao-chega', p: 'Os avisos não chegam no celular', r: ['Instale o Painel no celular, pela opção **Adicionar à tela inicial** do navegador.', 'Abra **Configurações**, aba **Avisos e IA**, e toque em **Ativar neste aparelho**.', 'Um(a) dono(a) precisa marcar você em **Quem recebe**.'], ver: ['config-4-avisos'], k: 'notificação push' },
-  { id: 'teste-acabou', p: 'O teste grátis terminou', r: ['Os caixas e o aplicativo do cliente pausam. Os dados ficam guardados.', 'Para continuar, assine pelo Painel ou fale com o suporte. A liberação é na hora.'], ver: ['config-6-contatos-do-suporte'], k: 'assinar pausado licença' },
+  { id: 'aviso-nao-chega', p: 'Os avisos não chegam no celular', r: ['Instale o Painel no celular, pela opção **Adicionar à tela inicial** do navegador.', 'Abra **Configurações**, aba **Avisos e IA**, e toque em **Ativar neste aparelho**.', 'Um(a) dono(a) precisa marcar você em **Quem recebe**.', 'Enquanto isso, o aviso de caixa parado chega no e-mail do seu login. Olhe também a caixa de spam.'], ver: ['config-4-avisos'], k: 'notificação push' },
+  { id: 'teste-acabou', p: 'O teste grátis terminou', r: ['Os caixas e o aplicativo do cliente pausam. Os dados ficam guardados.', 'Para continuar, assine pelo Painel. A liberação é na hora e o caixa volta sozinho, sem ativar de novo.'], ver: ['config-6-contatos-do-suporte'], k: 'assinar pausado licença' },
 ] },
 ];
 

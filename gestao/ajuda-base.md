@@ -93,7 +93,7 @@ Se achar mais de um produto, pergunta qual. Se não entender, mostra exemplos ("
 
 ## 4.3 Sino de avisos
 
-Avisos da Inteligência e do sistema (contas a vencer, abastecimento, compras), em pop-ups e no sino do Painel. A configuração fica em **Configurações › Avisos da inteligência** (dono(a)): ligar/desligar avisos, **quem recebe**, **Notificação neste aparelho** (resumo todo dia às 8h e quando houver algo importante; ativar em cada celular/computador, com o Painel instalado), "Mandar um teste". Ali também fica a **Conexão com IA (opcional)**, ver Parte 12.
+Avisos da Inteligência e do sistema (contas a vencer, abastecimento, compras), em pop-ups e no sino do Painel. A configuração fica em **Configurações › Avisos da inteligência** (dono(a)): ligar/desligar avisos, **quem recebe**, **Notificação neste aparelho** (resumo todo dia às 8h e quando houver algo importante; ativar em cada celular/computador, com o Painel instalado), "Mandar um teste". **Avisar também por e-mail** manda os avisos urgentes de caixa parado para o e-mail do login, mesmo sem notificação no celular. Ali também fica a **Conexão com IA (opcional)**, ver Parte 12.
 
 ---
 

@@ -15,7 +15,7 @@ export async function telaAssinaturas(C, el) {
   const pagam = r.lista.filter(a => a.status === 'ativa' && !a.cancelado_em);
   el.innerHTML = C.cab('Assinaturas', `${vezes(pagam.length, 'assinatura ativa', 'assinaturas ativas')}, ${reais(pagam.reduce((s, a) => s + a.total, 0))} por mês.`)
     + `<div class="card"><div class="row"><div style="flex:1;min-width:240px"><h2 style="font-size:18px">Venda pelo site <span class="pill ${c.aberta ? 'ok' : 'warn'}">${c.aberta ? 'Aberta' : 'Fechada'}</span></h2><p class="mu sm" style="margin-top:4px">O cliente assina e paga em <a href="${site}" target="_blank" rel="noopener">${esc(site.replace(/^https?:\/\/|\/$/g, ''))}</a> e a conta abre sozinha.</p></div><button class="btn ${c.aberta ? '' : 'pri'}" id="asAbre">${c.aberta ? 'Fechar a venda' : 'Abrir a venda'}</button></div><p class="erro" id="asErro" role="alert" hidden></p></div>
-    <div class="card" id="asLista"></div>${r.lista.length ? '<p class="mu sm" style="margin-top:12px">Conta em atraso só é suspensa 5 dias depois do vencimento e 2 dias depois do seu aviso, como diz o contrato.</p>' : ''}`;
+    <div class="card" id="asLista"></div>${r.lista.length ? '<p class="mu sm" style="margin-top:12px">O cliente em atraso recebe o aviso por e-mail no 3º dia. A conta só é suspensa depois do 5º dia e pelo menos 2 dias depois do aviso, como diz o contrato.</p>' : ''}`;
   const recarregar = () => { if (el.isConnected) telaAssinaturas(C, el); };
   el.querySelector('#asAbre').onclick = async e => {
     if (!confirm(c.aberta ? 'Fechar a venda pelo site? Quem já assinou continua normal.' : 'Abrir a venda pelo site? A partir de agora qualquer pessoa pode assinar e pagar.')) return;
@@ -30,9 +30,16 @@ export async function telaAssinaturas(C, el) {
     linha: a => { const f = aberta(a), atraso = atrasada(a, r.hoje), [t, k] = SIT[a.status], ruim = m => `<br><small style="color:var(--badt)">${m}</small>`; return `<td><b>${esc(a.cliente)}</b><br><small class="mu">${a.caixas_ligados} de ${vezes(a.caixas, 'caixa ligado', 'caixas ligados')}</small></td>
       <td><span class="pill ${a.cancelado_em ? 'warn' : k}">${a.cancelado_em && a.status !== 'encerrada' ? 'Cancelada, até ' + mes(a.ultima_competencia) : t}</span>${atraso ? ruim(`Venceu em ${dia(f.vencimento)}${f.recusa ? ': ' + esc(f.recusa) : ''}`) : ''}${a.erro ? ruim(esc(a.erro)) : ''}${dobro(a) ? ruim('Pagou em dobro: devolver no Mercado Pago') : ''}</td>
       <td class="num">${reais(a.total)}<br><small class="mu">${a.forma === 'cartao' ? 'Cartão' : 'Pix'}</small></td>
-      <td class="fim"><div class="row">${atraso ? `<a class="btn sm" target="_blank" rel="noopener" data-av href="${esc(cobrar(a, f))}">${a.avisado_em ? 'Avisar de novo' : 'Avisar atraso'}</a>` : ''}<button class="btn sm" data-cp>Copiar link</button></div></td>`; },
+      <td class="fim"><div class="row">${atraso ? `<a class="btn sm" target="_blank" rel="noopener" data-av href="${esc(cobrar(a, f))}">${a.avisado_em ? 'Avisar de novo' : 'Avisar atraso'}</a>` : ''}<button class="btn sm" data-cp>Copiar link</button>${['ativa', 'suspensa'].includes(a.status) && !a.cancelado_em ? '<button class="btn sm" data-can>Cancelar</button>' : ''}</div></td>`; },
     ligar: (tr, a) => {
       tr.querySelector('[data-cp]').onclick = () => C.copiar(link(a.token));
+      // o cliente pediu por WhatsApp ou e-mail: o contrato conta a data do pedido dele
+      const can = tr.querySelector('[data-can]'); if (can) can.onclick = async () => {
+        const d = prompt(`Cancelar a assinatura de ${a.cliente}.\nEm que dia o cliente pediu? (dia/mês/ano)`, dia(r.hoje)); if (d === null) return;
+        const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(d.trim()); if (!m) return toast('Use o formato 05/02/2027');
+        can.disabled = true;
+        try { const x = await C.funcao('assinar', { acao: 'equipe_cancelar', id: a.id, data: `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` }); toast(`Cancelada. Última mensalidade: ${mes(x.ultima_competencia)}`); recarregar(); } catch (e) { can.disabled = false; toast(e.message); }
+      };
       const av = tr.querySelector('[data-av]'); if (av) av.onclick = () => { C.funcao('assinar', { acao: 'equipe_avisado', id: a.id }).then(() => toast('Aviso registrado'), e => toast(e.message)); };
     },
     vazio: 'Nenhuma assinatura pelo site ainda.',

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Instalar o PagNow na sua loja</title>
+<meta name="description" content="Do tablet na caixa até a primeira venda, passo a passo, pelo celular.">
+<meta property="og:title" content="Instalar o PagNow na sua loja">
+<meta property="og:description" content="Do tablet na caixa até a primeira venda, passo a passo, pelo celular.">
+<meta name="theme-color" content="#0b0c0f">
+<link rel="icon" href="../site/marca/simbolo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--k:#0b0c0f;--bg:#f4f5f7;--p:#fff;--line:#dfe2e8;--ink:#15171c;--mu:#5f6673;--y:#ffd60a;--ok:#0f7a43;--okb:#e4f5eb;color-scheme:light}
+*{box-sizing:border-box;margin:0}html{scroll-padding-top:76px}body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:max(40px,env(safe-area-inset-bottom))}
+h1,h2{font-family:Manrope,Inter,sans-serif;letter-spacing:-.02em;text-wrap:balance}button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:left}a{color:inherit}
+:focus-visible{outline:3px solid #2f6bff;outline-offset:2px;border-radius:10px}
+.w{max-width:720px;margin:0 auto;padding:0 20px}
+.abre{background:var(--k);color:#fff;padding:max(20px,env(safe-area-inset-top)) 0 32px}
+.abre .l{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-bottom:28px}.abre img{height:30px;width:auto;display:block}
+.abre h1{font-size:clamp(30px,7.4vw,44px);line-height:1.08;font-weight:800}.abre p{color:#c3c8d1;margin-top:12px;max-width:34em}
+.pq{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #33363d;font-weight:600;font-size:14px;text-decoration:none}
+.barra{position:sticky;top:0;z-index:5;background:var(--k);color:#fff;border-top:1px solid #24272d;padding:12px 0}
+.barra .w{display:flex;align-items:center;gap:14px}.trilho{flex:1;height:8px;border-radius:8px;background:#2a2d34;overflow:hidden}.trilho i{display:block;height:100%;background:var(--y);border-radius:8px;transition:width .35s cubic-bezier(.2,.8,.2,1)}
+.barra b{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+main{display:grid;gap:12px;padding-top:20px}
+.et{background:var(--p);border:1px solid var(--line);border-radius:18px;overflow:clip}
+.et>button{display:flex;align-items:center;gap:14px;width:100%;padding:18px;min-height:76px}
+.num{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:800 16px/1 Manrope,sans-serif;background:#eceef2;color:var(--ink)}.et.atual .num{background:var(--y)}.et.ok .num{background:var(--ok);color:#fff}
+.et h2{font-size:19px;line-height:1.25}.et small{display:block;color:var(--mu);font-size:14px;margin-top:2px}.seta{margin-left:auto;flex:none;color:var(--mu);transition:transform .2s}.et.on .seta{transform:rotate(180deg)}
+.cp{padding:0 18px 20px}.cp[hidden]{display:none}
+.ps{list-style:none;padding:0;display:grid}.ps>li{display:grid;grid-template-columns:44px 1fr;column-gap:6px;border-top:1px solid var(--line);padding:16px 0}
+.mk{width:44px;height:44px;margin:-8px 0 0 -8px;display:grid;place-items:center}.mk i{width:26px;height:26px;border-radius:8px;border:2px solid #aab0bb;display:grid;place-items:center;transition:.15s}.mk svg{opacity:0}
+.mk[aria-checked=true] i{background:var(--ok);border-color:var(--ok)}.mk[aria-checked=true] svg{opacity:1}
+.ps b{display:block;font-size:16.5px;line-height:1.35}.ps p{color:var(--mu);font-size:15px;margin-top:4px}.feito b{color:var(--mu)}
+.ln{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.bt{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;font-weight:600;font-size:15px;background:#fff;border:1px solid var(--line);text-decoration:none}.bt.pri{background:var(--y);border-color:var(--y)}
+.qr{display:flex;gap:16px;align-items:center;margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:14px}.qr div{flex:none;width:132px;height:132px}.qr svg{display:block;width:100%;height:100%}.qr span{font-size:14px;color:var(--mu)}
+.op{display:grid;gap:8px;margin-bottom:18px}.op button{display:flex;align-items:center;gap:12px;min-height:64px;padding:12px 16px;border:1.5px solid var(--line);border-radius:14px}.op button[aria-checked=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.op i{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #aab0bb}.op [aria-checked=true] i{border:6px solid var(--ink)}.op b{display:block}.op span span{color:var(--mu);font-size:14px}
+.nt{background:#fff7d6;border-radius:12px;padding:12px 14px;font-size:15px;margin-bottom:16px}
+.fim{background:var(--ok);color:#fff;border-radius:18px;padding:28px 22px}.fim h2{font-size:28px;line-height:1.15}.fim p{margin-top:8px;color:#dff3e8}.fim .bt{color:var(--ink);border-color:transparent}
+.pe{display:flex;flex-wrap:wrap;gap:10px;padding-top:12px}.pe .bt{flex:1 1 200px}
+@media(min-width:760px){.abre{padding-bottom:44px}.op{grid-template-columns:repeat(3,1fr)}.op button{align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="abre"><div class="w"><div class="l"><img src="../site/marca/logo-fundo-escuro.svg" alt="PagNow" width="140" height="30"><a class="pq" href="../manual/">Manual</a></div>
+<h1>Do tablet na caixa à primeira venda</h1><p>Siga na ordem e marque o que já fez. Fica salvo neste celular: pode parar e continuar depois.</p></div></header>
+<div class="barra"><div class="w"><div class="trilho" id="tr" role="progressbar" aria-label="Andamento da instalação" aria-valuemin="0"><i></i></div><b id="an"></b></div></div>
+<main class="w" id="m"><noscript><p>Ative o JavaScript do navegador para usar o guia.</p></noscript></main>
+<script type="module" src="instalar.js?v=1"></script>
+</body>
+</html>

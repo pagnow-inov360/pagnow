@@ -4,7 +4,7 @@
 
 // o Chrome às vezes preenche o e-mail no campo Modelo (acha que é o usuário da senha): só aceita nome de modelo
 const PUBLICA = 'BLzX5j5PkB1yyecilY6cujpbCFVzKLFvM2Cmqo96UZYwktpE8ZwpuImyMeLmdGS81hu8k6iBHDCJJ6p3Cd51vmg';
-export const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true, caixa: true, fotos: true, prevencao: true } };
+export const PADRAO = { ativo: true, email: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, abastecimento: true, caixa: true, fotos: true, prevencao: true } };
 const TIPOS = [['estrategico', 'Estratégicos', 'Produtos em falta ou que pararam de vender, margem, parados e portfólio.'],
   ['vencimentos', 'Vencimentos', 'Contas a pagar vencidas, de hoje e dos próximos dias.'],
   ['abastecimento', 'Abastecimento e compras', 'O que levar às lojas e o que comprar para o CD.'],
@@ -70,7 +70,7 @@ async function montar(C, cfg) {
   if (cfg.tipos.caixa && ['dono', 'gerente'].includes(C.S.papel)) {
     try {
       const { count, error } = await C.sb.from('push_assinaturas').select('id', { count: 'exact', head: true }).eq('empresa_id', C.S.emp.id);
-      if (!error && !count) out.push({ id: 'push-zero-' + new Date().toISOString().slice(0, 13), tipo: 'caixa', nivel: 'bad', titulo: 'Seu celular não está recebendo os avisos', texto: 'Se um tablet desligar, a loja ficar sem internet ou o pagamento falhar, ninguém fica sabendo. No celular, abra o Painel › Configurações › Avisos e IA › Ativar neste aparelho.', tela: 'cfg' });
+      if (!error && !count) out.push({ id: 'push-zero-' + new Date().toISOString().slice(0, 13), tipo: 'caixa', nivel: 'bad', titulo: 'Seu celular não está recebendo os avisos', texto: (cfg.email === false ? 'Se um tablet desligar, a loja ficar sem internet ou o pagamento falhar, ninguém fica sabendo.' : 'Loja parada chega só por e-mail, 15 minutos depois, e falha no pagamento não chega.') + ' No celular, abra o Painel › Configurações › Avisos e IA › Ativar neste aparelho.', tela: 'cfg' });
     } catch (e) { /* sem acesso: segue */ }
   }
   if (cfg.tipos.caixa) {
@@ -204,7 +204,8 @@ export async function cfgAvisos(C, el) {
   const { intel, cfg } = await lerCfg(C);
   const sub = await assinaturaAtual().catch(() => null), ia = intel.ia || null;
   el.innerHTML = `<div class="card" style="display:grid;gap:6px;max-width:760px;margin-top:16px"><div><h2 style="font-size:18px">Avisos da inteligência</h2><p class="mu sm">Pop-ups e sino no Painel, e notificação no celular com o Painel instalado. ${dono ? 'Só o(a) dono(a) muda estas opções.' : 'Quem muda estas opções é o(a) dono(a).'}</p></div>
-    <label class="av-sw"><input type="checkbox" id="avAtivo" ${cfg.ativo ? 'checked' : ''} ${dono ? '' : 'disabled'}><span><b>Ligar avisos</b><small>Desligado, ninguém recebe pop-up nem notificação.</small></span></label>
+    <label class="av-sw"><input type="checkbox" id="avAtivo" ${cfg.ativo ? 'checked' : ''} ${dono ? '' : 'disabled'}><span><b>Ligar avisos</b><small>Desligado, ninguém recebe pop-up, notificação nem e-mail.</small></span></label>
+    <label class="av-sw"><input type="checkbox" id="avEmail" ${cfg.email !== false ? 'checked' : ''} ${dono ? '' : 'disabled'}><span><b>Avisar também por e-mail</b><small>Quando um caixa passa de 15 minutos fora do ar, quando ele volta e quando a loja fica dias parada. Vai para o e-mail de login de quem recebe os avisos dos caixas.</small></span></label>
     <div class="av-sw" style="display:block"><b style="font-weight:600">Quem recebe</b><div class="row" style="gap:18px;margin-top:8px">${[['dono', 'Dono'], ['gerente', 'Gerente']].map(([k, t]) => `<label class="row" style="gap:8px"><input type="checkbox" data-papel="${k}" ${cfg.papeis[k] !== false ? 'checked' : ''} ${dono ? '' : 'disabled'} style="width:18px;height:18px;accent-color:var(--y)">${t}</label>`).join('')}</div></div>
     ${TIPOS.map(([k, t, d]) => `<label class="av-sw"><input type="checkbox" data-tipo="${k}" ${cfg.tipos[k] !== false ? 'checked' : ''} ${dono ? '' : 'disabled'}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}
     ${dono ? '<div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn pri" id="avSalvar">Salvar avisos</button></div>' : ''}
@@ -216,7 +217,7 @@ export async function cfgAvisos(C, el) {
   <div class="card" style="display:grid;gap:10px;max-width:760px;margin-top:16px"><div><h2 style="font-size:18px">Inteligência artificial externa</h2><p class="mu sm">A conexão com o ChatGPT ou o Claude agora fica dentro da Inteligência, junto com o Assistente.${ia?.ativo ? ' Sua IA está conectada.' : ''}</p></div><div><button class="btn" id="iaIr">Abrir Inteligência › IA externa</button></div></div>`;
   const q = s => el.querySelector(s);
   if (q('#avSalvar')) q('#avSalvar').onclick = async () => {
-    const novo = { ativo: q('#avAtivo').checked, papeis: {}, tipos: {} };
+    const novo = { ativo: q('#avAtivo').checked, email: q('#avEmail').checked, papeis: {}, tipos: {} };
     el.querySelectorAll('[data-papel]').forEach(i => { novo.papeis[i.dataset.papel] = i.checked; });
     el.querySelectorAll('[data-tipo]').forEach(i => { novo.tipos[i.dataset.tipo] = i.checked; });
     try { await salvarIntel(C, { avisos: novo }); toast('Avisos salvos'); iniciarAvisos(C); } catch (e) { toast('Não foi possível salvar: ' + e.message); }

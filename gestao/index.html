@@ -482,7 +482,7 @@ async function iniciar(){const kit=(location.hash.match(/kit=([A-Za-z0-9]{8})/)|
  if(!m?.length){await sb.auth.signOut();telaLogin('entrar','Este login não tem acesso de dono(a) ou gerente.');return}
  S.papel=m[0].papel;
  // teste grátis (gestao/licenca.js): fim do prazo fecha o Painel; no ambiente de demonstração a verificação em duas etapas é opcional
- const LIC=await import('./licenca.js?v=4');
+ const LIC=await import('./licenca.js?v=5');
  const {data:lic}=await sb.from('empresas').select('nome_exibicao,razao_social,licenca,teste_ate,teste_modo').eq('id',m[0].empresa_id).single();
  if(lic&&LIC.estado(lic).tipo==='fim'){LIC.telaFim({$,esc,sb,logoPN},lic);return}
  // verificação em duas etapas (obrigatória para o dono): gestao/mfa.js
@@ -542,14 +542,14 @@ const ctxBeep=()=>({vista:VISTAS[S.tela]||null,lista,sb,S,$,esc,brl,toast,modal,
  ir:t=>ir(t),setFiltroProd:k=>{PR.filtroPend=k;PR.pag=0;if(LST.prod){LST.prod.chip=k;LST.prod.q=''}},setDiaVendas:d=>{VD.dia=d},setLocalEstoque:id=>{EST_LOCAL=id},setLojaAbs:id=>{ABS_LOJA=id},verSugestoesMM:()=>{AB.vista='sug'},contarAcoes:n=>{const e=$('#navAcoes');if(e){e.hidden=!n;e.textContent=n>99?'99+':n}},novoProduto:()=>prEditar(null),abrirProduto:async id=>{await prCarregarExtras();prEditar(id)},editarProduto:id=>prEditar(id),gerarCodigo,novaLoja,apiPag,apiNf,cartaoMp,cartaoNf,
  abrirAssistente:async e=>{const m=await import('./assistente.js?v=5');m.abrirAssistente(ctxBeep(),e)},resumoAssistente:async()=>{const m=await import('./assistente.js?v=5');return m.resumoAssistente(ctxBeep())}});
 // avisos da inteligência (sino, pop-ups) e registro do Painel instalável; nunca travam o Painel
-async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=35');m.iniciarAvisos(ctxBeep())}catch(e){}
+async function avisosPainel(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw-painel.js',{scope:'./'}).catch(()=>{});const m=await import('./avisos.js?v=36');m.iniciarAvisos(ctxBeep())}catch(e){}
  setTimeout(()=>import('./backup.js?v=1').then(m=>m.backupPasta({...ctxBeep(),SB_URL})).catch(()=>{}),8000);
  setTimeout(()=>import('./imagens.js?v=1').then(m=>m.receber(ctxBeep())).catch(()=>{}),10000)}
 async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=8');if(S.tela!==t0)return;await m.telaAgente(ctxBeep())}catch(e){$('#main').innerHTML=`<p class="vazio">Não foi possível abrir: ${esc(e.message)}</p>`}}
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
 // Manual ilustrado: o mesmo de app.pagnow.com.br/manual/. O assunto aberto fica no histórico, para o botão voltar funcionar.
 async function telaMan(){const el=$('#main');el.innerHTML='<div id="telaManual"><p class="mu">Abrindo o manual…</p></div>';
- try{const m=await import('../manual/manual.js?v=1');await m.estiloManual();const alvo=$('#telaManual');if(S.tela!=='man'||!alvo)return;
+ try{const m=await import('../manual/manual.js?v=2');await m.estiloManual();const alvo=$('#telaManual');if(S.tela!=='man'||!alvo)return;
   m.montarManual(alvo,{painel:true,toast,ir:navegar,ler:()=>history.state&&history.state.man||'',gravar:id=>history.pushState({man:id},'','#man')})}
  catch(e){const alvo=$('#telaManual');if(alvo)alvo.innerHTML='<p class="mu">Não foi possível abrir o manual. Confira a internet e tente de novo.</p>'}}
 async function abrirCmd(t=''){try{const m=await import('./comando.js?v=16');m.abrirComando(ctxBeep(),t)}catch(e){toast('Não foi possível abrir: '+e.message)}}
@@ -1360,7 +1360,7 @@ async function telaIni(){const M=$('#main'),h=new Date().getHours(),saud=h<12?'B
  const faltam=passos.filter(x=>!x[0]).length;
  $('#iAt').innerHTML=at.length?at.map((x,i)=>`<div class="at ${x.nivel}"><span class="dot">${x.icone}</span><div class="tx"><b>${esc(x.titulo)}</b><p>${esc(x.texto)}</p></div><button class="btn sm${x.nivel==='bad'?' pri':''}" data-at="${i}">${esc(x.botao)}</button></div>`).join('')
   :`<div class="tudo"><span class="dot">${IC.ok}</span><div><b>Tudo em ordem</b><p class="mu sm">Caixas, pagamentos, notas fiscais e estoque sem pendências agora.</p></div></div>`;
- $('#iPassos').innerHTML=faltam&&!vd.erro?`<section class="card" style="margin-top:16px"><div class="row"><h2 style="font-size:17px">Primeiros passos</h2><span class="sp"></span><span class="mu sm">Faltam ${faltam} de ${passos.length}</span></div><div style="margin-top:6px">${passos.map(([ok,t,go])=>`<div class="at ${ok?'':'info'}"><span class="dot" style="${ok?'background:rgba(34,197,94,.14);color:var(--okt)':''}">${ok?IC.ok:''}</span><div class="tx"><b style="${ok?'color:var(--mu);text-decoration:line-through':''}">${esc(t)}</b></div>${ok?'':`<button class="btn sm" data-ir2="${go}">Fazer agora</button>`}</div>`).join('')}</div></section>`:'';
+ $('#iPassos').innerHTML=faltam&&!vd.erro?`<section class="card" style="margin-top:16px"><div class="row"><h2 style="font-size:17px">Primeiros passos</h2><span class="sp"></span><span class="mu sm">Faltam ${faltam} de ${passos.length}</span><a class="btn sm" style="text-decoration:none" target="_blank" rel="noopener" href="../instalar/">Guia de instalação</a></div><div style="margin-top:6px">${passos.map(([ok,t,go])=>`<div class="at ${ok?'':'info'}"><span class="dot" style="${ok?'background:rgba(34,197,94,.14);color:var(--okt)':''}">${ok?IC.ok:''}</span><div class="tx"><b style="${ok?'color:var(--mu);text-decoration:line-through':''}">${esc(t)}</b></div>${ok?'':`<button class="btn sm" data-ir2="${go}">Fazer agora</button>`}</div>`).join('')}</div></section>`:'';
  $('#iPassos').querySelectorAll('[data-ir2]').forEach(b=>b.onclick=()=>ir(b.dataset.ir2));
  $('#iAt').querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>{const x=at[+b.dataset.at];x.fn?x.fn():ir(x.acao)});
  // Central de ações: junta estes avisos com as ordens da Inteligência (as repetidas ficam só uma vez). Se a análise falhar, fica a lista acima.
@@ -2172,7 +2172,7 @@ function telaCfg(){try{const a=sessionStorage.getItem('cfgAba');if(a){CFG_ABA=a;
  import('./suporte.js?v=6').then(m=>{const el=$('#cfgSuporte');if(el)return m.cfgSuporte({...ctxBeep(),mostrar:cfgMostrar},el)}).catch(()=>{});
  import('./assinaturas.js?v=2').then(async m=>{const C={...ctxBeep(),SB_URL,mostrar:cfgMostrar},ver=await m.abaAssinatura(C),el=$('#cfgAssinatura'),abas=$('#cfgAbas');if(!ver||!el||!abas?.isConnected)return;abas.insertAdjacentHTML('beforeend',`<button type="button" data-ca="ass" class="${CFG_ABA==='ass'?'on':''}">Assinatura</button>`);abas.lastElementChild.onclick=e=>{CFG_ABA='ass';abas.querySelectorAll('[data-ca]').forEach(x=>x.classList.toggle('on',x===e.currentTarget));cfgMostrar()};return ver(el)}).catch(()=>{});
  import('./backup.js?v=1').then(m=>{const el=$('#cfgBackup');if(el){const p=m.cfgBackup({...ctxBeep(),SB_URL},el);cfgMostrar();return p}}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
- import('./avisos.js?v=35').then(m=>{const el=$('#cfgAvisos');if(el)return m.cfgAvisos(ctxBeep(),el)}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
+ import('./avisos.js?v=36').then(m=>{const el=$('#cfgAvisos');if(el)return m.cfgAvisos(ctxBeep(),el)}).catch(()=>{}).finally(()=>{if(S.tela==='cfg')cfgMostrar()});
  M.querySelectorAll('[data-ca]').forEach(b=>b.onclick=()=>{CFG_ABA=b.dataset.ca;M.querySelectorAll('[data-ca]').forEach(x=>x.classList.toggle('on',x===b));cfgMostrar()});cfgMostrar();
  $('#cartazCam').onclick=async()=>{const dias=S.emp.dias_video||3,g=S.emp.gravacao||'intercorrencias';$('#modal').classList.add('wide');
   modal(`<div id="cartaz" style="display:grid;gap:16px;justify-items:center;text-align:center;padding:10px">${await logoCartaz(52)}<div style="width:110px;height:110px;border-radius:30px;background:var(--y);display:grid;place-items:center"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><rect x="2" y="7" width="14" height="10" rx="2"/><path d="M16 11l6-3v8l-6-3"/><circle cx="9" cy="12" r="2.2"/></svg></div>

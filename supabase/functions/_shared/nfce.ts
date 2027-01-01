@@ -232,7 +232,7 @@ export type IbsCbsSimples = { regime?: "sn"; cAtivSN: string; pIBSSN: number; pC
 // em gIBSCBS com as alíquotas cheias do ano (UF, município e CBS), como nas empresas do regime normal, e geram crédito a quem compra.
 export type IbsCbsRegular = { regime: "regular"; cAtivSN?: string | null; pIBSUF: number; pIBSMun: number; pCBS: number };
 export type IbsCbs = IbsCbsSimples | IbsCbsRegular;
-export type Pagamento = { forma: string; valor: number; bandeira?: string | null; autorizacao?: string | null; nsu?: string | null; provedor?: string | null };
+export type Pagamento = { forma: string; valor: number; bandeira?: string | null; autorizacao?: string | null; nsu?: string | null; provedor?: string | null; terminal?: string | null };
 export type Nota = {
   emit: Emitente; itens: Item[]; pagamentos: Pagamento[];
   serie: number; numero: number; tpAmb: 1 | 2; dhEmi: string; cNF: string; tpEmis?: number;
@@ -401,7 +401,7 @@ export function montarInfNFe(n: Nota) {
     const cnpjCred = p.provedor === "pagbank" ? CNPJ_PAGBANK : CNPJ_MERCADO_PAGO;
     const tBand = p.forma === "pix" ? null : bandeira(p.bandeira);
     const card = tPag === "03" || tPag === "04" || tPag === "17"
-      ? `<card><tpIntegra>1</tpIntegra><CNPJ>${cnpjCred}</CNPJ>${tBand ? `<tBand>${tBand}</tBand>` : ""}${opt("cAut", p.autorizacao || p.nsu, 128)}</card>`
+      ? `<card><tpIntegra>1</tpIntegra><CNPJ>${cnpjCred}</CNPJ>${tBand ? `<tBand>${tBand}</tBand>` : ""}${opt("cAut", p.autorizacao || p.nsu, 128)}${opt("idTermPag", p.terminal, 40)}</card>`
       : "";
     return `<detPag><indPag>0</indPag><tPag>${tPag}</tPag>${tPag === "99" ? "<xPag>Outros</xPag>" : ""}<vPag>${dec(p.valor)}</vPag>${card}</detPag>`;
   }).join("");

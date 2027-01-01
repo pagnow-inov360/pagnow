@@ -2,11 +2,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { NFCE_PROVADA, nfceContrato } from "../../contrato/estados.js";
 import { brl, cnpjValido, competenciaDe, corpoPix, corpoRecorrente, faturaDaRef, lerMensalidade, mesSeguinte, refFatura } from "../functions/_shared/assinatura.ts";
 
 const id = "3f2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 test("o contrato do site é o mesmo do Painel", () => {
   assert.equal(readFileSync(new URL("../functions/_shared/contrato-texto.js", import.meta.url), "utf8"), readFileSync(new URL("../../contrato/texto.js", import.meta.url), "utf8"));
+});
+test("nota fiscal: o servidor e a página usam a mesma lista e só prometem onde foi provada", () => {
+  assert.equal(readFileSync(new URL("../functions/_shared/nfce-estados.js", import.meta.url), "utf8"), readFileSync(new URL("../../contrato/estados.js", import.meta.url), "utf8"));
+  assert.deepEqual(NFCE_PROVADA, ["CE"]);
+  assert.equal(nfceContrato("ce"), "Incluída");
+  for (const uf of ["SP", "MG"]) assert.match(nfceContrato(uf), new RegExp(`^Incluída. No estado da loja \\(${uf}\\), a emissão só é ligada depois`));
 });
 test("referência da fatura vai e volta e não se confunde com a das vendas", () => {
   assert.equal(faturaDaRef(refFatura(id)), id);

@@ -11,10 +11,15 @@
 //   também o alarme antifurto e o bloqueio facial (evento "rosto"), chamados pela função pdv.
 // - "sem_foto": chamado pelo banco a cada 30 min (8h às 20h). Procura pelo código de barras a foto dos produtos ativos
 //   novos sem foto e grava se achar; depois avisa, num aviso só por empresa, quais continuam sem foto.
+// - E-mail (segundo caminho, sem custo, pela conta da função "email"): caixa fora do ar há 15 min e quando volta ("caixa" com
+//   canal "email", chamado por caixas_email), alarme do tablet quando nenhum celular recebeu, loja parada há dias e
+//   cópia noturna do banco atrasada (estas duas no "diario"). O dono desliga em Configurações › Avisos (avisos.email).
 // O dono decide em Configurações › Avisos se a empresa recebe, quem recebe (dono, gerente) e quais tipos.
 // A chave privada das notificações fica só no servidor (segredo VAPID_PRIVATE ou cofre do banco).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { emailOk, enviar as enviarCarta } from "../_shared/smtp.ts";
+import { type AvisoEmail, backupAtrasado, cartaAviso, diaDeLembrar, diasParado, paradosDeVerdade } from "../_shared/aviso-email.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -23,7 +28,7 @@ const PUBLICA = "BLzX5j5PkB1yyecilY6cujpbCFVzKLFvM2Cmqo96UZYwktpE8ZwpuImyMeLmdGS
 const URL_PAINEL = "https://app.pagnow.com.br/gestao/";
 // empresa dona da plataforma (Beep): só ela recebe a conferência de segurança do sistema
 const EMPRESA_PLATAFORMA = "2b4265fe-98e0-4725-9cbb-d612537f3e9d";
-const PADRAO = { ativo: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, validade: true, abastecimento: true, caixa: true, fotos: true } };
+const PADRAO = { ativo: true, email: true, papeis: { dono: true, gerente: true }, tipos: { estrategico: true, vencimentos: true, validade: true, abastecimento: true, caixa: true, fotos: true } };
 
 function igual(a: string, b: string) {
   if (a.length !== b.length) return false;
@@ -61,6 +66,84 @@ async function enviar(a: Assin, av: { titulo: string; texto: string; tela: strin
   }
 }
 
+// ---------------- e-mail ----------------
+const PORQUE = "Você recebe este e-mail porque é dono(a) ou gerente no PagNow. Para parar, abra o Painel › Configurações › Avisos e IA e desmarque “Avisar também por e-mail”.";
+async function contaEmail() {
+  const { data, error } = await db.rpc("email_segredo");
+  const c = Array.isArray(data) ? data[0] : data;
+  if (error || !c?.senha) { console.error("avisos: e-mail de envio não está ligado"); return null; }
+  return { host: "smtp.titan.email", porta: 465, usuario: String(c.usuario), senha: String(c.senha) };
+}
+async function mandarPara(userId: string, carta: ReturnType<typeof cartaAviso>, conta: NonNullable<Awaited<ReturnType<typeof contaEmail>>>) {
+  const { data: u } = await db.auth.admin.getUserById(userId);
+  const para = u?.user?.email;
+  if (!emailOk(para)) return false;
+  try { await enviarCarta(conta, { de: "PagNow", para, ...carta }); return true; }
+  catch (e) { console.error("avisos e-mail", String((e as Error)?.message ?? e)); return false; }
+}
+// para dono e gerente da empresa, respeitando o que o dono marcou. chaveDia: no máximo um por pessoa por dia
+async function emailDaEmpresa(empId: string, cfg: typeof PADRAO, av: AvisoEmail, chaveDia?: string) {
+  if (!cfg.ativo || cfg.email === false || (cfg.tipos as Record<string, boolean>)?.caixa === false) return 0;
+  const { data: membros } = await db.from("membros").select("user_id,papel").eq("empresa_id", empId).eq("ativo", true).in("papel", ["dono", "gerente"]);
+  const quem = (membros || []).filter((m) => (cfg.papeis as Record<string, boolean>)?.[m.papel as string] !== false);
+  if (!quem.length) return 0;
+  const conta = await contaEmail();
+  if (!conta) return 0;
+  const carta = cartaAviso(av);
+  let n = 0;
+  for (const m of quem) {
+    if (chaveDia) {
+      const { error } = await db.from("avisos_enviados").insert({ empresa_id: empId, user_id: m.user_id, chave: chaveDia, dia: hojeFortaleza() });
+      if (error) continue;
+    }
+    if (await mandarPara(m.user_id, carta, conta)) n++;
+  }
+  return n;
+}
+const cfgDa = (intel: unknown) => ({ ...PADRAO, ...((intel as Record<string, unknown>)?.avisos as object || {}) }) as typeof PADRAO;
+
+// loja com todos os caixas sem sinal há mais de um dia: o aviso da hora já passou e ninguém agiu
+async function lojasParadas() {
+  const agora = Date.now();
+  const { data } = await db.from("dispositivos").select("id,empresa_id,local_id,ultimo_sinal,locais!inner(nome,ativo,tipo,teste)")
+    .eq("ativo", true).eq("vendedor", false).gt("ultimo_sinal", new Date(agora - 90 * 86400000).toISOString());
+  const caixas = ((data || []) as any[]).filter((d) => d.locais?.ativo && d.locais?.tipo === "loja" && !d.locais?.teste);
+  const parados = paradosDeVerdade(caixas, agora).map((d) => ({ ...d, dias: diasParado(d.ultimo_sinal, agora) }));
+  let emails = 0;
+  for (const empId of [...new Set(parados.map((d) => d.empresa_id as string))]) {
+    const l = parados.filter((d) => d.empresa_id === empId);
+    if (!l.some((d) => diaDeLembrar(d.dias))) continue;
+    const { data: emp } = await db.from("empresas").select("inteligencia").eq("id", empId).maybeSingle();
+    emails += await emailDaEmpresa(empId, cfgDa(emp?.inteligencia), {
+      titulo: l.length === 1 ? `Caixa parado: ${l[0].locais.nome}` : `${l.length} lojas com o caixa parado`,
+      texto: "O tablet não manda sinal há mais de um dia. Confira a energia, o Wi-Fi e se o PagNow está aberto na tela.",
+      itens: l.map((d) => `${d.locais.nome}: sem sinal desde ${dia(d.ultimo_sinal)} às ${hora(d.ultimo_sinal)} (${d.dias} ${d.dias === 1 ? "dia" : "dias"})`),
+      url: URL_PAINEL + "#cx", porque: "Se o tablet foi trocado, desative o antigo em Vender › Caixas e segurança. " + PORQUE,
+    }, "email-parado");
+  }
+  return emails;
+}
+
+// cópia noturna do banco: o GitHub grava em backup_noturno quando termina bem. Sem registro novo, a equipe PagNow é avisada.
+async function backupParado(): Promise<string | null> {
+  const { data, error } = await db.from("backup_noturno").select("feito_em").order("feito_em", { ascending: false }).limit(1).maybeSingle();
+  if (error) return null; // tabela ainda não criada
+  const ultima = (data?.feito_em as string) ?? null;
+  return backupAtrasado(ultima, Date.now()) ? (ultima ? `A última cópia boa do banco é de ${dia(ultima)} às ${hora(ultima)}.` : "Nenhuma cópia do banco foi registrada.") : null;
+}
+async function avisarBackup() {
+  const falta = await backupParado();
+  if (!falta) return 0;
+  const conta = await contaEmail();
+  if (!conta) return 0;
+  const carta = cartaAviso({ titulo: "Cópia de segurança do PagNow atrasada", texto: `${falta} Abra o link, veja o motivo da última falha e toque em “Run workflow” para fazer outra.`,
+    botao: "Ver as cópias", url: "https://github.com/pagnow-inov360/pagnow-backups/actions/workflows/backup.yml", porque: "Este aviso vai para a equipe PagNow todo dia, às 8h, até a cópia voltar." });
+  const { data: equipe } = await db.from("kit_admins").select("user_id");
+  let n = 0;
+  for (const { user_id } of equipe || []) if (await mandarPara(user_id, carta, conta)) n++;
+  return n;
+}
+
 async function avisosDaEmpresa(emp: { id: string; inteligencia: Record<string, unknown> | null }): Promise<Aviso[]> {
   const hoje = hojeFortaleza(), out: Aviso[] = [];
   // contas a pagar vencidas, de hoje e de amanhã
@@ -96,6 +179,8 @@ async function avisosDaEmpresa(emp: { id: string; inteligencia: Record<string, u
   if (cx) out.push(cx);
   // segurança do sistema (banco inteiro): só para a empresa dona da plataforma, nunca para clientes
   if (emp.id === EMPRESA_PLATAFORMA) {
+    const bk = await backupParado();
+    if (bk) out.push({ chave: "backup-noturno", tipo: "caixa", titulo: "Cópia de segurança do PagNow atrasada", texto: bk, tela: "cfg" });
     const { data: pend, error } = await db.rpc("seguranca_conferencia");
     if (!error) {
       const l = ((pend || []) as unknown[]).map((x) => String(typeof x === "string" ? x : Object.values(x as object)[0] ?? "")).filter(Boolean);
@@ -158,9 +243,12 @@ function cmpVersao(a: string, b: string) {
 
 // Conferência dos caixas (todo dia às 8h): sinal, modo quiosque, bateria do Android, maquininha e app atualizado.
 async function conferirCaixas(empId: string): Promise<Aviso | null> {
-  const { data: ds } = await db.from("dispositivos").select("id,nome,ultimo_sinal,mp_terminal_id,connecttef_smartpos,maquininha_principal,tela,locais!inner(nome,ativo,tipo,teste)")
-    .eq("empresa_id", empId).eq("ativo", true).gt("ultimo_sinal", new Date(Date.now() - 7 * 86400000).toISOString());
-  const caixas = (ds || []).filter((d: any) => d.locais?.ativo && d.locais?.tipo === "loja" && !d.locais?.teste);
+  const { data: ds } = await db.from("dispositivos").select("id,nome,local_id,ultimo_sinal,mp_terminal_id,connecttef_smartpos,maquininha_principal,tela,locais!inner(nome,ativo,tipo,teste)")
+    .eq("empresa_id", empId).eq("ativo", true).gt("ultimo_sinal", new Date(Date.now() - 90 * 86400000).toISOString());
+  const todos = (ds || []).filter((d: any) => d.locais?.ativo && d.locais?.tipo === "loja" && !d.locais?.teste) as any[];
+  // mais de 7 dias sem sinal: só entra se a loja inteira parou (tablet trocado que ficou ativo no cadastro não conta)
+  const parados = new Set(paradosDeVerdade(todos, Date.now()).map((d) => d.id));
+  const caixas = todos.filter((d) => parados.has(d.id) || Date.now() - Date.parse(d.ultimo_sinal) < 7 * 86400000);
   if (!caixas.length) return null;
   const desde = new Date(Date.now() - 86400000).toISOString();
   const { data: sinais } = await db.from("point_sinais").select("dispositivo_id,chegou").in("dispositivo_id", caixas.map((d: any) => d.id)).gte("criado_em", desde).not("mp_order_id", "is", null);
@@ -206,14 +294,14 @@ function duracao(ms: number) {
 
 // caixa da loja: "Loja sem internet" (3 min sem sinal), "Sistema fora do ar" (o PagNow saiu da tela e o tablet ficou liberado)
 // e o aviso de volta de cada um. Avisa na hora, sem limite por dia.
-async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: string, reaberto: boolean) {
+async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: string, reaberto: boolean, porEmail = false) {
   const evento = eventoIn === "fora" ? "internet" : eventoIn;
   const tipo = tipoIn === "sistema" ? "sistema" : "internet";
   if (!/^[0-9a-f-]{36}$/i.test(dispId) || !["internet", "sistema", "voltou", "maquininha", "alarme", "rosto", "bateria", "cartao"].includes(evento) || !Number.isFinite(Date.parse(desde))) return { erro: "dados inválidos" };
   const { data: d } = await db.from("dispositivos").select("id,nome,empresa_id,local_id").eq("id", dispId).maybeSingle();
   if (!d) return { enviados: 0 };
   const { data: emp } = await db.from("empresas").select("id,inteligencia").eq("id", d.empresa_id).maybeSingle();
-  const cfg = { ...PADRAO, ...((emp?.inteligencia as Record<string, unknown>)?.avisos as object || {}) } as typeof PADRAO;
+  const cfg = cfgDa(emp?.inteligencia);
   if (!cfg.ativo || (cfg.tipos as Record<string, boolean>)?.caixa === false) return { enviados: 0 };
   const { data: loja } = await db.from("locais").select("nome").eq("id", d.local_id).maybeSingle();
   const nome = loja?.nome || d.nome || "Caixa";
@@ -259,6 +347,8 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
       (tipo === "internet" && reaberto ? " O PagNow foi aberto de novo: ele estava fechado ou o tablet reiniciou, não era a internet." : ""),
     tela: "cx", chave,
   };
+  const carta = { titulo: av.titulo, texto: av.texto, url: URL_PAINEL + "#" + av.tela, porque: PORQUE };
+  if (porEmail) return { emails: await emailDaEmpresa(d.empresa_id, cfg, carta) };
   await configurar();
   const { data: assins } = await db.from("push_assinaturas").select("id,empresa_id,user_id,endpoint,p256dh,auth").eq("empresa_id", d.empresa_id);
   const { data: membros } = await db.from("membros").select("user_id,papel").eq("empresa_id", d.empresa_id).eq("ativo", true);
@@ -269,10 +359,19 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
     if (!p || !["dono", "gerente"].includes(p) || (cfg.papeis as Record<string, boolean>)?.[p] === false) continue;
     if (await enviar(a, av)) enviados++;
   }
-  return { enviados };
+  // tablet mexido, desligado ou religado sem PIN e nenhum celular avisado: vai por e-mail na hora
+  const [fase, motivo] = tipoIn.split(":");
+  const emails = evento === "alarme" && !enviados && fase !== "desarmado" && motivo !== "teste" ? await emailDaEmpresa(d.empresa_id, cfg, carta) : 0;
+  return { enviados, emails };
 }
 
 async function diario() {
+  // os e-mails não dependem de haver celular cadastrado; uma parte que falha não segura as outras
+  const tenta = async (nome: string, f: () => Promise<number>) => { try { return await f(); } catch (e) { console.error(nome, String((e as Error)?.message ?? e)); return 0; } };
+  const emails = await tenta("lojas paradas", lojasParadas) + await tenta("backup", avisarBackup);
+  return { ...await diarioNoCelular(), emails };
+}
+async function diarioNoCelular() {
   await configurar();
   const { data: assins } = await db.from("push_assinaturas").select("id,empresa_id,user_id,endpoint,p256dh,auth");
   if (!assins?.length) return { enviados: 0 };
@@ -429,7 +528,7 @@ Deno.serve(async (req) => {
       if (!chave || !igual(interno, String(chave))) return json({ erro: "Não autorizado" }, 401);
       if (corpo.acao === "diario") return json(await diario());
       if (corpo.acao === "sem_foto") return json(await semFoto());
-      if (corpo.acao === "caixa") { const c = corpo as { dispositivo?: string; evento?: string; desde?: string; tipo?: string; reaberto?: boolean }; return json(await caixa(String(c.dispositivo || ""), String(c.evento || ""), String(c.desde || ""), String(c.tipo || ""), c.reaberto === true)); }
+      if (corpo.acao === "caixa") { const c = corpo as { dispositivo?: string; evento?: string; desde?: string; tipo?: string; reaberto?: boolean; canal?: string }; return json(await caixa(String(c.dispositivo || ""), String(c.evento || ""), String(c.desde || ""), String(c.tipo || ""), c.reaberto === true, c.canal === "email")); }
       return json({ erro: "Ação desconhecida" }, 400);
     }
     // pessoa logada: só o teste nos próprios aparelhos

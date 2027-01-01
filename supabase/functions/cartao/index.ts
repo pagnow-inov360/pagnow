@@ -105,11 +105,14 @@ async function sha256(t: string) {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// Conta pausada (mensalidade em atraso ou teste vencido): o aparelho continua da loja, só espera a liberação.
+// 423 e não 401: com 401 o caixa apaga o acesso, o PIN e as vendas guardadas, e alguém teria que ir à loja ativar de novo.
+const PAUSADA = "Conta em pausa. O caixa volta sozinho quando o Painel for liberado.";
 async function aparelho(req: Request) {
   const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (tok.length < 40) return null;
-  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, nome, ativo, mp_terminal_id, stone_serial, connecttef_smartpos, maquininha_principal").eq("token_hash", await sha256(tok)).maybeSingle();
-  return data && data.ativo ? data : null;
+  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, nome, ativo, pausado_licenca, mp_terminal_id, stone_serial, connecttef_smartpos, maquininha_principal").eq("token_hash", await sha256(tok)).maybeSingle();
+  return data && (data.ativo || data.pausado_licenca) ? data : null;
 }
 
 // chamada ao Mercado Pago com tempo limite; status 0 = sem resposta (não sabemos se chegou)
@@ -898,6 +901,8 @@ Deno.serve(async (req) => {
   if (typeof b.acao === "string" && b.acao.startsWith("atendente_")) return atendente(ctxAtendente, req, b);
   const d = await aparelho(req);
   if (!d) return erro("Aparelho não autorizado. Ative de novo.", 401);
+  // cobrança que já estava na maquininha quando a pausa entrou: acompanha e cancela normalmente
+  if (!d.ativo && !["status", "cancelar", "sem_resposta"].includes(acao)) return json({ erro: PAUSADA, pausada: true }, 423);
   const acao = b.acao;
   const tk = (await credencial(d.empresa_id)).token; // token desta empresa, só nesta requisição
   const temToken = tk.length > 20;

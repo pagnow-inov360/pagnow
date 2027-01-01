@@ -8,6 +8,9 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { assinaturaValida, cpfOk, iguais, lerOrdem, lerPix, metodoOk, motivo, tokenCartaoOk } from "../_shared/mp.ts";
 import { brl, cnpjValido, corpoCartao, corpoPix, corpoRecorrente, faturaDaRef, fmtCnpj, fmtCpf, lerMensalidade, mesSeguinte, refFatura } from "../_shared/assinatura.ts";
 import { montar } from "../_shared/contrato-texto.js";
+import { nfceContrato } from "../_shared/nfce-estados.js";
+import { CARTAS, diaDaSuspensao } from "../_shared/aviso-assinatura.ts";
+import { enviar as enviarCarta } from "../_shared/smtp.ts";
 
 const URL_SB = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(URL_SB, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -37,6 +40,39 @@ const FUSO: Record<string, string> = {
   PA: "America/Belem", AP: "America/Belem", TO: "America/Araguaina", MA: "America/Fortaleza", PI: "America/Fortaleza", CE: "America/Fortaleza",
   RN: "America/Fortaleza", PB: "America/Fortaleza", PE: "America/Recife", AL: "America/Maceio", SE: "America/Maceio", BA: "America/Bahia",
 };
+
+// ---------- avisos por e-mail ----------
+// Cada carta sai uma vez (tabela assinatura_avisos). Se o e-mail falhar, a marca sai e a rotina do dia seguinte tenta de novo.
+const linkDe = (a: any) => PAGINA + "?a=" + a.token;
+async function avisar(a: any, chave: string, carta: { assunto: string; texto: string; html: string }): Promise<boolean> {
+  const { error } = await db.from("assinatura_avisos").insert({ assinatura_id: a.id, chave });
+  if (error) return false; // já foi
+  try {
+    const { data } = await db.rpc("email_segredo");
+    const c = Array.isArray(data) ? data[0] : data;
+    if (!c?.usuario || !c?.senha) throw new Error("e-mail desligado");
+    await enviarCarta({ host: "smtp.titan.email", porta: 465, usuario: String(c.usuario), senha: String(c.senha) }, { de: "PagNow", para: a.dados.cliente_email, ...carta });
+    return true;
+  } catch (e) {
+    console.error("aviso", chave, String((e as any)?.message ?? e));
+    await db.from("assinatura_avisos").delete().eq("assinatura_id", a.id).eq("chave", chave);
+    return false;
+  }
+}
+async function avisarMensalidades(hoje: string) {
+  const { data } = await db.from("assinaturas").select("*, assinatura_faturas(competencia, vencimento, valor, status)").in("status", ["ativa", "suspensa", "encerrada"]).order("criado_em").limit(1000);
+  const fim = Date.now() + 40_000, antes = (n: number) => new Date(Date.parse(hoje + "T12:00:00Z") - n * 86_400_000).toISOString().slice(0, 10);
+  for (const a of (data ?? []) as any[]) {
+    if (Date.now() > fim) break; // o resto sai na próxima rodada
+    const f = a.assinatura_faturas.filter((x: any) => x.status === "aberta").sort((x: any, y: any) => x.competencia < y.competencia ? -1 : 1)[0];
+    if (a.status === "encerrada") { if (a.encerrada_em >= antes(7)) await avisar(a, "encerrada", CARTAS.encerrada(linkDe(a))); continue; }
+    if (!f) continue;
+    if (a.status === "suspensa") { await avisar(a, "suspensa:" + f.competencia, CARTAS.suspensa(f, linkDe(a))); continue; }
+    if (f.vencimento <= antes(3)) {
+      if (!a.avisado_em && await avisar(a, "atraso:" + f.competencia, CARTAS.atraso(f, linkDe(a), diaDaSuspensao(f.vencimento, hoje)))) await db.from("assinaturas").update({ avisado_em: agora() }).eq("id", a.id).is("avisado_em", null);
+    } else if (f.vencimento >= hoje && a.forma === "pix") await avisar(a, "fatura:" + f.competencia, CARTAS.fatura(f, linkDe(a)));
+  }
+}
 
 // ---------- Mercado Pago ----------
 async function credencial() {
@@ -81,11 +117,20 @@ async function registrarOrdem(corpo: any) {
     if (o.valor_centavos !== f.valor) { await db.from("assinaturas").update({ erro: `pagamento de valor diferente na ordem ${corpo.id}` }).eq("id", f.assinatura_id); return { ...o, status: "verificar" }; }
     const forma = corpo?.transactions?.payments?.[0]?.payment_method?.type === "credit_card" ? "cartao" : "pix";
     await rpc("assinatura_pagar", { p_fatura: f.id, p_pagamento: String(corpo.id), p_forma: forma });
+    // pediu cobrança automática, mas ela não nasceu junto (pagamento que ficou em análise, virada do mês):
+    // segue no Pix e o cliente sabe o que fazer. Quando ela nasce logo depois, ligarRecorrente desfaz isto.
+    await db.from("assinaturas").update({ forma: "pix", cartao_aviso: SEM_AUTOMATICO }).eq("id", f.assinatura_id).eq("forma", "cartao").is("mp_preapproval_id", null);
     await abrirConta(f.assinatura_id);
-  } else if (o.status === "estornado" && f.status === "paga" && f.mp_payment_id === String(corpo.id)) {
-    await db.from("assinatura_faturas").update({ status: "estornada" }).eq("id", f.id);
+  } else if ((o.status === "estornado" || ["refunded", "charged_back"].includes(String(corpo?.status))) && f.mp_payment_id === String(corpo.id)) {
+    await devolvida(f);
   }
   return o;
+}
+const SEM_AUTOMATICO = "A cobrança automática no cartão ainda não está ligada. As próximas mensalidades ficam no Pix até você tocar em Pagar no cartão automático.";
+// dinheiro devolvido ou contestado: a conta não é cortada sozinha, a equipe decide
+async function devolvida(f: any) {
+  if (f.status === "paga") await db.from("assinatura_faturas").update({ status: "estornada" }).eq("id", f.id);
+  await db.from("assinaturas").update({ erro: `Mensalidade ${String(f.competencia).slice(5, 7)}/${String(f.competencia).slice(0, 4)} devolvida ou contestada no Mercado Pago. Fale com o cliente.` }).eq("id", f.assinatura_id);
 }
 // antes de abrir outra cobrança da mesma fatura: a anterior precisa estar morta
 async function encerrarAnterior(tk: string, f: any) {
@@ -192,7 +237,7 @@ async function registrarMensalidade(o: any) {
   } else if (m.situacao === "recusada" && f.status === "aberta") {
     await db.from("assinatura_faturas").update({ recusa: motivo(m.detalhe.replace(/^cc_rejected_/, ""), "recusado") }).eq("id", f.id);
   } else if (m.situacao === "estornada" && f.mp_payment_id === m.pagamento) {
-    await db.from("assinatura_faturas").update({ status: "estornada" }).eq("id", f.id);
+    await devolvida(f);
   }
 }
 async function sincronizarCartao(a: any, tk: string) {
@@ -215,6 +260,7 @@ async function abrirConta(id: string) {
       await rpc("licenca_ativar", { p_empresa: d.empresa_teste });
       const { error } = await db.from("assinaturas").update({ empresa_id: d.empresa_teste, erro: null }).eq("id", id);
       if (error) throw error;
+      await avisar(a, "boas-vindas", CARTAS.boasVindas(linkDe(a)));
       return;
     }
     const fuso = FUSO[d.uf] ?? "America/Sao_Paulo";
@@ -244,6 +290,7 @@ async function abrirConta(id: string) {
       await db.from("membros").update({ ativo: false }).eq("empresa_id", a.substitui_empresa).eq("user_id", a.user_id);
       await rpc("licenca_suspender", { p_empresa: a.substitui_empresa });
     }
+    await avisar(a, "boas-vindas", CARTAS.boasVindas(linkDe(a)));
   } catch (e) {
     console.error("abrir conta", id, String((e as any)?.message ?? e));
     if (nova) await db.from("empresas").delete().eq("id", nova); // só a que acabou de nascer, ainda vazia
@@ -261,7 +308,7 @@ async function visao(a: any) {
   return {
     status: a.status, cliente: a.dados.cliente_nome, email: a.dados.cliente_email, caixas: a.caixas, preco: a.preco, total: a.preco * a.caixas, forma: a.forma === "cartao" && (a.status === "aguardando" || (a.mp_preapproval_id && !a.mp_preapproval_fim)) ? "cartao" : "pix", cartao_aviso: a.cartao_aviso,
     conta_aberta: !!a.empresa_id, cancelado_em: a.cancelado_em, ultima_competencia: a.ultima_competencia, contrato: k?.token ?? null, public_key: cfg?.public_key ?? null,
-    fatura: ab ? { competencia: ab.competencia, vencimento: ab.vencimento, valor: ab.valor, recusa: ab.recusa, processando: !!ab.bloqueada_ate && new Date(ab.bloqueada_ate) > new Date(), pix: ab.pix_qr && new Date(ab.pix_expira) > new Date() ? { qr: ab.pix_qr, img: ab.pix_img } : null } : null,
+    fatura: ab ? { competencia: ab.competencia, atrasada: ab.vencimento < (await rpc("assinatura_hoje") as string), vencimento: ab.vencimento, valor: ab.valor, recusa: ab.recusa, processando: !!ab.bloqueada_ate && new Date(ab.bloqueada_ate) > new Date(), pix: ab.pix_qr && new Date(ab.pix_expira) > new Date() ? { qr: ab.pix_qr, img: ab.pix_img } : null } : null,
     faturas: (fs ?? []).map((f) => ({ competencia: f.competencia, valor: f.valor, status: f.status, forma: f.forma, pago_em: f.pago_em })),
   };
 }
@@ -286,7 +333,7 @@ async function dadosContrato(b: any, cfg: any) {
     origem: "site", cliente_doc: fmtCnpj(cnpj), cliente_nome: nome, cliente_endereco: endereco, cliente_rep: rep, cliente_rep_cpf: fmtCpf(cpf!), cliente_email: email, cliente_whats: whats, lojas, uf, fantasia,
     contratada_endereco: cfg.contratada_endereco, contratada_rep: cfg.contratada_rep, contratada_rep_cpf: fmtCpf(so(cfg.contratada_rep_cpf)),
     caixas: String(caixas), preco: brl(preco), total: brl(total), pagamento: forma === "cartao" ? "Cartão de crédito, com cobrança automática" : "Pix",
-    inicio: `${hoje.split("-").reverse().join("/")}. Primeiro pagamento proporcional: ${brl(primeiro)}`, nfce: "Incluída, conforme o estado da loja",
+    inicio: `${hoje.split("-").reverse().join("/")}. Primeiro pagamento proporcional: ${brl(primeiro)}`, nfce: nfceContrato(uf),
   };
   const t = montar(d) as string;
   return { d, texto: t, hash: await sha256(t), preco, total, primeiro, caixas, hoje, cnpj, cpf: cpf!, forma };
@@ -325,9 +372,12 @@ async function criar(req: Request, b: any, ipHash: string) {
   let empresaTeste: string | null = null, substitui: string | null = null;
   if (atual) {
     if (ms![0].papel !== "dono") falha("Este login é de funcionário. Quem assina é o dono da conta.", 403);
-    if (!["teste", "vencida"].includes(atual.licenca)) falha("Esta conta já tem assinatura. Entre no Painel para ver as mensalidades.", 409);
+    // assinatura que terminou: assina de novo e volta para a mesma conta, com tudo o que estava lá
+    const { data: velhas } = atual.licenca === "bloqueada" ? await db.from("assinaturas").select("status").eq("empresa_id", atual.id) : { data: null };
+    const voltou = !!velhas?.length && velhas.every((x) => x.status === "encerrada");
+    if (!voltou && !["teste", "vencida"].includes(atual.licenca)) falha("Esta conta já tem assinatura. Entre no Painel para ver as mensalidades.", 409);
     if (atual.teste_modo === "simulado") substitui = atual.id;
-    else if (atual.cnpj !== c.cnpj) falha(`Sua loja em teste está no CNPJ ${fmtCnpj(atual.cnpj)}. Use o mesmo CNPJ para assinar.`, 409);
+    else if (atual.cnpj !== c.cnpj) falha(`Sua loja está no CNPJ ${fmtCnpj(atual.cnpj)}. Use o mesmo CNPJ para assinar.`, 409);
     else empresaTeste = atual.id;
   }
   const { data: dona } = await db.from("empresas").select("id").eq("cnpj", c.cnpj).maybeSingle();
@@ -359,6 +409,12 @@ async function criar(req: Request, b: any, ipHash: string) {
   return { ok: true, token: a.token };
 }
 
+// confirma o recebimento por e-mail (4.4) e diz até quando usa
+async function confirmarCancelamento(id: string, ultima: string) {
+  const { data: a } = await db.from("assinaturas").select("*").eq("id", id).maybeSingle();
+  if (a) await avisar(a, "cancelada", CARTAS.cancelada(ultima, linkDe(a)));
+}
+
 // ---------- Painel ----------
 const aal2 = (t: string) => { try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal === "aal2"; } catch { return false; } };
 async function painel(req: Request, b: any) {
@@ -370,7 +426,9 @@ async function painel(req: Request, b: any) {
     const { data: ms } = await db.from("membros").select("empresa_id").eq("user_id", uid).eq("ativo", true).eq("papel", "dono");
     const { data: a } = await db.from("assinaturas").select("id").in("empresa_id", (ms ?? []).map((m) => m.empresa_id)).in("status", ["ativa", "suspensa"]).limit(1).maybeSingle();
     if (!a) falha("Assinatura não encontrada", 404);
-    return { ok: true, ultima_competencia: await rpc("assinatura_cancelar", { p_assinatura: a!.id }) };
+    const ultima = await rpc("assinatura_cancelar", { p_assinatura: a!.id }) as string;
+    await confirmarCancelamento(a!.id, ultima);
+    return { ok: true, ultima_competencia: ultima };
   }
 
   const { data: k } = await db.from("kit_admins").select("user_id").eq("user_id", uid).maybeSingle();
@@ -391,6 +449,16 @@ async function painel(req: Request, b: any) {
     if (!uuidOk(b.id)) falha("Assinatura inválida");
     await db.from("assinaturas").update({ avisado_em: agora() }).eq("id", b.id).is("avisado_em", null);
     return { ok: true };
+  }
+  // cancelamento que o cliente pediu por WhatsApp ou e-mail (4.2): vale a data do aviso dele (4.4)
+  if (b.acao === "equipe_cancelar") {
+    if (!uuidOk(b.id)) falha("Assinatura inválida");
+    const d = String(b.data ?? "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) falha("Informe o dia em que o cliente pediu para cancelar");
+    const { data: ultima, error } = await db.rpc("assinatura_cancelar_em", { p_assinatura: b.id, p_aviso: d });
+    if (error) falha(/data do aviso/.test(error.message) ? "A data precisa ficar entre o início da assinatura e hoje." : "Não foi possível cancelar. Confira se a assinatura está ativa.");
+    await confirmarCancelamento(b.id, ultima);
+    return { ok: true, ultima_competencia: ultima };
   }
   if (b.acao === "equipe_config") {
     if (!aal2(tok)) falha("Por segurança, saia do Painel e entre de novo com o código do celular antes de mudar a cobrança.", 403);
@@ -433,6 +501,7 @@ async function rotina() {
   const r = await rpc("assinaturas_rotina");
   const { data: semConta } = await db.from("assinaturas").select("id").eq("status", "ativa").is("empresa_id", null);
   for (const a of semConta ?? []) await abrirConta(a.id);
+  await avisarMensalidades(await rpc("assinatura_hoje") as string).catch((e) => console.error("avisos", String(e?.message ?? e)));
   if (tk) {
     // cancelada com a última mensalidade paga (ou com o mês dela no fim) e encerrada: o Mercado Pago para de cobrar
     const { data: vivas } = await db.from("assinaturas").select("*, assinatura_faturas(competencia, status)").not("mp_preapproval_id", "is", null).is("mp_preapproval_fim", null).or("status.eq.encerrada,ultima_competencia.not.is.null");
@@ -501,7 +570,24 @@ Deno.serve(async (req) => {
         if (!f) return json(await visao(a));
         if (a.status === "abandonada") falha("Este pedido venceu. Comece de novo em " + PAGINA, 409);
         // mensalidade no cartão automático: quem cobra é o Mercado Pago; outra cobrança aqui poderia sair em dobro
-        if (a.forma === "cartao" && a.mp_preapproval_id && !a.mp_preapproval_fim) falha("Esta mensalidade é cobrada no cartão. Troque o cartão ou mude para Pix.", 409);
+        const hoje = await rpc("assinatura_hoje") as string;
+        // o valor proporcional do contrato era do mês passado: o pedido recomeça com o valor certo
+        if (a.status === "aguardando" && f.competencia < hoje.slice(0, 8) + "01" && !await encerrarAnterior(tk, f)) {
+          await db.from("assinaturas").update({ status: "abandonada" }).eq("id", a.id).eq("status", "aguardando");
+          return json(await visao(await porToken(b.token_assinatura)));
+        }
+        if (a.forma === "cartao" && a.mp_preapproval_id && !a.mp_preapproval_fim) {
+          // só quem está com o cartão recusado ou em atraso paga aqui: antes, a cobrança automática velha é desligada
+          if (b.acao !== "cartao" || !(f.recusa || f.vencimento < hoje)) falha("Esta mensalidade é cobrada no cartão. Troque o cartão ou mude para Pix.", 409);
+          if (!tokenCartaoOk(b.token) || !tokenCartaoOk(b.token_mensal) || !metodoOk(b.metodo)) falha("Confira os dados do cartão");
+          await sincronizarCartao(a, tk);
+          if (!await desligarRecorrente(a, tk)) falha("O Mercado Pago não respondeu. Tente de novo em instantes.", 502);
+          await sincronizarCartao(a, tk);
+          await db.from("assinaturas").update({ forma: "pix", cartao_aviso: SEM_AUTOMATICO }).eq("id", a.id);
+          a = await porToken(b.token_assinatura);
+          const g = await faturaAberta(a.id);
+          if (!g || g.id !== f.id) return json(await visao(a)); // o débito automático acabou de passar
+        }
         if (b.acao === "pix") await gerarPix(a, f, tk); else await pagarCartao(a, f, tk, b);
       }
       if (b.acao === "trocar_cartao") {

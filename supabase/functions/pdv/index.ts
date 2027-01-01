@@ -30,11 +30,14 @@ async function ativacao(codigo: string) {
   return data;
 }
 
+// Conta pausada (mensalidade em atraso ou teste vencido): o aparelho continua da loja, só espera a liberação.
+// 423 e não 401: com 401 o caixa apaga o acesso, o PIN e as vendas guardadas, e alguém teria que ir à loja ativar de novo.
+const PAUSADA = "Conta em pausa. O caixa volta sozinho quando o Painel for liberado.";
 async function aparelho(req: Request) {
   const tok = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (tok.length < 40) return null;
-  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, nome, ativo, maquininha_principal, vendedor").eq("token_hash", await sha256(tok)).maybeSingle();
-  return data && data.ativo ? data : null;
+  const { data } = await db.from("dispositivos").select("id, empresa_id, local_id, nome, ativo, pausado_licenca, maquininha_principal, vendedor").eq("token_hash", await sha256(tok)).maybeSingle();
+  return data && (data.ativo || data.pausado_licenca) ? data : null;
 }
 
 // modo quiosque do app Android (Painel › Caixas). O sal do PIN é o id do caixa, igual ao cálculo do banco.
@@ -121,6 +124,8 @@ Deno.serve(async (req) => {
 
   const d = await aparelho(req);
   if (!d) return erro("Aparelho não autorizado. Ative de novo.", 401);
+  // a venda já feita e paga antes da pausa (guardada no aparelho) ainda entra
+  if (!d.ativo && acao !== "venda") return json({ erro: PAUSADA, pausada: true }, 423);
 
   // PDV do vendedor: o mesmo aparelho atende qualquer loja da empresa (pedido de Tom 18/12).
   // O app do vendedor se identifica; o sinal dele deixa de contar como "caixa da loja" (contingência e avisos).
