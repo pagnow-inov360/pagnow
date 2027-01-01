@@ -74,6 +74,7 @@ function pronto(C, r) {
     : r.enviado && !r.sem_link ? `Enviamos para ${dica} o link para criar a nova senha do Painel do PagNow. Confira também o spam.` : `Seu acesso ao Painel do PagNow está liberado. ${esqueci}`;
   C.modal(`<h2>Acesso liberado</h2><p class="mu">${r.tipo === 'email' && !r.enviado ? 'A troca valeu, mas o e-mail não saiu. ' : ''}Agora avise a pessoa. O recado abaixo já diz o que ela faz.</p>
     <p class="recado">${esc(msg)}</p>
+    ${r.sem_aviso?.length ? `<p class="sm"><span class="pill warn">Aviso não enviado</span> O e-mail do PagNow não saiu. Avise você mesmo(a): ${r.sem_aviso.map(esc).join(', ')}.</p>` : ''}
     <p class="mu sm">Quando ela disser que entrou, marque o chamado como resolvido.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Fechar</button><button class="btn" id="aCopia">Copiar recado</button>${r.telefone ? `<a class="btn pri" target="_blank" rel="noopener" href="${esc(zap(r.telefone, msg))}">Enviar no WhatsApp</a>` : ''}</div>`);
   $('#aCopia').onclick = () => C.copiar(msg);

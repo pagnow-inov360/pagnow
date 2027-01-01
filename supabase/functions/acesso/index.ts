@@ -4,6 +4,7 @@
 // senha: devolve o link para a equipe enviar no WhatsApp já cadastrado. Nenhuma senha é criada nem vista por aqui.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { emailOk, enviar } from "../_shared/smtp.ts";
+import { linkSenha } from "../painel-senha/carta.ts";
 import { cartaAcesso, cartaAviso } from "./cartas.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!, ORIGEM = "https://app.pagnow.com.br";
@@ -13,11 +14,11 @@ const cors = (req: Request) => {
   return { "Access-Control-Allow-Origin": /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) ? o : ORIGEM, "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 };
 
-// link próprio: o código fica depois do #, então a prévia do WhatsApp e o antivírus do e-mail não gastam o link
-async function linkSenha(email: string) {
+// mesmo link do "Esqueci minha senha" (painel-senha): o código fica depois do #, então a prévia do WhatsApp não gasta o link
+async function gerarLink(email: string) {
   const { data, error } = await db.auth.admin.generateLink({ type: "recovery", email });
   if (error || !data?.properties?.hashed_token) throw new Error("link: " + (error?.message ?? "sem código"));
-  return `${ORIGEM}/gestao/#recuperar=${data.properties.hashed_token}`;
+  return linkSenha(data.properties.hashed_token);
 }
 async function carteiro() {
   const { data } = await db.rpc("email_segredo");
@@ -57,11 +58,16 @@ Deno.serve(async (req) => {
 
     // daqui em diante a troca já valeu: falha no link ou no e-mail vira orientação, não erro
     let link: string | null = null;
-    if (b.tipo !== "celular") try { link = await linkSenha(email); } catch (e) { console.error("acesso:", (e as Error).message); }
+    if (b.tipo !== "celular") try { link = await gerarLink(email); } catch (e) { console.error("acesso:", (e as Error).message); }
     const mandar = await carteiro();
-    const enviado = await mandar(email, cartaAcesso(b.tipo, r.empresa, b.tipo === "email" ? link : null));
-    for (const para of new Set<string>([...(r.email_novo ? [r.email] : []), ...r.donos])) await mandar(para, cartaAviso(b.tipo, r.empresa, r.email));
-    return json({ ok: true, tipo: b.tipo, email, telefone: r.telefone, enviado, link: b.tipo === "senha" ? link : null, sem_link: b.tipo !== "celular" && !link });
+    const alertar = [...new Set<string>([...(r.email_novo ? [r.email] : []), ...r.donos])];
+    const [saiu, ...avisos] = await Promise.all([mandar(email, cartaAcesso(b.tipo, r.empresa, b.tipo === "email" ? link : null)), ...alertar.map((para) => mandar(para, cartaAviso(b.tipo, r.empresa, r.email)))]);
+    let enviado = saiu;
+    if (!saiu && b.tipo === "email") { // nosso envio fora do ar: vai o e-mail do Supabase, como no "Esqueci minha senha"
+      const { error: e } = await db.auth.resetPasswordForEmail(email, { redirectTo: `${ORIGEM}/gestao/` });
+      if (e) console.error("acesso: e-mail reserva", e.message); else { enviado = true; link ??= "enviado"; }
+    }
+    return json({ ok: true, tipo: b.tipo, email, telefone: r.telefone, enviado, link: b.tipo === "senha" ? link : null, sem_link: b.tipo !== "celular" && !link, sem_aviso: avisos.filter((x) => !x).length ? alertar.filter((_, i) => !avisos[i]) : [] });
   } catch (e) {
     console.error("acesso", String((e as Error)?.message ?? e));
     if (reserva) await db.rpc("acesso_concluir", { p_id: reserva, p_ok: false });

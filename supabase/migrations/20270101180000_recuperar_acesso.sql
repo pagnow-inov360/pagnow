@@ -2,7 +2,8 @@
 -- celular do código perdido, ou quem não consegue usar o "Esqueci minha senha".
 -- Caio e Téo só abrem o pedido. Quem libera é a equipe PagNow, em /pagnow/ > Suporte, depois de confirmar quem é a pessoa.
 -- Cada liberação troca UMA proteção e mantém a outra: perdeu o celular, a senha continua; trocou o e-mail, o código continua.
--- Por isso as duas no mesmo login têm 24 h de intervalo, e todo(a) dono(a) da empresa é avisado(a) por e-mail.
+-- Por isso as duas no mesmo login têm 24 h de intervalo, e todo(a) dono(a) da empresa é avisado(a) por e-mail
+-- (se o envio falhar, a tela diz a quem avisar).
 -- Login da equipe PagNow nunca é recuperado por aqui. Voltar atrás: rollback/20270101180000_recuperar_acesso_desfazer.sql
 
 create table public.acesso_recuperacoes (
