@@ -14,7 +14,7 @@ Segredos (chaves, tokens) nunca entram no código: ficam nos segredos das funç�
 Chaves e abertura da venda: Painel › Configurações › Assinatura. Webhook: `assinar?wh=1`, eventos Order e Planos e assinaturas.
 
 `email` (sem verificação de JWT; a função confere login, `kit_admins` e código do celular): envia o código dos contratos por
-suporte@inov360.com.br (Titan, SMTP 465). Senha no Vault, cadastrada em `pagnow/` › Cobrança e preço.
+suporte@inov360.com.br (Microsoft 365, pela API Graph). A chave do aplicativo fica no Vault, com a data em que vence, cadastrada em `pagnow/` › Cobrança e preço.
 
 `cliente-senha` (sem verificação de JWT): "Esqueci minha senha" do app do cliente. O código vai para o e-mail do cadastro, pela mesma
 conta de envio da função `email`, com o nome da empresa da loja. Sem e-mail no cadastro, a loja gera o código no Painel.

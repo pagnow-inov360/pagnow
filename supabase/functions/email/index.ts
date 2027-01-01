@@ -1,7 +1,7 @@
-// E-mail da equipe PagNow, sai de suporte@inov360.com.br (Titan). Só kit_admins com o código do celular (aal2).
-// ver: qual conta está ligada. guardar: confere a senha no servidor de e-mail e guarda no Vault. contrato_codigo: envia o código do contrato.
+// E-mail da equipe PagNow, sai de suporte@inov360.com.br (Microsoft). Só kit_admins com o código do celular (aal2).
+// ver: qual conta está ligada. guardar: confere a chave na Microsoft e guarda no Vault. testar: manda um e-mail para quem pediu. contrato_codigo: envia o código do contrato.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { emailOk, enviar, ErroSmtp } from "../_shared/smtp.ts";
+import { ehMs, emailOk, enviar, ErroSmtp, guardarMs } from "../_shared/smtp.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const HOST = Deno.env.get("SMTP_TESTE_HOST") ?? "smtp.titan.email", PORTA = Number(Deno.env.get("SMTP_TESTE_PORTA") ?? 465);
@@ -25,12 +25,19 @@ async function smtp(c: { usuario: string; senha: string }, carta?: Parameters<ty
   try { await enviar({ host: HOST, porta: PORTA, ...c }, carta); }
   catch (e) {
     const x = e instanceof ErroSmtp ? e : null;
-    console.error("smtp", x ? `${x.message} ${x.codigo}` : String((e as Error)?.message ?? e));
-    if (x?.message === "login") falha("O servidor de e-mail não aceitou a senha. Confira a senha e se “Ativar o Titan em outros aplicativos” está ligado no webmail.");
+    console.error("smtp", x ? `${x.message} ${x.codigo} ${x.detalhe}` : String((e as Error)?.message ?? e));
+    if (x?.message === "login") falha("A Microsoft não aceitou a chave. Copie de novo a coluna Valor (não a ID do segredo) e confira se ela não venceu.");
+    if (x?.message === "permissão") falha("A chave está certa, mas a Microsoft ainda não liberou o envio. Depois de uma mudança isso pode levar até 2 horas. Tente de novo mais tarde.", 409);
     if (x?.message === "destinatário") falha("O endereço do cliente foi recusado. Confira o e-mail dele no contrato.");
     falha("O servidor de e-mail não respondeu. Tente de novo em instantes.", 502);
   }
 }
+
+const cartaTeste = () => ({
+  assunto: "PagNow: o envio de e-mail está funcionando",
+  texto: "Este é um teste pedido em PagNow › Cobrança e preço. Os e-mails do PagNow estão saindo deste endereço.\n\nPagNow · INOV 360",
+  html: `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;color:#16181d"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px"><tr><td align="center" style="background:#0b0c0e;border-radius:16px 16px 0 0;padding:22px;font-size:22px;font-weight:bold;color:#ffffff">Pag<span style="color:#ffd60a">Now</span></td></tr><tr><td style="padding:32px;font-size:16px;line-height:24px"><b>O envio de e-mail está funcionando.</b><br><br>Este é um teste pedido em PagNow › Cobrança e preço. Os e-mails do PagNow estão saindo deste endereço.</td></tr></table><p style="margin:20px 0 0;font-size:13px;color:#5b616e">PagNow · INOV 360</p></td></tr></table></body></html>`,
+});
 
 function cartaCodigo(nome: string, cliente: string, codigo: string) {
   const oi = `Olá, ${nome}!`, a = `Este é o código para assinar o contrato do PagNow de ${cliente}:`, b = "Digite os 6 números na página do contrato. O link vai separado, pelo WhatsApp.", z = "Não repasse este código. Se você não esperava este e-mail, pode ignorar.";
@@ -54,15 +61,28 @@ Deno.serve(async (req) => {
     if (!k) falha("Só a equipe PagNow", 403);
     if (!aal2(tok)) falha("Por segurança, saia e entre de novo com o código do celular.", 403);
 
-    if (b.acao === "ver") { const c = await conta(); return json({ usuario: c.usuario, ligado: !!c.senha }); }
+    const { data: cfg, error: ec } = await db.from("email_config").select("usuario, locatario, aplicativo, chave_vence").eq("id", true).single();
+    if (ec) throw new Error(ec.message);
+    if (b.acao === "ver") { const c = await conta(); return json({ usuario: c.usuario, ligado: ehMs(c.senha), vence: cfg.chave_vence }); }
+    if (b.acao === "testar") {
+      const c = await conta(), para = u!.user!.email;
+      if (!ehMs(c.senha)) falha("Falta a chave da Microsoft.", 409);
+      if (!emailOk(para)) falha("Seu login não tem um e-mail válido.");
+      await smtp(c, { de: "PagNow", para: para!, ...cartaTeste() });
+      return json({ ok: true, para });
+    }
     if (b.acao === "guardar") {
-      const usuario = String(b.usuario ?? "").trim().toLowerCase(), senha = String(b.senha ?? "");
-      if (!emailOk(usuario)) falha("E-mail inválido");
-      if (senha.length < 6 || senha.length > 200) falha("Digite a senha do e-mail");
-      await smtp({ usuario, senha });
-      const { error } = await db.rpc("email_guardar", { p_usuario: usuario, p_senha: senha, p_quem: uid });
+      const chave = String(b.chave ?? "").trim(), vence = String(b.vence ?? "");
+      if (!cfg.locatario || !cfg.aplicativo) falha("Falta cadastrar o aplicativo da Microsoft no banco.", 409);
+      if (chave.length < 20 || chave.length > 200 || /\s/.test(chave)) falha("Cole a chave da Microsoft inteira, sem espaços.");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(vence) || !(Date.parse(vence) > Date.now())) falha("Informe até quando a chave vale. A data aparece ao lado dela na Microsoft.");
+      const senha = guardarMs({ locatario: cfg.locatario, aplicativo: cfg.aplicativo, chave });
+      await smtp({ usuario: cfg.usuario, senha });
+      const { error } = await db.rpc("email_guardar", { p_usuario: cfg.usuario, p_senha: senha, p_quem: uid });
       if (error) throw new Error(error.message);
-      return json({ ok: true, usuario, ligado: true });
+      const { error: ev } = await db.from("email_config").update({ chave_vence: vence }).eq("id", true);
+      if (ev) throw new Error(ev.message);
+      return json({ ok: true, usuario: cfg.usuario, ligado: true });
     }
     if (b.acao === "contrato_codigo") {
       if (!/^[0-9a-f-]{36}$/i.test(String(b.id))) falha("Contrato inválido");
