@@ -31,7 +31,8 @@ export async function ctef(chave: string, path: string, corpo: unknown) {
 
 export const msgCtef = (r: { status: number; corpo: any }) => {
   const c = r.corpo ?? {};
-  return String(c.mensagem || c.message || c.erro || c.error || `erro ${r.status}`).slice(0, 300);
+  const e = c.erro && typeof c.erro === "object" ? c.erro.mensagem || c.erro.codigo : c.erro;
+  return String(c.mensagem || c.message || e || c.error || `erro ${r.status}`).slice(0, 300);
 };
 
 // Crédito sempre à vista (1x), como na Point. Sem comprovante impresso nem na tela (autoatendimento).
@@ -47,6 +48,8 @@ export function corpoCtef(c: { id: string; valor: number; forma: string; termina
     comprovante: { imprimir: { cliente: false, loja: false }, visualizar: { cliente: false, loja: false } },
   };
 }
+
+export const codigoCtef = (r: { corpo: any }) => String(r.corpo?.erro?.codigo ?? r.corpo?.codigo ?? "");
 
 // Cobrança que saiu da tela sem resposta da maquininha. O cartão pode ter sido aprovado: em 20/12/2026 uma Moderninha
 // aprovou 12 compras e o aviso nunca chegou; o pedido de retirada foi aceito e elas ficaram como "cancelado".
@@ -65,23 +68,28 @@ export function decidirRemocao(r: { ok: boolean; status: number; corpo: any }, i
     const chegou = c.status !== "falha_remocao" && !alvos.some((t: any) => String(t?.status ?? "") === "falha");
     return chegou && idadeMs < DESISTENCIA_MS ? "cancelado" : SEM_CONFIRMACAO;
   }
-  const cod = String(c.erro?.codigo ?? c.codigo ?? "");
+  const cod = codigoCtef(r);
+  // pedido que nem existe lá, ou chave recusada: esperar não muda nada
+  if ([401, 403, 404].includes(r.status)) return SEM_CONFIRMACAO;
   // a maquininha já executou: o resultado vem pelo aviso, que pode atrasar
   return idadeMs < (cod === "OPERACAO_JA_EXECUTADA" ? AVISO_ATRASADO_MS : TETO_MS) ? "esperar" : SEM_CONFIRMACAO;
 }
 
-// Maquininha muda: 2 cobranças seguidas esperaram 40 s ou mais e nenhum aviso chegou. O cartão para por 30 min
+// Maquininha muda: 2 cobranças seguidas do caixa esperaram 30 s ou mais (quando o Pix é oferecido), ou o cliente viu
+// APROVADO nela, e nenhum aviso chegou. O cartão para por 30 min
 // (o caixa oferece o Pix), depois uma compra testa de novo. Nos dados de 16/12 a 01/01 isto evitaria 27 cobranças na
 // maquininha com defeito e mandaria para o Pix 3 vendas que teriam dado certo.
 export const MUDA_MS = 30 * 60_000;
+export const VIU_APROVADO = "cliente viu APROVADO";
 // ultimas: cobranças desta maquininha, da mais nova para a mais antiga
-export function maquininhaMuda(ultimas: { criado_em: string; atualizado_em: string; status: string; status_detail: string | null; webhook_ok: boolean | null }[], agoraMs: number): boolean {
+export function maquininhaMuda(ultimas: { criado_em: string; atualizado_em: string; status: string; status_detail: string | null; webhook_ok: boolean | null; erro?: string | null; cliente_app_id?: string | null }[], agoraMs: number): boolean {
   let n = 0, ult = 0;
   for (const c of ultimas) {
     const ini = Date.parse(c.criado_em), fim = Date.parse(c.atualizado_em);
     if (agoraMs - ini > 2 * 3600_000) break;
     if (c.webhook_ok) break; // ela respondeu depois disso: está viva
-    if (c.status_detail !== SEM_CONFIRMACAO || fim - ini < 40_000) continue;
+    if (c.status_detail !== SEM_CONFIRMACAO || c.cliente_app_id) continue; // compra pelo celular não para o cartão da loja
+    if (fim - ini < 30_000 && !String(c.erro ?? "").includes(VIU_APROVADO)) continue;
     n++; ult = Math.max(ult, fim);
     if (n >= 2) return agoraMs - ult < MUDA_MS;
   }

@@ -1350,18 +1350,22 @@ function recusaPoint(p,c){if(p.cancelando||p.q92||p.forma==='pix'||!/terminal/i.
 const RECUSA_MS=10000; // até 10 s do toque em pagar (no servidor a recusa leva ~3 s)
 function cancelVolta(msg){const p=pagReal;if(!p)return;p.cancelando=false;const m=$('#pagMsg'),b=$('#pagCancelar');if(m)m.textContent=msg;if(b)b.disabled=false}
 // a maquininha não respondeu: só quem está na frente dela sabe se aprovou. Pergunta antes de oferecer outra forma, para ninguém pagar duas vezes
-function perguntarAprovado(p,c){
+function perguntarAprovado(p,c){p={...p,cobranca:c.cobranca||p.cobranca,total:c.total||p.total,cancelando:true};pagReal=p; // segue em pagamento: nenhum outro botão cobra enquanto ele não responde
  telaCobranca('Olhe a tela da maquininha','Ela mostrou a palavra APROVADO?','<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:12px"><button class="btn" id="pagNaoViu">Não apareceu</button><button class="btn ok" id="pagViu">Sim, aprovou</button></div>');
  $('.pag-anel')?.remove();const m=$('#pagMsg'),sb=$('#pagSub');if(m){m.style.fontSize='28px';m.style.fontWeight='800'}if(sb)sb.style.fontSize='18px';
- falar('Olhe a tela da maquininha. Ela mostrou a palavra aprovado?');navigator.vibrate?.([120,60,120]);armarInatividade('pagamento');
- $('#pagViu').onclick=()=>{apiCartao('cliente_viu',{cobranca:p.cobranca}).catch(()=>{});$('#okTxt').textContent=brl(c.total||p.total)+' · obrigado!';mostrar('ok');$('#okQ92').hidden=true;falar('Tudo certo. Obrigado e volte sempre!');pararGravacao('recusada');limpar();setTimeout(()=>mostrar('espera'),5000)};
- $('#pagNaoViu').onclick=()=>{if(p.paraPix&&pixReal()){forma='pix';document.querySelectorAll('.forma').forEach(f=>f.classList.toggle('on',f.dataset.f==='pix'));cobrarMP('pix');return}
+ falar('Olhe a tela da maquininha. Ela mostrou a palavra aprovado?');navigator.vibrate?.([120,60,120]);requestAnimationFrame(()=>$('#pagViu')?.scrollIntoView({block:'end',behavior:'smooth'}));
+ // o aviso da maquininha pode chegar atrasado: a venda fecha sozinha. Sem resposta em 2 min o cliente já foi: volta para o início
+ (async()=>{const ini=Date.now();while(pagReal===p){await new Promise(z=>setTimeout(z,3000));if(pagReal!==p)return;
+  if(Date.now()-ini>120000){pagReal=null;pararGravacao('abandonada');limpar();mostrar('espera');return}
+  try{const r=await apiCartao('status',{cobranca:p.cobranca});if(pagReal===p&&r.status==='aprovado'&&mpTratar(r))return}catch(e){}}})();
+ $('#pagViu').onclick=()=>{if(pagReal!==p)return;pagReal=null;apiCartao('cliente_viu',{cobranca:p.cobranca}).catch(()=>{});$('#okTxt').textContent=brl(p.total)+' · obrigado!';mostrar('ok');$('#okQ92').hidden=true;falar('Tudo certo. Obrigado e volte sempre!');pararGravacao('recusada');limpar();setTimeout(()=>mostrar('espera'),5000)};
+ $('#pagNaoViu').onclick=()=>{if(pagReal!==p)return;pagReal=null;if(p.paraPix&&pixReal()){forma='pix';document.querySelectorAll('.forma').forEach(f=>f.classList.toggle('on',f.dataset.f==='pix'));cobrarMP('pix');return}
   if(p.paraReserva){cobrarMP(p.forma,'reserva');return}
   telaCobranca('Vamos tentar de outro jeito','O cartão não foi aprovado. Escolha outra forma ou tente de novo.',btnsFalha());ligarFalha(p.forma)}}
 function mpTratar(c){const p=pagReal;if(!p)return true;const st=c.status;
  if(st==='aprovado'&&c.venda_gravada){pagReal=null;const tot=c.total,xq=!!p.q92;$('#okTxt').textContent=brl(tot)+' · '+(c.bandeira?c.bandeira.toUpperCase()+' · ':'')+'obrigado!';mostrar('ok');$('#okQ92').hidden=!xq;falar(xq?'Pagamento aprovado. Aperte o botão vermelho da maquininha para fechar o comprovante. Obrigado e volte sempre!':'Pagamento aprovado. Compra finalizada. Obrigado e volte sempre!');navigator.vibrate?.([60,40,60]);pararGravacao('paga');baixaLocal();limpar();setTimeout(()=>mostrar('espera'),xq?9000:5000);return true}
  if(st==='aprovado'){const m=$('#pagMsg');if(m)m.textContent='Aprovado! Registrando a venda…';return false}
- if(st==='falhou'&&c.detalhe==='sem_confirmacao'){pagReal=null;perguntarAprovado(p,c);return true}
+ if(st==='falhou'&&c.detalhe==='sem_confirmacao'){perguntarAprovado(p,c);return true}
  if(['recusado','cancelado','expirado','falhou','estornado'].includes(st)){pagReal=null;
   if(st==='recusado')api('evento',{tipo:'pagamento_negado',venda_id:vendaId,itens:carrinho.map(i=>({id:i.id,nome:i.nome,q:i.q}))}).catch(()=>{});
   if(st==='cancelado'&&p.paraReserva){cobrarMP(p.forma,'reserva');return true}
