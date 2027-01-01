@@ -64,7 +64,8 @@ grant select, insert, update on public.backup_noturno to service_role;
 -- a cópia de 01/01/2027 terminou às 11h14 UTC, antes desta tabela existir
 insert into public.backup_noturno (dia, feito_em, resumo) values ('2027-01-01', '2027-01-01 11:14:31+00', 'registro inicial') on conflict (dia) do nothing;
 
--- confere todo dia às 11h30 de Brasília se a cópia da madrugada existe (chama a função "avisos", ação "backup")
+-- confere todo dia às 15h30 de Brasília se a cópia da madrugada existe (chama a função "avisos", ação "backup")
+-- 15h30 porque o GitHub atrasa: nas últimas 2 semanas a cópia terminou entre 9h40 e 14h31.
 create or replace function public.avisos_backup() returns void
 language plpgsql security definer set search_path = public as $$
 begin
@@ -73,4 +74,4 @@ begin
 end $$;
 revoke all on function public.avisos_backup() from public, anon, authenticated;
 grant execute on function public.avisos_backup() to service_role;
-select cron.schedule('avisos-backup', '30 14 * * *', $$select public.avisos_backup()$$);
+select cron.schedule('avisos-backup', '30 18 * * *', $$select public.avisos_backup()$$);

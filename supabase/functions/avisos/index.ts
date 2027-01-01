@@ -137,7 +137,7 @@ async function avisarBackup() {
   const conta = await contaEmail();
   if (!conta) return 0;
   const carta = cartaAviso({ titulo: "Cópia de segurança do PagNow atrasada", texto: `${falta} Abra o link, veja o motivo da última falha e toque em “Run workflow” para fazer outra.`,
-    botao: "Ver as cópias", url: "https://github.com/pagnow-inov360/pagnow-backups/actions/workflows/backup.yml", porque: "Este aviso vai para a equipe PagNow todo dia, às 11h30, até a cópia voltar." });
+    botao: "Ver as cópias", url: "https://github.com/pagnow-inov360/pagnow-backups/actions/workflows/backup.yml", porque: "Este aviso vai para a equipe PagNow todo dia, às 15h30, até a cópia voltar." });
   const { data: equipe } = await db.from("kit_admins").select("user_id");
   let n = 0;
   for (const { user_id } of equipe || []) if (await mandarPara(user_id, carta, conta)) n++;
