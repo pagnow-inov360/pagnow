@@ -1,0 +1,6 @@
+OK    Cartão aprovado — tela ok
+OK    Pix aprovado — tela ok
+OK    Maquininha não confirma e o cliente viu APROVADO — "Olhe a tela da maquininha Ela mostrou a palavra APROVADO? Não apareceu" | ok | avisou o servidor: 1 | cobranças 1
+OK    Maquininha não confirma e o aprovado chega atrasado — perguntou: true | tela ok | cobranças 1
+
+15 de 15 cenários ok

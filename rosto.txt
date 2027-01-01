@@ -1,0 +1,6 @@
+OK    Mesmo rosto nos dois modos — webgl x wasm, distância 7.146144076001994e-7
+OK    Placa de vídeo muda, pessoa bloqueada — aviso false | bloqueio true | modo wasm | leitura 185 ms | tentativas 1 | motivo a placa de vídeo não respondeu em 25 s
+OK    Sem placa de vídeo, download falha 1 vez — aviso true | bloqueio false | modo wasm | leitura 23 ms | tentativas 2 | motivo sem placa de vídeo para a leitura
+OK    Placa de vídeo muda, ninguém na frente — aviso true | bloqueio false | modo wasm | leitura 20 ms | tentativas 1 | motivo a placa de vídeo não respondeu em 25 s
+OK    Placa de vídeo ok, ninguém na frente — aviso true | bloqueio false | modo webgl | leitura 212 ms | tentativas 1 | motivo null
+OK    Placa de vídeo muda, cliente na frente — aviso false | bloqueio false | modo wasm | leitura 17 ms | tentativas 1 | motivo a placa de vídeo não respondeu em 25 s
