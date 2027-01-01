@@ -2,7 +2,7 @@
 // Sem login (quem pede esqueceu a senha). A resposta é a mesma para e-mail sem acesso, pedido repetido e limite do dia,
 // para não revelar quem tem cadastro. Se o envio falhar, responde erro e o Painel pede o e-mail padrão do Supabase.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { emailOk, enviar } from "../_shared/smtp.ts";
+import { emailOk, enviar, ErroSmtp } from "../_shared/smtp.ts";
 import { cartaPainelSenha } from "./carta.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
     await enviar({ host: HOST, porta: PORTA, usuario: conta.usuario, senha: conta.senha }, { de: "PagNow", para: email, ...cartaPainelSenha(email, codigo) });
     return json({ ok: true });
   } catch (e) {
-    console.error("painel-senha", String((e as Error)?.message ?? e));
+    console.error("painel-senha", String((e as Error)?.message ?? e), e instanceof ErroSmtp ? `${e.codigo} ${e.detalhe}` : "");
     // deixa tentar de novo sem esperar o minuto; a tentativa conta no limite do dia
     if (vez) await db.from("painel_senha_pedidos").update({ em: null }).eq("user_id", vez);
     return json({ erro: "envio" }, 502);
