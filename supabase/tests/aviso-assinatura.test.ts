@@ -18,9 +18,13 @@ test("cartas dizem o valor, o mês, o dia e levam ao link certo", () => {
   assert.match(a.texto, /venceu em 01\/02\/2027/);
   assert.match(a.texto, /até 06\/02\/2027/);
   assert.match(a.texto.replace(/\s/g, " "), /R\$ 169,00/);
-  for (const c of [CARTAS.boasVindas(url), CARTAS.fatura(f, url), a, CARTAS.suspensa(f, url), CARTAS.encerrada(url), CARTAS.cancelada("2027-03-01", url)]) {
+  for (const c of [CARTAS.boasVindas(url), CARTAS.fatura(f, url), a, CARTAS.suspensa(f, url), CARTAS.encerrada(url, 0), CARTAS.encerrada(url, 16900), CARTAS.cancelada("2027-03-01", url, "2027-02-10")]) {
     assert.ok(c.texto.includes(url));
     assert.doesNotMatch(c.texto, /[—–]|undefined|NaN/);
   }
-  assert.match(CARTAS.cancelada("2027-03-01", url).texto, /março de 2027/);
+  assert.match(CARTAS.cancelada("2027-03-01", url, "2027-02-10").texto, /março de 2027, e o sistema continua liberado/);
+  assert.match(CARTAS.cancelada("2027-01-01", url, "2027-02-10").texto, /já terminou/); // não promete mês que passou
+  assert.match(CARTAS.encerrada(url, 16900).texto.replace(/\s/g, " "), /em aberto o valor de R\$ 169,00, sem multa/);
+  assert.doesNotMatch(CARTAS.encerrada(url, 0).texto, /em aberto|30 dias sem pagamento/);
+  assert.match(CARTAS.devolvida("Loja X", f).texto, /^Loja X: a mensalidade de fevereiro de 2027/);
 });
