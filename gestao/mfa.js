@@ -53,12 +53,12 @@ async function verificar(form, factorId, depois, msgErro) {
 }
 
 // pede o código de quem já ligou a verificação
-async function pedirCodigo(fator, depois) {
+async function pedirCodigo(fator, depois, novaSenha = false) {
   const { email = '' } = await usuario();
   tela(`<div><h1 style="font-size:24px">Confirme que é você</h1>
-    <p class="mu sm">Abra o aplicativo autenticador no celular e digite o código do <b>PagNow</b>${email ? ` com o e-mail <b style="overflow-wrap:anywhere">${C.esc(email)}</b>` : ''}.</p></div>
+    <p class="mu sm">${novaSenha ? 'Antes de criar a nova senha, abra' : 'Abra'} o aplicativo autenticador no celular e digite o código do <b>PagNow</b>${email ? ` com o e-mail <b style="overflow-wrap:anywhere">${C.esc(email)}</b>` : ''}.</p></div>
     <form id="fMfa" style="display:grid;gap:12px">${campoCodigo}<p class="erro"></p>
-    <button class="btn pri" type="submit">Entrar</button></form>
+    <button class="btn pri" type="submit">${novaSenha ? 'Continuar' : 'Entrar'}</button></form>
     <p class="mu sm" style="text-align:center">Perdeu o celular? Fale com o suporte PagNow para liberar um novo.</p>`);
   const form = C.$('#fMfa');
   form.querySelector('[name=codigo]').focus();
@@ -143,6 +143,19 @@ export async function portao(ctx, papel, depois, opcional = false) {
   }
   if (papel === 'dono' && !opcional) { await ligar(depois, true); return false; }
   return true;
+}
+
+// "Esqueci minha senha": o link do e-mail abre uma sessão sem o código, e o servidor só troca a senha de quem tem a verificação
+// ligada depois do código (erro insufficient_aal). true = pode mostrar a tela da nova senha; false = mostrou a tela do código.
+export async function portaoNovaSenha(ctx, depois) {
+  C = ctx;
+  const { data: nivel } = await C.sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (nivel?.currentLevel === 'aal2') return true;
+  const { data: lista } = await C.sb.auth.mfa.listFactors();
+  const fator = (lista?.totp || []).find((f) => f.status === 'verified');
+  if (!fator) return true;
+  await pedirCodigo(fator, depois, true);
+  return false;
 }
 
 // Configurações › Segurança: estado e botões

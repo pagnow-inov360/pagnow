@@ -1,6 +1,7 @@
 // Simulação de falhas do caixa (index.html) com um servidor de mentira: nada sai para o Supabase,
 // nenhuma loja nem venda real é tocada. Rodar antes de publicar mudança no caixa:
-//   node scripts/teste-falhas-caixa.js
+//   node scripts/teste-falhas-caixa.js          (tudo, uns 3 min)
+//   node scripts/teste-falhas-caixa.js 1/3      (só a parte 1 de 3; as partes podem rodar ao mesmo tempo)
 // Precisa do Playwright com Chromium. Sai com código 1 se algum cenário falhar.
 const http = require('http');
 const fs = require('fs');
@@ -136,12 +137,15 @@ const CENARIOS = [
     async pg => [await tela(pg) === 'espera', `tela ${await tela(pg)}`]],
 ];
 
+const [PARTE, PARTES] = (process.argv[2] || '1/1').split('/').map(Number);
+const RODAR = CENARIOS.filter((_, i) => i % PARTES === PARTE - 1);
+
 (async () => {
   const srv = await servir();
   const base = 'http://127.0.0.1:' + srv.address().port;
   const b = await chromium.launch();
   let falhas = 0;
-  for (const [nome, fazCen, passos] of CENARIOS) {
+  for (const [nome, fazCen, passos] of RODAR) {
     if (process.env.SO && !new RegExp(process.env.SO, 'i').test(nome)) continue;
     const cen = fazCen();
     const { ctx, pg, reg } = await abrirCaixa(b, base, cen);
@@ -153,6 +157,6 @@ const CENARIOS = [
     await ctx.close();
   }
   await b.close(); srv.close();
-  console.log(falhas ? `\n${falhas} de ${CENARIOS.length} cenários falharam` : `\n${CENARIOS.length} de ${CENARIOS.length} cenários ok`);
+  console.log(falhas ? `\n${falhas} de ${RODAR.length} cenários falharam` : `\n${RODAR.length} de ${RODAR.length} cenários ok`);
   process.exit(falhas ? 1 : 0);
 })();

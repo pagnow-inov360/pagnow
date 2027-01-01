@@ -8,6 +8,7 @@ Sistema próprio de autoatendimento dos mercadinhos Beep. Roda primeiro nas loja
 - `gestao/` — painel de gestão (cadastros, estoque, lojas).
 - `pagnow/` — painel da equipe PagNow (vendas e administração do sistema): testes grátis, contratos, assinaturas, clientes e licença, suporte, kits de fábrica, cobrança e preço. Entra só `kit_admins` com o código do celular (aal2); dados de clientes por `equipe_clientes`, `equipe_testes` e `equipe_licenca`. A trilha de cada teste (etapas, onde parou, última atualização) é calculada só em `teste_trilha(empresa)`, que o painel e o suporte leem: mudou a regra, mudar lá. CRM (`pagnow/crm.js`, tabelas `crm_*`, só pelas funções `equipe_crm*`): a etapa de cada cliente sai do teste, contrato e assinatura; à mão ficam só proposta e perdido. Suporte do PagNow (Caio/Téo) é só para clientes do PagNow, com os contatos cadastrados em `pagnow/` › Clientes; quem compra nas lojas fala com o número que o dono da loja cadastrar. Nada da equipe PagNow entra em `gestao/`, que é o Painel de cada cliente (a Beep é um deles).
 - Acesso ao Painel: `gestao/acessos.js` (Cadastros › Equipe), regras em `20261229001000_acesso_painel.sql`. Só dono convida, tira e devolve acesso; a empresa nunca fica sem dono. Nas telas, escrever sempre "dono(a)".
+- Recuperar acesso ao Painel (e-mail esquecido ou trocado, celular do código perdido, não consegue usar o "Esqueci minha senha"): Caio e Téo só abrem o chamado; a equipe confirma quem é e libera em `pagnow/acesso.js` (função `acesso`, regras em `20270101180000_recuperar_acesso.sql`). Cada liberação troca uma proteção só (celular OU e-mail/senha, com 24 h entre elas). Nunca deixar o robô liberar sozinho.
 - `cliente/` — app do cliente, instalável pelo QR da loja. As categorias são as mesmas do caixa, na mesma ordem (`gruposCat` no app, `listaCats` no caixa): mudou em um, mudar no outro.
 - `abastecedor/` — app de quem abastece as lojas (cards: Abastecer loja, Movimentação de produto, Histórico). Tudo grava pela rpc `registrar_movimentacao` (tabela `movimentacoes` + `estoque_mov` com referencia = id); sem internet guarda no aparelho e reenvia. Painel › Movimentações mostra, desfaz, controla consumo a descontar e cadastra colaboradores (desconto 0 a 100%).
 - Conferência por amostragem: pedido em `gestao/amostra.js` (Estoque › Conferências) ou pelo suporte, contagem às cegas em `abastecedor/amostra.js`, regras em `20261227120000_conferencia_amostra.sql`. O app nunca mostra o saldo do sistema a quem conta, e o estoque só muda em "Acertar estoque".
@@ -21,7 +22,7 @@ Sistema próprio de autoatendimento dos mercadinhos Beep. Roda primeiro nas loja
 
 ## Como funciona hoje
 - Tablet de 10" fixo, leitor de código de barras externo e maquininha só no pagamento.
-- Maquininha: saindo da PagBank, indo para a Mercado Pago Point Smart 2. Cartão é obrigatório; Pix na tela também.
+- Maquininha: o padrão é a Moderninha Smart 2 (PagBank) pela ConnectTEF, R$ 30 por mês por caixa; a outra opção é a Mercado Pago Point Smart 2. Na primeira vez o cliente manda ao suporte o código de trás da maquininha, digitado, e uma foto, e a equipe PagNow conecta. Cartão é obrigatório; Pix na tela também.
 - Venda guiada por voz. Tela final verde (finalizada) ou vermelha (cancelada/não finalizada), visível nas câmeras.
 - Câmera frontal: gravação opcional por cliente (tudo ou só intercorrências).
 - Produtos importados do SAC Varejo. NCM e dados fiscais gravados no cadastro, com lista para o contador revisar.
@@ -37,7 +38,6 @@ Sistema próprio de autoatendimento dos mercadinhos Beep. Roda primeiro nas loja
 
 ## Pendências
 - Parte fiscal e tela de entrada de NF-e (listar notas do CNPJ, baixar XML, revisar, alerta de aumento de custo, dar entrada no CD).
-- Conexão com a Point Smart 2.
 - Categorias e subcategorias no cadastro de produtos.
 - Cadastro de usuários e de fornecedores.
 - **Módulo de abastecimento:**

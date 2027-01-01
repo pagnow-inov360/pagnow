@@ -112,3 +112,8 @@ button.kpi:hover{border-color:var(--hl)}.kpi span{font-size:13px;color:var(--mu)
  .tbl .fim{text-align:left}.tbl .fim .row{justify-content:flex-start;flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* recuperar acesso (acesso.js) */
+.acesso{display:grid;gap:14px}.acesso fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:8px}.acesso legend{font-size:13px;color:var(--mu);font-weight:500;padding:0 0 8px}
+.op{display:grid;grid-template-columns:18px minmax(0,1fr);gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer}.op:has(:checked){border-color:var(--y);background:var(--p2)}.op:has(:disabled){opacity:.45;cursor:not-allowed}
+.op input[type=radio]{width:18px;height:18px;min-height:0;padding:0;margin:0;accent-color:var(--y)}.op b{display:block;font-weight:600}.op small{display:block;font-size:12.5px;color:var(--mu)}
+.acesso [hidden]{display:none}.acesso .erro:empty{display:none}.recado{background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:14px;overflow-wrap:anywhere}

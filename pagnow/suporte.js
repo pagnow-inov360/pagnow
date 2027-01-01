@@ -1,9 +1,11 @@
 // Suporte: chamados de todas as empresas e as chaves dos atendentes (Caio e Téo, do INOV Chat).
 import { quando, tel } from './util.js';
 
-const TIPO = { atendimento: 'Em atendimento', erro_sistema: 'Erro do sistema', dinheiro: 'Dinheiro', loja_parada: 'Loja parada', pessoa: 'Pediu uma pessoa', comercial: 'Comercial', ocorrencia_loja: 'Ocorrência na loja', outro: 'Outro' };
+const TIPO = { atendimento: 'Em atendimento', erro_sistema: 'Erro do sistema', dinheiro: 'Dinheiro', loja_parada: 'Loja parada', pessoa: 'Pediu uma pessoa', acesso: 'Recuperar acesso', comercial: 'Comercial', ocorrencia_loja: 'Ocorrência na loja', outro: 'Outro' };
 // número que o Caio e o Téo passam ao cliente (a mesma conta está em supabase/functions/suporte/index.ts)
 const numeroDe = id => String(parseInt(id.slice(0, 8), 16) % 1000000).padStart(6, '0');
+// tipos de chamado em que dá para abrir a recuperação de acesso do Painel (acesso.js)
+const PODE_ACESSO = ['acesso', 'pessoa', 'outro', 'atendimento'];
 let chaveNova = null;
 
 export async function telaSuporte(C, el) {
@@ -37,8 +39,8 @@ async function chamados(C, el) {
     colunas: ['Chamado', 'Empresa e contato', 'O que houve', ''],
     linha: r => `<td class="num"><b>${numeroDe(r.id)}</b><br><small>${quando(r.criado_em)}</small></td><td><b>${esc(emp(r))}</b><br><small class="mu num">${esc(r.entrada?.nome || '')} ${esc(fone(r))}</small></td>
       <td><span class="pill ${r.resolvido_em ? 'ok' : ['outro', 'comercial', 'atendimento'].includes(r.tipo_chamado) ? 'new' : 'warn'}">${esc(TIPO[r.tipo_chamado] || 'Outro')}</span><br><small>${esc(r.entrada?.resumo || '')}</small>${r.entrada?.detalhes ? `<br><small class="mu">${esc(r.entrada.detalhes)}</small>` : ''}${andamento(r, esc)}${ocorrencia(r, esc)}</td>
-      <td class="fim">${r.resolvido_em ? '<small class="mu">Resolvido</small>' : '<button class="btn sm" data-res>Marcar resolvido</button>'}</td>`,
-    ligar: (tr, r) => { const b = tr.querySelector('[data-res]'); if (b) b.onclick = async () => { b.disabled = true; const { error: e } = await C.sb.rpc('suporte_chamado_resolver', { p_id: r.id }); C.toast(e ? e.message : 'Chamado resolvido'); chamados(C, el); }; },
+      <td class="fim">${r.resolvido_em ? '<small class="mu">Resolvido</small>' : `<div class="row">${PODE_ACESSO.includes(r.tipo_chamado) ? `<button class="btn sm${r.tipo_chamado === 'acesso' ? ' pri' : ''}" data-acesso>Recuperar acesso</button>` : ''}<button class="btn sm" data-res>Marcar resolvido</button></div>`}</td>`,
+    ligar: (tr, r) => { const a = tr.querySelector('[data-acesso]'); if (a) a.onclick = () => import('./acesso.js?v=1').then(m => m.recuperarAcesso(C, r, () => { if (el.isConnected) chamados(C, el); })).catch(e => C.toast(e.message)); const b = tr.querySelector('[data-res]'); if (b) b.onclick = async () => { b.disabled = true; const { error: e } = await C.sb.rpc('suporte_chamado_resolver', { p_id: r.id }); C.toast(e ? e.message : 'Chamado resolvido'); chamados(C, el); }; },
     vazio: 'Nenhum chamado.',
   });
 }
