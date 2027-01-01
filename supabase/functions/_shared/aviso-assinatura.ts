@@ -26,13 +26,21 @@ export const CARTAS = {
     titulo: "Seus caixas estão em pausa", url, botao: `Pagar ${brl(f.valor)}`, porque: PORQUE,
     texto: `A mensalidade de ${mesDe(f.competencia)} continua em aberto e os caixas pararam de vender. Nada foi apagado: assim que o pagamento for confirmado, tudo volta sozinho, sem precisar ir à loja.`,
   }),
-  encerrada: (url: string) => cartaAviso({
-    titulo: "Sua assinatura do PagNow terminou", url, botao: "Ver a assinatura", porque: PORQUE,
-    texto: "O contrato foi encerrado. Você tem 30 dias para pedir a liberação do Painel e baixar seus dados. Depois disso eles são apagados, menos o que a lei manda guardar. Para voltar, é só assinar de novo com o mesmo login.",
+  // deve: soma do que venceu e não foi pago (cláusula 3.7). Zero = acabou porque o cliente cancelou
+  encerrada: (url: string, deve: number) => cartaAviso({
+    titulo: "Sua assinatura do PagNow terminou", url, botao: deve ? `Pagar ${brl(deve)}` : "Ver a assinatura", porque: PORQUE,
+    texto: deve
+      ? `O contrato foi encerrado porque a mensalidade ficou 30 dias sem pagamento. Continua em aberto o valor de ${brl(deve)}, sem multa. Você tem 30 dias para pedir a liberação do Painel e baixar seus dados. Depois disso eles são apagados, menos o que a lei manda guardar. Para voltar, pague o valor em aberto e assine de novo com o mesmo login.`
+      : "O último mês do seu contrato terminou. Obrigado por usar o PagNow. Seus dados são apagados 30 dias depois do fim, menos o que a lei manda guardar. Para voltar, é só assinar de novo com o mesmo login.",
   }),
-  cancelada: (ultima: string, url: string) => cartaAviso({
+  // para a equipe PagNow: dinheiro devolvido ou contestado
+  devolvida: (cliente: string, f: Fatura) => cartaAviso({
+    titulo: "Pagamento do PagNow devolvido ou contestado", url: "https://app.pagnow.com.br/pagnow/", botao: "Abrir Assinaturas", porque: "Este aviso vai para a equipe PagNow.",
+    texto: `${cliente}: a mensalidade de ${mesDe(f.competencia)}, de ${brl(f.valor)}, foi devolvida ou contestada no Mercado Pago. A conta continua ligada. Fale com o cliente e decida o que fazer.`,
+  }),
+  cancelada: (ultima: string, url: string, hoje: string) => cartaAviso({
     titulo: "Recebemos seu cancelamento", url, botao: "Ver a assinatura", porque: PORQUE,
-    texto: `Sem multa. A última mensalidade é a de ${mesDe(ultima)}, e o sistema continua liberado até o último dia desse mês. Baixe seus dados pelo Painel antes dessa data.`,
+    texto: `Sem multa. A última mensalidade é a de ${mesDe(ultima)}` + (ultima.slice(0, 7) >= hoje.slice(0, 7) ? ", e o sistema continua liberado até o último dia desse mês. Baixe seus dados pelo Painel antes dessa data." : ". Esse mês já terminou, então o contrato se encerra agora. Se ainda precisar baixar seus dados, fale com a gente."),
   }),
 };
 // dia em que a suspensão pode acontecer: mais de 5 dias depois do vencimento e pelo menos 2 depois do aviso

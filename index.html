@@ -898,7 +898,7 @@ const CAT_MAX=6*3600e3;
 async function versaoCat(){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),10000);
  try{const r=await fetch(SB_URL+'/rest/v1/rpc/caixa_catalogo_versao',{method:'POST',headers:{'content-type':'application/json',apikey:SB_PUB,authorization:'Bearer '+SB_PUB},body:JSON.stringify({p_token:token}),signal:ac.signal});const v=r.ok?await r.json():null;return typeof v==='string'&&v?v:null}catch(e){return null}finally{clearTimeout(t)}}
 async function lerCatalogo(forcar){const v=await versaoCat(),idade=Date.now()-(cat?.baixado||0);
- if(!forcar&&v&&cat?.produtos&&cat.versao===v&&cat.firme&&!cat.zerou&&idade>=0&&idade<CAT_MAX)return cat;
+ if(!forcar&&!pausada&&v&&cat?.produtos&&cat.versao===v&&cat.firme&&!cat.zerou&&idade>=0&&idade<CAT_MAX)return cat;
  const antes=cat?.versao,r=await api('catalogo');cat={...r,mapa:null,versao:v,firme:!!v&&antes===v,baixado:Date.now()};seloMapa=null;ls.set('bp-cat',cat);return r}
 async function sincronizar(silencioso,forcar=!silencioso){carregarMp();try{const r=await lerCatalogo(forcar);aplicarModoToque();ajustarFormas();quiosqueDoPainel(r.quiosque);if(NATIVO&&typeof NATIVO.travaLigada==='function'&&typeof r.trava==='boolean'){try{NATIVO.travaLigada(r.trava);$('#avisoTrava').hidden=!r.trava}catch(e){}}aplicarVozLoja();vozDaLojaFala();aplicarRosto();camAplicar();guardarLogo();setTimeout(()=>(r.midia||[]).filter(a=>!a.video).forEach(a=>fetch(a.midia,{mode:'cors'}).catch(()=>{})),800);setTimeout(()=>baixarFotos(r.produtos.filter(p=>p.foto).map(p=>p.foto)),1500);$('#lojaNome').textContent=r.loja||loja?.nome||'—';if(!silencioso)toast(r.produtos.length+' produtos atualizados');return true}catch(e){if(!silencioso)toast('Sem internet: usando a lista salva');return false}}
 const nz=c=>String(c).replace(/\D/g,'').replace(/^0+/,'');
@@ -1910,7 +1910,7 @@ function iniciar(){aplicarLogo();$('#lojaNome').textContent=cat?.loja||loja?.nom
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{setInterval(()=>r.update().catch(()=>{}),10*60000)}).catch(()=>{});
  // versão nova chegou: recarrega sozinho, mas nunca no meio de uma compra
  let recarregar=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(recarregar)return;recarregar=true;const tenta=()=>{if(typeof carrinho!=='undefined'&&carrinho.length){setTimeout(tenta,5000);return}location.reload()};tenta()})}
-if(kitSemPin()){mostrar('ativar');kitTopo(true);$('#passo1').style.display='none';$('#kitPin').style.display='flex'}else if(token){iniciar();sincronizar(true)}else{mostrar('ativar');kitMostrar()}
+if(kitSemPin()){mostrar('ativar');kitTopo(true);$('#passo1').style.display='none';$('#kitPin').style.display='flex'}else if(token){iniciar();if(pausada)pausar(true);sincronizar(true)}else{mostrar('ativar');kitMostrar()}
 desenhar();
 // o que o imagens-caixa.js usa daqui (este script é um bloco fechado)
 window.PagNowCaixa={get cat(){return cat},get token(){return token},get livre(){return !carrinho.length},api,uuid,SB_URL};

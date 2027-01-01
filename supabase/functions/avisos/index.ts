@@ -125,11 +125,11 @@ async function lojasParadas() {
 }
 
 // cópia noturna do banco: o GitHub grava em backup_noturno quando termina bem. Sem registro novo, a equipe PagNow é avisada.
-async function backupParado(): Promise<string | null> {
+async function backupParado(horas = 24): Promise<string | null> {
   const { data, error } = await db.from("backup_noturno").select("feito_em").order("feito_em", { ascending: false }).limit(1).maybeSingle();
   if (error) return null; // tabela ainda não criada
   const ultima = (data?.feito_em as string) ?? null;
-  return backupAtrasado(ultima, Date.now()) ? (ultima ? `A última cópia boa do banco é de ${dia(ultima)} às ${hora(ultima)}.` : "Nenhuma cópia do banco foi registrada.") : null;
+  return backupAtrasado(ultima, Date.now(), horas) ? (ultima ? `A última cópia boa do banco é de ${dia(ultima)} às ${hora(ultima)}.` : "Nenhuma cópia do banco foi registrada.") : null;
 }
 async function avisarBackup() {
   const falta = await backupParado();
@@ -137,7 +137,7 @@ async function avisarBackup() {
   const conta = await contaEmail();
   if (!conta) return 0;
   const carta = cartaAviso({ titulo: "Cópia de segurança do PagNow atrasada", texto: `${falta} Abra o link, veja o motivo da última falha e toque em “Run workflow” para fazer outra.`,
-    botao: "Ver as cópias", url: "https://github.com/pagnow-inov360/pagnow-backups/actions/workflows/backup.yml", porque: "Este aviso vai para a equipe PagNow todo dia, às 8h, até a cópia voltar." });
+    botao: "Ver as cópias", url: "https://github.com/pagnow-inov360/pagnow-backups/actions/workflows/backup.yml", porque: "Este aviso vai para a equipe PagNow todo dia, às 11h30, até a cópia voltar." });
   const { data: equipe } = await db.from("kit_admins").select("user_id");
   let n = 0;
   for (const { user_id } of equipe || []) if (await mandarPara(user_id, carta, conta)) n++;
@@ -179,7 +179,7 @@ async function avisosDaEmpresa(emp: { id: string; inteligencia: Record<string, u
   if (cx) out.push(cx);
   // segurança do sistema (banco inteiro): só para a empresa dona da plataforma, nunca para clientes
   if (emp.id === EMPRESA_PLATAFORMA) {
-    const bk = await backupParado();
+    const bk = await backupParado(30);
     if (bk) out.push({ chave: "backup-noturno", tipo: "caixa", titulo: "Cópia de segurança do PagNow atrasada", texto: bk, tela: "cfg" });
     const { data: pend, error } = await db.rpc("seguranca_conferencia");
     if (!error) {
@@ -368,7 +368,7 @@ async function caixa(dispId: string, eventoIn: string, desde: string, tipoIn: st
 async function diario() {
   // os e-mails não dependem de haver celular cadastrado; uma parte que falha não segura as outras
   const tenta = async (nome: string, f: () => Promise<number>) => { try { return await f(); } catch (e) { console.error(nome, String((e as Error)?.message ?? e)); return 0; } };
-  const emails = await tenta("lojas paradas", lojasParadas) + await tenta("backup", avisarBackup);
+  const emails = await tenta("lojas paradas", lojasParadas);
   return { ...await diarioNoCelular(), emails };
 }
 async function diarioNoCelular() {
@@ -527,6 +527,7 @@ Deno.serve(async (req) => {
       const { data: chave } = await db.rpc("fiscal_chave_interna");
       if (!chave || !igual(interno, String(chave))) return json({ erro: "Não autorizado" }, 401);
       if (corpo.acao === "diario") return json(await diario());
+      if (corpo.acao === "backup") return json({ emails: await avisarBackup() });
       if (corpo.acao === "sem_foto") return json(await semFoto());
       if (corpo.acao === "caixa") { const c = corpo as { dispositivo?: string; evento?: string; desde?: string; tipo?: string; reaberto?: boolean; canal?: string }; return json(await caixa(String(c.dispositivo || ""), String(c.evento || ""), String(c.desde || ""), String(c.tipo || ""), c.reaberto === true, c.canal === "email")); }
       return json({ erro: "Ação desconhecida" }, 400);

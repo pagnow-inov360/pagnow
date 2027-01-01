@@ -11,6 +11,7 @@ create table if not exists public.assinatura_avisos (
   assinatura_id uuid not null references public.assinaturas(id) on delete cascade,
   chave text not null,
   em timestamptz not null default now(),
+  enviado_em timestamptz,                       -- vazio = começou e não terminou: a rotina tenta de novo depois de 1 hora
   primary key (assinatura_id, chave)
 );
 alter table public.assinatura_avisos enable row level security;
@@ -36,15 +37,14 @@ begin
   return v;
 end $$;
 
--- rotina diária: a mesma de antes, mais duas regras
--- 1) pedido não pago que virou o mês vence (o valor proporcional do contrato era do mês passado)
--- 2) ao encerrar, a mensalidade que ainda nem venceu deixa de existir (cláusula 3.7: só as vencidas continuam devidas)
+-- rotina diária: a mesma de antes, mais uma regra: ao encerrar, a mensalidade que ainda nem venceu deixa de existir
+-- (cláusula 3.7: só as vencidas continuam devidas). Pedido não pago que vira o mês é tratado na função "assinar",
+-- que antes derruba a cobrança no Mercado Pago.
 create or replace function public.assinaturas_rotina() returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare a assinaturas; v_velha date; v_hoje date := assinatura_hoje(); n_sus int := 0; n_enc int := 0;
 begin
-  update assinaturas x set status = 'abandonada' where x.status = 'aguardando' and (x.criado_em < now() - interval '7 days'
-    or exists (select 1 from assinatura_faturas f where f.assinatura_id = x.id and f.status = 'aberta' and f.competencia < date_trunc('month', v_hoje)::date));
+  update assinaturas set status = 'abandonada' where status = 'aguardando' and criado_em < now() - interval '7 days';
   for a in select * from assinaturas where status in ('ativa', 'suspensa') loop
     perform assinatura_gerar(a.id);
     select min(vencimento) into v_velha from assinatura_faturas where assinatura_id = a.id and status = 'aberta';
