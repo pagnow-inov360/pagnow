@@ -18,9 +18,7 @@ jobs:
           sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
           mkdir -p saida; cp fotos/resultado.txt saida/; cd fotos
           m() { o=$1; shift; montage "$@" -tile x1 -geometry '+14+14' -gravity north -background '#888' ../saida/$o.png; }
-          m guia-cel guia-?-*-cel.png; m guia-pc guia-1-*-pc.png guia-3-*-pc.png guia-5-*-pc.png
-          m caixa caixa-pausa-tab.png caixa-pausa-cel.png caixa-pausa-tabd.png caixa-voltou-tab.png
-          m assinar-cel assinar-*-cel.png minha-*-cel.png; m assinar-pc assinar-1-pc.png assinar-2-sp-pc.png minha-recusado-pc.png
+          m guia-cel guia-1-*-cel.png guia-5-*-cel.png
           m soltas-cel avisos-cel.png painel-fim-cel.png carta-*-cel.png manual-cel.png; m soltas-pc avisos-pc.png painel-fim-pc.png
           m site-cel site-*-cel.png; m site-pc site-*-pc.png
           cd ../saida; git init -q -b claude/telas-fotos; git add -A; git -c user.name=telas -c user.email=telas@users.noreply.github.com commit -qm fotos

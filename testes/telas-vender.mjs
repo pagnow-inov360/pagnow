@@ -17,7 +17,7 @@ async function abrir(tam, url, { mock = {}, raiz = '.', host = 'app.pagnow.com.b
     return r.fulfill({ status: 404 }); });
   if (init) await ctx.addInitScript(init.f, init.a);
   await pg.goto('https://' + host + url); await pg.waitForTimeout(900);
-  return { pg, er, foto: async (n, full) => { await pg.waitForTimeout(350); const s = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok('largura ' + n + ' ' + tam, s <= 1, s + ' px'); await pg.screenshot({ path: `fotos/${n}-${tam}.png`, fullPage: !!full }); }, fim: async n => { ok('sem erro ' + n + ' ' + tam, !er.length, er.join(' ; ')); await ctx.close(); } };
+  return { pg, er, foto: async (n, full) => { await pg.waitForTimeout(350); const s = await pg.evaluate(() => Math.max(document.documentElement.scrollWidth, innerWidth) - screen.width); ok('largura ' + n + ' ' + tam, s <= 1, s + ' px'); await pg.screenshot({ path: `fotos/${n}-${tam}.png`, fullPage: !!full }); }, fim: async n => { ok('sem erro ' + n + ' ' + tam, !er.length, er.join(' ; ')); await ctx.close(); } };
 }
 // ---- caixa em pausa
 for (const t of ['tab', 'tabd', 'cel']) {
@@ -69,7 +69,7 @@ for (const t of ['cel', 'pc']) {
 // ---- cartas
 for (const [n, c] of Object.entries({ boas: CARTAS.boasVindas('https://app.pagnow.com.br/assinar/?a=exemplo'), atraso: CARTAS.atraso({ competencia: '2027-02-01', vencimento: '2027-02-01', valor: 16900 }, 'https://app.pagnow.com.br/', '2027-02-06') })) { const a = await abrir('cel', '/carta.html', { mock: { '/carta.html': c.html } }); await a.foto('carta-' + n); await a.fim('carta'); }
 // ---- site
-for (const t of ['cel', 'pc']) { for (const [n, u, sel] of [['site-planos', '/', '#planos'], ['site-rodape', '/', 'footer'], ['site-faq', '/perguntas-frequentes/', 'footer']]) { const a = await abrir(t, u, { host: 'pagnow.com.br', raiz: 'site-novo' }); await a.pg.evaluate(s => (document.querySelector(s) || [...document.querySelectorAll('h2')].find(h => /Tudo inclu/.test(h.textContent)))?.scrollIntoView(), sel); await a.pg.waitForTimeout(500); await a.foto(n); ok('12 meses saiu', !/12 meses/.test(await a.pg.textContent('body'))); await a.fim(n); } }
+for (const t of ['cel', 'pc']) { for (const [n, u, sel] of [['site-planos', '/', '#assinar'], ['site-duvidas', '/', '#duvidas'], ['site-rodape', '/', 'footer'], ['site-faq', '/perguntas-frequentes/', 'footer']]) { const a = await abrir(t, u, { host: 'pagnow.com.br', raiz: 'site-novo' }); await a.pg.evaluate(() => { document.querySelector('.ck')?.remove(); document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '*{scroll-behavior:auto!important}' })); }); await a.pg.evaluate(s => (document.querySelector(s) || [...document.querySelectorAll('h2')].find(h => /Tudo inclu/.test(h.textContent)))?.scrollIntoView(), sel); await a.pg.waitForTimeout(2500); await a.foto(n); ok('12 meses saiu', !/12 meses/.test(await a.pg.textContent('body'))); await a.fim(n); } }
 // ---- manual
 { const a = await abrir('cel', '/manual/#config-4-avisos'); await a.foto('manual', false); await a.fim('manual'); }
 await nav.close(); console.log('FALHAS', falhas);
