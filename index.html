@@ -1236,7 +1236,7 @@ async function aprovar(){const v={id:vendaId,iniciada_em:iniciada,itens:carrinho
 const API_CARTAO=API.replace(/\/pdv$/,'/cartao');
 let mpCfg=null;
 // ms: tempo máximo de espera (servidor travado não prende o cliente na tela)
-async function apiCartao(acao,corpo={},ms=0){const ctl=ms&&typeof AbortController==='function'?new AbortController():null;const tm=ctl?setTimeout(()=>ctl.abort(),ms):0;let r;try{r=await fetch(API_CARTAO,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({acao,...corpo}),...(ctl?{signal:ctl.signal}:{})})}catch(e){if(ctl&&ctl.signal.aborted)throw new Error('O sistema demorou para responder. Toque em Tentar de novo.');throw e}finally{clearTimeout(tm)}const j=await r.json().catch(()=>({erro:'Resposta inválida'}));if(r.status===401){desativar(true);throw new Error(j.erro)}if(r.status===423&&j.pausada)pausar(true);if(!r.ok){const e=new Error(j.erro||'Erro');e.status=r.status;throw e}return j}
+async function apiCartao(acao,corpo={},ms=0){const ctl=ms&&typeof AbortController==='function'?new AbortController():null;const tm=ctl?setTimeout(()=>ctl.abort(),ms):0;let r;try{r=await fetch(API_CARTAO,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({acao,...corpo}),...(ctl?{signal:ctl.signal}:{})})}catch(e){if(ctl&&ctl.signal.aborted)throw new Error('O sistema demorou para responder. Toque em Tentar de novo.');throw e}finally{clearTimeout(tm)}const j=await r.json().catch(()=>({erro:'Resposta inválida'}));if(r.status===401){desativar(true);throw new Error(j.erro)}if(r.status===423&&j.pausada)pausar(true);if(!r.ok){const e=new Error(j.erro||'Erro');e.status=r.status;e.maquininha_muda=!!j.maquininha_muda;throw e}return j}
 // mantém a maquininha acordada: com o caixa parado (tela inicial, carrinho vazio, ninguém mexendo há 2 min),
 // pergunta ao servidor a cada 5 min (o servidor decide o intervalo, hoje 15 min) e ele manda um "teste de conexão" para a Point e cancela na hora (nunca vira venda)
 let ultToque=Date.now(),ultSinalPoint=0;
@@ -1267,7 +1267,11 @@ async function cobrarMP(f,maq){if(pagReal)return;clearTimeout(inativo);
  telaCobranca('Preparando o pagamento…','Aguarde um instante');
  let r;try{r=await apiCartao('iniciar',{venda_id:vendaId,iniciada_em:iniciada,maior18_em:maior18Em,forma:f,maquininha:maq==='reserva'?'reserva':'principal',cupom:cupom?.codigo||null,itens:carrinho.map(i=>({produto_id:i.id,quantidade:i.q}))},25000)}
  // 25 s sem resposta: libera a tela. Tentar de novo é seguro: o servidor reaproveita a cobrança desta venda (nunca cobra duas vezes)
- catch(e){pagReal=null;if(cupom)refrescarCupom();telaCobranca('Não foi possível iniciar o pagamento',navigator.onLine?e.message:'Sem internet no caixa.',btnsFalha());ligarFalha(f);falar('Não foi possível iniciar o pagamento.');return}
+ catch(e){pagReal=null;if(cupom)refrescarCupom();
+  // maquininha sem comunicação: o caminho é o Pix, em um toque
+  if(e.maquininha_muda&&pixReal()){telaCobranca('Pague com Pix','A maquininha está sem comunicação agora.','<button class="btn ok" id="pagMudaPix" style="margin-top:12px;width:100%">Pagar com Pix</button>');$('.pag-anel')?.remove();const m=$('#pagMsg'),sb=$('#pagSub');if(m){m.style.fontSize='28px';m.style.fontWeight='800'}if(sb)sb.style.fontSize='18px';
+   $('#pagMudaPix').onclick=()=>{forma='pix';document.querySelectorAll('.forma').forEach(f=>f.classList.toggle('on',f.dataset.f==='pix'));cobrarMP('pix')};armarInatividade('pagamento');falar('A maquininha está sem comunicação. Toque em pagar com Pix.');return}
+  telaCobranca('Não foi possível iniciar o pagamento',navigator.onLine?e.message:'Sem internet no caixa.',btnsFalha());ligarFalha(f);falar('Não foi possível iniciar o pagamento.');return}
  pagReal.cobranca=r.cobranca;pagReal.total=r.total;$('#totalPag').textContent=brl(r.total);
  if(mpTratar(r))return;
  if(f==='pix'){telaPix(r);mpAcompanhar();return}
@@ -1351,8 +1355,8 @@ const RECUSA_MS=10000; // até 10 s do toque em pagar (no servidor a recusa leva
 function cancelVolta(msg){const p=pagReal;if(!p)return;p.cancelando=false;const m=$('#pagMsg'),b=$('#pagCancelar');if(m)m.textContent=msg;if(b)b.disabled=false}
 // a maquininha não respondeu: só quem está na frente dela sabe se aprovou. Pergunta antes de oferecer outra forma, para ninguém pagar duas vezes
 function perguntarAprovado(p,c){p={...p,cobranca:c.cobranca||p.cobranca,total:c.total||p.total,cancelando:true};pagReal=p; // segue em pagamento: nenhum outro botão cobra enquanto ele não responde
- telaCobranca('Olhe a tela da maquininha','Ela mostrou a palavra APROVADO?','<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:12px"><button class="btn" id="pagNaoViu">Não apareceu</button><button class="btn ok" id="pagViu">Sim, aprovou</button></div>');
- $('.pag-anel')?.remove();const m=$('#pagMsg'),sb=$('#pagSub');if(m){m.style.fontSize='28px';m.style.fontWeight='800'}if(sb)sb.style.fontSize='18px';
+ telaCobranca('Olhe a tela da maquininha','Ela mostrou a palavra APROVADO?','<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:12px"><button class="btn g" id="pagNaoViu">Não apareceu</button><button class="btn ok" id="pagViu">Sim, aprovou</button></div>');
+ $('.pag-anel')?.remove();const m=$('#pagMsg'),sb=$('#pagSub');if(m){m.style.fontSize='28px';m.style.fontWeight='800'}if(sb){sb.style.fontSize='22px';sb.style.color='var(--w)'}
  falar('Olhe a tela da maquininha. Ela mostrou a palavra aprovado?');navigator.vibrate?.([120,60,120]);requestAnimationFrame(()=>$('#pagViu')?.scrollIntoView({block:'end',behavior:'smooth'}));
  // o aviso da maquininha pode chegar atrasado: a venda fecha sozinha. Sem resposta em 2 min o cliente já foi: volta para o início
  (async()=>{const ini=Date.now();while(pagReal===p){await new Promise(z=>setTimeout(z,3000));if(pagReal!==p)return;
