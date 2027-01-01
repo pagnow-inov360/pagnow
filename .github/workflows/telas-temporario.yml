@@ -1,0 +1,18 @@
+name: Telas (temporário)
+on: { push: { branches: [claude/telas-temporario] } }
+permissions: { contents: read }
+jobs:
+  telas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { repository: pagnow-inov360/site, ref: claude/site-igual-ao-contrato, path: site-novo }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: npm i --no-save playwright@1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - run: node --experimental-transform-types testes/telas-vender.mjs 2>&1 | tee fotos.txt; mkdir -p fotos; cp fotos.txt fotos/resultado.txt
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: fotos, path: fotos, retention-days: 1 }
