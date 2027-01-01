@@ -6,7 +6,7 @@
 
 ## O que é
 
-O **PagNow** é um sistema de autoatendimento para mercadinhos e lojas de conveniência (condomínios, hotéis, pousadas, empresas). O cliente da loja passa os produtos sozinho num tablet, paga no Pix ou no cartão (maquininha Mercado Pago) e leva. O(a) dono(a) acompanha tudo por um Painel na internet: vendas, estoque, compras, notas fiscais, financeiro e uma Inteligência que diz o que fazer.
+O **PagNow** é um sistema de autoatendimento para mercadinhos e lojas de conveniência (condomínios, hotéis, pousadas, empresas). O cliente da loja passa os produtos sozinho num tablet, paga no Pix ou no cartão (Moderninha Smart 2 pela ConnectTEF ou Point do Mercado Pago) e leva. O(a) dono(a) acompanha tudo por um Painel na internet: vendas, estoque, compras, notas fiscais, financeiro e uma Inteligência que diz o que fazer.
 
 - Nasceu dentro da rede **Beep Smart Mercadinhos** (lojas próprias do fundador) e hoje é vendido para outras empresas.
 - É **white label**: as telas que o comprador final vê (caixa e app do cliente) mostram o logo e o nome da loja do cliente. O rodapé do caixa mostra "Desenvolvido por PagNow".
@@ -53,7 +53,8 @@ Cada login do Painel abre **uma empresa só**. Quem cuida de duas empresas usa d
 - **Contingência**: quando o caixa fica sem internet, o app do cliente assume a compra com Pix (se a loja permitir).
 - **NFC-e**: nota fiscal do consumidor, emitida pelo servidor em cada venda paga.
 - **Entrada de nota (NF-e)**: lançar no sistema a nota de compra do fornecedor (atualiza estoque, custo e contas a pagar).
-- **Point**: maquininha Mercado Pago Point Smart 2, usada em "modo PDV" (integrada ao caixa).
+- **Moderninha**: maquininha Moderninha Smart 2 (PagBank), ligada ao caixa pela ConnectTEF. É a padrão.
+- **Point**: maquininha Mercado Pago Point Smart 2, usada em "modo PDV" (integrada ao caixa). É a outra opção.
 - **Modo quiosque**: trava o tablet no PagNow; só sai com PIN.
 - **Loja em modo teste**: loja onde o pagamento é simulado (nada é cobrado) e as vendas ficam marcadas "teste". Ligar/desligar é feito pela equipe PagNow.
 - **Tela verde / tela vermelha**: fim da compra. Verde = paga. Vermelha = não finalizada (nada cobrado, produtos voltam à prateleira). Ocupam a tela inteira para aparecer nas câmeras da loja.
@@ -75,7 +76,7 @@ Cada login do Painel abre **uma empresa só**. Quem cuida de duas empresas usa d
 
 - **Entrar:** e-mail e senha. Opção "Manter conectado e guardar a senha neste aparelho".
 - **Tenho um convite:** código XXXX-XXXX + e-mail + criar senha (mínimo 8 caracteres). O convite vale uma vez.
-- **Esqueci minha senha:** digite o e-mail e toque no link. Chega um e-mail para criar senha nova (olhar o spam). Pedidos seguidos: aguardar 1 minuto. Link vencido: pedir outro.
+- **Esqueci minha senha:** digite o e-mail e toque no link. Chega um e-mail do **PagNow** (suporte@inov360.com.br) para criar senha nova (olhar o spam). Até 5 pedidos por dia. Login com código do celular: ao abrir o link, a tela pede primeiro os 6 números do aplicativo autenticador e só depois a senha nova. Pedidos seguidos: aguardar 1 minuto. Link vencido: pedir outro.
 - Login sem papel de dono(a) ou gerente recebe "Este login não tem acesso de dono(a) ou gerente."
 - No canto de baixo do menu: nome da empresa, e-mail, papel, **Tema** (Escuro, Médio, Claro, vale só para aquele aparelho) e **Sair**.
 
@@ -285,7 +286,7 @@ Opções:
 - **Como travar o celular no caixa** (instruções de Fixar app no Android).
 - **Modo quiosque deste tablet** (só no app Android).
 - **Liberar microfone (atendimento por áudio).**
-- **Maquininha de cartão (Mercado Pago):** status, **Procurar maquininhas da conta**, escolher a Point. Ao escolher, ela entra no modo caixa (PDV): **reinicie a maquininha** depois. Precisa estar ligada, com internet e logada na conta MP.
+- **Maquininha de cartão (Mercado Pago):** status, **Procurar maquininhas da conta**, escolher a Point. Ao escolher, ela entra no modo caixa (PDV): **reinicie a maquininha** depois. Precisa estar ligada, com internet e logada na conta MP. Este menu é só da Point; a Moderninha se liga pelo Painel (Caixas e segurança › o caixa › Maquininha).
 - **Desativar este aparelho.**
 
 A **área do quiosque** fica neste mesmo menu, em **Modo quiosque deste tablet**, e pede o **PIN do quiosque** (ver Parte 2.5).
@@ -296,7 +297,7 @@ A **área do quiosque** fica neste mesmo menu, em **Modo quiosque deste tablet**
 |---|---|
 | "Produto não encontrado" | Código não cadastrado ou fora do mix desta loja. Use a busca da tela; a loja precisa cadastrar. |
 | "Pagamento indisponível neste caixa agora. Chame o responsável pela loja." | Maquininha não vinculada ou Mercado Pago não configurado. |
-| "Aguarde: pagamento em andamento na maquininha" | Há uma cobrança aberta na Point. |
+| "Aguarde: pagamento em andamento na maquininha" | Há uma cobrança aberta na maquininha. |
 | "Preço atualizado: …" | O preço mudou no Painel; o servidor confere o total antes de cobrar. |
 | "Caixa sem internet" | Contingência (5.5). |
 | "Instale o caixa para usar" | Caixa aberto no navegador sem instalar (Parte 2.3). |
@@ -309,7 +310,7 @@ Os anúncios do canal "Tela do caixa" (Painel › Anúncios) aparecem com o caix
 
 # Parte 6 · PDV do vendedor
 
-> app.pagnow.com.br/vendedor/ · tablet deitado, operado por um(a) atendente, com maquininha Point. Conferido no código em 01/12/2026.
+> app.pagnow.com.br/vendedor/ · tablet deitado, operado por um(a) atendente, com maquininha. Conferido no código em 01/12/2026.
 
 ## 6.1 Ativação
 
@@ -330,7 +331,7 @@ Aparece o aviso vermelho "Item 18+ na venda. Confira o documento do cliente." A 
 ## 6.4 Cobrar
 
 - **Pix (QR na tela):** "Vire o tablet para o cliente". O cliente abre o app do banco, escolhe Pix e lê o QR. Se não ler, **Copiar código Pix** e mandar ao cliente. A tela fica verde sozinha quando o Pix cai.
-- **Débito / Crédito:** o valor vai sozinho para a Point ("Cliente paga na maquininha. Peça para inserir ou aproximar o cartão."). **Não digitar o valor na maquininha.** Crédito sempre à vista.
+- **Débito / Crédito:** o valor vai sozinho para a maquininha ("Cliente paga na maquininha. Peça para inserir ou aproximar o cartão."). **Não digitar o valor na maquininha.** Crédito sempre à vista.
 - "Total conferido pelo servidor" aparece antes de cobrar.
 - **Venda finalizada** (tela verde) › **Nova venda**.
 - Recusado: **Tentar de novo** ou **Outra forma**. Cliente desistiu: **Cancelar cobrança**, depois **Cancelar venda**.
@@ -342,7 +343,7 @@ Aparece o aviso vermelho "Item 18+ na venda. Confira o documento do cliente." A 
 
 Botão **≡** no canto de cima + **PIN**. 3 erros bloqueiam por 5 minutos. Opções: **Atualizar produtos e preços**, **Maquininha de cartão (Mercado Pago)** (Procurar maquininhas da conta), **Trocar PIN do gerente**, **Desativar este aparelho**.
 
-"Pagamento indisponível. Ligue a maquininha no menu (≡)." = a Point ainda não foi escolhida neste tablet.
+"Pagamento indisponível. Ligue a maquininha no menu (≡)." = ainda não há maquininha ligada a este tablet.
 
 ## 6.6 O que o PDV do vendedor ainda não tem
 
@@ -475,12 +476,13 @@ Tudo o que é registrado sem internet fica guardado no celular e é reenviado so
 
 ## 10.3 Débito, crédito e aproximação
 
-- Pela **Point Smart 2** em modo PDV, vinculada a cada tablet (Parte 2.7). O valor vai sozinho para a maquininha: **ninguém digita valor na Point**.
+- Pela maquininha ligada a cada caixa: **Moderninha Smart 2** (PagBank) pela **ConnectTEF**, que é a padrão, ou **Point Smart 2** (Mercado Pago) em modo PDV. O valor vai sozinho para a maquininha: **ninguém digita valor nela**.
+- **Para onde vai o dinheiro do cartão:** Moderninha, conta PagBank do cliente. Point, conta Mercado Pago do cliente. O Pix cai sempre na conta Mercado Pago.
 - **Crédito sempre à vista (1x)**, sem tela de parcelamento.
 - A maquininha desiste em 3 minutos; o caixa, em 4.
 - O extrato do Mercado Pago mostra o nome da loja/caixa configurado no app Mercado Pago para aquela Point.
 - **App do cliente:** Pix sempre; cartão digitado só com a Public Key do Mercado Pago cadastrada; maquininha da loja se a loja ligou a opção 5.
-- A maquininha PagBank era usada antes e **não é mais usada**.
+- A ligação antiga da PagBank por Bluetooth não é mais usada. A PagBank de hoje é a **Moderninha Smart 2 pela ConnectTEF**.
 
 ## 10.4 Taxas
 
@@ -631,10 +633,13 @@ As datas da **Agenda e rota** (dias de pedido e de entrega por fornecedor, dias 
 ## Pagamento
 
 **"Pagamento indisponível neste caixa agora" / "Pagamento indisponível. Ligue a maquininha no menu (≡)"**
-A Point não está vinculada a este tablet, ou o Mercado Pago não está configurado. → Ligar a Point, conferir que está logada na conta MP da loja, e no tablet: menu do gerente › Maquininha › Procurar maquininhas da conta › escolher › reiniciar a Point. Se a busca não acha nenhuma: o(a) dono(a) confere a credencial em Painel › Configurações › Maquininha (Parte 2.8).
+Não há maquininha ligada a este caixa, ou ela está sem resposta.
+**Moderninha (ConnectTEF):** ligada, no Wi-Fi e com o aplicativo ConnectTEF aberto. No Painel › Caixas e segurança › o caixa › Maquininha, conferir se o número de série é o da etiqueta e se ela é a principal. Se acabou de ligar, fechar e abrir o caixa.
+**Point:** ligar a Point, conferir que está logada na conta MP da loja, e no tablet: menu do gerente › Maquininha › Procurar maquininhas da conta › escolher › reiniciar a Point. Se a busca não acha nenhuma: o(a) dono(a) confere a credencial em Painel › Configurações › Maquininha (Parte 2.8).
 
 **A maquininha não recebe o valor (caso real, 24/11/2026)**
-Point fora do modo PDV ou sem loja/caixa no app MP. → No app Mercado Pago: criar loja + caixa para a Point, ativar modo PDV (integrado), escolher de novo no tablet e **reiniciar a Point**.
+**Moderninha (ConnectTEF):** quase sempre é o Wi-Fi dela desligado, o aplicativo ConnectTEF fechado ou número de série de outro caixa.
+**Point:** fora do modo PDV ou sem loja/caixa no app MP. → No app Mercado Pago: criar loja + caixa para a Point, ativar modo PDV (integrado), escolher de novo no tablet e **reiniciar a Point**.
 
 **Aparece a tela de parcelamento na Point**
 Não deveria (crédito é sempre 1x). → Anotar o horário e escalar.
@@ -773,7 +778,7 @@ Venda sem entrada lançada (nota não lançada ou abastecimento não registrado)
 ## Maquininha Moderninha Smart pela ConnectTEF (padrão)
 
 Desde 18/12/2026 a maquininha padrão do PagNow é a **Moderninha Smart 2** (PagBank) ligada pela **ConnectTEF**. A Point do Mercado Pago continua aceita.
-- **Ligar a conta:** Painel › Configurações › cartão **ConnectTEF**: o(a) dono(a) cola a chave da API do portal ConnectTEF e salva. O Painel mostra uma vez o token do aviso; ele vai no portal ConnectTEF em Webhook (endereço terminado em cartao?wh=connecttef).
+- **Conectar na ConnectTEF:** quem faz é o nosso time. Mande ao suporte do PagNow o código que fica atrás da maquininha, digitado, e uma foto dele por garantia.
 - **Ligar a maquininha a um caixa:** Painel › Caixas e segurança › Aparelhos › escolher o caixa › Maquininha › ConnectTEF › número de série da Moderninha (está na etiqueta de trás). Cada série fica em um caixa só.
 - A maquininha precisa estar **ligada, no Wi-Fi e com o app da ConnectTEF aberto**. Cobrança que não chega na maquininha quase sempre é Wi-Fi desligado.
 - O valor vai sozinho para a maquininha: ninguém digita valor.
@@ -869,7 +874,9 @@ Painel › **Produtos** › Etiquetas. Para produtos sem código de fábrica (ex
 
 O(a) **dono(a)** entra no Painel com e-mail, senha e o código de 6 números do app autenticador (Google Authenticator, Microsoft Authenticator ou similar).
 - Primeiro acesso: o Painel mostra um QR para ler no app autenticador.
-- **Perdeu o celular do autenticador:** peça ao suporte PagNow para zerar a verificação; depois cadastre de novo.
+- **Perdeu o celular do autenticador:** chame o suporte PagNow no WhatsApp. Um técnico confirma a identidade por chamada de vídeo com documento e apaga o código antigo. Depois é só entrar com o mesmo e-mail e senha e ler o QR novo.
+- **Esqueceu qual era o e-mail, trocou de e-mail ou não consegue usar o "Esqueci minha senha":** chame o suporte PagNow no WhatsApp. Depois de confirmar quem é, um técnico envia o link para criar a nova senha. O código do celular continua o mesmo.
+- O suporte nunca pede senha nem o código de 6 números. Os(as) outros(as) donos(as) da empresa recebem um aviso por e-mail quando um acesso é recuperado.
 - Trocar credenciais de pagamento exige a verificação feita.
 
 ## Licença, teste grátis e pausa
