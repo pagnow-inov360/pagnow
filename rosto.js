@@ -5,6 +5,7 @@
 (function () {
   const BASE = new URL('vendor/rosto/', document.currentScript ? document.currentScript.src : location.href).href;
   let pronto = null, preciso = false;
+  let modo = 'webgl'; // 'webgl' = placa de vídeo; 'wasm' = reserva, só o processador (ver preparar)
   function script(src) {
     return new Promise((ok, falha) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => falha(new Error('não carregou ' + src)); document.head.appendChild(s) });
   }
@@ -17,7 +18,10 @@
       if (antes) await antes.catch(() => {});
       if (!window.faceapi) await script(BASE + 'face-api.js');
       const fa = window.faceapi;
-      try { await fa.tf.setBackend('webgl') } catch (e) { }
+      if (modo === 'wasm') {
+        fa.tf.wasm && fa.tf.wasm.setWasmPaths ? fa.tf.wasm.setWasmPaths(BASE) : fa.tf.setWasmPaths(BASE);
+        if (!await fa.tf.setBackend('wasm')) throw new Error('modo reserva não abriu');
+      } else try { await fa.tf.setBackend('webgl') } catch (e) { }
       await fa.tf.ready();
       const n = fa.nets;
       const pend = [];
@@ -36,6 +40,8 @@
   async function ler(img, opc) {
     const fa = await carregar(opc);
     const det = opc && opc.preciso ? new fa.SsdMobilenetv1Options({ minConfidence: 0.5 }) : new fa.TinyFaceDetectorOptions({ inputSize: opc && opc.tamanho || 320, scoreThreshold: opc && opc.nota || 0.5 });
+    // soAchar: só quer saber se há alguém na frente (loja sem ninguém na lista). Bem mais leve para o tablet
+    if (opc && opc.soAchar) { const q = await fa.detectAllFaces(img, det); return q && q.length ? { quantos: q.length, todos: [] } : null }
     const todos = await fa.detectAllFaces(img, det).withFaceLandmarks().withFaceDescriptors();
     if (!todos || !todos.length) return null;
     todos.sort((a, b) => b.detection.box.area - a.detection.box.area);
@@ -52,6 +58,42 @@
   let aquecido = null;
   function aquecer() {
     return aquecido || (aquecido = (async () => { const c = document.createElement('canvas'); c.width = c.height = 224; c.getContext('2d').fillRect(0, 0, 224, 224); await ler(c, { tamanho: 224 }); const fa = window.faceapi; await fa.nets.faceLandmark68Net.detectLandmarks(c); await fa.nets.faceRecognitionNet.computeFaceDescriptor(c) })().catch(() => { aquecido = null }));
+  }
+  // ---------- caixa: liga o leitor e confere se ele lê de verdade ----------
+  // Em alguns tablets (Vision Tab 10, 01/01/2027) a leitura pela placa de vídeo nunca responde: o caixa ficava sem o aviso
+  // "posicione-se à frente" e sem o bloqueio facial, calado. Agora faz uma leitura de teste com prazo; se ela falhar ou não
+  // responder, passa para o modo reserva (wasm, só o processador) e lembra disso por 7 dias neste aparelho.
+  const GUARDA = 'bp-rosto-modo', SETE_DIAS = 7 * 864e5;
+  const prazo = (p, ms, oque) => { let t; return Promise.race([p, new Promise((_, f) => { t = setTimeout(() => f(new Error(oque + ' não respondeu em ' + Math.round(ms / 1000) + ' s')), ms) })]).finally(() => clearTimeout(t)) };
+  let motivo = null;
+  function reserva(porque) {
+    motivo = String(porque && porque.message || porque || '').slice(0, 160);
+    modo = 'wasm'; aquecido = null;
+    try { localStorage.setItem(GUARDA, JSON.stringify({ em: Date.now(), motivo })) } catch (e) { }
+    // os modelos foram para a memória da placa de vídeo: solta e carrega de novo
+    try { const n = window.faceapi.nets; for (const k of ['tinyFaceDetector', 'faceLandmark68Net', 'faceRecognitionNet', 'ssdMobilenetv1']) if (n[k].isLoaded) n[k].dispose(false) } catch (e) { }
+    pronto = null; preciso = false;
+  }
+  async function testar() {
+    const fa = window.faceapi;
+    // sem placa de vídeo o TensorFlow cai calado no modo 'cpu', que trava a tela: melhor a reserva
+    if (fa.tf.getBackend() !== modo) throw new Error('sem placa de vídeo para a leitura');
+    const c = document.createElement('canvas'); c.width = c.height = 224; c.getContext('2d').fillRect(0, 0, 224, 224);
+    await ler(c, { tamanho: 224 }); await fa.nets.faceLandmark68Net.detectLandmarks(c);
+    const d = await fa.nets.faceRecognitionNet.computeFaceDescriptor(c);
+    if (!d || d.length !== 128 || !d.every(Number.isFinite) || !d.some(x => x)) throw new Error('leitura de teste veio vazia');
+  }
+  // {modo, motivo}: motivo = por que saiu da placa de vídeo. Erro = não ligou (ex.: sem internet): tente de novo depois.
+  async function preparar(opc) {
+    const o = Object.assign({ baixar: 120000, teste: 25000 }, opc || {});
+    if (modo === 'webgl') try { const g = JSON.parse(localStorage.getItem(GUARDA) || 'null'); if (g && Date.now() - g.em < SETE_DIAS) { modo = 'wasm'; motivo = g.motivo || null; pronto = null } } catch (e) { }
+    try { await prazo(carregar(), o.baixar, 'o download') } catch (e) { pronto = null; throw e }
+    if (modo === 'webgl') {
+      try { await prazo(testar(), o.teste, 'a placa de vídeo'); return { modo, motivo } } catch (e) { reserva(e) }
+      try { await prazo(carregar(), o.baixar, 'o download') } catch (e) { pronto = null; throw e }
+    }
+    await prazo(testar(), o.teste * 2, 'o modo reserva');
+    return { modo, motivo };
   }
   function distancia(a, b) { let s = 0; for (let i = 0; i < 128; i++) { const x = a[i] - b[i]; s += x * x } return Math.sqrt(s) }
   // lista = [{id, nome, d:[[128 números], ...]}] → {id, nome, dist} do mais parecido, ou null
@@ -138,5 +180,5 @@
     return { rostos: esc, vistos: dela.length, outros: cands.length - dela.length, quadros: n };
   }
 
-  window.PagNowRosto = { carregar, aquecer, ler, distancia, comparar, curto, achar, daFoto, doVideo, noFormatoDoCaixa, LIMIAR: 0.45 };
+  window.PagNowRosto = { carregar, aquecer, preparar, reserva, modo: () => modo, ler, distancia, comparar, curto, achar, daFoto, doVideo, noFormatoDoCaixa, LIMIAR: 0.45 };
 })();
