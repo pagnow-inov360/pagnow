@@ -869,7 +869,9 @@ Painel › **Produtos** › Etiquetas. Para produtos sem código de fábrica (ex
 
 O(a) **dono(a)** entra no Painel com e-mail, senha e o código de 6 números do app autenticador (Google Authenticator, Microsoft Authenticator ou similar).
 - Primeiro acesso: o Painel mostra um QR para ler no app autenticador.
-- **Perdeu o celular do autenticador:** peça ao suporte PagNow para zerar a verificação; depois cadastre de novo.
+- **Perdeu o celular do autenticador:** chame o suporte PagNow no WhatsApp. Um técnico confirma a identidade por chamada de vídeo com documento e apaga o código antigo. Depois é só entrar com o mesmo e-mail e senha e ler o QR novo.
+- **Esqueceu qual era o e-mail, trocou de e-mail ou não consegue usar o "Esqueci minha senha":** chame o suporte PagNow no WhatsApp. Depois de confirmar quem é, um técnico envia o link para criar a nova senha. O código do celular continua o mesmo.
+- O suporte nunca pede senha nem o código de 6 números. Os(as) outros(as) donos(as) da empresa recebem um aviso por e-mail quando um acesso é recuperado.
 - Trocar credenciais de pagamento exige a verificação feita.
 
 ## Licença, teste grátis e pausa

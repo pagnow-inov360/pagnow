@@ -33,7 +33,7 @@ export const CAPITULOS = [
       "Instale no celular o **Google Authenticator** ou o **Microsoft Authenticator**.",
       "No aplicativo, toque em **+** e leia o QR da **sua** tela.",
       "Digite os **6 números** que o aplicativo mostrar.",
-      "Toque em **Confirmar e entrar**."], dica: "O código muda a cada 30 segundos. Nunca passe esse código para ninguém, nem para o suporte. Perdeu o celular? Fale com o suporte para cadastrar outro.", img: [["entrar-2-codigo-celular", 660, 1417]], k: "Como entro no Painel? login, senha, acessar, entrar Que código é esse de 6 números? autenticador, código do celular, verificação" },
+      "Toque em **Confirmar e entrar**."], dica: "O código muda a cada 30 segundos. Nunca passe esse código para ninguém, nem para o suporte. Perdeu o celular? Fale com o suporte: ele confirma quem é você e libera o cadastro de outro.", img: [["entrar-2-codigo-celular", 660, 1417]], k: "Como entro no Painel? login, senha, acessar, entrar Que código é esse de 6 números? autenticador, código do celular, verificação" },
     { id: "entrar-3-esqueci-senha", t: "Criar outra senha", cam: "app.pagnow.com.br/gestao", passos: [
       "Digite o **e-mail** da sua conta.",
       "Toque em **Esqueci minha senha**.",
@@ -704,6 +704,7 @@ export const PROBLEMAS = [
   { id: 'camera-nao-le', p: 'A câmera do celular não lê o código', r: ['Procure um lugar claro e mostre o código inteiro e reto.', 'Toque em **Ler por foto** ou digite o número que fica embaixo das barras.'], ver: ['cliente-7-maquininha'], k: 'scanner barras' },
 ] },
 { nome: 'Painel', itens: [
+  { id: 'sem-acesso-painel', p: 'Não consigo entrar no Painel e o "Esqueci minha senha" não resolve', r: ['Vale para **e-mail esquecido ou trocado**, **celular do código perdido** ou se você não consegue usar o "Esqueci minha senha".', 'Chame o **suporte** no WhatsApp e diga o que aconteceu. Um técnico confirma quem é você antes de liberar.', 'Perdeu o celular? Entre com a mesma senha e leia o **QR novo**. Nos outros casos, abra o link e crie a senha.'], ver: ['entrar-3-esqueci-senha', 'entrar-2-codigo-celular'], k: 'perdi o celular troquei de celular autenticador esqueci o e-mail mudei de e-mail recuperar acesso login' },
   { id: 'nota-nao-chega', p: 'Toquei em "Atualizar notas" e a nota não veio', r: ['A SEFAZ libera uma busca nova só depois de um tempo, de **15 minutos a 1 hora**.', 'Com pressa? Busque pela **chave de 44 números** ou envie o **XML**.', 'Nota antiga: peça o XML ao fornecedor.'], ver: ['entrada-nota-1-atualizar', 'entrada-nota-2-outras-formas'], k: 'sefaz xml danfe fornecedor não chega não aparece' },
   { id: 'nota-rejeitada', p: 'A nota fiscal da venda foi rejeitada', r: ['Leia o motivo, que aparece embaixo da situação da nota.', 'Mande o motivo ao contador e corrija o cadastro do produto.', 'Toque em **Reenviar**.'], ver: ['nota-fiscal-6-ver-na-venda', 'ncm-2-preencher'], k: 'nfc-e erro ncm' },
   { id: 'estoque-negativo', p: 'O estoque está negativo', r: ['Houve venda sem entrada lançada. Falta uma nota de compra ou um abastecimento.', 'Lance o que faltou ou faça a contagem para acertar o saldo.'], ver: ['entrada-nota-1-atualizar', 'abastecedor-10-contagem'], k: 'saldo menos errado' },

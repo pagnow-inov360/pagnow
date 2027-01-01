@@ -1,5 +1,5 @@
 // Página pública do manual: o assunto aberto fica no endereço (#assunto), para o suporte mandar o link certo.
-import { montarManual } from './manual.js?v=4';
+import { montarManual } from './manual.js?v=5';
 
 const ler = () => decodeURIComponent(location.hash.slice(1));
 const aviso = document.getElementById('aviso'); let some;

@@ -560,7 +560,7 @@ async function telaAg(){const t0=S.tela;try{const m=await import('./agente.js?v=
 // ---------- "O que você quer fazer?" (pedidos simples, por regras) ----------
 // Manual ilustrado: o mesmo de app.pagnow.com.br/manual/. O assunto aberto fica no histórico, para o botão voltar funcionar.
 async function telaMan(){const el=$('#main');el.innerHTML='<div id="telaManual"><p class="mu">Abrindo o manual…</p></div>';
- try{const m=await import('../manual/manual.js?v=4');await m.estiloManual();const alvo=$('#telaManual');if(S.tela!=='man'||!alvo)return;
+ try{const m=await import('../manual/manual.js?v=5');await m.estiloManual();const alvo=$('#telaManual');if(S.tela!=='man'||!alvo)return;
   m.montarManual(alvo,{painel:true,toast,ir:navegar,ler:()=>history.state&&history.state.man||'',gravar:id=>history.pushState({man:id},'','#man')})}
  catch(e){const alvo=$('#telaManual');if(alvo)alvo.innerHTML='<p class="mu">Não foi possível abrir o manual. Confira a internet e tente de novo.</p>'}}
 async function abrirCmd(t=''){try{const m=await import('./comando.js?v=16');m.abrirComando(ctxBeep(),t)}catch(e){toast('Não foi possível abrir: '+e.message)}}
