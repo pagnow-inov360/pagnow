@@ -12,7 +12,7 @@ import { atendente, qrImagem } from "./atendente.ts";
 import { ABERTOS, FINAIS, assinaturaValida, cobrancaDaReferencia, corpoCartaoOnline, cpfOk, dataOk, descricaoLoja, emailClienteMp, idMpOk, lerCartaoSalvo, lerOrdem, lerPix, metodoOk, motivo, pagadorLoja, reais, referencia, tipoCartaoOk, tokenCartaoOk } from "../_shared/mp.ts";
 import { corpoStone, lerStone, msgStone, stone } from "../_shared/stone.ts";
 import { segredosPagamento } from "../_shared/segredos.ts";
-import { corpoCtef, ctef, ctefLigada, lerCtef, msgCtef, tokenValido } from "../_shared/connecttef.ts";
+import { SEM_CONFIRMACAO, corpoCtef, ctef, ctefLigada, decidirRemocao, lerCtef, maquininhaMuda, msgCtef, tokenValido } from "../_shared/connecttef.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const MP = "https://api.mercadopago.com";
@@ -187,7 +187,8 @@ async function aplicarOrdem(c: any, ordem: any) {
   if (c.status === o.status && c.status_detail === o.status_detail && c.mp_payment_id === o.mp_payment_id) return c;
   // uma cobrança terminada não muda, com uma exceção: o Mercado Pago aprovou (o dinheiro entrou de verdade),
   // mesmo que aqui ela tenha sido dada como cancelada ou sem resposta
-  if (FINAIS.has(c.status) && !(o.status === "aprovado" && c.status !== "aprovado")) return c;
+  // (e a cobrança que ficou sem confirmação ainda aceita a recusa que chegar atrasada)
+  if (FINAIS.has(c.status) && !(o.status === "aprovado" && c.status !== "aprovado") && !(c.status_detail === SEM_CONFIRMACAO && o.status === "recusado")) return c;
   const { data, error } = await db.from("cobrancas_cartao").update({
     status: o.status, status_detail: o.status_detail, mp_payment_id: o.mp_payment_id ?? c.mp_payment_id, bandeira: o.bandeira ?? c.bandeira,
     autorizacao: o.autorizacao ?? c.autorizacao, nsu: o.nsu ?? c.nsu, atualizado_em: agora(),
@@ -316,13 +317,21 @@ async function enviarOrdem(c: any, tk: string) {
   return r;
 }
 
+async function estaMuda(serie: string) {
+  const { data } = await db.from("cobrancas_cartao").select("criado_em, atualizado_em, status, status_detail, webhook_ok").eq("provedor", "connecttef").eq("terminal_id", serie)
+    .gte("criado_em", new Date(Date.now() - 2 * 3600_000).toISOString()).order("criado_em", { ascending: false }).limit(20);
+  return maquininhaMuda((data ?? []) as any, Date.now());
+}
+
 async function cancelarNoMp(c: any, tk: string) {
   if (c.provedor === "connecttef") {
     // tira da fila / aborta enquanto a maquininha pede o cartão (PagBank e Stone). O aceite não prova que não houve
     // pagamento: se depois chegar "pagamento.aprovado", a cobrança volta para aprovada e a venda é gravada (aplicarOrdem).
     const cnpj = await cnpjEmpresa(c.empresa_id);
     const r = await ctef((await credCtef(c.empresa_id)).chave, "/v1/queue-removals", { referencia: crypto.randomUUID(), documentoCliente: cnpj, referenciaOperacao: c.id });
-    return r.ok ? { ...r, corpo: { status: "cancelado_api" } } : r;
+    const fim = decidirRemocao(r, Date.now() - Date.parse(c.criado_em));
+    if (fim === "esperar") return { ...r, ok: false, corpo: { mensagem: msgCtef(r) } };
+    return { ok: true, status: 200, corpo: { status: fim === "cancelado" ? "cancelado_api" : SEM_CONFIRMACAO } };
   }
   if (c.provedor === "stone") {
     // só cancela o que ainda não foi pago; o pedido some da maquininha em até 1 minuto
@@ -1047,6 +1056,8 @@ Deno.serve(async (req) => {
     const prov = forma === "pix" ? "mercadopago" : (b.maquininha === "reserva" ? reserva : principal);
     if (forma !== "pix" && !prov) return erro("Nenhuma maquininha ligada a este caixa", 409);
     const term = forma === "pix" ? null : serie(prov);
+    // maquininha que aprova e não avisa: melhor mandar para o Pix do que cobrar e não registrar
+    if (prov === "connecttef" && term && temToken && Deno.env.get("MP_PIX_DESLIGADO") !== "true" && await estaMuda(term)) return erro("A maquininha está sem comunicação agora. Escolha outra forma e pague com Pix.", 409, { maquininha_muda: true });
     const { data: vendida } = await db.from("vendas").select("id").eq("id", b.venda_id).maybeSingle();
     if (vendida) return erro("Esta venda já foi paga", 409);
     const { data: aprovada } = await db.from("cobrancas_cartao").select("*").eq("venda_id", b.venda_id).eq("status", "aprovado").maybeSingle();
@@ -1113,6 +1124,16 @@ Deno.serve(async (req) => {
     return json({ ...resposta(fim), pix_qr: pix.qr, pix_qr_img: pix.img });
   }
 
+  // 1a) a maquininha não confirmou e o cliente diz que ela mostrou APROVADO: a compra dele terminou (não paga de novo).
+  // A palavra do cliente não vira venda: o dono é avisado para conferir o dinheiro, e o aviso atrasado ainda grava sozinho.
+  if (acao === "cliente_viu") {
+    if (!uuidOk(b.cobranca)) return erro("cobrança inválida");
+    const { data: c } = await db.from("cobrancas_cartao").select("*").eq("id", b.cobranca).eq("dispositivo_id", d.id).maybeSingle();
+    if (!c) return erro("Cobrança não encontrada", 404);
+    if (c.status_detail === SEM_CONFIRMACAO) noFundo(avisarFalha(d, c, c.provedor, "a maquininha não confirmou e o cliente disse que viu APROVADO: confira o dinheiro no extrato"));
+    return json(resposta(c));
+  }
+
   // 1b) a cobrança não chegou na maquininha em 20 s (tela apagada, desligada ou sem internet): o caixa já orientou o cliente;
   // aqui marca a cobrança e avisa o dono/gerente no celular, no máximo 1 aviso por caixa a cada 30 min
   if (acao === "sem_resposta") {
@@ -1164,6 +1185,7 @@ Deno.serve(async (req) => {
     // 200 = cancelado na hora; 202 = pedido aceito (a maquininha confirma em seguida, pela consulta ou pelo aviso)
     if (r.ok && r.corpo?.status) c = await aplicarOrdem(c, r.corpo);
     if (!FINAIS.has(c.status)) c = await atualizar(c, tk);
+    if (c.status_detail === SEM_CONFIRMACAO && c.terminal_id && await estaMuda(c.terminal_id)) noFundo(avisarFalha(d, c, c.provedor, "a maquininha cobra e não avisa o caixa: o cartão ficou parado por 30 minutos e o caixa oferece Pix. Reinicie a maquininha e confira o extrato"));
     return json({ ...resposta(c), pedido: FINAIS.has(c.status) ? "ok" : r.status === 202 ? "cancelamento_pedido" : "nao_cancelou" });
   }
 

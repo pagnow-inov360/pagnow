@@ -253,6 +253,7 @@ async function conferirCaixas(empId: string): Promise<Aviso | null> {
   const desde = new Date(Date.now() - 86400000).toISOString();
   const { data: sinais } = await db.from("point_sinais").select("dispositivo_id,chegou").in("dispositivo_id", caixas.map((d: any) => d.id)).gte("criado_em", desde).not("mp_order_id", "is", null);
   const { data: semResp } = await db.from("cobrancas_cartao").select("dispositivo_id").in("dispositivo_id", caixas.map((d: any) => d.id)).gte("criado_em", desde).like("erro", "Maquininha não respondeu%");
+  const { data: semConf } = await db.from("cobrancas_cartao").select("dispositivo_id,valor,atualizado_em,criado_em").in("dispositivo_id", caixas.map((d: any) => d.id)).gte("criado_em", desde).eq("status_detail", "sem_confirmacao");
   const ult = await versoesAtuais();
   const linhas: string[] = [];
   for (const d of caixas as any[]) {
@@ -278,6 +279,8 @@ async function conferirCaixas(empId: string): Promise<Aviso | null> {
     if (falhas) p.push(`maquininha não respondeu ${falhas} ${falhas === 1 ? "vez" : "vezes"} nas últimas 24 h`);
     const semR = (semResp || []).filter((x: any) => x.dispositivo_id === d.id).length;
     if (semR) p.push(`maquininha não pegou ${semR} ${semR === 1 ? "compra" : "compras"} a tempo nas últimas 24 h`);
+    const conf = (semConf || []).filter((x: any) => x.dispositivo_id === d.id);
+    if (conf.length) p.push(`${conf.length} ${conf.length === 1 ? "cobrança sem confirmação da maquininha" : "cobranças sem confirmação da maquininha"} (${(conf.reduce((s: number, x: any) => s + x.valor, 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}): confira no extrato`);
     if (p.length) linhas.push(`${d.locais.nome}: ${p.join(", ")}.`);
   }
   return linhas.length

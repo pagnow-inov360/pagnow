@@ -59,6 +59,7 @@ const SIT = {
   paga: ['Paga', 'ok'],
   estornada: ['Estornada', 'new'],
   pago_sem_venda: ['Paga, venda não gravada', 'warn'],
+  sem_confirmacao: ['Maquininha não confirmou', 'warn'],
   recusada: ['Pagamento recusado', 'bad'],
   cancelada: ['Cancelada no caixa', 'bad'],
   abandonada: ['Abandonada', 'bad'],
@@ -148,6 +149,7 @@ export async function telaConferencia(ctx, C, opt = {}) {
     else if (v && v.status === 'paga') a.sit = estornou ? 'estornada' : 'paga';
     else if (v && estornou) a.sit = 'estornada';
     else if (a.cobs.some(c => c.status === 'aprovado')) a.sit = 'pago_sem_venda';
+    else if (a.cobs.some(c => c.status_detail === 'sem_confirmacao')) a.sit = 'sem_confirmacao';
     else if (cancelou) a.sit = abandonou ? 'abandonada' : negou ? 'recusada' : 'cancelada';
     else if (negou) a.sit = 'recusada';
     else if (a.cobs.length && !aberta) a.sit = 'nao_finalizada';
@@ -169,7 +171,7 @@ export async function telaConferencia(ctx, C, opt = {}) {
     a.formas = new Set([...pags.map(p => p.forma), ...a.cobs.map(c => c.forma)].filter(Boolean));
     a.caixa = nomeCaixa(a.disp_id, a.origem || (a.cobs.some(c => c.cliente_app_id) ? 'app_cliente' : ''));
     a.cx = a.disp_id || (a.caixa === 'App do cliente' ? 'app' : 'sem');
-    a.alerta = !!(v?.observacao && /diferente do total/i.test(v.observacao)) || a.sit === 'pago_sem_venda';
+    a.alerta = !!(v?.observacao && /diferente do total/i.test(v.observacao)) || a.sit === 'pago_sem_venda' || a.sit === 'sem_confirmacao';
     lista.push(a);
   }
   lista.sort((x, y) => ms(x.ini) - ms(y.ini));
@@ -255,7 +257,7 @@ export async function telaConferencia(ctx, C, opt = {}) {
       else L(e.ocorrido_em, '', esc(e.tipo));
     });
     a.cobs.forEach(c => {
-      const [st, sc] = COB[c.status] || [c.status, ''];
+      const [st, sc] = c.status_detail === 'sem_confirmacao' ? ['sem confirmação da maquininha', 'warn'] : COB[c.status] || [c.status, ''];
       const id = c.mp_payment_id || c.mp_order_id;
       L(c.criado_em, 'new', `Cobrança de ${brl(c.valor)} no ${FORMA[c.forma] || c.forma} enviada${c.forma === 'pix' ? ' (QR na tela)' : ' à maquininha'}`);
       if (c.status !== 'criando') L(c.atualizado_em || c.criado_em, sc, `${FORMA[c.forma] || c.forma} ${brl(c.valor)}: <span class="pill ${sc}">${esc(st)}</span>${c.bandeira ? ' ' + esc(BAND[c.bandeira] || c.bandeira) : ''}${id ? ` · Mercado Pago <span class="cf-id" data-copia="${esc(id)}" title="Copiar">${esc(id)}</span>` : ''}${c.nsu && c.nsu !== id ? ` · NSU ${esc(c.nsu)}` : ''}${c.erro ? ` · ${esc(c.erro)}` : ''}`);
@@ -275,6 +277,7 @@ export async function telaConferencia(ctx, C, opt = {}) {
       <div class="cf-top"><span class="pill ${cl}">${esc(rot)}</span><b>${esc(a.caixa)}</b><span class="sep">|</span><span class="mu">${esc(nomeLoja(a.local_id))}</span>${formaTxt ? `<span class="sep">|</span><span>${esc(formaTxt)}${band ? ' · ' + esc(BAND[band] || band) : ''}</span>` : ''}${v?.teste ? '<span class="pill">teste</span>' : ''}${v?.contingencia || a.cobs.some(c => c.contingencia) ? '<span class="pill warn">sem internet (app do cliente)</span>' : ''}</div>
       ${v?.observacao ? `<div class="cf-obs">${esc(v.observacao)}</div>` : ''}
       ${a.sit === 'pago_sem_venda' ? '<div class="cf-obs">O Mercado Pago aprovou, mas a venda não ficou registrada. Confira no Mercado Pago pelo ID abaixo.</div>' : ''}
+      ${a.sit === 'sem_confirmacao' ? '<div class="cf-obs">A maquininha não respondeu. O cartão pode ter sido aprovado: procure este valor e horário no extrato da maquininha.</div>' : ''}
       ${tabPagos}${tabNao}
       ${linhas.length ? `<ol class="cf-hist">${linhas.map(l => `<li class="${l.cls}">${l.html}</li>`).join('')}</ol>` : ''}
      </div>

@@ -53,7 +53,7 @@ async function abrirCaixa(b, base, cen) {
     if (cen.semInternet && cen.semInternet()) return route.abort('internetdisconnected');
     let r;
     if (fn === 'pdv' && corpo.acao === 'catalogo') r = cen.catalogo ? await cen.catalogo() : CAT;
-    else if (fn === 'cartao' && corpo.acao === 'config') r = CFG;
+    else if (fn === 'cartao' && corpo.acao === 'config') r = cen.cfg || CFG;
     else r = cen.resp ? await cen.resp(fn, corpo.acao, reg) : undefined;
     if (r === 'travar') return;
     if (r && r.__http) return route.fulfill({ status: r.__http, contentType: 'application/json', body: JSON.stringify(r.body || {}) });
@@ -79,6 +79,11 @@ async function pagar(pg, forma) { await clicar(pg, '#btnPagar'); await pg.waitFo
 const sequencia = (...lista) => { let i = 0; return () => lista[Math.min(i++, lista.length - 1)]; };
 const NA = { status: 'na_maquininha' }, APROVADO = { status: 'aprovado', venda_gravada: true, total: 350, bandeira: 'visa' };
 
+const CTEF = { pronto: true, pix: true, principal: 'connecttef', terminal: null };
+const SEM_CONF = { status: 'falhou', detalhe: 'sem_confirmacao', mensagem: 'A maquininha não confirmou o pagamento', total: 350, pedido: 'ok' };
+// com FOTOS=pasta guarda a tela (1280 e 800 em pé, como os tablets)
+const foto = async (pg, n) => { if (!process.env.FOTOS) return; await pg.screenshot({ path: `${process.env.FOTOS}/${n}-deitado.png` }); await pg.setViewportSize({ width: 800, height: 1280 }); await pg.waitForTimeout(300); await pg.screenshot({ path: `${process.env.FOTOS}/${n}-em-pe.png` }); await pg.setViewportSize({ width: 1280, height: 800 }); };
+
 const CENARIOS = [
   ['Cartão aprovado', () => { const st = sequencia(NA, APROVADO); return { resp: (fn, a) => a === 'iniciar' ? { cobranca: 'c1', total: 350, status: 'aguardando' } : a === 'status' ? st() : undefined }; },
     async (pg, reg) => { await bipar(pg, AGUA); await pagar(pg, 'debito'); await pg.waitForTimeout(6500); return [await tela(pg) === 'ok', `tela ${await tela(pg)}`]; }],
@@ -97,6 +102,17 @@ const CENARIOS = [
   ['Cliente cancela no meio', () => ({ resp: (fn, a) => a === 'iniciar' ? { cobranca: 'c9', total: 350, status: 'aguardando' } : a === 'status' ? NA : a === 'cancelar' ? { status: 'cancelado' } : undefined }),
     async (pg, reg) => { await bipar(pg, AGUA); await pagar(pg, 'debito'); await pg.waitForTimeout(3000); await clicar(pg, '#pagCancelar'); await pg.waitForTimeout(3000);
       return [!!reg.chamadas['cartao:cancelar'] && /cancelado/i.test(await texto(pg)), `"${(await texto(pg)).slice(0, 60)}"`]; }],
+  // Moderninha que aprova e não avisa (20/12/2026): a compra nunca vira "cancelada" e ninguém paga duas vezes
+  ['Maquininha não confirma e o cliente viu APROVADO', () => ({ cfg: CTEF, resp: (fn, a) => a === 'iniciar' ? { cobranca: 'c20', total: 350, status: 'na_maquininha' } : a === 'status' ? NA : a === 'cancelar' ? SEM_CONF : undefined }),
+    async (pg, reg) => { await bipar(pg, AGUA); await pagar(pg, 'credito'); await pg.waitForTimeout(3000); await clicar(pg, '#pagCancelar'); await pg.waitForTimeout(1500); const perg = await texto(pg); await foto(pg, 'pergunta');
+      await clicar(pg, '#pagViu'); await pg.waitForTimeout(800); const t = await tela(pg); await foto(pg, 'viu'); await pg.waitForTimeout(5500);
+      return [/APROVADO/.test(perg) && !/cancelado/i.test(perg) && t === 'ok' && reg.chamadas['cartao:cliente_viu'] === 1 && reg.chamadas['cartao:iniciar'] === 1 && await tela(pg) === 'espera', `"${perg.slice(0, 70)}" | ${t} | avisou o servidor: ${reg.chamadas['cartao:cliente_viu']} | cobranças ${reg.chamadas['cartao:iniciar']}`]; }],
+  ['Maquininha não confirma, não aprovou: vai para o Pix', () => ({ cfg: CTEF, resp: (fn, a, reg) => a === 'iniciar' ? (reg.chamadas['cartao:iniciar'] === 1 ? { cobranca: 'c21', total: 350, status: 'na_maquininha' } : { cobranca: 'c22', total: 350, status: 'aguardando', pix_qr_img: 'iVBORw0KGgo=' }) : a === 'status' ? NA : a === 'cancelar' ? SEM_CONF : undefined }),
+    async (pg, reg) => { await bipar(pg, AGUA); await pagar(pg, 'debito'); await pg.waitForTimeout(32000); await clicar(pg, '#pagParaPix'); await pg.waitForTimeout(1500); const perg = await texto(pg), antes = reg.chamadas['cartao:iniciar'];
+      await clicar(pg, '#pagNaoViu'); await pg.waitForTimeout(1500); const fim = await texto(pg);
+      return [/APROVADO/.test(perg) && antes === 1 && reg.chamadas['cartao:iniciar'] === 2 && /Pix/.test(fim), `pergunta antes do Pix: ${/APROVADO/.test(perg)} | depois: "${fim.slice(0, 50)}"`]; }],
+  ['Maquininha muda: o caixa manda para o Pix', () => ({ cfg: CTEF, resp: (fn, a) => a === 'iniciar' ? { __http: 409, body: { erro: 'A maquininha está sem comunicação agora. Escolha outra forma e pague com Pix.', maquininha_muda: true } } : undefined }),
+    async pg => { await bipar(pg, AGUA); await pagar(pg, 'credito'); await pg.waitForTimeout(1500); const t = await texto(pg); await foto(pg, 'muda'); await clicar(pg, '#pagOutra'); await pg.waitForTimeout(400); return [/pague com Pix/.test(t) && await existe(pg, '.forma[data-f="pix"]'), `"${t.slice(0, 110)}"`]; }],
   ['Caixa religa sem internet (lista salva)', () => { const c = { off: false }; c.semInternet = () => c.off; return c; },
     async (pg, reg, cen) => { cen.off = true; await pg.reload(); await pg.waitForTimeout(3000); const t = await tela(pg); await bipar(pg, CHOCO); const t2 = await tela(pg);
       return [t === 'espera' && t2 === 'carrinho', `abriu em ${t}, bipou → ${t2}`]; }],
