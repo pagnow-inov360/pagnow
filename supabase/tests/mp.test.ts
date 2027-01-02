@@ -1,7 +1,7 @@
 // Testes das regras do Mercado Pago. Rodar: node --experimental-strip-types --test supabase/tests/mp.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assinaturaValida, cobrancaDaReferencia, dataOk, hmacHex, iguais, lerAssinatura, lerOrdem, lerPix, manifesto, motivo, reais, referencia } from "../functions/_shared/mp.ts";
+import { assinaturaValida, cobrancaDaReferencia, dataOk, e2eDoPix, hmacHex, iguais, lerAssinatura, lerOrdem, lerPix, manifesto, motivo, reais, referencia } from "../functions/_shared/mp.ts";
 
 test("lerOrdem: pedido aprovado com dados do cartão", () => {
   const o = lerOrdem({ id: "ORD01", status: "processed", external_reference: "beepabc", transactions: { payments: [{ id: "PAY01", status: "processed", status_detail: "accredited", amount: "12.50", paid_amount: "12.50", payment_method: { id: "master" }, reference: { id: "123" } }] } });
@@ -146,4 +146,16 @@ test("motivo: recusas do cartão online", () => {
   assert.equal(motivo("cc_rejected_insufficient_amount", "recusado"), "Saldo ou limite insuficiente");
   assert.equal(motivo("rejected_high_risk", "recusado"), "Pagamento recusado pela análise de segurança. Tente outro cartão ou o Pix.");
   assert.equal(motivo("coisa_nova", "recusado"), "Pagamento recusado");
+});
+
+test("Pix: o EndToEndId do pedido vira a autorização da nota", () => {
+  const E2E = "E18236120202701011030s0123456789", ordem = (e2e_id?: string) => lerOrdem({ status: "processed", transactions: { payments: [{ id: "PAY1", status: "processed", status_detail: "accredited", amount: "3.90", reference: { id: "000js99kzk" }, payment_method: { id: "pix", type: "bank_transfer", e2e_id } }] } });
+  assert.equal(ordem("PIX" + E2E).autorizacao, E2E);
+  assert.equal(ordem(E2E).autorizacao, E2E);
+  assert.equal(ordem("PIXABCDE123456789012").autorizacao, null); // entre contas do Mercado Pago: sem código do Banco Central
+  assert.equal(ordem().autorizacao, null);
+  assert.equal(ordem("PIX" + E2E).nsu, "000js99kzk");
+  assert.equal(e2eDoPix("PIX" + E2E + "X"), null);
+  // cartão não muda
+  assert.equal(lerOrdem({ transactions: { payments: [{ authorization_code: "123456", payment_method: { id: "visa" } }] } }).autorizacao, "123456");
 });

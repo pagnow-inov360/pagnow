@@ -31,6 +31,12 @@ export type Ordem = {
 };
 
 // traduz o pedido do Mercado Pago para o nosso status
+// Pix: o pedido traz o EndToEndId com "PIX" na frente (PIXE + 20 números + 11 letras ou números). É ele que vai na nota.
+// Pix entre contas do próprio Mercado Pago não passa pelo Banco Central e vem com outro código: fica sem, como antes.
+export function e2eDoPix(v: unknown): string | null {
+  return /^(?:PIX)?(E\d{20}[0-9A-Za-z]{11})$/.exec(String(v ?? "").trim())?.[1] ?? null;
+}
+
 export function lerOrdem(o: any): Ordem {
   const p = o?.transactions?.payments?.[0] ?? {};
   const st = String(o?.status ?? "");
@@ -44,7 +50,7 @@ export function lerOrdem(o: any): Ordem {
     status_detail: det || null,
     mp_payment_id: p.id ? String(p.id) : null,
     bandeira: p.payment_method?.id ? String(p.payment_method.id) : null,
-    autorizacao: p.authorization_code ?? p.reference?.authorization_code ?? null,
+    autorizacao: p.authorization_code ?? p.reference?.authorization_code ?? e2eDoPix(p.payment_method?.e2e_id),
     nsu: p.reference_id ?? p.reference?.id ?? (p.id ? String(p.id) : null),
     valor_centavos: valor != null && valor !== "" && Number.isFinite(Number(valor)) ? Math.round(Number(valor) * 100) : null,
     external_reference: o?.external_reference ? String(o.external_reference) : null,
